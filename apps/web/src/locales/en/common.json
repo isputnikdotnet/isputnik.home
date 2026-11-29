@@ -120,6 +120,7 @@
     "tags": "Tags",
     "games": "Games",
     "video": "Video",
+    "documents": "Documents",
     "faces": "Faces",
     "gamesWaiting_one": "{{count}} game is waiting for you",
     "gamesWaiting_other": "{{count}} games are waiting for you",
@@ -300,6 +301,8 @@
     "titlesCount_other": "{{count}} titles",
     "photosCount_one": "{{count}} photo",
     "photosCount_other": "{{count}} photos",
+    "documentsCount_one": "{{count}} document",
+    "documentsCount_other": "{{count}} documents",
     "resume": "Resume",
     "inProgress": "In progress",
     "rowsFailed": "Some rows could not be loaded",
@@ -1519,5 +1522,59 @@
       "removing": "Stopping…"
     },
     "nowPlaying": "Now playing"
+  },
+  "documents": {
+    "count_one": "{{count}} document",
+    "count_other": "{{count}} documents",
+    "searchPlaceholder": "Search by title or file name",
+    "loadFailedTitle": "Unable to load documents",
+    "loadFailed": "The documents could not be loaded.",
+    "emptyTitle": "No documents yet",
+    "emptyBody": "Papers appear here once a document library has been scanned.",
+    "emptyFilteredTitle": "Nothing matches",
+    "emptyFilteredBody": "Try another search, or clear the filters.",
+    "loadMore_one": "Show {{count}} more",
+    "loadMore_other": "Show {{count}} more",
+    "loadingMore": "Loading…",
+    "addedOn": "Added {{date}}",
+    "opening": "Opening…",
+    "openFailedTitle": "Unable to open this document",
+    "noPreviewTitle": "No preview in the browser",
+    "noPreviewBody": "{{format}} files cannot be shown here. Download the file to open it.",
+    "notSet": "Not set",
+    "editDetails": "Edit details",
+    "download": "Download",
+    "save": "Save",
+    "saving": "Saving…",
+    "homeOnlyNote": "Documents open only on the home network or over VPN, and every time one is opened it is recorded.",
+    "sort": {
+      "recent": "Recently added",
+      "date": "Date on the paper",
+      "title": "Title (A–Z)",
+      "size": "Largest first"
+    },
+    "filter": {
+      "libraries": "Library",
+      "years": "Year",
+      "formats": "Kind",
+      "noDate": "No date"
+    },
+    "format": {
+      "pdf": "PDF",
+      "jpeg": "JPEG",
+      "png": "PNG",
+      "tiff": "TIFF",
+      "heic": "HEIC"
+    },
+    "field": {
+      "title": "Title",
+      "date": "Date",
+      "dateOnPaper": "Date on the paper",
+      "library": "Library",
+      "folder": "Folder",
+      "file": "File",
+      "kind": "Kind",
+      "added": "Added"
+    }
   }
 }

@@ -147,11 +147,17 @@ export async function documentRoutesPlugin(app: FastifyInstance) {
     }
 
     // Unlike every other library, a document library starts PRIVATE (the people
-    // named on it, nobody else) unless the request says otherwise.
+    // named on it, nobody else) unless the request says otherwise. Whoever makes
+    // it owns it unless an owner is named: a private library with no owner would
+    // be one that nobody, its maker included, could open.
     const result = createLibraryRecord({
       type: "document",
       // Read from the body itself: the schema fills in "public" when it is absent.
-      data: { ...parsed.data, visibility: (request.body as { visibility?: unknown } | null)?.visibility === "public" ? "public" : "private" },
+      data: {
+        ...parsed.data,
+        visibility: (request.body as { visibility?: unknown } | null)?.visibility === "public" ? "public" : "private",
+        ...(parsed.data.ownerId ? {} : { ownerId: request.user!.id, ownerType: "user" as const })
+      },
       userId: request.user!.id,
       ip: request.ip
     });

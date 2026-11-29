@@ -526,6 +526,8 @@ export type Route =
   | { name: "audiobookPlayer"; id: string }
   | { name: "ebooks" }
   | { name: "ebookBook"; id: string }
+  | { name: "documents" }
+  | { name: "document"; id: string }
   | { name: "gallery"; view: GalleryView }
   | { name: "galleryAsset"; id: string }
   | { name: "galleryFolder"; folder: string; libraryId: string | null }
@@ -648,6 +650,15 @@ export function getRoute(): Route {
 
   if (path === "/ebooks") {
     return { name: "ebooks" };
+  }
+
+  // Documents: the list, and one paper open over it.
+  if (path === "/documents") {
+    return { name: "documents" };
+  }
+  const documentMatch = path.match(/^\/documents\/([^/]+)$/);
+  if (documentMatch) {
+    return { name: "document", id: decodeURIComponent(documentMatch[1]) };
   }
 
   // Gallery (photos + videos). Every browse view is its own path — see

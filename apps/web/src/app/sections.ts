@@ -11,9 +11,14 @@ import { useEffect, useState } from "react";
 // status call fails and the cached identity signs in: the menu then looks as it
 // did last time rather than briefly showing everything.
 
-export const SECTION_KEYS = ["audiobooks", "ebooks", "gallery", "familyTree", "stories", "games", "video"] as const;
+export const SECTION_KEYS = ["audiobooks", "ebooks", "gallery", "familyTree", "stories", "games", "video", "documents"] as const;
 export type SectionKey = (typeof SECTION_KEYS)[number];
 export type Sections = Record<SectionKey, boolean>;
+
+/** Sections that are always in the menu when they are on. Documents is not one:
+ *  it is drawn only where there is a document library to open from here, so it
+ *  cannot be what keeps the menu from being empty (server: core/sections.ts). */
+export const MENU_SECTION_KEYS = SECTION_KEYS.filter((key) => key !== "documents");
 
 export const ALL_SECTIONS_ON: Sections = {
   audiobooks: true,
@@ -22,7 +27,8 @@ export const ALL_SECTIONS_ON: Sections = {
   familyTree: true,
   stories: true,
   games: true,
-  video: true
+  video: true,
+  documents: true
 };
 
 const STORAGE_KEY = "isputnik-sections";
@@ -101,6 +107,7 @@ const ROUTE_SECTIONS: Record<string, RouteSection> = {
   familyPerson: "familyTree", familyPersonPhotos: "familyTree",
   stories: "stories", storyDetail: "stories", storyChapter: "stories", storyCollection: "stories", storyEditor: "stories",
   videoBrowse: "video", videoTitle: "video", videoWatch: "video",
+  documents: "documents", document: "documents",
   authors: "books", categories: "books", categoryDetail: "books", libraryFeed: "books"
 };
 

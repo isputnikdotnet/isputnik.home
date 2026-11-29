@@ -52,9 +52,14 @@ export function getSections(): Sections {
   }
 }
 
+/** Sections that are always in the menu when they are on. Documents is not one:
+ *  it is drawn only where there is a document library to open from here, so it
+ *  cannot be what keeps the menu from being empty. */
+export const MENU_SECTION_KEYS = SECTION_KEYS.filter((key) => key !== "documents");
+
 /** The menu never empties: at least one section stays on. */
 export function anySectionOn(sections: Sections): boolean {
-  return SECTION_KEYS.some((key) => sections[key]);
+  return MENU_SECTION_KEYS.some((key) => sections[key]);
 }
 
 export function setSections(next: Sections, updatedBy: string): void {

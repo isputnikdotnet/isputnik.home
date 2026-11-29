@@ -60,6 +60,7 @@ const CollectionDetailPage = lazy(() => import("../features/collections/Collecti
 const StoriesPage = lazy(() => import("../features/stories/StoriesPage").then((m) => ({ default: m.StoriesPage })));
 const VideoHomePage = lazy(() => import("../features/video/VideoHomePage").then((m) => ({ default: m.VideoHomePage })));
 const VideoMyListPage = lazy(() => import("../features/video/VideoMyList").then((m) => ({ default: m.VideoMyListPage })));
+const DocumentsPage = lazy(() => import("../features/documents/DocumentsPage").then((m) => ({ default: m.DocumentsPage })));
 const VideoBrowseRedirect = lazy(() => import("../features/video/VideoHomePage").then((m) => ({ default: m.VideoBrowseRedirect })));
 const VideoTitlePage = lazy(() => import("../features/video/VideoTitlePage").then((m) => ({ default: m.VideoTitlePage })));
 const VideoPersonPage = lazy(() => import("../features/video/VideoPersonPage").then((m) => ({ default: m.VideoPersonPage })));
@@ -527,6 +528,14 @@ export function App() {
 
     if (route.name === "ebooks") {
       return <CatalogPage key="ebook" kind="ebook" />;
+    }
+
+    if (route.name === "documents") {
+      return <DocumentsPage />;
+    }
+
+    if (route.name === "document") {
+      return <DocumentsPage openId={route.id} />;
     }
 
     if (route.name === "gallery") {

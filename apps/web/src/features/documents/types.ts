@@ -1,0 +1,46 @@
+// Documents, as the server sends them (modules/library/document/routes.ts).
+
+export const DOCUMENTS_HREF = "/documents";
+export const documentHref = (id: string): string => `/documents/${encodeURIComponent(id)}`;
+
+export type DocumentSort = "recent" | "date" | "title" | "size";
+
+export type DocumentFilters = Record<"libraries" | "formats" | "years", string[]>;
+
+export interface DocumentItem {
+  id: string;
+  libraryId: string;
+  libraryName: string;
+  title: string;
+  fileName: string;
+  /** The folder inside the library, "" for its top. */
+  folder: string;
+  format: "pdf" | "jpeg" | "png" | "tiff" | "heic";
+  /** A page image rather than a PDF. */
+  image: boolean;
+  sizeBytes: number;
+  pageCount: number | null;
+  /** The date on the paper (YYYY-MM-DD), when someone has entered it. */
+  documentDate: string | null;
+  source: "scan" | "upload" | "drop" | "email";
+  addedAt: string;
+  fileUrl: string;
+}
+
+export interface DocumentDetail extends DocumentItem {
+  canEdit: boolean;
+  canDownload: boolean;
+}
+
+export interface DocumentCatalog {
+  documents: DocumentItem[];
+  total: number;
+  facets: {
+    libraries: { id: string; name: string; count: number }[];
+    formats: { id: string; count: number }[];
+    years: { id: string; count: number }[];
+  };
+}
+
+/** What a browser can show in the page; the rest is offered as a download. */
+export const canPreview = (format: DocumentItem["format"]): boolean => format === "pdf" || format === "jpeg" || format === "png";

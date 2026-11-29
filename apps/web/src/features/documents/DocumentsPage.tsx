@@ -1,0 +1,182 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { FileImage, FileText, FolderClosed } from "lucide-react";
+import { api } from "../../api";
+import { DashboardShell } from "../../app/DashboardShell";
+import { followRoute } from "../../router";
+import { Button } from "../../shared/Button";
+import { FacetFilterButton, FacetFilterChips, type FacetDef } from "../../shared/FacetFilter";
+import { LibraryPageHeader } from "../../shared/LibraryPageHeader";
+import { LibraryPageToolbar } from "../../shared/LibraryPageToolbar";
+import { MessageBox } from "../../shared/MessageBox";
+import { SortMenu } from "../../shared/SortMenu";
+import { formatDate } from "../../shared/dates";
+import { useDebouncedValue } from "../../shared/useDebouncedValue";
+import { formatBytes } from "../../shared/utils";
+import { DocumentView } from "./DocumentView";
+import { DOCUMENTS_HREF, documentHref, type DocumentCatalog, type DocumentFilters, type DocumentItem, type DocumentSort } from "./types";
+import "../../styles/documents.css";
+
+const PAGE = 60;
+const EMPTY: DocumentFilters = { libraries: [], formats: [], years: [] };
+
+// Documents (docs/documents-plan.md): the family's papers. One list across every
+// document library this person may open, newest first; a paper opens over it.
+//
+// The page asks the server for everything and decides nothing about access: a
+// library that does not answer from here (the home-network rule) is simply not in
+// what comes back.
+export function DocumentsPage({ openId = null }: { openId?: string | null }) {
+  const { t } = useTranslation();
+  const [search, setSearch] = useState("");
+  const query = useDebouncedValue(search.trim(), 250);
+  const [sort, setSort] = useState<DocumentSort>("recent");
+  const [filters, setFilters] = useState<DocumentFilters>(EMPTY);
+  const [data, setData] = useState<DocumentCatalog | null>(null);
+  const [error, setError] = useState("");
+  const [loadingMore, setLoadingMore] = useState(false);
+  // Bumped when a paper's details were edited, so the list shows the new title.
+  const [revision, setRevision] = useState(0);
+  const request = useRef(0);
+
+  const load = useCallback(async (offset: number) => {
+    const mine = ++request.current;
+    try {
+      const page = await api<DocumentCatalog>("/api/library/documents/catalog", {
+        method: "POST",
+        body: JSON.stringify({ q: query, sort, limit: PAGE, offset, filters })
+      });
+      if (mine !== request.current) return;
+      setError("");
+      setData((current) => (offset > 0 && current ? { ...page, documents: [...current.documents, ...page.documents] } : page));
+    } catch (err) {
+      if (mine !== request.current) return;
+      setError(err instanceof Error ? err.message : t("documents.loadFailed"));
+      if (offset === 0) setData({ documents: [], total: 0, facets: { libraries: [], formats: [], years: [] } });
+    }
+  }, [query, sort, filters, t]);
+
+  useEffect(() => { void load(0); }, [load, revision]);
+
+  const formatLabel = useCallback((id: string) => t(`documents.format.${id}`, { defaultValue: id.toUpperCase() }), [t]);
+  const facets = data?.facets;
+  const order: FacetDef<keyof DocumentFilters>[] = useMemo(() => [
+    { key: "libraries", title: t("documents.filter.libraries"), searchable: false },
+    { key: "years", title: t("documents.filter.years"), searchable: false },
+    { key: "formats", title: t("documents.filter.formats"), searchable: false }
+  ], [t]);
+  const libraryNames = useMemo(() => Object.fromEntries((facets?.libraries ?? []).map((library) => [library.id, library.name])), [facets]);
+  const labels = useMemo(() => ({
+    libraries: libraryNames,
+    years: { none: t("documents.filter.noDate") },
+    formats: Object.fromEntries((facets?.formats ?? []).map((format) => [format.id, formatLabel(format.id)]))
+  }), [libraryNames, facets, formatLabel, t]);
+  const chipLabels = useMemo(() => ({ ...labels.libraries, ...labels.formats, ...labels.years }), [labels]);
+
+  const documents = data?.documents ?? [];
+  const filtered = query !== "" || filters.libraries.length + filters.formats.length + filters.years.length > 0;
+  const more = data ? data.total - documents.length : 0;
+
+  return (
+    <DashboardShell active="documents">
+      <section className="audiobook-main-page documents-page">
+        <LibraryPageHeader
+          title={t("nav.documents")}
+          subtitle={data ? t("documents.count", { count: data.total }) : undefined}
+          search={search}
+          onSearchChange={setSearch}
+          searchPlaceholder={t("documents.searchPlaceholder")}
+        />
+        <LibraryPageToolbar
+          tools={
+            <>
+              <FacetFilterButton
+                order={order}
+                facets={{
+                  libraries: (facets?.libraries ?? []).map((library) => library.id),
+                  years: (facets?.years ?? []).map((year) => year.id),
+                  formats: (facets?.formats ?? []).map((format) => format.id)
+                }}
+                labels={labels}
+                value={filters}
+                onChange={setFilters}
+                empty={EMPTY}
+              />
+              <SortMenu<DocumentSort>
+                presentation="labelled"
+                value={sort}
+                onChange={setSort}
+                options={[
+                  { value: "recent", label: t("documents.sort.recent") },
+                  { value: "date", label: t("documents.sort.date") },
+                  { value: "title", label: t("documents.sort.title") },
+                  { value: "size", label: t("documents.sort.size") }
+                ]}
+              />
+            </>
+          }
+        />
+        <FacetFilterChips<keyof DocumentFilters> value={filters} onChange={setFilters} empty={EMPTY} labels={chipLabels} />
+
+        {error && <MessageBox tone="error" title={t("documents.loadFailedTitle")}>{error}</MessageBox>}
+
+        {data && documents.length === 0 && !error ? (
+          <div className="empty-state library-empty">
+            <FileText size={48} aria-hidden="true" />
+            <h2>{filtered ? t("documents.emptyFilteredTitle") : t("documents.emptyTitle")}</h2>
+            <p className="muted">{filtered ? t("documents.emptyFilteredBody") : t("documents.emptyBody")}</p>
+          </div>
+        ) : (
+          <ul className="documents-grid">
+            {documents.map((item) => <DocumentCard key={item.id} item={item} formatLabel={formatLabel} />)}
+          </ul>
+        )}
+
+        {more > 0 && (
+          <div className="documents-more">
+            <Button
+              variant="secondary"
+              disabled={loadingMore}
+              onClick={() => {
+                setLoadingMore(true);
+                void load(documents.length).finally(() => setLoadingMore(false));
+              }}
+            >
+              {loadingMore ? t("documents.loadingMore") : t("documents.loadMore", { count: Math.min(PAGE, more) })}
+            </Button>
+          </div>
+        )}
+      </section>
+
+      {openId && <DocumentView id={openId} closeHref={DOCUMENTS_HREF} onChanged={() => setRevision((n) => n + 1)} />}
+    </DashboardShell>
+  );
+}
+
+function DocumentCard({ item, formatLabel }: { item: DocumentItem; formatLabel: (id: string) => string }) {
+  const { t } = useTranslation();
+  const href = documentHref(item.id);
+  const Icon = item.image ? FileImage : FileText;
+  return (
+    <li>
+      <a className="document-card" href={href} onClick={(event) => followRoute(event, href)}>
+        <span className="document-card-sheet" aria-hidden="true">
+          <Icon size={34} />
+          <span className="document-card-format">{formatLabel(item.format)}</span>
+        </span>
+        <span className="document-card-text">
+          <strong title={item.title}>{item.title}</strong>
+          <small>
+            {item.documentDate ? formatDate(item.documentDate, "long", { utc: true }) : t("documents.addedOn", { date: formatDate(item.addedAt, "long") })}
+            {" · "}
+            {formatBytes(item.sizeBytes)}
+          </small>
+          <small className="document-card-place">
+            <FolderClosed size={13} aria-hidden="true" />
+            <span>{item.folder ? `${item.libraryName} / ${item.folder}` : item.libraryName}</span>
+          </small>
+        </span>
+      </a>
+    </li>
+  );
+}

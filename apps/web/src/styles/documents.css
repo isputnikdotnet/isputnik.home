@@ -1,0 +1,186 @@
+/* Documents (features/documents): the list of papers and one paper open over it.
+   Loaded with those pages only. Colours are the theme's tokens throughout. */
+
+.audiobook-main-page.documents-page {
+  width: var(--browse-page-width);
+  margin-inline: auto;
+}
+
+.documents-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* A paper: a small sheet with its kind on it, and what it is beside it. No
+   picture of the page yet — thumbnails arrive with the text engine. */
+.document-card {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr);
+  gap: 14px;
+  align-items: center;
+  min-width: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  color: var(--ink);
+  background: var(--surface-raised);
+  text-decoration: none;
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+
+.document-card:hover,
+.document-card:focus-visible {
+  border-color: var(--mint);
+  background: var(--active);
+}
+
+.document-card-sheet {
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 4px;
+  height: 80px;
+  border-radius: 6px;
+  color: var(--mint);
+  background: var(--active);
+}
+
+.document-card-format {
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+}
+
+.document-card-text {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+
+.document-card-text strong,
+.document-card-text small,
+.document-card-place span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.document-card-text small {
+  color: var(--muted);
+}
+
+.document-card-place {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+
+.document-card-place svg {
+  flex: none;
+}
+
+.documents-more {
+  display: flex;
+  justify-content: center;
+  padding-block: 8px 24px;
+}
+
+/* One paper: the page on the left, what is known about it on the right. */
+.document-view {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: 18px;
+  min-height: 0;
+  height: min(78vh, 900px);
+}
+
+.document-view-page {
+  display: grid;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--active);
+}
+
+.document-view-page iframe {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: var(--surface-raised);
+}
+
+.document-view-page img {
+  max-width: 100%;
+  margin: auto;
+}
+
+.document-view-page .empty-state {
+  align-self: center;
+}
+
+.document-view-details {
+  display: grid;
+  align-content: start;
+  gap: 14px;
+  min-width: 0;
+  overflow: auto;
+}
+
+.document-view-details dl {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 8px 14px;
+  margin: 0;
+}
+
+.document-view-details dt {
+  color: var(--muted);
+}
+
+.document-view-details dd {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.document-view-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.document-view-note {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.86rem;
+}
+
+@media (max-width: 900px) {
+  .document-view {
+    grid-template-columns: minmax(0, 1fr);
+    height: auto;
+  }
+
+  .document-view-page {
+    height: 62vh;
+  }
+}
+
+/* The viewer is a wide panel: a page needs the room. */
+.metadata-modal.document-view-modal {
+  width: min(100%, 1280px);
+  grid-template-rows: auto minmax(0, 1fr);
+}
+
+.document-view-modal .document-view,
+.document-view-modal > .message-box {
+  margin: 16px 20px 20px;
+}

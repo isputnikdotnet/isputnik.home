@@ -47,7 +47,7 @@ import { OrbitTopBar, type OrbitMenuLink, type OrbitNavItem } from "./OrbitTopBa
 // The control panel's landing page — Overview › Dashboard.
 const CONTROL_HOME = controlHref("dashboard");
 
-export type DashboardActive = "home" | "audiobooks" | "ebooks" | "gallery" | "video" | "family" | "stories" | "authors" | "categories" | "tags" | "about" | "help" | "control" | "user";
+export type DashboardActive = "home" | "audiobooks" | "ebooks" | "gallery" | "video" | "documents" | "family" | "stories" | "authors" | "categories" | "tags" | "about" | "help" | "control" | "user";
 
 interface MainNavItem {
   label: string;
@@ -115,6 +115,8 @@ function mainNavItems(active: DashboardActive, t: TFunction, sections: Sections,
     // Pages of this app (the engine has none), so a route like any other — but
     // only where the video engine is set up and this person may use it.
     ...(videoOn ? [{ label: t("nav.video"), href: "/videos", icon: Clapperboard, active: active === "video", section: "video" as const }] : []),
+    // Documents are reached from Home's cards and the Media menu, which draw the
+    // entry only where there is a document library to open from here.
     { label: t("nav.familyTree"), href: "/family", icon: Network, active: active === "family", section: "familyTree" },
     { label: t("nav.stories"), href: "/stories", icon: BookText, active: active === "stories", section: "stories" },
     { label: t("nav.tags"), href: "/tags", icon: Tag, active: active === "tags" }
@@ -140,6 +142,7 @@ function orbitCurrentLibrary(active: DashboardActive, t: TFunction) {
   if (active === "ebooks") return { key: "ebooks", label: t("nav.ebooks") } as const;
   if (active === "gallery") return { key: "photos", label: t("nav.photos") } as const;
   if (active === "video") return { key: "video", label: t("nav.video") } as const;
+  if (active === "documents") return { key: "documents", label: t("nav.documents") } as const;
   return null;
 }
 

@@ -49,7 +49,20 @@ export async function homePlugin(app: FastifyInstance) {
         q: "", kinds: [], filters: EMPTY_GALLERY_FILTERS, sort: "added", limit: 1, offset: 0
       }).total
       : 0;
-    return { audiobooks: books("audiobook"), ebooks: books("ebook"), photos };
+    // Documents: null when this person has no document library to open FROM HERE
+    // (none granted, the section off, a linked display, or a request from outside
+    // the home network) — the card is then not drawn at all, so nothing says that
+    // documents exist.
+    const documentLibraries = getSections().documents && request.sessionKind !== "device"
+      ? [...accessibleLibraryIds(user.id, user.role, "document")]
+      : [];
+    const documents = documentLibraries.length === 0 ? null : (db.prepare(`
+      SELECT COUNT(*) AS n FROM library_items
+      JOIN document_items ON document_items.item_id = library_items.id AND document_items.status = 'available'
+      WHERE library_items.deleted_at IS NULL
+        AND library_items.library_id IN (${documentLibraries.map(() => "?").join(", ")})
+    `).get(...documentLibraries) as { n: number }).n;
+    return { audiobooks: books("audiobook"), ebooks: books("ebook"), photos, documents };
   });
 
   // `date` is the VIEWER'S local calendar date (the server may sit in another

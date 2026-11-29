@@ -46,11 +46,11 @@ const counts = async (user: string) => {
 
 describe("library counts", () => {
   it("count what this person can see", async () => {
-    expect(await counts("dad")).toEqual({ audiobooks: 2, ebooks: 1, photos: 1 });
+    expect(await counts("dad")).toEqual({ audiobooks: 2, ebooks: 1, photos: 1, documents: null });
   });
 
   it("are all zero for someone with no access", async () => {
-    expect(await counts("mum")).toEqual({ audiobooks: 0, ebooks: 0, photos: 0 });
+    expect(await counts("mum")).toEqual({ audiobooks: 0, ebooks: 0, photos: 0, documents: null });
   });
 
   it("leave out what has been deleted", async () => {

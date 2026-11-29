@@ -322,7 +322,9 @@ describe("creating a document library", () => {
       expect(res.statusCode).toBe(201);
       const libraryId = (res.json() as { library: { id: string } }).library.id;
       expect(db.prepare("SELECT type, network_rule FROM libraries WHERE id = ?").get(libraryId)).toEqual({ type: "document", network_rule: "home" });
-      // Private: no Everyone grant.
+      // Its maker owns it, so somebody can open it…
+      expect(db.prepare("SELECT role FROM assignments WHERE object_id = ? AND subject_id = 'admin'").get(libraryId)).toEqual({ role: "manager" });
+      // …and it is private: no Everyone grant.
       expect(db.prepare("SELECT COUNT(*) AS n FROM assignments WHERE object_id = ? AND subject_id = ?").get(libraryId, EVERYONE_GROUP_ID)).toEqual({ n: 0 });
 
       await processDocumentScanQueue();

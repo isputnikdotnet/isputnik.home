@@ -124,6 +124,7 @@
     "tags": "Теги",
     "games": "Игры",
     "video": "Видео",
+    "documents": "Документы",
     "faces": "Лица",
     "gamesWaiting_one": "{{count}} игра ждёт вас",
     "gamesWaiting_few": "{{count}} игры ждут вас",
@@ -316,6 +317,10 @@
     "photosCount_few": "{{count}} фото",
     "photosCount_many": "{{count}} фото",
     "photosCount_other": "{{count}} фото",
+    "documentsCount_one": "{{count}} документ",
+    "documentsCount_few": "{{count}} документа",
+    "documentsCount_many": "{{count}} документов",
+    "documentsCount_other": "{{count}} документа",
     "resume": "Продолжить",
     "inProgress": "Сейчас в процессе",
     "rowsFailed": "Не удалось загрузить часть разделов",
@@ -1639,5 +1644,63 @@
       "removing": "Останавливаем…"
     },
     "nowPlaying": "Сейчас смотрят"
+  },
+  "documents": {
+    "count_one": "{{count}} документ",
+    "count_few": "{{count}} документа",
+    "count_many": "{{count}} документов",
+    "count_other": "{{count}} документа",
+    "searchPlaceholder": "Поиск по названию или имени файла",
+    "loadFailedTitle": "Не удалось загрузить документы",
+    "loadFailed": "Не удалось загрузить документы.",
+    "emptyTitle": "Документов пока нет",
+    "emptyBody": "Бумаги появятся здесь после сканирования библиотеки документов.",
+    "emptyFilteredTitle": "Ничего не найдено",
+    "emptyFilteredBody": "Измените запрос или сбросьте фильтры.",
+    "loadMore_one": "Показать ещё {{count}}",
+    "loadMore_few": "Показать ещё {{count}}",
+    "loadMore_many": "Показать ещё {{count}}",
+    "loadMore_other": "Показать ещё {{count}}",
+    "loadingMore": "Загрузка…",
+    "addedOn": "Добавлен {{date}}",
+    "opening": "Открывается…",
+    "openFailedTitle": "Не удалось открыть документ",
+    "noPreviewTitle": "Нет предпросмотра в браузере",
+    "noPreviewBody": "Файлы {{format}} здесь не отображаются. Скачайте файл, чтобы открыть его.",
+    "notSet": "Не указана",
+    "editDetails": "Изменить сведения",
+    "download": "Скачать",
+    "save": "Сохранить",
+    "saving": "Сохранение…",
+    "homeOnlyNote": "Документы открываются только в домашней сети или через VPN, и каждое открытие записывается.",
+    "sort": {
+      "recent": "Недавно добавленные",
+      "date": "Дата на документе",
+      "title": "Название (А–Я)",
+      "size": "Сначала большие"
+    },
+    "filter": {
+      "libraries": "Библиотека",
+      "years": "Год",
+      "formats": "Тип",
+      "noDate": "Без даты"
+    },
+    "format": {
+      "pdf": "PDF",
+      "jpeg": "JPEG",
+      "png": "PNG",
+      "tiff": "TIFF",
+      "heic": "HEIC"
+    },
+    "field": {
+      "title": "Название",
+      "date": "Дата",
+      "dateOnPaper": "Дата на документе",
+      "library": "Библиотека",
+      "folder": "Папка",
+      "file": "Файл",
+      "kind": "Тип",
+      "added": "Добавлен"
+    }
   }
 }

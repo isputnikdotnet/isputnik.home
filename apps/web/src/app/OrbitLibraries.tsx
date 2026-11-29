@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { BookOpen, ChevronDown, ChevronRight, Clapperboard, Gamepad2, Headphones, Image } from "lucide-react";
+import { BookOpen, ChevronDown, ChevronRight, Clapperboard, FileText, Gamepad2, Headphones, Image } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { api } from "../api";
 import audiobooksArt from "../assets/library/audiobooks.webp";
+import documentsArt from "../assets/library/documents.webp";
 import ebooksArt from "../assets/library/ebooks.webp";
 import gamesArt from "../assets/library/games.webp";
 import photosArt from "../assets/library/photos.webp";
@@ -16,7 +17,7 @@ import { useSections } from "./sections";
 import { useGamesAvailable } from "./useGamesAvailable";
 import { useVideoAvailable } from "./useVideoAvailable";
 
-type LibraryKey = "audiobooks" | "ebooks" | "photos" | "video" | "games";
+type LibraryKey = "audiobooks" | "ebooks" | "photos" | "video" | "documents" | "games";
 
 interface LibraryCard {
   key: LibraryKey;
@@ -31,7 +32,8 @@ interface LibraryCard {
   badge: number;
 }
 
-type Counts = Partial<Record<LibraryKey, number>>;
+// documents is null when this person has no document library to open from here.
+type Counts = Partial<Record<LibraryKey, number | null>>;
 
 // How much is in each library, for this person. Asked once per page load: home
 // answers for what it keeps, and the engine for video once video is known to be here.
@@ -68,12 +70,14 @@ function useLibraryCards(): LibraryCard[] {
     return () => { live = false; };
   }, [videoOn]);
 
-  const titles = (count: number | undefined) => (count === undefined ? null : t("orbit.titlesCount", { count }));
+  const titles = (count: number | null | undefined) => (count == null ? null : t("orbit.titlesCount", { count }));
   const cards: (LibraryCard | false)[] = [
     sections.audiobooks && { key: "audiobooks", label: t("nav.audiobooks"), sub: titles(known.audiobooks), href: "/audiobooks", art: audiobooksArt, icon: Headphones, external: false, badge: 0 },
     sections.ebooks && { key: "ebooks", label: t("nav.ebooks"), sub: titles(known.ebooks), href: "/ebooks", art: ebooksArt, icon: BookOpen, external: false, badge: 0 },
-    sections.gallery && { key: "photos", label: t("nav.photos"), sub: known.photos === undefined ? null : t("orbit.photosCount", { count: known.photos }), href: "/gallery", art: photosArt, icon: Image, external: false, badge: 0 },
+    sections.gallery && { key: "photos", label: t("nav.photos"), sub: known.photos == null ? null : t("orbit.photosCount", { count: known.photos }), href: "/gallery", art: photosArt, icon: Image, external: false, badge: 0 },
     videoOn && { key: "video", label: t("nav.video"), sub: titles(known.video), href: "/videos", art: videoArt, icon: Clapperboard, external: false, badge: 0 },
+    // Only where the server says there is a document library to open from here.
+    sections.documents && known.documents != null && { key: "documents", label: t("nav.documents"), sub: t("orbit.documentsCount", { count: known.documents }), href: "/documents", art: documentsArt, icon: FileText, external: false, badge: 0 },
     gamesAvailable && sections.games && { key: "games", label: t("nav.games"), sub: t("orbit.gamesSub"), href: "/games/", art: gamesArt, icon: Gamepad2, external: true, badge: waiting }
   ];
   return cards.filter((card): card is LibraryCard => Boolean(card));
