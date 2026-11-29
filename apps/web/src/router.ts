@@ -16,7 +16,7 @@ export type ControlSection =
   | "phoneSync" | "duplicateCleanup" | "missingPhotos" | "recognition" | "mapSetup"
   | "genres" | "videoSettings" | "videoDownloads"
   | "categories"
-  | "storySettings"
+  | "storySettings" | "documentSettings"
   | "tags"
   // Security & Members: the directory, then its two sections' tabs
   | "securityMembers"
@@ -77,6 +77,7 @@ export const CONTROL_PATHS: Record<ControlSection, string> = {
   // One editor for both book applications: Audiobooks opens it with ?from=audiobooks.
   categories: "/control/apps/ebooks/categories",
   storySettings: "/control/apps/stories/settings",
+  documentSettings: "/control/apps/documents/settings",
   // Shared organization: tags cross every application. An app's Organize page opens
   // it with ?from=<app>.
   tags: "/control/apps/shared",
@@ -529,6 +530,7 @@ export type Route =
   | { name: "ebooks" }
   | { name: "ebookBook"; id: string }
   | { name: "documents" }
+  | { name: "documentsToFile" }
   | { name: "document"; id: string }
   | { name: "gallery"; view: GalleryView }
   | { name: "galleryAsset"; id: string }
@@ -657,6 +659,10 @@ export function getRoute(): Route {
   // Documents: the list, and one paper open over it.
   if (path === "/documents") {
     return { name: "documents" };
+  }
+  // Before the one-paper address: "to-file" is a page, not a document's id.
+  if (path === "/documents/to-file") {
+    return { name: "documentsToFile" };
   }
   const documentMatch = path.match(/^\/documents\/([^/]+)$/);
   if (documentMatch) {

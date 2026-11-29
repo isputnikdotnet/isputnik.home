@@ -107,7 +107,7 @@ const ROUTE_SECTIONS: Record<string, RouteSection> = {
   familyPerson: "familyTree", familyPersonPhotos: "familyTree",
   stories: "stories", storyDetail: "stories", storyChapter: "stories", storyCollection: "stories", storyEditor: "stories",
   videoBrowse: "video", videoTitle: "video", videoWatch: "video",
-  documents: "documents", document: "documents",
+  documents: "documents", document: "documents", documentsToFile: "documents",
   authors: "books", categories: "books", categoryDetail: "books", libraryFeed: "books"
 };
 

@@ -240,11 +240,13 @@ export const APPLICATIONS: ApplicationDef[] = [
     ]
   },
   {
-    // Papers (docs/documents-plan.md). One tab until it has settings of its own.
+    // Papers (docs/documents-plan.md).
     key: "documents",
     icon: FileText,
     tabs: [
-      { section: "documentsSetup", kind: "setup" }
+      { section: "documentsSetup", kind: "setup" },
+      // The scanner's folder and who files what arrives in it.
+      { section: "documentSettings", kind: "settings" }
     ]
   },
   {

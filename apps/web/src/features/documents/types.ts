@@ -1,6 +1,7 @@
 // Documents, as the server sends them (modules/library/document/routes.ts).
 
 export const DOCUMENTS_HREF = "/documents";
+export const TO_FILE_HREF = "/documents/to-file";
 export const documentHref = (id: string): string => `/documents/${encodeURIComponent(id)}`;
 
 export type DocumentSort = "recent" | "date" | "title" | "size";
@@ -60,6 +61,30 @@ export interface DocumentLibrary {
   canUpload: boolean;
   uploadExtensions: string[];
   maxUploadMB: number | null;
+}
+
+/** A paper waiting in the household's "To file" tray. */
+export interface TrayItem {
+  id: string;
+  fileName: string;
+  /** The folder inside the tray, "" for its top. */
+  folder: string;
+  sizeBytes: number;
+  arrivedAt: string;
+  /** Null when the file is not what its name says: discard only. */
+  format: string | null;
+  image: boolean;
+  fileUrl: string;
+}
+
+export interface DocumentTray {
+  /** False for anyone the tray is not for, and when no folder is set. */
+  available: boolean;
+  items: TrayItem[];
+  /** The libraries this person may file into. */
+  libraries: { id: string; name: string }[];
+  /** There are more waiting than were listed. */
+  more: boolean;
 }
 
 /** What a browser can show in the page; the rest is offered as a download. */

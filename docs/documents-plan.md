@@ -309,18 +309,31 @@ Limits, known and accepted for now:
 - Speed was measured on the dev PC only (1.4–3.5 s per scanned page); the Unraid
   server will be slower.
 
-### D3 — in progress
+### D3 — built 2026-11-28, but for two pieces
 
-Built 2026-11-28:
-
-- **Upload in the app.** `POST /api/library/document-libraries/:id/upload` and an
+- **Upload in the app.**  and an
   Upload button on the Documents page for anyone with the library's upload right.
   Every file is checked by content before any is given a place; one that is not
   what its name says refuses the whole upload. Names are made safe and never
   overwrite. Up to 50 files; the library's upload size limit applies.
+- **The scanner's folder and the "To file" tray** (). One folder
+  for the household, set on Applications › Documents › Settings; it must be in a
+  storage container and apart from every library. The folder is the tray: there is
+  no table of waiting papers. Documents › To file lists what waits; a paper is
+  looked at, then filed into a library the filer may add to (moved, catalogued,
+  optionally named, queued for reading) or discarded. A file that is not what its
+  name says is never sent to a browser and cannot be filed.
+- **Who sees the tray** (owner, 2026-11-28): administrators and the people or
+  groups an administrator names — never Everyone, since whoever opens it sees
+  every waiting paper. Home network only, never a linked display; to anyone else
+  it answers as if there were no tray.
 
-Still to build: taking a picture of a paper with the phone, the scanner drop
-folder, the "To file" tray, and a member's own personal library.
+Not built:
+
+- **A picture from the phone.** The upload dialog uses the phone's own file
+  picker, which offers the camera for image kinds; that has not been tried on a
+  phone, and there is no in-app capture or page straightening.
+- **A member's own personal library**, made on demand.
 
 ## 6. Email in — why last, and how
 

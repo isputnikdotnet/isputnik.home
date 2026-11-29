@@ -251,3 +251,31 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+
+/* Back to the list, above a page under it (To file). */
+.document-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: fit-content;
+  color: var(--muted);
+  text-decoration: none;
+}
+
+.document-back:hover,
+.document-back:focus-visible {
+  color: var(--ink);
+}
+
+/* A tray paper is a button with a card's look. */
+button.document-card {
+  width: 100%;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+/* "To file" in the toolbar is a link wearing the toolbar's button. */
+.documents-page a.library-toolbar-button {
+  text-decoration: none;
+}

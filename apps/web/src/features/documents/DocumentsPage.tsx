@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { FileImage, FileText, FolderClosed, Upload } from "lucide-react";
+import { FileImage, FileText, FolderClosed, Inbox, Upload } from "lucide-react";
 import { api } from "../../api";
 import { DashboardShell } from "../../app/DashboardShell";
 import { followRoute } from "../../router";
@@ -15,7 +15,7 @@ import { useDebouncedValue } from "../../shared/useDebouncedValue";
 import { formatBytes } from "../../shared/utils";
 import { DocumentUpload } from "./DocumentUpload";
 import { DocumentView } from "./DocumentView";
-import { DOCUMENTS_HREF, documentHref, type DocumentCatalog, type DocumentFilters, type DocumentItem, type DocumentLibrary, type DocumentSort } from "./types";
+import { DOCUMENTS_HREF, TO_FILE_HREF, documentHref, type DocumentCatalog, type DocumentFilters, type DocumentItem, type DocumentLibrary, type DocumentSort, type DocumentTray } from "./types";
 import "../../styles/documents.css";
 
 const PAGE = 60;
@@ -44,6 +44,16 @@ export function DocumentsPage({ openId = null }: { openId?: string | null }) {
   const [uploadable, setUploadable] = useState<DocumentLibrary[]>([]);
   const [uploading, setUploading] = useState(false);
   const [notice, setNotice] = useState("");
+  // Papers waiting in the household's tray; null for anyone it is not for.
+  const [waiting, setWaiting] = useState<number | null>(null);
+
+  useEffect(() => {
+    let live = true;
+    api<DocumentTray>("/api/library/document-tray")
+      .then((tray) => { if (live) setWaiting(tray.available ? tray.items.length : null); })
+      .catch(() => { if (live) setWaiting(null); });
+    return () => { live = false; };
+  }, []);
 
   useEffect(() => {
     let live = true;
@@ -127,6 +137,12 @@ export function DocumentsPage({ openId = null }: { openId?: string | null }) {
                   { value: "size", label: t("documents.sort.size") }
                 ]}
               />
+              {waiting !== null && (
+                <a className="library-toolbar-button" href={TO_FILE_HREF} onClick={(event) => followRoute(event, TO_FILE_HREF)}>
+                  <Inbox size={16} aria-hidden="true" />
+                  <span>{t("documents.tray.button", { count: waiting })}</span>
+                </a>
+              )}
               {uploadable.length > 0 && (
                 <Button variant="toolbar" className="primary" onClick={() => { setNotice(""); setUploading(true); }}>
                   <Upload size={16} aria-hidden="true" />
