@@ -28,7 +28,8 @@ import { coreLibraryCreateSchema, coreLibraryUpdateSchema, createLibraryRecord, 
 import { publicLibrary } from "../shared/library-serializer.js";
 import { setLibraryNetworkRule } from "../shared/library-network.js";
 import { validateLibrarySource, LibrarySourceError } from "../shared/library-source.js";
-import { sendDocument } from "./send.js";
+import { sendDocument, sendDocumentPicture } from "./send.js";
+import { heicToJpeg } from "./heic.js";
 import { normaliseRelativePath, pathIsInside } from "../shared/storage-roots.js";
 import { removeThumbnailsForLibrary } from "../shared/thumbnail.js";
 import { applyItemAlphaIndex } from "../shared/alphabet-index.js";
@@ -101,6 +102,8 @@ function publicDocument(row: DocumentRow, match?: TextMatch) {
     source: row.source,
     addedAt: row.discovered_at,
     fileUrl: `/api/library/documents/${row.id}/file`,
+    // A kind a browser cannot show is shown as a picture made from it.
+    previewUrl: row.format === "heic" ? `/api/library/documents/${row.id}/preview` : null,
     // A picture of the first page, once the document has been read.
     coverUrl: row.cover_storage_key ? `/api/library/covers/${row.cover_storage_key}?v=${encodeURIComponent(row.updated_at)}` : null,
     // Where a search found its words in the text: the page, and a few words around them.
@@ -534,6 +537,29 @@ export async function documentRoutesPlugin(app: FastifyInstance) {
     const fresh = readableDocument(request, id)!;
     const caps = libraryCapabilities({ id: fresh.library_id }, user.id, user.role);
     return reply.send({ document: { ...publicDocument(fresh), canEdit: caps.canEdit, canDownload: caps.canDownload } });
+  });
+
+  // A HEIC photo as a JPEG, for the page: browsers cannot show HEIC. Made each
+  // time it is asked for and never kept. Opening it is recorded like the file.
+  app.get("/api/library/documents/:id/preview", { preHandler: guarded, config: { previewSafe: true } }, async (request, reply) => {
+    const id = (request.params as { id: string }).id;
+    const row = readableDocument(request, id);
+    if (!row || row.format !== "heic") return reply.code(404).send({ error: "Document not found" });
+    const filePath = path.join(row.source_path, ...row.relative_path.split("/"));
+    if (!pathIsInside(filePath, row.source_path) || !fs.existsSync(filePath)) {
+      return reply.code(404).send({ error: "Document not found" });
+    }
+    const jpeg = await heicToJpeg(filePath);
+    if (!jpeg) return reply.code(422).send({ error: "This photo could not be converted for showing. Download it instead." });
+    logActivity({
+      event: "library.document.viewed",
+      actorUserId: request.user!.id,
+      targetType: "document",
+      targetId: id,
+      detail: `Opened a document (${networkClass(request as { ip: string; headers: Record<string, unknown> }) === "internet" ? "outside" : "home network"}).`,
+      ipAddress: request.ip
+    });
+    sendDocumentPicture(reply, jpeg);
   });
 
   // What the document says, page by page, for whoever may open it.

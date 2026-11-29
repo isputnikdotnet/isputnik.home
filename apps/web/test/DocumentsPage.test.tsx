@@ -15,7 +15,7 @@ const mockApi = vi.mocked(api);
 const paper = (over: Partial<DocumentItem>): DocumentItem => ({
   id: "d1", libraryId: "lib", libraryName: "Family papers", title: "Passport", fileName: "Passport.pdf", folder: "",
   format: "pdf", image: false, sizeBytes: 2048, pageCount: null, documentDate: null, source: "scan",
-  addedAt: "2026-11-20T10:00:00.000Z", fileUrl: "/api/library/documents/d1/file", coverUrl: null, match: null, ...over
+  addedAt: "2026-11-20T10:00:00.000Z", fileUrl: "/api/library/documents/d1/file", previewUrl: null, coverUrl: null, match: null, ...over
 });
 
 let catalog: DocumentCatalog;
@@ -84,6 +84,16 @@ describe("the Documents page", () => {
     expect(dialog.querySelector("iframe")).toHaveAttribute("src", "/api/library/documents/d1/file");
     expect(screen.getByRole("link", { name: "Download" })).toHaveAttribute("href", "/api/library/documents/d1/file?download=1");
     expect(screen.getByText("Not set")).toBeInTheDocument();
+  });
+
+  it("shows a HEIC photo through the picture the server makes of it", async () => {
+    detail = { ...paper({ format: "heic", image: true, previewUrl: "/api/library/documents/d1/preview" }), canEdit: false, canDownload: true };
+    render(<DocumentsPage openId="d1" />);
+    const dialog = await screen.findByRole("dialog", { name: "Passport" });
+    expect(dialog.querySelector("img")).toHaveAttribute("src", "/api/library/documents/d1/preview");
+    expect(screen.queryByText("No preview in the browser")).toBeNull();
+    // Download still gives the original file.
+    expect(screen.getByRole("link", { name: "Download" })).toHaveAttribute("href", "/api/library/documents/d1/file?download=1");
   });
 
   it("offers a download instead of a preview for a kind a browser cannot show", async () => {

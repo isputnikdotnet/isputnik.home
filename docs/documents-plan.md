@@ -300,8 +300,11 @@ Limits, known and accepted for now:
 - The alphabet has no pre-1918 Russian letters; handwriting is not read.
 - A two-column page is read row by row across both columns: words are right,
   phrases that cross a column are not.
-- HEIC scans are catalogued but not read (the engine's image library cannot
-  decode them). Files over 64 MB are not read. Only the first 400 pages of a PDF.
+- A HEIC photo of a paper is turned into a JPEG by ffmpeg in home before it is
+  read or shown (document/heic.ts, the conversion Gallery uses): the one place a
+  document is decoded outside the engine. Not tried on a real iPhone file yet;
+  a HEIC waiting in the To file tray has no preview until it is filed.
+- Files over 64 MB are not read. Only the first 400 pages of a PDF.
 - The pre-upgrade and pre-restore safety copies of the database are whole: the
   personal-text exclusion covers backups made on request and on schedule.
 - The models are fetched from Hugging Face at image build, pinned by revision and

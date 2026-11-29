@@ -17,6 +17,7 @@ import {
 import { OCR_MODEL } from "../src/modules/library/document/text/model-id.js";
 import { documentTextTotals, enqueueDocumentTextScans, processDocumentTextQueue } from "../src/modules/library/document/text/scanner.js";
 import { ftsQuery, stem } from "../src/modules/library/document/text/search.js";
+import { setHeicConverter } from "../src/modules/library/document/heic.js";
 import { bootApp, type BootedApp } from "./helpers/boot.js";
 import { grant, makeLibrary, makeUser, resetDb } from "./helpers/seed.js";
 
@@ -116,6 +117,7 @@ beforeEach(async () => {
 
 afterEach(async () => {
   setDocumentEngine(null);
+  setHeicConverter(null);
   await app.close();
   fs.rmSync(dir, { recursive: true, force: true });
   fs.rmSync(thumbs, { recursive: true, force: true });
@@ -186,6 +188,61 @@ describe("the text pass", () => {
     const result = await scanAndRead();
     expect(result).toMatchObject({ read: 1 });
     expect(calls.length).toBeGreaterThan(before);
+  });
+});
+
+describe("a HEIC photo of a paper", () => {
+  const HEIC = Buffer.from("   ftypheic     heic picture bytes", "latin1");
+  const AS_JPEG = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.from("converted")]);
+
+  it("is turned into a JPEG for the reader, and its text found like any other", async () => {
+    write(dir, "papers/phone.heic", HEIC);
+    const converted: string[] = [];
+    setHeicConverter(async (file) => { converted.push(path.basename(file)); return AS_JPEG; });
+    const sent: { type: string; bytes: Buffer }[] = [];
+    const real = engine();
+    setDocumentEngine({ ...real, read: async (bytes, type, options) => {
+      sent.push({ type, bytes });
+      if (bytes.equals(AS_JPEG)) return { pages: 1, results: [{ page: 1, source: "ocr", text: "Vehicle registration certificate" }], thumbnail: JPEG_THUMB };
+      return real.read(bytes, type, options);
+    } });
+    await scanAndRead();
+    expect(converted).toEqual(["phone.heic"]);
+    // The engine was sent the JPEG, never the HEIC bytes.
+    expect(sent.some((call) => call.type === "image/jpeg" && call.bytes.equals(AS_JPEG))).toBe(true);
+    expect(sent.some((call) => call.bytes.equals(HEIC))).toBe(false);
+    expect((await search("mum", "vehicle registration")).documents.map((d) => d.title)).toEqual(["phone"]);
+  });
+
+  it("is left to try again when it cannot be converted, without holding up the rest", async () => {
+    write(dir, "papers/phone.heic", HEIC);
+    setHeicConverter(async () => null);
+    const result = await scanAndRead();
+    expect(result).toMatchObject({ read: 3, failed: 2 });
+    expect(db.prepare("SELECT status, attempts FROM item_model_scans WHERE item_id = ?").get(idOf("phone.heic"))).toEqual({ status: "failed", attempts: 1 });
+  });
+
+  it("is shown in the viewer as a picture made from it, to whoever may open it", async () => {
+    write(dir, "papers/phone.heic", HEIC);
+    setHeicConverter(async () => AS_JPEG);
+    await scanAndRead();
+    const id = idOf("phone.heic")!;
+    const get = async (who: string, remoteAddress = HOME, target = id) =>
+      app.inject({ method: "GET", url: `/api/library/documents/${target}/preview`, remoteAddress, headers: { cookie: await booted.signIn(who) } });
+    const shown = await get("mum");
+    expect(shown.statusCode).toBe(200);
+    expect(shown.rawPayload.equals(AS_JPEG)).toBe(true);
+    expect(shown.headers["content-type"]).toBe("image/jpeg");
+    expect(shown.headers["cache-control"]).toBe("private, no-store");
+    expect(shown.headers["x-content-type-options"]).toBe("nosniff");
+    expect((await get("guest")).statusCode).toBe(404);
+    expect((await get("mum", OUTSIDE)).statusCode).toBe(404);
+    // Only a HEIC has one: every other kind is shown as the file it is.
+    expect((await get("mum", HOME, idOf("Lease.pdf")!)).statusCode).toBe(404);
+    const detail = await app.inject({ method: "GET", url: `/api/library/documents/${id}`, remoteAddress: HOME, headers: { cookie: await booted.signIn("mum") } });
+    expect((detail.json() as { document: { previewUrl: string | null } }).document.previewUrl).toBe(`/api/library/documents/${id}/preview`);
+    setHeicConverter(async () => null);
+    expect((await get("mum")).statusCode).toBe(422);
   });
 });
 

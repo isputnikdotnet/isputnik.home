@@ -26,6 +26,8 @@ export interface DocumentItem {
   source: "scan" | "upload" | "drop";
   addedAt: string;
   fileUrl: string;
+  /** A picture made from a file a browser cannot show (a HEIC photo); else null. */
+  previewUrl: string | null;
   /** A picture of the first page, once the document has been read. */
   coverUrl: string | null;
   /** Where a search found its words in the text; the match sits between ‹ and ›. */

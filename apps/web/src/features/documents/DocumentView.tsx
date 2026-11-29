@@ -72,8 +72,8 @@ export function DocumentView({ id, closeHref, onChanged }: { id: string; closeHr
               </div>
             ) : doc.format === "pdf" ? (
               <iframe src={doc.fileUrl} title={doc.title} />
-            ) : canPreview(doc.format) ? (
-              <img src={doc.fileUrl} alt={doc.title} />
+            ) : canPreview(doc.format) || doc.previewUrl ? (
+              <img src={doc.previewUrl ?? doc.fileUrl} alt={doc.title} />
             ) : (
               <div className="empty-state library-empty">
                 <FileText size={48} aria-hidden="true" />

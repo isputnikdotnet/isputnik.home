@@ -19,6 +19,23 @@ export interface SendOptions {
   onStart?: () => void;
 }
 
+/** A picture made for the page from a file a browser cannot show (a HEIC photo
+ *  as a JPEG): whole, never cached, under the same headers as a file. */
+export function sendDocumentPicture(reply: FastifyReply, jpeg: Buffer): void {
+  reply.hijack();
+  reply.raw.writeHead(200, {
+    "Content-Type": "image/jpeg",
+    "X-Content-Type-Options": "nosniff",
+    "Content-Disposition": "inline",
+    "Content-Length": jpeg.length,
+    "Cache-Control": "private, no-store",
+    "Referrer-Policy": "no-referrer",
+    "X-Robots-Tag": "noindex, nofollow",
+    "Content-Security-Policy": "sandbox; default-src 'none'; frame-ancestors 'self'"
+  });
+  reply.raw.end(jpeg);
+}
+
 /** Sends the file, with range support. Answers 304/416 itself. The caller has
  *  already decided the asker may have it and that the file exists. */
 export function sendDocument(request: FastifyRequest, reply: FastifyReply, options: SendOptions): void {

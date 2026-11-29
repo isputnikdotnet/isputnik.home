@@ -30,6 +30,7 @@ import {
   DocumentEngineError, MAX_DOCUMENT_BYTES, NoDocumentEngineError, documentEngine, type ReadPage
 } from "./engine-client.js";
 import { forgetDocumentText, storeDocumentPages } from "./search.js";
+import { heicToJpeg } from "../heic.js";
 
 export const DOCUMENT_TEXT_JOB = "SCAN_DOCUMENT_TEXT";
 
@@ -41,7 +42,8 @@ export const MAX_TEXT_ATTEMPTS = 3;
 export const MAX_PAGES_READ = 400;
 
 /** What a document's bytes are called on the wire. HEIC has no entry: the engine's
- *  image library cannot decode it, so such a scan is catalogued but not read. */
+ *  image library cannot decode it, so a phone's HEIC photo of a paper is turned
+ *  into a JPEG here first (heic.ts), the way Gallery does before face detection. */
 const TYPES: Partial<Record<DocumentItemRow["format"], string>> = {
   pdf: "application/pdf",
   jpeg: "image/jpeg",
@@ -193,7 +195,8 @@ async function scanLibraryText(libraryId: string, onProgress?: (processed: numbe
   for (let idx = 0; idx < documents.length; idx += 1) {
     onProgress?.(idx, documents.length);
     const document = documents[idx];
-    const type = TYPES[document.format];
+    const heic = document.format === "heic";
+    const type = heic ? "image/jpeg" : TYPES[document.format];
     if (!type) { fail(document, `${document.format} files are not read`, true); continue; }
 
     const filePath = path.join(library.source_path, ...document.relative_path.split("/"));
@@ -202,7 +205,14 @@ async function scanLibraryText(libraryId: string, onProgress?: (processed: numbe
     try {
       const stat = await fs.promises.stat(filePath);
       if (stat.size > MAX_DOCUMENT_BYTES) { fail(document, `it is larger than ${Math.round(MAX_DOCUMENT_BYTES / 1024 / 1024)} MB`, true); continue; }
-      bytes = await fs.promises.readFile(filePath);
+      if (heic) {
+        const converted = await heicToJpeg(filePath);
+        // Not final: a missing ffmpeg is the server's fault, not the photo's.
+        if (!converted) { fail(document, "it could not be converted from HEIC"); continue; }
+        bytes = converted;
+      } else {
+        bytes = await fs.promises.readFile(filePath);
+      }
     } catch {
       fail(document, "its file could not be read from the library folder");
       continue;
