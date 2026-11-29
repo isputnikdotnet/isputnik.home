@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import {
-  Activity, BookOpen, ChefHat, CheckCircle2, Clapperboard, Clock, Database, FileText, FileType, Film, HousePlus, Link2Off, ScrollText, FolderOpen, Gamepad2, Gauge, GitFork, Headphones,
+  Activity, BookOpen, ChefHat, CheckCircle2, Clapperboard, Clock, Database, FileText, FileType, Film, HousePlus, Link2Off, ScanText, ScrollText, FolderOpen, Gamepad2, Gauge, GitFork, Headphones,
   Heart, Images, Layers, Library, Link2, MapPin, Mic, MonitorPlay, Network, NotebookPen, Pen, Power, Route, Shapes, Sparkles, Tags, Timer, Users
 } from "lucide-react";
 import { api } from "../../../api";
@@ -273,16 +273,38 @@ export function AudiobooksOverviewBody({ data, state, visibility, side }: Overvi
 export function DocumentsOverviewBody({ state, visibility, side }: OverviewProps) {
   const { t } = useTranslation(["control"]);
   const common = useCommonTiles();
+  // How many documents have been read, and whether there is a reader at all.
+  const [reading, setReading] = useState<{ documents: number; read: number; failed: number; engine: { available: boolean; reason: string | null } } | null>(null);
+  useEffect(() => {
+    let active = true;
+    api<NonNullable<typeof reading>>("/api/library/document-text/status")
+      .then((answer) => { if (active) setReading(answer); })
+      .catch(() => { if (active) setReading(null); });
+    return () => { active = false; };
+  }, []);
   const documents = state.libraries?.every((library) => library.items !== null)
     ? state.libraries.reduce((sum, library) => sum + (library.items ?? 0), 0) : null;
   const tiles: StatTile[] = [
     common.status(state),
     common.libraries(state, "document"),
     { icon: <FileText size={19} />, iconTone: "mint", label: t("control:appSetup.documents.count"), value: documents !== null ? formatNumber(documents) : dash },
-    common.onDisk(state)
+    common.onDisk(state),
+    {
+      icon: <ScanText size={19} />, iconTone: reading && !reading.engine.available ? "warn" : "blue",
+      label: t("control:appSetup.documents.textRead"),
+      value: reading ? t("control:appSetup.documents.textReadValue", { read: formatNumber(reading.read), total: formatNumber(reading.documents) }) : dash,
+      sub: reading && !reading.engine.available ? t("control:appSetup.documents.readerAway")
+        : reading && reading.failed > 0 ? t("control:appSetup.documents.textFailed", { count: reading.failed }) : undefined,
+      tone: reading && !reading.engine.available ? "warn" : undefined
+    }
   ];
   return (
     <OverviewLayout tiles={tiles} visibility={visibility} side={side}>
+      {reading && !reading.engine.available && (
+        <GroupedList title={t("control:appSetup.documents.readerTitle")}>
+          <NavRow icon={<Link2 size={17} />} label={t("control:appSetup.documents.readerAway")} sub={reading.engine.reason ?? undefined} href={controlHref("services")} />
+        </GroupedList>
+      )}
       <GroupedList title={t("control:appSetup.documents.protectionTitle")} note={t("control:appSetup.documents.protectionNote")}>
         <InfoRow icon={<HousePlus size={17} />} label={t("control:appSetup.documents.homeOnly")} sub={t("control:appSetup.documents.homeOnlySub")} />
         <InfoRow icon={<Link2Off size={17} />} label={t("control:appSetup.documents.noSharing")} sub={t("control:appSetup.documents.noSharingSub")} />

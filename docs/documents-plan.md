@@ -261,6 +261,54 @@ Left out of D1, to pick up:
 - **Tags on documents**: the tag routes accept a document through its library
   role, but the viewer has no tag editor yet.
 
+### D2 — built 2026-11-28
+
+**The engine** (`isputnik.faces`, branch `feat/ocr`):
+
+- Chosen by benchmark (`bench/ocr/README.md`): PaddleOCR's PP-OCRv5 mobile detector
+  with the East Slavic recogniser, 13 MB, Apache-2.0, on the onnxruntime the engine
+  already has. One model reads Russian, Ukrainian, Belarusian and English. Against
+  Tesseract it is as accurate on clean and scanned pages, far better on a phone
+  photo (0.2% character errors against 34%), and two to four times faster on real
+  scanned books; Tesseract with two languages also writes Russian words in Latin
+  look-alike letters.
+- `POST /faces/api/document/read` takes a PDF or a picture of a page and answers
+  with text page by page, a few pages per request, with an optional picture of
+  the first page. A PDF page that carries real text gives that; one that is a
+  picture is drawn by PDFium (WebAssembly) and read.
+- Nothing a document says is logged or kept there. Memory: about 365 MB while
+  reading, released after ten idle minutes.
+
+**Home**:
+
+- `SCAN_DOCUMENT_TEXT` (`document/text/scanner.ts`) runs after every catalogue scan
+  and upload, and nightly at 05:45. It sends the file and stores the text
+  (`document_text`, the app's first FTS5 index), the page count and a first-page
+  thumbnail. No switch: it runs whenever the engine is paired and has the reader.
+  An absent engine fails nothing; a file it cannot open is tried three times.
+- Search on the Documents page looks at titles and at what documents say, shows
+  the page and the words around the match, and only ever looks in libraries the
+  asker may open from where they are. A word finds its other forms ("договор"
+  finds "договором") by prefix after dropping the ending.
+- The viewer can show the text in place of the page.
+- **Backups**: the text and first-page pictures of personal libraries are taken
+  out of the backup's copy of the database and left out of the zip
+  (`backups/exclusions.ts`); a restore reads those files again.
+
+Limits, known and accepted for now:
+
+- The alphabet has no pre-1918 Russian letters; handwriting is not read.
+- A two-column page is read row by row across both columns: words are right,
+  phrases that cross a column are not.
+- HEIC scans are catalogued but not read (the engine's image library cannot
+  decode them). Files over 64 MB are not read. Only the first 400 pages of a PDF.
+- The pre-upgrade and pre-restore safety copies of the database are whole: the
+  personal-text exclusion covers backups made on request and on schedule.
+- The models are fetched from Hugging Face at image build, pinned by revision and
+  checksum; moving them (and the scene model) to GitHub releases is still to do.
+- Speed was measured on the dev PC only (1.4–3.5 s per scanned page); the Unraid
+  server will be slower.
+
 ### D3 — in progress
 
 Built 2026-11-28:

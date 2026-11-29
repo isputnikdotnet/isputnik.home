@@ -130,6 +130,12 @@
   "appSetup": {
     "documents": {
       "count": "Documents",
+      "textRead": "Text read",
+      "textReadValue": "{{read}} of {{total}}",
+      "textFailed_one": "{{count}} could not be read",
+      "textFailed_other": "{{count}} could not be read",
+      "readerTitle": "Reading documents",
+      "readerAway": "The text reader is not available",
       "protectionTitle": "Protection",
       "protectionNote": "How every document library is kept. These are not switches.",
       "homeOnly": "Home network only",

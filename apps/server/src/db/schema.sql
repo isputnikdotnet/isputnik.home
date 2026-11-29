@@ -2741,3 +2741,27 @@ CREATE TABLE IF NOT EXISTS document_items (
   status        TEXT NOT NULL DEFAULT 'available' CHECK (status IN ('available', 'missing'))
 );
 CREATE INDEX IF NOT EXISTS idx_document_items_date ON document_items(document_date);
+
+-- What a document SAYS (docs/documents-plan.md, phase D2), page by page.
+-- document_pages is the record of what was read and how; the text itself lives
+-- only in the full-text index below, so it is stored once.
+CREATE TABLE IF NOT EXISTS document_pages (
+  item_id TEXT NOT NULL REFERENCES library_items(id) ON DELETE CASCADE,
+  page    INTEGER NOT NULL,                 -- 1-based
+  -- Where the text came from: the file's own text layer, or read off the picture.
+  source  TEXT NOT NULL CHECK (source IN ('layer', 'ocr')),
+  chars   INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (item_id, page)
+);
+
+-- The first full-text index in the app. One row per page. A virtual table takes
+-- no foreign key, so rows are removed by hand: when a document is read again,
+-- when its library is deleted, and by the sweep at the start of each text pass.
+-- unicode61 folds case for Latin and Cyrillic alike; it has no stemmer, so the
+-- search turns a word into a prefix (document/text/search.ts).
+CREATE VIRTUAL TABLE IF NOT EXISTS document_text USING fts5(
+  body,
+  item_id UNINDEXED,
+  page UNINDEXED,
+  tokenize = "unicode61 remove_diacritics 2"
+);

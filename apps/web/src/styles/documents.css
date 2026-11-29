@@ -184,3 +184,70 @@
 .document-view-modal > .message-box {
   margin: 16px 20px 20px;
 }
+
+/* Once a document has been read, its card shows the first page. */
+.document-card-sheet.has-cover {
+  position: relative;
+  overflow: hidden;
+  padding: 0;
+  background: var(--surface-raised);
+}
+
+.document-card-sheet.has-cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top;
+}
+
+.document-card-sheet.has-cover .document-card-format {
+  position: absolute;
+  inset: auto 0 0 0;
+  padding: 1px 0;
+  text-align: center;
+  background: var(--surface);
+}
+
+/* Where a search found its words: the page, and the words around them. */
+.document-card-match {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.document-card-match-page {
+  margin-inline-end: 6px;
+  font-weight: 600;
+}
+
+.document-card-match mark {
+  padding: 0 2px;
+  border-radius: 3px;
+  color: var(--ink);
+  background: var(--active);
+}
+
+/* What the document says, in place of the page. */
+.document-view-text {
+  padding: 18px 22px;
+  overflow: auto;
+  background: var(--surface-raised);
+}
+
+.document-view-text h3 {
+  margin: 18px 0 6px;
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+
+.document-view-text section:first-child h3 {
+  margin-top: 0;
+}
+
+.document-view-text pre {
+  margin: 0;
+  font: inherit;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

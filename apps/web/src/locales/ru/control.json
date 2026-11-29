@@ -130,6 +130,14 @@
   "appSetup": {
     "documents": {
       "count": "Документы",
+      "textRead": "Прочитано",
+      "textReadValue": "{{read}} из {{total}}",
+      "textFailed_one": "{{count}} не удалось прочитать",
+      "textFailed_few": "{{count}} не удалось прочитать",
+      "textFailed_many": "{{count}} не удалось прочитать",
+      "textFailed_other": "{{count}} не удалось прочитать",
+      "readerTitle": "Чтение документов",
+      "readerAway": "Модуль чтения текста недоступен",
       "protectionTitle": "Защита",
       "protectionNote": "Так хранится каждая библиотека документов. Это не переключатели.",
       "homeOnly": "Только домашняя сеть",

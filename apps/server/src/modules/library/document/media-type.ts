@@ -6,6 +6,7 @@
 import { registerMediaType } from "../shared/media-types.js";
 import { enqueueLibraryScans } from "../shared/scan-lock.js";
 import { enqueueDocumentScan, processDocumentScanQueue } from "./scanner.js";
+import { enqueueDocumentTextScans } from "./text/scanner.js";
 
 export function registerDocumentMediaType(): void {
   registerMediaType({
@@ -23,6 +24,21 @@ export function registerDocumentMediaType(): void {
         defaultTime: "03:00",
         randomizeDefaultTime: true,
         run: () => enqueueLibraryScans("document", "document", enqueueDocumentScan)
+      },
+      {
+        // A scan queues this itself for what it found; the nightly run picks up
+        // what was left when the engine was away, and a new model's rereading.
+        key: "read_document_text",
+        label: "Read document text",
+        description: "Read the text of documents that have not been read yet, so they can be found by what they say.",
+        category: "documents",
+        defaultEnabled: true,
+        defaultFrequency: "daily",
+        defaultTime: "05:45",
+        run: () => {
+          const queued = enqueueDocumentTextScans().length;
+          return queued > 0 ? `Queued reading for ${queued} librar${queued === 1 ? "y" : "ies"}.` : "Every document has been read.";
+        }
       }
     ]
   });

@@ -1526,7 +1526,18 @@
   "documents": {
     "count_one": "{{count}} document",
     "count_other": "{{count}} documents",
-    "searchPlaceholder": "Search by title or file name",
+    "searchPlaceholder": "Search titles and what documents say",
+    "pageNumber": "p. {{page}}",
+    "pages_one": "{{count}} page",
+    "pages_other": "{{count}} pages",
+    "text": {
+      "show": "Show text",
+      "showPage": "Show page",
+      "loading": "Loading the text…",
+      "waiting": "This document has not been read yet. It will be, in the background.",
+      "failed": "The text of this document could not be read.",
+      "empty": "No text was found in this document."
+    },
     "loadFailedTitle": "Unable to load documents",
     "loadFailed": "The documents could not be loaded.",
     "emptyTitle": "No documents yet",

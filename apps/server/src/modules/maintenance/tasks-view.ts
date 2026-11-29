@@ -32,6 +32,12 @@ function summarizeTaskResult(type: string, result: Record<string, unknown> | nul
       ? `${result.documents} document${result.documents === 1 ? "" : "s"}${skipped > 0 ? ` · ${skipped} skipped` : ""}`
       : null;
   }
+  if (type === "SCAN_DOCUMENT_TEXT") {
+    if (result.skipped) return typeof result.reason === "string" ? result.reason : "Skipped";
+    const failed = Number(result.failed ?? 0);
+    const remaining = Number(result.remaining ?? 0);
+    return `${result.read ?? 0} read${failed > 0 ? ` · ${failed} could not be read` : ""}${remaining > 0 ? ` · ${remaining} waiting` : ""}`;
+  }
   if (type === "SCAN_GALLERY_LIBRARY") return result.assets != null ? `${result.assets} item${result.assets === 1 ? "" : "s"}` : null;
   if (type === "SCAN_GALLERY_FACES") {
     // A whole-photo tag handed to the single face it could only have meant (adopt.ts).
@@ -99,6 +105,7 @@ const PROGRESS_UNIT: Record<string, string> = {
   SCAN_GALLERY_LIBRARY: "items",
   SCAN_EBOOK_LIBRARY: "books",
   SCAN_DOCUMENT_LIBRARY: "files",
+  SCAN_DOCUMENT_TEXT: "documents",
   "gallery-slideshow-render": "seconds",
   TRANSCODE_GALLERY_VIDEO: "seconds",
   SCAN_GALLERY_DUPLICATES: "files",
@@ -162,6 +169,8 @@ const STALE_AFTER_SECONDS: Record<string, number> = {
   SCAN_AUDIOBOOK_LIBRARY: 15 * 60,
   SCAN_EBOOK_LIBRARY: 15 * 60,
   SCAN_DOCUMENT_LIBRARY: 15 * 60,
+  // One long scanned PDF is many minutes of reading with no progress tick.
+  SCAN_DOCUMENT_TEXT: 45 * 60,
   SCAN_GALLERY_LIBRARY: 15 * 60,
   SCAN_GALLERY_FACES: 15 * 60,
   SCAN_GALLERY_SCENES: 15 * 60,

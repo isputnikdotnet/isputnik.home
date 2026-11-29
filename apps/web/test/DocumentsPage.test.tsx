@@ -15,12 +15,13 @@ const mockApi = vi.mocked(api);
 const paper = (over: Partial<DocumentItem>): DocumentItem => ({
   id: "d1", libraryId: "lib", libraryName: "Family papers", title: "Passport", fileName: "Passport.pdf", folder: "",
   format: "pdf", image: false, sizeBytes: 2048, pageCount: null, documentDate: null, source: "scan",
-  addedAt: "2026-11-20T10:00:00.000Z", fileUrl: "/api/library/documents/d1/file", ...over
+  addedAt: "2026-11-20T10:00:00.000Z", fileUrl: "/api/library/documents/d1/file", coverUrl: null, match: null, ...over
 });
 
 let catalog: DocumentCatalog;
 let detail: DocumentDetail;
 let lastQuery: Record<string, unknown> | null;
+let text: { state: string; pages: { page: number; source: string; text: string }[] };
 let libraries: { id: string; name: string; canUpload: boolean; uploadExtensions: string[]; maxUploadMB: number | null }[];
 
 beforeEach(() => {
@@ -32,6 +33,7 @@ beforeEach(() => {
   };
   detail = { ...paper({}), canEdit: true, canDownload: true };
   lastQuery = null;
+  text = { state: "read", pages: [{ page: 1, source: "ocr", text: "Passport of the bearer" }, { page: 2, source: "ocr", text: "Visas and stamps" }] };
   libraries = [{ id: "lib", name: "Family papers", canUpload: true, uploadExtensions: ["pdf", "png"], maxUploadMB: null }];
   mockApi.mockReset();
   mockApi.mockImplementation(async (path, options) => {
@@ -46,6 +48,7 @@ beforeEach(() => {
     }
     if (path === "/api/library/documents/d1") return { document: detail };
     if (path === "/api/library/document-libraries") return { libraries };
+    if (path === "/api/library/documents/d1/text") return text;
     throw new Error(`unexpected ${path}`);
   });
 });
@@ -102,6 +105,37 @@ describe("the Documents page", () => {
       method: "PATCH", body: JSON.stringify({ title: "Mum's passport", documentDate: "2019-06-03" })
     }));
     expect(await screen.findByRole("dialog", { name: "Mum's passport" })).toBeInTheDocument();
+  });
+});
+
+describe("what documents say", () => {
+  it("shows the first page on a card, and where a search found its words", async () => {
+    catalog.documents[0] = paper({ coverUrl: "/api/library/covers/lib/aa/bb/d1-cover.jpg?v=1", pageCount: 2, match: { page: 2, snippet: "Visas and ‹stamps› of entry" } });
+    const { container } = render(<DocumentsPage />);
+    await screen.findByRole("link", { name: /Passport/ });
+    expect(container.querySelector(".document-card-sheet img")).toHaveAttribute("src", "/api/library/covers/lib/aa/bb/d1-cover.jpg?v=1");
+    expect(screen.getByText("p. 2")).toBeInTheDocument();
+    expect(container.querySelector(".document-card-match mark")).toHaveTextContent("stamps");
+    // The marks are text, never markup.
+    expect(container.querySelector(".document-card-match")).toHaveTextContent("Visas and stamps of entry");
+  });
+
+  it("shows the text in place of the page, page by page, and back", async () => {
+    render(<DocumentsPage openId="d1" />);
+    const dialog = await screen.findByRole("dialog", { name: "Passport" });
+    await userEvent.click(screen.getByRole("button", { name: "Show text" }));
+    expect(await screen.findByText("Passport of the bearer")).toBeInTheDocument();
+    expect(screen.getByText("Visas and stamps")).toBeInTheDocument();
+    expect(dialog.querySelector("iframe")).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Show page" }));
+    expect(dialog.querySelector("iframe")).not.toBeNull();
+  });
+
+  it("says so when a document has not been read yet", async () => {
+    text = { state: "waiting", pages: [] };
+    render(<DocumentsPage openId="d1" />);
+    await userEvent.click(await screen.findByRole("button", { name: "Show text" }));
+    expect(await screen.findByText(/has not been read yet/)).toBeInTheDocument();
   });
 });
 

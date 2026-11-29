@@ -246,6 +246,54 @@ export interface DocumentItemRow {
   status: "available" | "missing";
 }
 
+/** `document_pages` */
+export interface DocumentPageRow {
+  item_id: string;
+  page: number;
+  source: "layer" | "ocr";
+  chars: number;
+}
+
+/** `document_text` */
+export interface DocumentTextRow {
+  body: unknown;
+  item_id: unknown;
+  page: unknown;
+}
+
+/** `document_text_config` */
+export interface DocumentTextConfigRow {
+  k: unknown;
+  v: unknown;
+}
+
+/** `document_text_content` */
+export interface DocumentTextContentRow {
+  id: number;
+  c0: unknown;
+  c1: unknown;
+  c2: unknown;
+}
+
+/** `document_text_data` */
+export interface DocumentTextDataRow {
+  id: number;
+  block: Buffer | null;
+}
+
+/** `document_text_docsize` */
+export interface DocumentTextDocsizeRow {
+  id: number;
+  sz: Buffer | null;
+}
+
+/** `document_text_idx` */
+export interface DocumentTextIdxRow {
+  segid: unknown;
+  term: unknown;
+  pgno: unknown;
+}
+
 /** `duplicate_job_actions` */
 export interface DuplicateJobActionRow {
   id: string;
@@ -1691,6 +1739,13 @@ export interface TableRows {
   diagnostic_reports: DiagnosticReportRow;
   document_files: DocumentFileRow;
   document_items: DocumentItemRow;
+  document_pages: DocumentPageRow;
+  document_text: DocumentTextRow;
+  document_text_config: DocumentTextConfigRow;
+  document_text_content: DocumentTextContentRow;
+  document_text_data: DocumentTextDataRow;
+  document_text_docsize: DocumentTextDocsizeRow;
+  document_text_idx: DocumentTextIdxRow;
   duplicate_job_actions: DuplicateJobActionRow;
   duplicate_job_errors: DuplicateJobErrorRow;
   duplicate_job_folder_preferences: DuplicateJobFolderPreferenceRow;

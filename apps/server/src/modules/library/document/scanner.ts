@@ -20,6 +20,7 @@ import { requeueInterruptedJobs, releaseAbandonedScanLibraries } from "../shared
 import { jobProgressWriter } from "../shared/job-progress.js";
 import { applyItemAlphaIndex } from "../shared/alphabet-index.js";
 import { DOCUMENT_EXTENSIONS, verifiedFormat, type DocumentFormat } from "./formats.js";
+import { enqueueDocumentTextScans, forgetDocumentRead } from "./text/scanner.js";
 import type { DocumentItemRow, ItemMetadataRow, JobRow, LibraryItemRow, LibraryRow } from "../../../db/rows.js";
 
 export const DOCUMENT_SCAN_JOB = "SCAN_DOCUMENT_LIBRARY";
@@ -106,8 +107,14 @@ export function ingestDocumentFile(
   const existing = stmt("SELECT id, deleted_at FROM library_items WHERE library_id = ? AND folder_path = ?")
     .get(libraryId, file.relativePath) as ExistingItem | undefined;
   const itemId = existing?.id ?? nanoid(16);
+  // A file that changed on disk says something else now: read it again.
+  const before = existing
+    ? stmt("SELECT size, mtime_ms FROM document_items WHERE item_id = ?").get(itemId) as Pick<DocumentItemRow, "size" | "mtime_ms"> | undefined
+    : undefined;
+  const changed = before !== undefined && (before.size !== file.size || before.mtime_ms !== file.mtimeMs);
 
   db.transaction(() => {
+    if (changed) forgetDocumentRead(itemId);
     if (existing) {
       stmt("UPDATE library_items SET status = 'ready', deleted_at = NULL, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = ?")
         .run(itemId);
@@ -220,6 +227,9 @@ async function scanDocumentLibrary(
   stmt("UPDATE libraries SET scan_status = 'idle', last_scanned_at = strftime('%Y-%m-%dT%H:%M:%fZ','now'), updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = ?")
     .run(libraryId);
   // Counts only — see the note at the top of this file.
+  // What the scan found is read next (text/scanner.ts); its worker starts once this
+  // job has let go of the one-at-a-time lock.
+  enqueueDocumentTextScans([libraryId]);
   if (skipped > 0) log.warn(`document scan: ${skipped} file${skipped === 1 ? "" : "s"} skipped (content does not match the extension, or unreadable)`);
   return { documents, skipped, removed };
 }

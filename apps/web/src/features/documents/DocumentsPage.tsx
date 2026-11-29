@@ -185,6 +185,19 @@ export function DocumentsPage({ openId = null }: { openId?: string | null }) {
   );
 }
 
+/** A snippet from the server, with the words that matched marked. They arrive
+ *  between ‹ and ›; nothing of it is ever treated as markup. */
+function MatchSnippet({ text }: { text: string }) {
+  const parts = text.split(/(‹[^›]*›)/g);
+  return (
+    <span>
+      {parts.map((part, index) => (part.startsWith("‹") && part.endsWith("›")
+        ? <mark key={index}>{part.slice(1, -1)}</mark>
+        : <span key={index}>{part}</span>))}
+    </span>
+  );
+}
+
 function DocumentCard({ item, formatLabel }: { item: DocumentItem; formatLabel: (id: string) => string }) {
   const { t } = useTranslation();
   const href = documentHref(item.id);
@@ -192,8 +205,8 @@ function DocumentCard({ item, formatLabel }: { item: DocumentItem; formatLabel: 
   return (
     <li>
       <a className="document-card" href={href} onClick={(event) => followRoute(event, href)}>
-        <span className="document-card-sheet" aria-hidden="true">
-          <Icon size={34} />
+        <span className={`document-card-sheet${item.coverUrl ? " has-cover" : ""}`} aria-hidden="true">
+          {item.coverUrl ? <img src={item.coverUrl} alt="" loading="lazy" /> : <Icon size={34} />}
           <span className="document-card-format">{formatLabel(item.format)}</span>
         </span>
         <span className="document-card-text">
@@ -207,6 +220,12 @@ function DocumentCard({ item, formatLabel }: { item: DocumentItem; formatLabel: 
             <FolderClosed size={13} aria-hidden="true" />
             <span>{item.folder ? `${item.libraryName} / ${item.folder}` : item.libraryName}</span>
           </small>
+          {item.match && (
+            <small className="document-card-match">
+              <span className="document-card-match-page">{t("documents.pageNumber", { page: item.match.page })}</span>
+              <MatchSnippet text={item.match.snippet} />
+            </small>
+          )}
         </span>
       </a>
     </li>

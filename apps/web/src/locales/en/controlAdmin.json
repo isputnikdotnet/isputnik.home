@@ -1409,6 +1409,7 @@
     "catAudiobooks": "Audiobooks",
     "catEbooks": "Ebooks",
     "catGallery": "Gallery",
+    "catDocuments": "Documents",
     "catSystem": "System",
     "intro": "Recurring upkeep tasks. Pick how often each one runs — and on which day, at what time — or turn it off entirely. Changes save as you make them. <bold>Run now</bold> starts one immediately.",
     "errorTitle": "Scheduled jobs error",

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Download, FileText, Pencil } from "lucide-react";
+import { Download, FileText, Pencil, TextSearch } from "lucide-react";
 import { api } from "../../api";
 import { navigate } from "../../router";
 import { Button } from "../../shared/Button";
@@ -9,7 +9,7 @@ import { MessageBox } from "../../shared/MessageBox";
 import { Modal } from "../../shared/Modal";
 import { formatDate } from "../../shared/dates";
 import { formatBytes } from "../../shared/utils";
-import { canPreview, type DocumentDetail } from "./types";
+import { canPreview, type DocumentDetail, type DocumentText } from "./types";
 
 // One paper, open over the list: the page on the left, what is known about it on
 // the right. The file comes straight from the server each time (it is never
@@ -20,11 +20,25 @@ export function DocumentView({ id, closeHref, onChanged }: { id: string; closeHr
   const [doc, setDoc] = useState<DocumentDetail | null>(null);
   const [error, setError] = useState("");
   const [editing, setEditing] = useState(false);
+  // What the document says, fetched only when someone asks to see it.
+  const [showText, setShowText] = useState(false);
+  const [text, setText] = useState<DocumentText | null>(null);
+
+  useEffect(() => {
+    if (!showText) return undefined;
+    let live = true;
+    api<DocumentText>(`/api/library/documents/${encodeURIComponent(id)}/text`)
+      .then((answer) => { if (live) setText(answer); })
+      .catch(() => { if (live) setText({ state: "failed", pages: [] }); });
+    return () => { live = false; };
+  }, [showText, id]);
 
   useEffect(() => {
     let live = true;
     setDoc(null);
     setError("");
+    setShowText(false);
+    setText(null);
     api<{ document: DocumentDetail }>(`/api/library/documents/${encodeURIComponent(id)}`)
       .then((answer) => { if (live) setDoc(answer.document); })
       .catch((err: unknown) => { if (live) setError(err instanceof Error ? err.message : t("documents.loadFailed")); });
@@ -40,7 +54,23 @@ export function DocumentView({ id, closeHref, onChanged }: { id: string; closeHr
       {doc && (
         <div className="document-view">
           <div className="document-view-page">
-            {doc.format === "pdf" ? (
+            {showText ? (
+              <div className="document-view-text">
+                {!text && <p className="muted">{t("documents.text.loading")}</p>}
+                {text && text.state !== "read" && (
+                  <p className="muted">{t(text.state === "failed" ? "documents.text.failed" : "documents.text.waiting")}</p>
+                )}
+                {text?.state === "read" && text.pages.every((page) => page.text.trim() === "") && (
+                  <p className="muted">{t("documents.text.empty")}</p>
+                )}
+                {text?.state === "read" && text.pages.filter((page) => page.text.trim() !== "").map((page) => (
+                  <section key={page.page}>
+                    {text.pages.length > 1 && <h3>{t("documents.pageNumber", { page: page.page })}</h3>}
+                    <pre>{page.text}</pre>
+                  </section>
+                ))}
+              </div>
+            ) : doc.format === "pdf" ? (
               <iframe src={doc.fileUrl} title={doc.title} />
             ) : canPreview(doc.format) ? (
               <img src={doc.fileUrl} alt={doc.title} />
@@ -67,7 +97,7 @@ export function DocumentView({ id, closeHref, onChanged }: { id: string; closeHr
               <dt>{t("documents.field.file")}</dt>
               <dd>{doc.fileName}</dd>
               <dt>{t("documents.field.kind")}</dt>
-              <dd>{formatLabel} · {formatBytes(doc.sizeBytes)}</dd>
+              <dd>{formatLabel} · {formatBytes(doc.sizeBytes)}{doc.pageCount ? ` · ${t("documents.pages", { count: doc.pageCount })}` : ""}</dd>
               <dt>{t("documents.field.added")}</dt>
               <dd>{formatDate(doc.addedAt, "long")}</dd>
             </dl>
@@ -78,6 +108,10 @@ export function DocumentView({ id, closeHref, onChanged }: { id: string; closeHr
                   <span>{t("documents.editDetails")}</span>
                 </Button>
               )}
+              <Button variant="secondary" aria-pressed={showText} onClick={() => setShowText((on) => !on)}>
+                <TextSearch size={15} aria-hidden="true" />
+                <span>{showText ? t("documents.text.showPage") : t("documents.text.show")}</span>
+              </Button>
               {doc.canDownload && (
                 <a className="secondary-button" href={`${doc.fileUrl}?download=1`} download>
                   <Download size={15} aria-hidden="true" />

@@ -34,6 +34,10 @@ import { removeThumbnailsForLibrary } from "../shared/thumbnail.js";
 import { applyItemAlphaIndex } from "../shared/alphabet-index.js";
 import { DOCUMENT_SCAN_JOB, enqueueDocumentScan, ingestDocumentFile, processDocumentScanQueue } from "./scanner.js";
 import { DOCUMENT_EXTENSIONS, formatById, verifiedFormat } from "./formats.js";
+import { documentEngine } from "./text/engine-client.js";
+import { OCR_PASS } from "./text/model-id.js";
+import { documentTextTotals, enqueueDocumentTextScans, processDocumentTextQueue } from "./text/scanner.js";
+import { documentPagesText, forgetDocumentText, searchDocumentText, type TextMatch } from "./text/search.js";
 import type { DocumentItemRow, ItemMetadataRow, LibraryItemRow, LibraryRow } from "../../../db/rows.js";
 
 type DocumentLibraryRow = LibraryRow & { book_count: number; file_count: number; total_size_bytes: number };
@@ -54,7 +58,7 @@ const LIBRARY_LIST_SQL = `
 
 type DocumentRow = Pick<LibraryItemRow, "id" | "library_id" | "discovered_at">
   & Pick<DocumentItemRow, "relative_path" | "format" | "size" | "page_count" | "document_date" | "source">
-  & { title: ItemMetadataRow["title"]; library_name: LibraryRow["name"] };
+  & { title: ItemMetadataRow["title"]; cover_storage_key: ItemMetadataRow["cover_storage_key"] | null; updated_at: LibraryItemRow["updated_at"]; library_name: LibraryRow["name"] };
 
 const DOCUMENT_COLUMNS = `
   library_items.id,
@@ -67,6 +71,8 @@ const DOCUMENT_COLUMNS = `
   document_items.document_date,
   document_items.source,
   item_metadata.title,
+  item_metadata.cover_storage_key,
+  library_items.updated_at,
   libraries.name AS library_name
 `;
 
@@ -77,7 +83,7 @@ const DOCUMENT_FROM = `
   LEFT JOIN item_metadata ON item_metadata.item_id = library_items.id
 `;
 
-function publicDocument(row: DocumentRow) {
+function publicDocument(row: DocumentRow, match?: TextMatch) {
   const fileName = row.relative_path.split("/").pop() ?? row.relative_path;
   const folder = row.relative_path.includes("/") ? row.relative_path.slice(0, row.relative_path.lastIndexOf("/")) : "";
   return {
@@ -94,7 +100,11 @@ function publicDocument(row: DocumentRow) {
     documentDate: row.document_date,
     source: row.source,
     addedAt: row.discovered_at,
-    fileUrl: `/api/library/documents/${row.id}/file`
+    fileUrl: `/api/library/documents/${row.id}/file`,
+    // A picture of the first page, once the document has been read.
+    coverUrl: row.cover_storage_key ? `/api/library/covers/${row.cover_storage_key}?v=${encodeURIComponent(row.updated_at)}` : null,
+    // Where a search found its words in the text: the page, and a few words around them.
+    match: match ? { page: match.page, snippet: match.snippet } : null
   };
 }
 
@@ -270,6 +280,8 @@ export async function documentRoutesPlugin(app: FastifyInstance) {
     }
     db.transaction(() => {
       db.prepare("DELETE FROM taggables WHERE entity_type = 'library_item' AND entity_id IN (SELECT id FROM library_items WHERE library_id = ?)").run(id);
+      // The text index has no foreign key to cascade through.
+      forgetDocumentText(id);
       deleteLibraryAccess(id);
       db.prepare("DELETE FROM libraries WHERE id = ?").run(id);
     })();
@@ -340,6 +352,7 @@ export async function documentRoutesPlugin(app: FastifyInstance) {
       }
 
       const created: string[] = [];
+      let queueText = false;
       for (const { file, format } of checked) {
         const finalName = uniqueDocumentFileName(root, file.filename);
         if (!finalName || !format) continue;
@@ -356,6 +369,9 @@ export async function documentRoutesPlugin(app: FastifyInstance) {
       if (created.length === 0) {
         return reply.code(400).send({ error: "No documents were added from the upload." });
       }
+      // Read what was just added, without waiting for the night.
+      queueText = enqueueDocumentTextScans([library.id]).length > 0;
+      if (queueText) void processDocumentTextQueue();
 
       // How many, never which (R6).
       logActivity({
@@ -414,9 +430,13 @@ export async function documentRoutesPlugin(app: FastifyInstance) {
 
     const where = [`library_items.deleted_at IS NULL`, `library_items.library_id IN (${wanted.map(() => "?").join(", ")})`];
     const params: unknown[] = [...wanted];
+    // A search looks at titles and file names, and at what the documents SAY —
+    // only in the libraries this person may open from here.
+    const inText = query.q ? searchDocumentText(query.q, wanted) : new Map<string, TextMatch>();
     if (query.q) {
-      where.push("(item_metadata.title LIKE ? ESCAPE '\\' OR document_items.relative_path LIKE ? ESCAPE '\\')");
-      params.push(likePattern(query.q), likePattern(query.q));
+      const ids = [...inText.keys()];
+      where.push(`(item_metadata.title LIKE ? ESCAPE '\\' OR document_items.relative_path LIKE ? ESCAPE '\\'${ids.length > 0 ? ` OR library_items.id IN (${ids.map(() => "?").join(", ")})` : ""})`);
+      params.push(likePattern(query.q), likePattern(query.q), ...ids);
     }
     const formats = (filters.formats ?? []).filter((id) => formatById(id));
     if (formats.length > 0) {
@@ -444,7 +464,7 @@ export async function documentRoutesPlugin(app: FastifyInstance) {
       LIMIT ? OFFSET ?
     `).all(...params, query.limit ?? 60, query.offset ?? 0) as DocumentRow[];
 
-    return reply.send({ documents: rows.map(publicDocument), total, facets });
+    return reply.send({ documents: rows.map((row) => publicDocument(row, inText.get(row.id))), total, facets });
   });
 
   // ── One document ───────────────────────────────────────────────────────────
@@ -513,6 +533,44 @@ export async function documentRoutesPlugin(app: FastifyInstance) {
     const fresh = readableDocument(request, id)!;
     const caps = libraryCapabilities({ id: fresh.library_id }, user.id, user.role);
     return reply.send({ document: { ...publicDocument(fresh), canEdit: caps.canEdit, canDownload: caps.canDownload } });
+  });
+
+  // What the document says, page by page, for whoever may open it.
+  app.get("/api/library/documents/:id/text", { preHandler: guarded, config: { previewSafe: true } }, async (request, reply) => {
+    const id = (request.params as { id: string }).id;
+    const row = readableDocument(request, id);
+    if (!row) return reply.code(404).send({ error: "Document not found" });
+    const state = db.prepare(`SELECT status FROM item_model_scans WHERE item_id = ? AND pass = '${OCR_PASS}'`).get(id) as { status: "ok" | "failed" } | undefined;
+    return reply.header("Cache-Control", "private, no-store").send({
+      // "waiting": not read yet. "failed": the reader could not open it.
+      state: state?.status === "ok" ? "read" : state?.status === "failed" ? "failed" : "waiting",
+      pages: state?.status === "ok" ? documentPagesText(id) : []
+    });
+  });
+
+  // How far the reading has got, and whether there is anything to read with.
+  app.get("/api/library/document-text/status", { preHandler: app.requireAdmin }, async () => {
+    const engine = await documentEngine().status();
+    return { ...documentTextTotals(), engine: { available: engine.available, version: engine.version, reason: engine.reason } };
+  });
+
+  // Read again: everything in one library, as if nothing had been read.
+  app.post("/api/library/document-libraries/:id/read-text", { preHandler: app.requireAdmin }, async (request, reply) => {
+    const id = (request.params as { id: string }).id;
+    const library = db.prepare("SELECT id FROM libraries WHERE id = ? AND type = 'document'").get(id) as Pick<LibraryRow, "id"> | undefined;
+    if (!library) return reply.code(404).send({ error: "Document library not found" });
+    db.prepare(`DELETE FROM item_model_scans WHERE pass = '${OCR_PASS}' AND item_id IN (SELECT id FROM library_items WHERE library_id = ?)`).run(id);
+    const jobs = enqueueDocumentTextScans([id]);
+    void processDocumentTextQueue();
+    logActivity({
+      event: "library.document.read_again",
+      actorUserId: request.user!.id,
+      targetType: "library",
+      targetId: id,
+      detail: "Queued reading every document in a library again.",
+      ipAddress: request.ip
+    });
+    return reply.send({ queued: jobs.length });
   });
 
   // The file itself. `?download=1` sends it as an attachment and needs the

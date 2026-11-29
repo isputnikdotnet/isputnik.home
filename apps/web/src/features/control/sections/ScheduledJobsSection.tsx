@@ -11,7 +11,7 @@ import { ControlSectionHead } from "../ControlSectionHead";
 import { JobScheduleRows, useScheduleSummary, type JobFrequency, type JobScheduleFields } from "../JobScheduleControls";
 import { formatManagedDate } from "../../../shared/utils";
 
-type Category = "audiobooks" | "ebooks" | "gallery" | "system";
+type Category = "audiobooks" | "ebooks" | "gallery" | "documents" | "system";
 
 interface ScheduledJob {
   key: string;
@@ -39,11 +39,12 @@ interface RunState {
   phase: "working" | "done" | "failed";
 }
 
-const CATEGORIES: Category[] = ["system", "gallery", "ebooks", "audiobooks"];
-const CATEGORY_LABEL_KEYS: Record<Category, "catAudiobooks" | "catEbooks" | "catGallery" | "catSystem"> = {
+const CATEGORIES: Category[] = ["system", "gallery", "ebooks", "audiobooks", "documents"];
+const CATEGORY_LABEL_KEYS: Record<Category, "catAudiobooks" | "catEbooks" | "catGallery" | "catDocuments" | "catSystem"> = {
   audiobooks: "catAudiobooks",
   ebooks: "catEbooks",
   gallery: "catGallery",
+  documents: "catDocuments",
   system: "catSystem"
 };
 

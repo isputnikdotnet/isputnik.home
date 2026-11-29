@@ -1,6 +1,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import { ZipArchive } from "archiver";
+import Database from "better-sqlite3";
+import { backupExclusions, excludedThumbnailBuckets } from "./exclusions.js";
 import { db, logActivity, preRestoreSnapshotPath } from "../../db.js";
 import { config, mfaKeyFilePath } from "../../config.js";
 import { resolveBackupPath } from "../../core/system-data.js";
@@ -212,6 +214,31 @@ export function pruneBackups(kind: BackupKind, keep: number): number {
 type ArtScope = "all" | "irreplaceable";
 
 /** What went into a zip, for the activity log and the zip's own manifest. */
+/** Take out of the backup's copy of the database what its owners said a backup
+ *  must not carry (exclusions.ts). The live database is never touched. Returns
+ *  what was removed, for the activity log. */
+export function scrubBackupCopy(file: string): string[] {
+  const removed: string[] = [];
+  if (!backupExclusions().some((exclusion) => exclusion.scrubDatabase)) return removed;
+  const copy = new Database(file);
+  try {
+    for (const exclusion of backupExclusions()) {
+      if (!exclusion.scrubDatabase) continue;
+      try {
+        if (exclusion.scrubDatabase(copy) > 0) removed.push(exclusion.what);
+      } catch (err) {
+        // A backup that still carries it is the wrong answer: say so and fail.
+        throw new Error(`Could not leave ${exclusion.what} out of the backup: ${err instanceof Error ? err.message : String(err)}`, { cause: err });
+      }
+    }
+    // Deleted rows stay readable in a file's free pages until it is rewritten.
+    if (removed.length > 0) copy.exec("VACUUM");
+  } finally {
+    copy.close();
+  }
+  return removed;
+}
+
 interface ZipContents {
   /** Files taken from the thumbnail store; -1 = the store was added whole, so
    *  they were never counted one by one. */
@@ -255,7 +282,10 @@ async function writeZip(destination: string, tmpDb: string, kind: BackupKind, sc
       archive.file(keyFile, { name: "mfa.key" });
     }
     if (haveStore && scope === "all") {
-      archive.directory(coverRoot, "thumbnails");
+      // Whole, but for the buckets their owners keep out of backups (exclusions.ts).
+      const skip = excludedThumbnailBuckets();
+      archive.directory(coverRoot, "thumbnails", (entry) =>
+        (skip.has(entry.name.replace(/\\/g, "/").split("/")[0] ?? "") ? false : entry));
     } else {
       // Under the same "thumbnails/" prefix a full backup uses, so restore has one
       // path for both and a minimal zip needs no special handling.
@@ -304,7 +334,9 @@ async function runBackup(actorUserId: string | null, trigger: "manual" | "schedu
   // snapshot older than theirs by much.
   const apps = kind === "database" ? [] : await snapshotApps(backupDir(), actorUserId);
   await db.backup(tmpDb);
+  let leftOut: string[] = [];
   try {
+    leftOut = scrubBackupCopy(tmpDb);
     if (kind === "database") {
       // The snapshot IS the backup: rename it into place rather than copy it.
       fs.renameSync(tmpDb, destination);
@@ -323,7 +355,7 @@ async function runBackup(actorUserId: string | null, trigger: "manual" | "schedu
     actorUserId,
     targetType: "backup",
     targetId: name,
-    detail: `${trigger === "scheduled" ? "Scheduled" : "Manual"} ${KIND_WORDS[kind]} backup "${name}" (${stat.size} bytes${artNote})${pruned > 0 ? `, pruned ${pruned} old` : ""}.`,
+    detail: `${trigger === "scheduled" ? "Scheduled" : "Manual"} ${KIND_WORDS[kind]} backup "${name}" (${stat.size} bytes${artNote})${leftOut.length > 0 ? `, without ${leftOut.join(" and ")}` : ""}${pruned > 0 ? `, pruned ${pruned} old` : ""}.`,
     ipAddress: null
   });
   return { name, sizeBytes: stat.size, createdAt: stat.mtime.toISOString(), kind };

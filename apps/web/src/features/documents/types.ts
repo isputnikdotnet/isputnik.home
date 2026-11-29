@@ -25,6 +25,17 @@ export interface DocumentItem {
   source: "scan" | "upload" | "drop" | "email";
   addedAt: string;
   fileUrl: string;
+  /** A picture of the first page, once the document has been read. */
+  coverUrl: string | null;
+  /** Where a search found its words in the text; the match sits between ‹ and ›. */
+  match: { page: number; snippet: string } | null;
+}
+
+/** What a document says, page by page (GET …/text). */
+export interface DocumentText {
+  /** "waiting": not read yet. "failed": the reader could not open it. */
+  state: "read" | "waiting" | "failed";
+  pages: { page: number; source: "layer" | "ocr"; text: string }[];
 }
 
 export interface DocumentDetail extends DocumentItem {
