@@ -1,4 +1,4 @@
-import { BookOpen, Clapperboard, Headphones, Image } from "lucide-react";
+import { BookOpen, Clapperboard, FileText, Headphones, Image } from "lucide-react";
 import type { AudiobookLibrary, LibraryMode } from "../../audiobooks/types";
 // Plain lookup functions rather than module-level consts, so a language switch
 // is picked up (docs/i18n-plan.md's namespace-key typing pitfall #3).
@@ -10,7 +10,7 @@ import { formatBytes } from "../../../shared/utils";
 // the words both use for it. Split out of LibrariesSection in 4.73, when the
 // Manage page took over what the row's icons and its details dialog showed.
 
-export type ManagedLibraryType = "audiobook" | "ebook" | "gallery" | "video";
+export type ManagedLibraryType = "audiobook" | "ebook" | "gallery" | "video" | "document";
 
 // One row shape for every library type (the server serializes them identically;
 // a video library adds what it is and the video app's counts —
@@ -26,6 +26,8 @@ export interface ManagedLibrary extends Omit<AudiobookLibrary, "type" | "fileCou
   engine?: { online: boolean; metadata?: { state: "queued" | "running"; done: number; total: number; startedAt: string | null; tmdb: boolean } | null } | null;
   /** A member's personal library (docs/photo-sync-plan.md): only they can open it.
    *  Someone else's comes to an admin as whose it is and its size, nothing more. */
+  /** Where the library answers from: "home" = the home network only. */
+  networkRule?: "anywhere" | "home";
   personal?: { ownerId: string; ownerName: string; orphaned: boolean; orphanedAt: string | null; adoptedAt: string | null } | null;
 }
 
@@ -37,7 +39,8 @@ export const TYPE_ICON: Record<ManagedLibraryType, typeof Headphones> = {
   audiobook: Headphones,
   ebook: BookOpen,
   gallery: Image,
-  video: Clapperboard
+  video: Clapperboard,
+  document: FileText
 };
 
 export function typeLabel(type: ManagedLibraryType): string {
@@ -46,6 +49,7 @@ export function typeLabel(type: ManagedLibraryType): string {
     case "ebook": return i18n.t("control:libraries.typeEbooks");
     case "gallery": return i18n.t("control:libraries.typeGallery");
     case "video": return i18n.t("control:libraries.typeVideo");
+    case "document": return i18n.t("control:libraries.typeDocuments");
   }
 }
 
@@ -66,7 +70,7 @@ export function rowTypeLabel(library: ManagedLibrary): string {
   return `${typeLabel("video")} · ${kind}`;
 }
 
-export const TYPE_FILTER_VALUES: ("all" | ManagedLibraryType)[] = ["all", "audiobook", "ebook", "gallery", "video"];
+export const TYPE_FILTER_VALUES: ("all" | ManagedLibraryType)[] = ["all", "audiobook", "ebook", "gallery", "video", "document"];
 
 export function libraryTypeFilter(value: string | null): "all" | ManagedLibraryType {
   return TYPE_FILTER_VALUES.find((type) => type === value) ?? "all";

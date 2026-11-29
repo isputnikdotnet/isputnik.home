@@ -15,7 +15,7 @@ import {
   Settings,
   ShieldCheck,
   Tags,
-  type LucideIcon } from "lucide-react";
+  FileText, type LucideIcon } from "lucide-react";
 import { controlHref, type ControlSection } from "../../router";
 // Plain module-level data + lookup functions, not components — they call i18n.t()
 // directly rather than the useTranslation() hook (see docs/i18n-plan.md's
@@ -70,7 +70,7 @@ import i18n from "../../i18n";
 // (placeOf below). Without ?from= it sits where its canonical entry puts it.
 
 export type GroupKey = "infrastructure" | "libraries" | "applications" | "security" | "settings";
-export type AppKey = "gallery" | "videos" | "ebooks" | "audiobooks" | "stories" | "familyTree" | "games" | "shared";
+export type AppKey = "gallery" | "videos" | "ebooks" | "audiobooks" | "documents" | "stories" | "familyTree" | "games" | "shared";
 /** The workspace vocabulary. A workspace tab is labelled by its kind; its page's
  *  <h1> is still the section's own name (Settings › "Maps"). */
 export type WorkspaceTabKind = "setup" | "deviceSync" | "organize" | "settings" | "streaming" | "downloads";
@@ -237,6 +237,14 @@ export const APPLICATIONS: ApplicationDef[] = [
     icon: Headphones,
     tabs: [
       { section: "audiobooksSetup", kind: "setup" }
+    ]
+  },
+  {
+    // Papers (docs/documents-plan.md). One tab until it has settings of its own.
+    key: "documents",
+    icon: FileText,
+    tabs: [
+      { section: "documentsSetup", kind: "setup" }
     ]
   },
   {

@@ -258,6 +258,7 @@ function ControlSectionBody({
     case "videosSetup":     return <AppSetupSection app="videos" />;
     case "ebooksSetup":     return <AppSetupSection app="ebooks" />;
     case "audiobooksSetup": return <AppSetupSection app="audiobooks" />;
+    case "documentsSetup": return <AppSetupSection app="documents" />;
     case "storiesSetup":    return <AppSetupSection app="stories" />;
     case "familyTreeSetup": return <AppSetupSection app="familyTree" />;
     case "gamesSetup":      return <AppSetupSection app="games" />;

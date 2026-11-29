@@ -10,7 +10,7 @@ import { MENU_SECTION_KEYS } from "../../../app/sections";
 import { ControlSectionHead } from "../ControlSectionHead";
 import { activityHref, appPageHref, librariesHref } from "../links";
 import { AppOverviewSide, AppVisibility, GalleryOverviewBody } from "./GalleryOverview";
-import { AudiobooksOverviewBody, EbooksOverviewBody, FamilyTreeOverviewBody, GamesOverviewBody, StoriesOverviewBody, VideosOverviewBody, type OverviewProps } from "./AppOverviews";
+import { AudiobooksOverviewBody, DocumentsOverviewBody, EbooksOverviewBody, FamilyTreeOverviewBody, GamesOverviewBody, StoriesOverviewBody, VideosOverviewBody, type OverviewProps } from "./AppOverviews";
 import { APPLICATIONS, appDescription, appLabel, type AppKey } from "../nav";
 import {
   APP_LOG_PREFIXES,
@@ -36,6 +36,7 @@ export const SETUP_SECTION: Record<Exclude<AppKey, "shared">, ControlSection> = 
   videos: "videosSetup",
   ebooks: "ebooksSetup",
   audiobooks: "audiobooksSetup",
+  documents: "documentsSetup",
   stories: "storiesSetup",
   familyTree: "familyTreeSetup",
   games: "gamesSetup"
@@ -206,6 +207,7 @@ const OVERVIEW_BODIES: Record<Exclude<AppKey, "shared">, (props: OverviewProps) 
   videos: VideosOverviewBody,
   ebooks: EbooksOverviewBody,
   audiobooks: AudiobooksOverviewBody,
+  documents: DocumentsOverviewBody,
   stories: StoriesOverviewBody,
   familyTree: FamilyTreeOverviewBody,
   games: GamesOverviewBody

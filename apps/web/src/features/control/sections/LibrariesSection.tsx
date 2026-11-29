@@ -164,17 +164,19 @@ export function LibrariesSection({ libraryId }: { libraryId?: string } = {}) {
 
   const loadLibraries = useCallback(async () => {
     await loadStorage();
-    const [audiobooksPayload, ebooksPayload, galleryPayload, videoPayload, usersPayload, groupsPayload] = await Promise.all([
+    const [audiobooksPayload, ebooksPayload, galleryPayload, videoPayload, documentsPayload, usersPayload, groupsPayload] = await Promise.all([
       api<{ libraries: ManagedLibrary[] }>("/api/library/audiobook-libraries?manage=1"),
       api<{ libraries: ManagedLibrary[] }>("/api/library/ebook-libraries?manage=1"),
       api<{ libraries: ManagedLibrary[] }>("/api/library/gallery-libraries?manage=1"),
       // Rows here, counts from the video app; engineOnline false = it did not answer.
       api<{ libraries: ManagedLibrary[]; engineOnline: boolean | null }>("/api/library/video-libraries?manage=1"),
+      // Empty from outside the home network: a document library does not answer there.
+      api<{ libraries: ManagedLibrary[] }>("/api/library/document-libraries?manage=1").catch(() => ({ libraries: [] as ManagedLibrary[] })),
       api<{ users: ManagedUser[] }>("/api/users"),
       api<{ groups: ManagedGroup[] }>("/api/groups")
     ]);
     setLibraries(
-      [...audiobooksPayload.libraries, ...ebooksPayload.libraries, ...galleryPayload.libraries, ...videoPayload.libraries]
+      [...audiobooksPayload.libraries, ...ebooksPayload.libraries, ...galleryPayload.libraries, ...videoPayload.libraries, ...documentsPayload.libraries]
         .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
     );
     setVideoEngineDown(videoPayload.engineOnline === false);
@@ -419,7 +421,7 @@ export function LibrariesSection({ libraryId }: { libraryId?: string } = {}) {
   const chips = [
     { key: "all", label: typeFilterLabel("all"), count: ordinaryLibraries.length, on: typeFilter === "all" && !personalOnly,
       select: () => { setPersonalOnly(false); changeTypeFilter("all"); } },
-    ...(["gallery", "video", "ebook", "audiobook"] as ManagedLibraryType[])
+    ...(["gallery", "video", "ebook", "audiobook", "document"] as ManagedLibraryType[])
       .map((type) => ({ type, count: ordinaryLibraries.filter((library) => library.type === type && library.personal == null).length }))
       .filter(({ count }) => count > 0)
       .map(({ type, count }) => ({ key: type, label: typeFilterLabel(type), count, on: typeFilter === type && !personalOnly,
@@ -738,7 +740,7 @@ export function LibrariesSection({ libraryId }: { libraryId?: string } = {}) {
 
       {createLibraryOpen && (
         <LibraryWizard
-          initialType={typeFilter === "ebook" || typeFilter === "gallery" || (typeFilter === "video" && videoAvailable) ? typeFilter : "audiobook"}
+          initialType={typeFilter === "ebook" || typeFilter === "gallery" || typeFilter === "document" || (typeFilter === "video" && videoAvailable) ? typeFilter : "audiobook"}
           videoAvailable={videoAvailable}
           users={users}
           groups={groups}

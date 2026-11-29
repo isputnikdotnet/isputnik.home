@@ -226,6 +226,41 @@ Left for later phases, on purpose:
   the factor and answers "is it fresh".
 - **Personal libraries' text out of backups** comes with the text, in D2.
 
+### D1 — built 2026-11-28
+
+- Server: `modules/library/document/` (`formats.ts`, `scanner.ts`, `routes.ts`),
+  table `document_items`, job `SCAN_DOCUMENT_LIBRARY`, a nightly scan. A file is
+  recognised by its first bytes as well as its extension; nothing is parsed.
+- A new library is private, owned by whoever made it, and home-network-only.
+  Routes refuse a linked display. Files go out with the app's own type, `nosniff`,
+  `no-store` and a restrictive CSP (a full sandbox for images; a PDF cannot have
+  one, since a sandboxed frame has no PDF viewer).
+- Every open and download writes `library.document.viewed` / `.downloaded`, with
+  where it came from and no title.
+- Web: `/documents` and `/documents/:id` (`features/documents/`), a Media card that
+  is drawn only where the server reports a document library to open from here, the
+  Documents workspace under Applications, the type on the Libraries page and in
+  the Add library wizard.
+- Tests: `apps/server/test/document-library.test.ts` (scan, list, file, and the R8
+  matrix: outside, proxy-blind, linked display, no session, shares, book routes,
+  OPDS) and `apps/web/test/DocumentsPage.test.tsx`.
+
+Left out of D1, to pick up:
+
+- **Personal document libraries.** The resolver already honours
+  `libraries.personal_user_id` for any type, but nothing creates one for documents;
+  today a member's own papers are a private library an admin made and owns or
+  grants. Making "My documents" on demand belongs with intake (D3), where a member
+  first has something to put in it.
+- **The user guide and its screenshots** (`docs/users/`), best written once search
+  exists.
+- **The Media card picture** is a drawn placeholder, not art in the style of the
+  others.
+- **Classic layout**: Documents is reached from Home's cards and the Media menu; the
+  classic sidebar has no entry.
+- **Tags on documents**: the tag routes accept a document through its library
+  role, but the viewer has no tag editor yet.
+
 ## 6. Email in — why last, and how
 
 Email is the only intake that accepts content from the internet, so it gets the

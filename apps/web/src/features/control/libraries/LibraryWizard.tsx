@@ -17,6 +17,7 @@ import {
   SlidersHorizontal,
   Tv,
   X,
+  FileText,
   type LucideIcon
 } from "lucide-react";
 import { api } from "../../../api";
@@ -37,7 +38,7 @@ import { TagEncodingField } from "./TagEncodingField";
 import { UploadSettingsFields } from "./UploadSettingsFields";
 import { ModeSelect, OwnerSelect, PublicRoleSelect, publicRoleLabel } from "./access-selects";
 
-type WizardLibraryType = "audiobook" | "ebook" | "gallery" | "video";
+type WizardLibraryType = "audiobook" | "ebook" | "gallery" | "video" | "document";
 type VideoKind = "shows" | "movies";
 type StepKey = "type" | "basics" | "layout" | "review";
 type AdvancedTab = "access" | "upload" | "scanning";
@@ -128,6 +129,12 @@ export function LibraryWizard({
       caption: t("control:libraries.wizard.typeCaptionGallery"),
       icon: ImageIcon
     },
+    {
+      type: "document",
+      label: t("control:libraries.typeDocuments"),
+      caption: t("control:libraries.wizard.typeCaptionDocument"),
+      icon: FileText
+    },
     // Kept by the video app; offered only where one is set up.
     ...(videoAvailable ? [{
       type: "video" as const,
@@ -152,7 +159,7 @@ export function LibraryWizard({
   const [name, setName] = useState("");
   const [selectedRootId, setSelectedRootId] = useState(initialRootId);
   const [storageBrowse, setStorageBrowse] = useState<StorageBrowse | null>(null);
-  const [visibility, setVisibility] = useState<"public" | "private">("public");
+  const [visibility, setVisibility] = useState<"public" | "private">(initialType === "document" ? "private" : "public");
   // Default to a system-owned library (no owner); the creator can still pick
   // themselves or a group from the Owner select.
   const [ownerId, setOwnerId] = useState("");
@@ -194,7 +201,9 @@ export function LibraryWizard({
 
   // Galleries have no folder layout to read, and a video library's is read by
   // the video app (Shows or Movies); book libraries get the Layout step.
-  const steps: StepKey[] = libraryType === "gallery" || isVideo ? ["type", "basics", "review"] : ["type", "basics", "layout", "review"];
+  // …and a document library has none either: one file is one document.
+  const isDocument = libraryType === "document";
+  const steps: StepKey[] = libraryType === "gallery" || isVideo || isDocument ? ["type", "basics", "review"] : ["type", "basics", "layout", "review"];
   const lastStep = steps.length - 1;
   const current = Math.min(stepIndex, lastStep);
   const stepKey = steps[current];
@@ -209,6 +218,9 @@ export function LibraryWizard({
   const pickType = (type: WizardLibraryType) => {
     if (type === libraryType) return;
     setLibraryType(type);
+    // Papers start private; every other library starts as it always has.
+    if (type === "document") setVisibility("private");
+    else if (libraryType === "document") setVisibility("public");
     setExtensions(typeDefaults[type]?.extensions ?? []);
     setCompanions(typeDefaults[type]?.companions ?? []);
     setScanSources(typeDefaults[type]?.sources ?? []);
@@ -301,7 +313,7 @@ export function LibraryWizard({
     },
     { label: t("control:libraries.fieldUploadLimit"), value: maxUploadMB ? t("control:libraries.uploadLimitValue", { mb: maxUploadMB }) : t("control:libraries.uploadLimitDefault") },
     ...(libraryType === "audiobook" ? [{ label: t("control:libraries.fieldTagEncoding"), value: tagEncoding || t("control:libraries.wizard.tagEncodingAutoDetect") }] : []),
-    ...(libraryType !== "gallery" ? [{
+    ...(libraryType !== "gallery" && libraryType !== "document" ? [{
       label: t("control:libraries.wizard.fieldLayout"),
       value: layoutChoice ? humanize(layoutChoice, roleLabels) : t("control:libraries.wizard.layoutScannerDefaults")
     }] : [])
@@ -376,7 +388,7 @@ export function LibraryWizard({
           maxUploadMB: Number.isFinite(maxUpload) && maxUpload > 0 ? maxUpload : null,
           tagEncoding: libraryType === "audiobook" && tagEncoding ? tagEncoding : null,
           ...(libraryType === "gallery" ? { backSides } : {}),
-          ...(libraryType !== "gallery" && layoutChoice ? { defaultLayouts: [layoutChoice] } : {})
+          ...(libraryType !== "gallery" && libraryType !== "document" && layoutChoice ? { defaultLayouts: [layoutChoice] } : {})
         })
       });
       onCreated(libraryType);
@@ -709,7 +721,7 @@ export function LibraryWizard({
         </section>
       )}
 
-      {stepKey === "layout" && libraryType !== "gallery" && libraryType !== "video" && (
+      {stepKey === "layout" && libraryType !== "gallery" && libraryType !== "video" && libraryType !== "document" && (
         <section className="library-layout-step">
           <div className="library-details-copy">
             <h3>{t("control:libraries.wizard.layoutHeading")}</h3>

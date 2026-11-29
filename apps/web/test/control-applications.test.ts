@@ -33,14 +33,14 @@ function data(over: Partial<ApplicationsData> = {}): ApplicationsData {
   return {
     sections: { ...ALL_SECTIONS_ON },
     containers: [],
-    libraries: { gallery: [], video: [], ebook: [], audiobook: [] },
+    libraries: { gallery: [], video: [], ebook: [], audiobook: [], document: [] },
     ...over
   };
 }
 
 describe("applicationState", () => {
   it("keeps failed checks distinct from empty results, including optional services", () => {
-    const unknown = data({ containers: null, libraries: { gallery: [library("g1")], video: [], ebook: null, audiobook: [] } });
+    const unknown = data({ containers: null, libraries: { gallery: [library("g1")], video: [], ebook: null, audiobook: [], document: [] } });
     expect(applicationState("ebooks", unknown)).toMatchObject({ status: "unavailable", gap: null });
     expect(applicationState("videos", unknown)).toMatchObject({ status: "unavailable", gap: null });
     expect(applicationState("gallery", unknown).status).toBe("ready");
@@ -58,19 +58,19 @@ describe("applicationState", () => {
     expect(applicationState("videos", data({ containers: [container("video", true)] }))).toMatchObject({ status: "needsSetup", gap: "libraries" });
     expect(applicationState("videos", data({
       containers: [container("video", true)],
-      libraries: { gallery: [], video: [library("v1")], ebook: [], audiobook: [] }
+      libraries: { gallery: [], video: [library("v1")], ebook: [], audiobook: [], document: [] }
     }))).toMatchObject({ status: "ready", gap: null });
   });
 
   it("does not hold Gallery back for the face engine, which it can do without", () => {
-    const state = applicationState("gallery", data({ libraries: { gallery: [library("g1")], video: [], ebook: [], audiobook: [] } }));
+    const state = applicationState("gallery", data({ libraries: { gallery: [library("g1")], video: [], ebook: [], audiobook: [], document: [] } }));
     expect(state.status).toBe("ready");
   });
 
   it("adds up the sizes it knows, and says so when it knows none", () => {
-    const sized = applicationState("ebooks", data({ libraries: { gallery: [], video: [], ebook: [library("a", 300), library("b", 700), library("c", null)], audiobook: [] } }));
+    const sized = applicationState("ebooks", data({ libraries: { gallery: [], video: [], ebook: [library("a", 300), library("b", 700), library("c", null)], audiobook: [], document: [] } }));
     expect(sized.sizeBytes).toBe(1000);
-    const unsized = applicationState("ebooks", data({ libraries: { gallery: [], video: [], ebook: [library("c", null)], audiobook: [] } }));
+    const unsized = applicationState("ebooks", data({ libraries: { gallery: [], video: [], ebook: [library("c", null)], audiobook: [], document: [] } }));
     expect(unsized.sizeBytes).toBeNull();
   });
 

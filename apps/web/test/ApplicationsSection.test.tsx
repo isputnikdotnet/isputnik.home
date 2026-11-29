@@ -36,13 +36,14 @@ beforeEach(() => {
 });
 
 describe("Applications directory", () => {
-  it("shows seven applications and separate shared tools with specific status", async () => {
+  it("shows eight applications and separate shared tools with specific status", async () => {
     render(<ApplicationsSection />);
     const apps = screen.getByRole("region", { name: "Your applications" });
-    expect(within(apps).getAllByRole("link")).toHaveLength(7);
+    expect(within(apps).getAllByRole("link")).toHaveLength(8);
     await waitFor(() => expect(within(apps).getByRole("link", { name: /^Gallery/ })).toHaveTextContent("Ready"));
     expect(within(apps).getByRole("link", { name: /^Videos/ })).toHaveTextContent("Not connected");
     expect(within(apps).getByRole("link", { name: /^Ebooks/ })).toHaveTextContent("No libraries");
+    expect(within(apps).getByRole("link", { name: /^Documents/ })).toHaveTextContent("No libraries");
     expect(within(apps).getByRole("link", { name: /^Games/ })).toHaveTextContent("Hidden from menu");
     const shared = screen.getByRole("region", { name: "Shared tools" });
     expect(within(shared).getByRole("link", { name: /^Book categories/ })).toHaveAttribute("href", controlHrefFrom("categories", "shared"));

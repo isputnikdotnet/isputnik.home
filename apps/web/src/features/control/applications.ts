@@ -16,7 +16,7 @@ import type { AppKey } from "./nav";
 // sizes (/api/status). Read once and shared by every page that asks within a
 // minute, so moving between a workspace's tabs does not refetch it each time.
 
-export type LibraryType = "gallery" | "video" | "ebook" | "audiobook";
+export type LibraryType = "gallery" | "video" | "ebook" | "audiobook" | "document";
 export type ApplicationStatus = "ready" | "needsSetup" | "off" | "unavailable";
 /** Why an application needs setup — the first thing missing. */
 export type SetupGap = "connection" | "libraries";
@@ -52,6 +52,7 @@ export const APP_PARTS: Record<AppKey, {
   videos: { section: "video", libraryType: "video", container: "video" },
   ebooks: { section: "ebooks", libraryType: "ebook", container: null },
   audiobooks: { section: "audiobooks", libraryType: "audiobook", container: null },
+  documents: { section: "documents", libraryType: "document", container: null },
   stories: { section: "stories", libraryType: null, container: null },
   familyTree: { section: "familyTree", libraryType: null, container: null },
   games: { section: "games", libraryType: null, container: "games" },
@@ -124,13 +125,14 @@ function toLibraries(rows: ManagedRow[], sizes: Map<string, { items: number; siz
 async function fetchApplicationsData(): Promise<ApplicationsData> {
   // A failed read is unknown, never evidence that the user has no libraries.
   const soft = <T,>(promise: Promise<T>) => promise.catch(() => null);
-  const [config, containers, audiobook, ebook, gallery, video, status] = await Promise.all([
+  const [config, containers, audiobook, ebook, gallery, video, document, status] = await Promise.all([
     api<{ config: { sections: Sections } }>("/api/config"),
     soft(api<{ apps: AppStatus[] }>("/api/apps/admin/status")),
     soft(api<{ libraries: ManagedRow[] }>("/api/library/audiobook-libraries?manage=1")),
     soft(api<{ libraries: ManagedRow[] }>("/api/library/ebook-libraries?manage=1")),
     soft(api<{ libraries: ManagedRow[] }>("/api/library/gallery-libraries?manage=1")),
     soft(api<{ libraries: ManagedRow[] }>("/api/library/video-libraries?manage=1")),
+    soft(api<{ libraries: ManagedRow[] }>("/api/library/document-libraries?manage=1")),
     soft(api<{ status: SystemStatus }>("/api/status").then((payload) => payload.status))
   ]);
 
@@ -146,7 +148,8 @@ async function fetchApplicationsData(): Promise<ApplicationsData> {
       audiobook: audiobook ? toLibraries(audiobook.libraries, sizes) : null,
       ebook: ebook ? toLibraries(ebook.libraries, sizes) : null,
       gallery: gallery ? toLibraries(gallery.libraries, sizes) : null,
-      video: video ? toLibraries(video.libraries, sizes) : null
+      video: video ? toLibraries(video.libraries, sizes) : null,
+      document: document ? toLibraries(document.libraries, sizes) : null
     },
     status
   };
@@ -228,6 +231,7 @@ export const APP_LOG_PREFIXES: Partial<Record<AppKey, string[]>> = {
   videos: ["library.video."],
   ebooks: ["library.ebook."],
   audiobooks: ["library.audiobook."],
+  documents: ["library.document."],
   stories: ["story."],
   familyTree: ["familytree."],
   games: ["games."]
@@ -242,7 +246,8 @@ export const APP_TASK_SCOPE: Partial<Record<AppKey, { types: string[]; libraryTy
   },
   videos: { types: [], libraryType: "video" },
   ebooks: { types: ["SCAN_EBOOK_LIBRARY"], libraryType: "ebook" },
-  audiobooks: { types: ["SCAN_AUDIOBOOK_LIBRARY"], libraryType: "audiobook" }
+  audiobooks: { types: ["SCAN_AUDIOBOOK_LIBRARY"], libraryType: "audiobook" },
+  documents: { types: ["SCAN_DOCUMENT_LIBRARY"], libraryType: "document" }
 };
 
 /** ?application= as an application the page can filter by, or "". */

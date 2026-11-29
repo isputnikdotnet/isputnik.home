@@ -28,6 +28,7 @@
       "videos": "Videos",
       "ebooks": "Ebooks",
       "audiobooks": "Audiobooks",
+      "documents": "Documents",
       "stories": "Stories",
       "familyTree": "Family Tree",
       "shared": "Shared tools",
@@ -38,6 +39,7 @@
       "videos": "Films, shows and video libraries.",
       "ebooks": "Books and your browser reader.",
       "audiobooks": "Audiobooks and listening.",
+      "documents": "The family's papers, kept on the home network.",
       "stories": "Family stories and recordings.",
       "familyTree": "People, relationships and family history.",
       "shared": "Tags used across applications, managed in one place.",
@@ -99,6 +101,7 @@
       "videosSetup": "Overview",
       "ebooksSetup": "Overview",
       "audiobooksSetup": "Overview",
+      "documentsSetup": "Overview",
       "storiesSetup": "Overview",
       "familyTreeSetup": "Overview",
       "gamesSetup": "Overview",
@@ -125,6 +128,17 @@
     "tagsScope": "Across applications"
   },
   "appSetup": {
+    "documents": {
+      "count": "Documents",
+      "protectionTitle": "Protection",
+      "protectionNote": "How every document library is kept. These are not switches.",
+      "homeOnly": "Home network only",
+      "homeOnlySub": "Document libraries answer on the home network or over VPN. From anywhere else they are not there, for administrators too.",
+      "noSharing": "No sharing",
+      "noSharingSub": "A document cannot be shared by link or with a person, and is not offered to e-readers, TVs or phone sync.",
+      "opens": "Who opened what",
+      "opensSub": "Every time a document is opened or downloaded, it is recorded."
+    },
     "overview": {
       "tilesTitle": "At a glance",
       "status": "Status",
@@ -713,6 +727,7 @@
     "typeAudiobooks": "Audiobooks",
     "typeEbooks": "Ebooks",
     "typeGallery": "Gallery",
+    "typeDocuments": "Documents",
     "typeVideo": "Video",
     "video": {
       "kindLabel": "Holds",
@@ -832,6 +847,9 @@
       "organizingBooks": "Books here are sorted by Book categories and labelled with Tags. Both are shared sets: a change there applies to every library.",
       "organizingGallery": "Photos here are labelled with Tags — one shared set across books, photos, albums, stories and family-tree people.",
       "organizingVideo": "Films and shows here use Video genres, shared by every Video library.",
+      "organizingDocuments": "Documents are found by folder, date and kind.",
+      "homeOnlyTitle": "Home network only",
+      "homeOnlyBody": "This library answers on the home network or over VPN. From anywhere else it is not there, for administrators too.",
       "deleteBody": "Removes the library and its catalogue from the app. The files in its folder are not touched.",
       "deleteAction": "Delete library…",
       "notFoundTitle": "Library not found",
@@ -1015,6 +1033,7 @@
       "typeCaptionAudiobook": "Audio folders become books with chapters, tracks, and bookmarks.",
       "typeCaptionEbook": "EPUB and PDF files become a searchable reading library.",
       "typeCaptionGallery": "Photos and videos become a date timeline and folder view.",
+      "typeCaptionDocument": "PDFs and scans of papers. Private, and open only on the home network.",
       "typeCaptionVideo": "TV shows and movies, with seasons and episodes. Scanned and kept by the video app.",
       "detailsHeading": "Library details",
       "detailsSubheading": "Let's set up the basics for your new library.",

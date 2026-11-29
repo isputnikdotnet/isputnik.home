@@ -1,18 +1,18 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import {
-  Activity, BookOpen, ChefHat, CheckCircle2, Clapperboard, Clock, Database, FileType, Film, FolderOpen, Gamepad2, Gauge, GitFork, Headphones,
+  Activity, BookOpen, ChefHat, CheckCircle2, Clapperboard, Clock, Database, FileText, FileType, Film, HousePlus, Link2Off, ScrollText, FolderOpen, Gamepad2, Gauge, GitFork, Headphones,
   Heart, Images, Layers, Library, Link2, MapPin, Mic, MonitorPlay, Network, NotebookPen, Pen, Power, Route, Shapes, Sparkles, Tags, Timer, Users
 } from "lucide-react";
 import { api } from "../../../api";
 import { controlHref, controlHrefFrom, diagnosticsPartHref } from "../../../router";
 import { MapStatusList, mapsHref } from "./maps/MapStatusList";
-import { GroupedList, NavRow } from "../../../shared/GroupedList";
+import { GroupedList, InfoRow, NavRow } from "../../../shared/GroupedList";
 import { StatTiles, type StatTile } from "../../../shared/StatTiles";
 import { formatNumber } from "../../../shared/dates";
 import { relativeTime } from "../../../shared/relativeTime";
 import { formatBytes } from "../../../shared/utils";
-import { appPageHref, librariesHref, storageHref } from "../links";
+import { appPageHref, librariesHref, logsHref, storageHref } from "../links";
 import { sectionTitle } from "../nav";
 import { containerRunning, type ApplicationsData, type ApplicationState, type LibraryType } from "../applications";
 import { useDiagnosticsOverview } from "../diagnostics/overview";
@@ -261,6 +261,33 @@ export function AudiobooksOverviewBody({ data, state, visibility, side }: Overvi
   return (
     <OverviewLayout tiles={tiles} visibility={visibility} side={side}>
       <BookOrganize app="audiobooks" />
+    </OverviewLayout>
+  );
+}
+
+// ── Documents ───────────────────────────────────────────────────────────────────
+
+/** What protects papers, said where an admin looks for it. None of these are
+ *  switches here: the first two are how a document library is, and the log is
+ *  Infrastructure's page (docs/documents-plan.md, R1, R2, R7). */
+export function DocumentsOverviewBody({ state, visibility, side }: OverviewProps) {
+  const { t } = useTranslation(["control"]);
+  const common = useCommonTiles();
+  const documents = state.libraries?.every((library) => library.items !== null)
+    ? state.libraries.reduce((sum, library) => sum + (library.items ?? 0), 0) : null;
+  const tiles: StatTile[] = [
+    common.status(state),
+    common.libraries(state, "document"),
+    { icon: <FileText size={19} />, iconTone: "mint", label: t("control:appSetup.documents.count"), value: documents !== null ? formatNumber(documents) : dash },
+    common.onDisk(state)
+  ];
+  return (
+    <OverviewLayout tiles={tiles} visibility={visibility} side={side}>
+      <GroupedList title={t("control:appSetup.documents.protectionTitle")} note={t("control:appSetup.documents.protectionNote")}>
+        <InfoRow icon={<HousePlus size={17} />} label={t("control:appSetup.documents.homeOnly")} sub={t("control:appSetup.documents.homeOnlySub")} />
+        <InfoRow icon={<Link2Off size={17} />} label={t("control:appSetup.documents.noSharing")} sub={t("control:appSetup.documents.noSharingSub")} />
+        <NavRow icon={<ScrollText size={17} />} label={t("control:appSetup.documents.opens")} sub={t("control:appSetup.documents.opensSub")} href={logsHref({ application: "documents" })} />
+      </GroupedList>
     </OverviewLayout>
   );
 }

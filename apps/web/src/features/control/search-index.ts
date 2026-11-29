@@ -64,6 +64,8 @@ const TAB_KEYWORDS: Partial<Record<ControlSection, string>> = {
     "настройка семейное древо включить выключить меню импорт экспорт люди пары фото места источники",
   ebooksSetup: "setup ebooks books libraries turn on off menu access organize organise categories tags re-match formats authors " +
     "настройка электронные книги библиотеки включить выключить меню доступ упорядочить категории теги пересопоставить форматы авторы",
+  documentsSetup: "setup documents papers pdf scans passport tax receipts libraries turn on off menu access home network only private sharing opened log " +
+    "настройка документы бумаги сканы паспорт налоги чеки библиотеки включить выключить меню доступ только домашняя сеть журнал открытий",
   audiobooksSetup: "setup audiobooks books libraries turn on off menu access organize organise categories tags re-match narrators listening time " +
     "настройка аудиокниги библиотеки включить выключить меню доступ упорядочить категории теги пересопоставить чтецы время прослушивания",
   storiesSetup: "setup stories turn on off menu drafts recipes collections narration recordings road routes " +

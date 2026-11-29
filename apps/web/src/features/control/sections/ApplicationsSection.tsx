@@ -26,7 +26,7 @@ export function ApplicationsSection() {
             const Icon = app.icon;
             const state = data ? applicationState(app.key, data) : null;
             return <NavRow key={app.key} summary icon={<Icon size={22} />}
-              iconTone={app.key === "videos" || app.key === "stories" ? "rose" : app.key === "ebooks" || app.key === "audiobooks" ? "gold" : app.key === "familyTree" ? "ok" : "blue"}
+              iconTone={app.key === "videos" || app.key === "stories" ? "rose" : app.key === "ebooks" || app.key === "audiobooks" || app.key === "documents" ? "gold" : app.key === "familyTree" ? "ok" : "blue"}
               label={appLabel(app.key)} sub={appDescription(app.key)} href={controlHref(app.tabs[0].section)}
               value={loading ? t("control:ui.loading") : <ApplicationStatusPill status={state?.status ?? "unavailable"} gap={state?.gap} container={state?.container} />} />;
           })}

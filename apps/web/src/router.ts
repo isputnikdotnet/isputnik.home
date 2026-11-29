@@ -12,7 +12,7 @@ export type ControlSection =
   | "libraries" | "libraryStats"
   // Applications: the directory, then each application's workspace tabs and pages
   | "applications"
-  | "gallerySetup" | "videosSetup" | "ebooksSetup" | "audiobooksSetup" | "storiesSetup" | "familyTreeSetup" | "gamesSetup"
+  | "gallerySetup" | "videosSetup" | "ebooksSetup" | "audiobooksSetup" | "documentsSetup" | "storiesSetup" | "familyTreeSetup" | "gamesSetup"
   | "phoneSync" | "duplicateCleanup" | "missingPhotos" | "recognition" | "mapSetup"
   | "genres" | "videoSettings" | "videoDownloads"
   | "categories"
@@ -58,6 +58,7 @@ export const CONTROL_PATHS: Record<ControlSection, string> = {
   videosSetup: "/control/apps/videos/setup",
   ebooksSetup: "/control/apps/ebooks/setup",
   audiobooksSetup: "/control/apps/audiobooks/setup",
+  documentsSetup: "/control/apps/documents/setup",
   storiesSetup: "/control/apps/stories/setup",
   familyTreeSetup: "/control/apps/family-tree/setup",
   gamesSetup: "/control/apps/games/setup",
@@ -210,6 +211,7 @@ const CONTROL_ALIASES: Record<string, ControlSection> = {
   "/control/apps/videos": "videosSetup",
   "/control/apps/ebooks": "ebooksSetup",
   "/control/apps/audiobooks": "audiobooksSetup",
+  "/control/apps/documents": "documentsSetup",
   "/control/apps/stories": "storiesSetup",
   "/control/apps/family-tree": "familyTreeSetup",
   "/control/apps/games": "gamesSetup",

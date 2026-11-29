@@ -83,13 +83,16 @@ export function LibraryManagePage({
   const books = library.type === "audiobook" || library.type === "ebook";
   const gallery = library.type === "gallery";
   const video = library.type === "video";
+  const documents = library.type === "document";
   const edit = (tab: LibraryEditTab) => <EditButton onClick={() => onEdit(tab)} />;
 
   // The shared sets this type is organized with (Library › Organization).
-  const organizing: ControlSection[] = books ? ["categories", "tags"] : gallery ? ["tags"] : ["genres"];
+  // Documents are filed by folder, date and kind, none of which is a shared set.
+  const organizing: ControlSection[] = books ? ["categories", "tags"] : gallery ? ["tags"] : documents ? [] : ["genres"];
   const organizingBody = books
     ? t("control:libraries.manage.organizingBooks")
-    : gallery ? t("control:libraries.manage.organizingGallery") : t("control:libraries.manage.organizingVideo");
+    : gallery ? t("control:libraries.manage.organizingGallery")
+    : documents ? t("control:libraries.manage.organizingDocuments") : t("control:libraries.manage.organizingVideo");
 
   // ── General: what the library is and where it is.
   const general: Row[] = [
@@ -116,6 +119,12 @@ export function LibraryManagePage({
           // Where a library reads from is chosen when it is made, and not changed after.
           body: <code>{library.sourcePath ?? t("control:libraries.pathHidden")}</code>
         },
+    // Where the library answers from: a fact here, not a switch (documents-plan, R2).
+    ...(library.networkRule === "home" ? [{
+      key: "network",
+      title: t("control:libraries.manage.homeOnlyTitle"),
+      body: t("control:libraries.manage.homeOnlyBody")
+    }] : []),
     {
       key: "organizing",
       title: t("control:libraries.manage.organizingTitle"),
