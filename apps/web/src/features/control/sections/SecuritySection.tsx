@@ -82,6 +82,7 @@ interface SecurityPolicy {
   reputationAutoEscalate: boolean;
   reputationEscalateThreshold: number;
   trustedDeletesOnly: boolean;
+  backupDownloadHomeOnly: boolean;
   exposure: Exposure;
 }
 
@@ -115,7 +116,7 @@ interface SecurityData {
 }
 
 type SecurityTab = "overview" | "policies" | "trusted" | "blocked";
-type PolicyScope = "thresholds" | "alerts" | "mfa" | "devices" | "reputation" | "deletes";
+type PolicyScope = "thresholds" | "alerts" | "mfa" | "devices" | "reputation" | "deletes" | "backups";
 type PolicyNumberField = "lockoutThreshold" | "lockoutMinutes" | "ipFailThreshold" | "ipFailWindowMinutes" | "ipAutoblockMinutes" | "reputationEscalateThreshold";
 
 type SecuritySectionKey = Extract<ControlSection, "security" | "securityPolicies" | "securityTrusted" | "securityBlocked">;
@@ -233,7 +234,9 @@ export function SecuritySection({ section }: { section: SecuritySectionKey }) {
               ? t("controlAdmin:security.saveRepFailed")
               : scope === "deletes"
                 ? t("controlAdmin:security.saveDeletesFailed")
-                : t("controlAdmin:security.saveThresholdsFailed");
+                : scope === "backups"
+                  ? t("controlAdmin:security.saveBackupsFailed")
+                  : t("controlAdmin:security.saveThresholdsFailed");
       setPolicyError({ scope, message: err instanceof Error ? err.message : fallback });
     } finally {
       setSavingPolicy(null);
@@ -761,6 +764,17 @@ export function SecuritySection({ section }: { section: SecuritySectionKey }) {
                         {t("controlAdmin:security.noTrustedBody")}
                       </MessageBox>
                     )}
+
+                    <GroupedList id="backup-download" title={t("controlAdmin:security.backupsTitle")} note={t("controlAdmin:security.backupsDesc")}>
+                      <ToggleRow
+                        label={t("controlAdmin:security.backupsLabel")}
+                        sub={t("controlAdmin:security.backupsHelp")}
+                        checked={policyForm.backupDownloadHomeOnly}
+                        disabled={busy}
+                        onChange={(next) => void savePolicy("backups", { backupDownloadHomeOnly: next })}
+                      />
+                    </GroupedList>
+                    {errorFor("backups")}
 
                     <GroupedList id="device-linking" title={t("controlAdmin:security.devicesTitle")} note={t("controlAdmin:security.devicesDesc")}>
                       <CheckRow

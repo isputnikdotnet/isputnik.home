@@ -71,7 +71,12 @@ CREATE TABLE IF NOT EXISTS sessions (
   revoked_at    TEXT,
   -- The viewing profile this session wears (docs/tv-profiles-plan.md; migration 91):
   -- a TV switched to Kids stays in Kids. NULL is the account itself.
-  profile_id    TEXT REFERENCES viewing_profiles(id) ON DELETE SET NULL
+  profile_id    TEXT REFERENCES viewing_profiles(id) ON DELETE SET NULL,
+  -- When THIS session last passed a second factor (a code, a backup code, a
+  -- passkey), or NULL if it never did: a password-only sign-in, a sign-in that
+  -- skipped the factor inside a trusted zone, a linked device. Step-up checks
+  -- read it (docs/documents-plan.md, R4; migration 95).
+  mfa_at        TEXT
 );
 
 -- Short-lived second-factor step between password success and a full session.
@@ -431,6 +436,10 @@ CREATE TABLE IF NOT EXISTS libraries (
   personal_user_id     TEXT REFERENCES users(id),
   personal_orphaned_at TEXT,
   personal_adopted_at  TEXT,
+  -- Where the library answers from (docs/documents-plan.md, R2; migration 95):
+  -- 'home' = only a trusted zone or a private address; from anywhere else it is
+  -- not there for anyone, admins included (modules/library/shared/library-network.ts).
+  network_rule    TEXT NOT NULL DEFAULT 'anywhere' CHECK (network_rule IN ('anywhere', 'home')),
   created_by      TEXT NOT NULL REFERENCES users(id),
   created_at      TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
   updated_at      TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))

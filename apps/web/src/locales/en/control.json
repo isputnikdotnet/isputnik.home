@@ -356,6 +356,7 @@
       "linkingDevices": "Linking devices",
       "ipReputation": "IP reputation (AbuseIPDB)",
       "deletionProtection": "Deletion protection",
+      "backupDownload": "Backup download",
       "addTrustedNetwork": "Add a trusted network",
       "phoneSyncNetworks": "Phone-backup networks",
       "scheduledBackups": "Scheduled backups",
@@ -501,6 +502,7 @@
     "keepKindNote": "When a new one of this kind is made, by hand or on schedule, older ones beyond this number are removed.",
     "gone": "This backup is no longer there.",
     "download": "Download",
+    "downloadHomeOnly": "Only on the home network or over VPN. An admin can change this in Security › Policies.",
     "restoreRowNote": "Restoring stages the backup; it takes effect when the server restarts.",
     "nowGroup": "Back up now",
     "savedIn": "Saved in"

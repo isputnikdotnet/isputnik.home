@@ -4,7 +4,7 @@ import type { FastifyReply, FastifyRequest } from "fastify";
 import { db, logActivity } from "../../../db.js";
 import { pathIsInside } from "./storage-roots.js";
 import { canUserAccessBook, canUserDownloadBook } from "./library-access.js";
-import { mediaKind } from "./library-types.js";
+import { BOOK_TYPES_SQL, mediaKind } from "./library-types.js";
 import type { DocumentFileRow, ItemMetadataRow, LibraryRow } from "../../../db/rows.js";
 
 /**
@@ -173,6 +173,7 @@ export function streamDocumentFile(request: FastifyRequest, reply: FastifyReply,
     WHERE document_files.id = ?
       AND document_files.item_id = ?
       AND library_items.deleted_at IS NULL
+      AND libraries.type IN (${BOOK_TYPES_SQL})
   `).get(docId, itemId) as DocumentRow | undefined;
 
   if (!row || row.status !== "available") {

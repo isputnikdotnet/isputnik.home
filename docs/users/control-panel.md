@@ -1032,6 +1032,10 @@ internet](exposing-to-the-internet.md).
   escalation switch on, known-abusive addresses stay blocked permanently instead
   of expiring. **Deletion protection** is there too: switch it on and deleting
   anything only works from a trusted network, for every account including admins.
+- **Backup download** is on from the start: a backup file is handed out only on
+  the home network or over VPN, because it holds the whole database. From anywhere
+  else the Backup page says so instead of offering the link. Turn it off only if
+  you really do manage the server from outside.
 
 The alerts these produce only reach you if email is set up.
 

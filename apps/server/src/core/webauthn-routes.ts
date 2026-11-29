@@ -301,7 +301,8 @@ export async function webauthnRoutes(app: FastifyInstance) {
       // A completed sign-in, so the failure tally resets exactly as a password
       // success resets it.
       recordLoginAttempt(user.email, request.ip, true);
-      issueSession(reply, user.id, request);
+      // A passkey is possession plus the device's own unlock: it counts as the factor.
+      issueSession(reply, user.id, request, { secondFactor: true });
       reviewSignInLocation(user, request);
       logActivity({
         event: "auth.passkey_login",

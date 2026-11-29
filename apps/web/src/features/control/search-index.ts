@@ -158,7 +158,7 @@ type SettingKey =
   | "logRetention" | "systemData" | "appStorage" | "thumbnailStorage" | "backupFolder" | "libraryContainers" | "personalLibraries" | "scanSources" | "backSides"
   | "libraryAccessMembers" | "accountLockout" | "ipAutoBlock" | "passwordPolicy"
   | "newSignInAlerts" | "twoFactorSignIn" | "linkingDevices" | "ipReputation"
-  | "deletionProtection" | "addTrustedNetwork" | "phoneSyncNetworks" | "scheduledBackups" | "containerBackups" | "defaultTheme"
+  | "deletionProtection" | "backupDownload" | "addTrustedNetwork" | "phoneSyncNetworks" | "scheduledBackups" | "containerBackups" | "defaultTheme"
   | "smtpServer" | "sendTestEmail" | "twoFactorAlertsDelivery"
   | "shareNotifications" | "recordingsLibrary" | "recipeImport" | "mapRouting" | "inboxScanning"
   | "houseLibrary" | "photoInboxSetup" | "mapCaching" | "namedPlaces" | "locationDatabase" | "gamesIntegration" | "gamesEvents" | "gamesLog" | "gamesGuestLinks" | "videoConversion" | "videoStorage" | "videoCopies" | "videoKeptFilms" | "videoKeepReady" | "videoJobs" | "videoMetadata" | "videoDetection" | "videoHardwareTest" | "sections"
@@ -214,6 +214,12 @@ const SETTING_ENTRIES: { titleKey: SettingKey; section: ControlSection; keywords
     section: "securityPolicies",
     anchor: "deletion-protection",
     keywords: "allow deletions only trusted networks read only readonly refuse delete away from home stolen credentials защита удалений только доверенные сети только чтение отклонить удаление"
+  },
+  {
+    titleKey: "backupDownload",
+    section: "securityPolicies",
+    anchor: "backup-download",
+    keywords: "backup download home network only outside internet vpn stolen session database copy leave server скачать резервную копию только домашняя сеть извне интернет впн база данных"
   },
   { titleKey: "addTrustedNetwork", section: "securityTrusted", keywords: "cidr range lan skip lockout добавить доверенную сеть подсеть диапазон" },
   { titleKey: "phoneSyncNetworks", section: "phoneSync", anchor: "phone-sync-networks", keywords: "phone sync backup photosync webdav dav mobile android iphone vpn wireguard tailscale network cidr range lan where from address port copy trusted networks off синхронизация телефонов резервная копия телефона фото сеть подсеть диапазон впн адрес порт скопировать доверенные сети выключена" },

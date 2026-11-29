@@ -3,7 +3,7 @@ import { db, logActivity } from "../../../../db.js";
 import { addDays } from "../../../../auth.js";
 import { canUserAccessLibrary, canUserCurateLibrary, getLibraryForBook, type LibraryAccessRow } from "../library-access.js";
 import { newlySharedResources, notifyShareGranted } from "../share-notify.js";
-import { mediaKind } from "../library-types.js";
+import { mediaKind, type MediaModule } from "../library-types.js";
 import { loadAlbumShareMeta, type AlbumShareMeta } from "./album-shares.js";
 import type { UserRow } from "../../../../db/rows.js";
 
@@ -11,14 +11,18 @@ import type { UserRow } from "../../../../db/rows.js";
 // the files, so it requires the Curator+ "curate" capability — not mere view. We
 // distinguish "not_found" (book missing or no access at all — hide its existence)
 // from "forbidden" (can view but lacks the curate capability to re-share).
-export type ShareableResult = { library: LibraryAccessRow } | "not_found" | "forbidden";
+export type ShareableResult = { library: LibraryAccessRow; module: MediaModule } | "not_found" | "forbidden";
 
 export function getShareableBook(bookId: string, userId: string, userRole: string): ShareableResult {
   const library = getLibraryForBook(bookId);
   if (!library) return "not_found";
   if (!canUserAccessLibrary(library, userId, userRole)) return "not_found";
   if (!canUserCurateLibrary(library, userId, userRole)) return "forbidden";
-  return { library };
+  // Only a type with a share namespace can be shared at all (mediaKind): a library
+  // type that never joined MEDIA_MODULES is not shareable by anyone.
+  const module = mediaKind(library.type);
+  if (!module) return "not_found";
+  return { library, module };
 }
 
 /** Whether the caller may hand another account access to this item. Exported so
@@ -46,7 +50,7 @@ export function grantItemAccess(opts: {
   if (opts.toUserId === opts.by.id) return "self";
   const result = getShareableBook(opts.itemId, opts.by.id, opts.by.role);
   if (result === "not_found" || result === "forbidden") return result;
-  const module = mediaKind(result.library.type);
+  const module = result.module;
 
   const target = db.prepare(
     "SELECT id FROM users WHERE id = ? AND deleted_at IS NULL AND is_active = 1"

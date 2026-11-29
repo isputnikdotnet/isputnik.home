@@ -8,7 +8,7 @@ import { addDays } from "../../../../auth.js";
 import { parseBody, parseQuery, requestOrigin } from "../../../../core/shared.js";
 import type { LibraryAccessRow } from "../library-access.js";
 import { newlySharedResources, notifyShareGranted } from "../share-notify.js";
-import { mediaKind } from "../library-types.js";
+import { mediaKind, type MediaModule } from "../library-types.js";
 import { getShareableBook, grantAlbumAccess, grantItemAccess, type ShareableResult } from "./grants.js";
 import { createGallerySetShare, shareableGalleryItems } from "./gallery-set-shares.js";
 import { albumItemsVisibleTo, createGalleryAlbumShare, curatableGalleryLibraryIds, loadAlbumShareItems } from "./album-shares.js";
@@ -125,7 +125,7 @@ export function registerShareManageRoutes(app: FastifyInstance) {
     const user = request.user!;
     const result = getShareableBook(parsed.data.bookId, user.id, user.role);
     if (denyIfNotShareable(result, reply)) return reply;
-    const module = mediaKind((result as { library: LibraryAccessRow }).library.type);
+    const module = (result as { library: LibraryAccessRow; module: MediaModule }).module;
 
     const token = nanoid(36);
     const shareId = nanoid(16);
@@ -746,7 +746,7 @@ export function registerShareManageRoutes(app: FastifyInstance) {
     const user = request.user!;
     const result = getShareableBook(query.bookId, user.id, user.role);
     if (denyIfNotShareable(result, reply)) return reply;
-    const module = mediaKind((result as { library: LibraryAccessRow }).library.type);
+    const module = (result as { library: LibraryAccessRow; module: MediaModule }).module;
 
     const rows = db.prepare(`
       SELECT shares.id, shares.user_id, shares.expires_at, shares.created_at,

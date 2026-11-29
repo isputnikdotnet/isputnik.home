@@ -39,6 +39,8 @@ interface BackupList {
   backupPath: string;
   settings: BackupSettings;
   coversAvailable: boolean;
+  /** False when this request may not download a backup file (home network only). */
+  downloadAllowed: boolean;
   totalSizeBytes: number;
   runningSince: string | null;
   runningKind: BackupKind | null;
@@ -395,7 +397,9 @@ export function BackupSection() {
             <>
               <GroupedList note={t("control:backup.restoreRowNote")}>
                 <ActionRow label={t("control:backup.restore")} onClick={() => { setRestoreCovers(true); setPendingRestore(backup); }} />
-                <ActionRow label={t("control:backup.download")} href={`/api/backups/${encodeURIComponent(backup.name)}/download`} download />
+                {data.downloadAllowed
+                  ? <ActionRow label={t("control:backup.download")} href={`/api/backups/${encodeURIComponent(backup.name)}/download`} download />
+                  : <InfoRow label={t("control:backup.download")} sub={t("control:backup.downloadHomeOnly")} />}
               </GroupedList>
               <GroupedList>
                 <ActionRow tone="danger" label={t("control:backup.deleteConfirmLabel")} onClick={() => setPendingDelete(backup)} />

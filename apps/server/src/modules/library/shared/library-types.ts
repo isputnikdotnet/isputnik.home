@@ -10,6 +10,11 @@ export type LibraryType = typeof LIBRARY_TYPES[number];
 // its subjects as tags — exactly what the audiobook and ebook scanners already do.
 export const BOOK_LIBRARY_TYPES = ["audiobook", "ebook"] as const;
 export type BookLibraryType = typeof BOOK_LIBRARY_TYPES[number];
+/** The book-like types as a SQL list, for `libraries.type IN (…)`. `document_files`
+ *  is the book file table (ebooks, audiobook companions); every query that serves a
+ *  file from it carries this filter, so a row of another library type can never be
+ *  streamed, sent or read through a book route (docs/documents-plan.md, R1). */
+export const BOOK_TYPES_SQL = BOOK_LIBRARY_TYPES.map((type) => `'${type}'`).join(", ");
 
 // Every media module namespace used by shares, item access, and collections. A
 // superset of BookLibraryType — gallery items are shareable/collectable but are
@@ -17,9 +22,14 @@ export type BookLibraryType = typeof BOOK_LIBRARY_TYPES[number];
 export const MEDIA_MODULES = ["audiobook", "ebook", "gallery"] as const;
 export type MediaModule = typeof MEDIA_MODULES[number];
 
-// Map a library type onto the share/collection module namespace it uses. Anything
-// unexpected folds into "audiobook" to keep routing valid. This is the single
-// source of truth for the libraries.type → module mapping.
-export function mediaKind(libraryType: string): MediaModule {
-  return libraryType === "ebook" ? "ebook" : libraryType === "gallery" ? "gallery" : "audiobook";
+// Map a library type onto the share/collection module namespace it uses, or null
+// for a type that has none. This is the single source of truth for the
+// libraries.type → module mapping.
+//
+// It used to fold anything unexpected into "audiobook", which made every new
+// library type shareable, collectable and downloadable as an audiobook without
+// anyone deciding so (docs/documents-plan.md, R1). A type now joins those systems
+// only by being listed in MEDIA_MODULES; callers treat null as "no such thing here".
+export function mediaKind(libraryType: string | null | undefined): MediaModule | null {
+  return (MEDIA_MODULES as readonly string[]).includes(libraryType ?? "") ? (libraryType as MediaModule) : null;
 }

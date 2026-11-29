@@ -10,6 +10,7 @@ import { thumbnailAbsolutePath } from "../thumbnail.js";
 import { resolveShareLink, type ResolvedShareLink } from "../share-access.js";
 import { getShareKind } from "../share-kinds.js";
 import type { MediaModule } from "../library-types.js";
+import { libraryHiddenHere } from "../library-network.js";
 import { coverMimeByExt, extForContentType, sendFile, sendGalleryFile, sendThumbnail, stripImageMetadata, withExtension } from "./serve.js";
 import {
   loadGallerySetFiles,
@@ -41,6 +42,7 @@ interface ShareItemRow
   extends Pick<LibraryRow, "source_path">,
   Pick<LibraryItemRow, "folder_path">,
   Nullable<Pick<ItemMetadataRow, "cover_storage_key" | "title" | "description">> {
+  library_id: LibraryRow["id"];
   library_type: LibraryRow["type"];
   author_names: string | null;
 }
@@ -48,6 +50,7 @@ interface ShareItemRow
 function loadShareItem(resourceId: string): ShareItemRow | undefined {
   return db.prepare(`
     SELECT
+      libraries.id AS library_id,
       libraries.source_path,
       libraries.type AS library_type,
       library_items.folder_path,
@@ -165,7 +168,8 @@ export function registerShareGuestRoutes(app: FastifyInstance) {
       return null;
     }
     const item = loadShareItem(link.resource_id);
-    if (!item) {
+    // A link into a home-network-only library is not there from outside either.
+    if (!item || libraryHiddenHere(item.library_id)) {
       reply.code(404).send({ error: "Share not found or expired" });
       return null;
     }

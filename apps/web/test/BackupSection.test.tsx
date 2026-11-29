@@ -19,7 +19,7 @@ function fixture() {
       createdAt: `2026-11-${String(day).padStart(2, "0")}T10:00:00.000Z`, kind: "minimal"
     })),
     backupPath: "D:/server/backups", settings: { retention: { full: 2, minimal: 10, database: 2 } },
-    coversAvailable: true, totalSizeBytes: 14000, runningSince: null as string | null,
+    coversAvailable: true, downloadAllowed: true, totalSizeBytes: 14000, runningSince: null as string | null,
     runningKind: null as string | null, lastError: null as string | null
   };
 }
@@ -100,6 +100,17 @@ describe("Backup overview and details", () => {
     await waitFor(() => expect(location()).toBe(allPath));
     await userEvent.click(screen.getByRole("link", { name: "Back" }));
     await waitFor(() => expect(location()).toBe(controlHref("backup")));
+  });
+
+  it("says where a backup can be downloaded instead of offering a link that would be refused", async () => {
+    data.downloadAllowed = false;
+    render(<BackupSection />);
+    await userEvent.click(await screen.findByRole("button", { name: /All backups/ }));
+    await userEvent.click(screen.getByRole("button", { name: new RegExp(formatManagedDate(data.backups[3].createdAt)) }));
+    expect(screen.queryByRole("link", { name: "Download" })).toBeNull();
+    expect(screen.getByText(/Only on the home network or over VPN/)).toBeInTheDocument();
+    // Restoring is not a download and stays.
+    expect(screen.getByRole("button", { name: "Restore" })).toBeInTheDocument();
   });
 
   it("uses the settings fallback for a direct visit without leaving a detail in history", async () => {

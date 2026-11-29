@@ -1,0 +1,246 @@
+# Documents library and OCR — plan
+
+Status: draft for review, 2026-11-28. Nothing is built.
+
+A Paperless-like library for the family's papers: passports, tax returns, contracts,
+receipts, letters. Files are PDFs and scanned images; the app reads the text out of
+them (OCR) so a paper can be found by what it says.
+
+These are the most sensitive files the app will ever hold, so this plan is written
+security-first: the rules in section 2 are decided before any feature, and every phase
+is checked against them.
+
+## 1. Decisions taken (owner, 2026-11-28)
+
+| Question | Decision |
+| --- | --- |
+| Where it lives | A media type inside home, `modules/library/document/`. Not a container (a container behind home's gateway does not keep anything off the internet). |
+| OCR | A second model in the existing faces engine, next to scene search. English and Russian from the first version. |
+| Outside the home network | A document library answers **only on the home network by default**. An admin can open one library to the outside; it then always needs a second factor. |
+| Ownership | Both kinds, per library: a personal library (one member, admins locked out, as Gallery personal libraries work today) or a shared one with grants. |
+| Intake | Folder scan, upload in the app, a scanner drop folder, and email — email last (section 6). |
+| Backups | The extracted text of **personal** libraries is left out of backups; it is rebuilt by re-reading the files after a restore. Shared libraries' text is backed up. |
+| Outside switch | A property of the library only. Who may open it stays with the library's grants. |
+| Drop folder | One for the household, feeding a "To file" tray; whoever files the paper picks the library. |
+| OCR models | Start with the small models (30–60 MB); go larger only if the benchmark shows misreads. Models hosted on GitHub releases, the scene model moved there too. |
+| Order | D0 now, on `preview/scene-search`. Outside access is built **last**, after everything works on the home network; VPN is the way in until then. |
+
+## 2. Security rules
+
+### 2.1 What we are defending against
+
+1. Someone on the internet with no account (scanners, guessed links).
+2. A stolen session: a lost phone, a browser left signed in, a TV in the living room.
+3. A member who can see more than was meant, through a cross-type feature (tags,
+   search, shares) rather than through the library itself.
+4. A hostile file: a crafted PDF or image that attacks whatever parses it.
+5. Leaks through copies: thumbnails, extracted text, backups, logs, diagnostics.
+6. A misconfigured reverse proxy that makes outside requests look local.
+
+Not defended by the app: someone with a shell on the server or access to the appdata
+share. Disk encryption on the server is the answer there and the guide will say so.
+
+### 2.2 The rules
+
+**R1. Closed by default, by type.** Every path that is not an ordinary signed-in web
+session works from an allowlist of library types, and `document` is on none of them:
+share links, drop links, OPDS, send-to-ereader, reader and sync tokens, `/dav`, the TV
+app and device sessions, people-sharing, the home feed, collections. Two things in
+today's code break this rule and are fixed first (phase D0):
+
+- `mediaKind()` (`shared/library-types.ts`) turns any unknown type into "audiobook",
+  so a share link on a document library would be created as an audiobook share. It
+  must refuse unknown types.
+- `streamDocumentFile` (`shared/document-stream.ts`) has no library-type filter; an
+  OPDS token can fetch any file row its user can access. It gets a type filter.
+
+Documents also keep their files in their own tables (`document_items`,
+`document_pages`), never in the existing `document_files` table (that one belongs to
+ebooks and audiobooks, despite the name), so those routes cannot reach them even by
+mistake.
+
+**R2. A network rule on the library, enforced in one place.** New column
+`libraries.network_rule` (`home` | `anywhere`; migration). Document libraries are
+created `home`; other types stay `anywhere` and can opt in to `home` later.
+The rule is enforced inside the access resolver (`resolveObjectRole` /
+`accessibleLibraryIds`), not route by route: a request from outside simply has no role
+on a `home` library, so it is absent from lists, search, tags, bookmarks, quotes and
+covers, and its ids answer 404. The request's network class reaches the resolver
+through a per-request context; background jobs have no request and are unaffected.
+The classification reuses what the apps gateway already has (`networkClass` in
+`modules/apps/access.ts`, moved to core).
+
+**R3. Fails closed.** A request that carries a forwarded header while no trusted proxy
+is configured is treated as outside — the behaviour `isTrustedRequest` already has.
+A document library never widens on doubt.
+
+**R4. Outside access is step-up access.** When a library is opened to the outside:
+
+- the session must have passed a second factor itself (new `sessions.mfa_at`); the
+  trusted-network MFA skip does not count;
+- opening a document outside needs that factor to be recent (15 minutes, then the
+  code is asked again) — the app has no recent-auth window today, this adds one;
+- device sessions (TV) never see documents, inside or outside;
+- downloading outside is a separate switch, off by default: view only.
+
+**R5. Hostile files are parsed away from the data.** Home never parses a PDF. Page
+rendering, text-layer extraction and OCR all happen in the engine container, which has
+no library mount, no database, no outbound network and keeps nothing. Home sends bytes
+and gets text and page images back. Uploads to a document library are checked by
+content (magic bytes), not just extension, against a short list: PDF, JPEG, PNG, TIFF,
+HEIC. No office formats in version one.
+
+**R6. Copies are as protected as the original.**
+
+- Page thumbnails live in the thumbnail store and are served only through the
+  per-library check (covered by R2).
+- Extracted text lives in the database. It is therefore in backups. Backups are
+  admin-only downloads today; D0 adds "backup download from the home network only".
+- File names, titles and text of documents never go to the log, the diagnostics
+  report (even with "include names" on), security alerts or the engine's admin log.
+- Document responses are sent `no-store`, `nosniff`, with a sandboxing CSP, so nothing
+  lingers in a browser cache and a PDF's script cannot touch the app.
+
+**R7. Every open is recorded.** Today only downloads are logged. For documents every
+view and download writes an activity entry (who, which document, when, from inside or
+outside). A personal library's owner sees their own log; admins see shared libraries'.
+
+**R8. A test owns the rule.** One server test builds a document library and walks the
+whole matrix — every token route, share route, OPDS, `/dav`, device session, outside
+request, proxy-blind request — asserting 404. A new non-session route that forgets
+documents fails this test.
+
+### 2.3 Encryption
+
+Three different things go by this name; only the first two are in the plan.
+
+- **In transit.** Browser to home is TLS at the reverse proxy, as today. Home to the
+  engine is plain HTTP on the Docker network of one host, which is fine there; if the
+  engine ever runs on another machine, that link must be TLS or a tunnel, and the
+  pairing page will say so for document libraries.
+- **The disk.** What protects the files and the database from someone who takes the
+  server or a drive is disk encryption on the server (an encrypted Unraid array or
+  pool). The guide recommends it for anyone keeping documents. The app cannot do
+  this job: a key stored next to the data protects nothing.
+- **A vault library (not planned).** A library encrypted with a passphrase only its
+  owner knows would protect even against an admin or a stolen running server. The
+  price is that nothing can read it while it is locked: no overnight OCR, no search,
+  no thumbnails, and a forgotten passphrase loses the documents for good. It also
+  only works for files the app writes itself, not for a folder scanned in place.
+  Left out; if wanted later it is its own library kind, not a switch on this one.
+
+Backups get one decision of their own: a backup holds the database (and with it the
+text of shared document libraries), the MFA key and thumbnails, so D0 keeps its
+download to the home network. Encrypting a backup with a passphrase at creation is a
+reasonable later addition and is independent of documents.
+
+## 3. What the survey found (code as of `preview/scene-search`)
+
+- Adding a type: `LIBRARY_TYPES` / `MEDIA_MODULES` (`shared/library-types.ts`), a
+  registry entry (`shared/media-types.ts`), a plugin in `modules/library/index.ts`,
+  the job type in scan-lock / job-recovery / tasks-view, `core/sections.ts`, and on
+  the web `app/sections.ts`, routes, a Media card, an `APPLICATIONS` workspace
+  (`features/control/nav.ts`, `applications.ts`), search terms and both locales.
+- `item_model_scans (item_id, pass, model, status, attempts)` is generic; its schema
+  comment already names `ocr` as the next pass. The scene scanner is the template:
+  one job per library, skipped (nothing marked failed) when the engine is away.
+- No full-text index exists anywhere; search is `LIKE`. Documents bring the first
+  FTS5 table.
+- The server has no PDF library; ebook PDFs get no cover and open in a native iframe.
+- Uploads check extension and size only.
+- The engine compares its gateway secret with `!==`; D0 makes it constant-time.
+- Personal libraries already lock admins out (`system-library-access.ts`), and that
+  mechanism is what personal document libraries reuse.
+
+## 4. Shape
+
+**Storage.** A document is a `library_items` row of type `document` plus
+`document_items` (file path, size, hash, page count, document date, source: scan /
+upload / drop / email) and `document_pages` (page number, text, where the text came
+from: text layer or OCR). Search is an FTS5 table over page text and title, always
+joined to the network-aware `accessibleLibraryIds`. Russian has no stemmer in FTS5;
+start with `unicode61` and prefix matching, measure, fall back to the trigram tokenizer
+if recall is poor.
+
+**Engine.** Three new endpoints beside `embed/*`: describe a PDF (page count, text
+layer per page), render a page to an image, read an image (OCR). Stateless, same
+gateway secret. A PDF with a real text layer is never OCR'd. Model and PDF renderer
+are chosen by benchmark, as SigLIP was: candidates are PaddleOCR's PP-OCR models via
+ONNX and Tesseract (both Apache-2.0, both claim Latin + Cyrillic — to be verified on
+real scans, including typewritten Soviet-era pages) and PDFium for rendering (MuPDF is
+AGPL and excluded). The container should be described publicly as more than faces by
+then.
+
+**Home pass.** Job `SCAN_DOCUMENT_TEXT`, pass `ocr` in `item_model_scans`, one page per
+call, originals (not thumbnails) rendered at a fixed DPI, same absence handling and
+3-hour unattended limit as scenes. Scheduled after the scene job.
+
+**Web.** Media card "Documents"; a browse page on the shared header and toolbar
+(filter: libraries, tags, year, source); a viewer with the page on the left and
+details on the right; search results show the matching line. Control panel gets a
+Documents workspace under Applications (Overview · Organize · Settings); the network
+rule and outside switches sit on the library's Manage page and under Security &
+Members, not in the workspace.
+
+## 5. Phases
+
+| Phase | What | Depends on |
+| --- | --- | --- |
+| **D0 Groundwork** | R1 fixes (`mediaKind`, stream type filter), `network_rule` in the resolver with request context, `sessions.mfa_at`, constant-time secret in the engine, home-only backup download, the R8 test skeleton. Useful on its own: any library can become home-only. | — |
+| **D1 Library** | Type `document`, folder scan, browse page, viewer, activity entries (R7), home-only. No text yet; page thumbnails need the engine's render endpoint, so until D2 cards show a file icon. | D0 |
+| **D2 Text** | Engine benchmark and endpoints, OCR pass, FTS5 search, Recognition-style status page. | D1, scene search released |
+| **D3 Intake** | Upload with content check, phone camera capture, scanner drop folder (path set in the app, not the container), a "To file" tray where new arrivals wait for a title and library. | D1 |
+| **D4 Email** | Section 6. | D3 |
+| **D5 Filing** | Correspondent, document type, document date read from the text, suggestions. Paperless's auto-matching, only if D1–D3 show the need. | D2 |
+| **D6 Outside** | Per-library outside switch, step-up window, view-only outside, access log page. Last on purpose: the feature is proven on the home network first. | D0–D3 |
+
+### D0 — built 2026-11-28 (uncommitted)
+
+- `mediaKind()` returns null for a type outside `MEDIA_MODULES`; `getShareableBook`
+  refuses it, so nothing of an unlisted type can be shared.
+- Every query that serves a `document_files` row carries the book-type filter
+  (`BOOK_TYPES_SQL`): the stream route OPDS uses, the reader, send-to-ereader.
+- `libraries.network_rule` (migration 95) and the fence: `registerObjectFence` in
+  `core/permissions.ts`, `shared/library-network.ts`. Item shares, cover shares,
+  bookmarks and single-item guest links ask the fence too.
+- `networkClass()` moved from the apps gateway to `core/security.ts`.
+- `sessions.mfa_at` (migration 95), set by a code, a backup code or a passkey;
+  `sessionHasSecondFactor(request, minutes)` and `markSessionSecondFactor()`.
+- Policy `backupDownloadHomeOnly`, on by default, with its switch on Security ›
+  Policies; the Backup page shows a note where the link would be refused.
+- Engine: the gateway secret is compared in constant time (`isputnik.faces`,
+  `src/identity.ts`).
+- Test: `apps/server/test/library-network-rule.test.ts`, the start of the R8 matrix.
+
+Left for later phases, on purpose:
+
+- **No switch in the UI for the network rule.** Nothing sets a library to `home`
+  until D1 creates document libraries that way. Offering the switch on Gallery
+  needs its own audit first: album shares, multi-photo guest links, people-sharing
+  lists and stories reach photos without a library role, and only the single-item
+  paths ask the fence today.
+- **Admin lists by library id** (control panel tables that read `libraries`
+  directly) still name a fenced library from outside. Names only, no content; the
+  R8 test in D1 pins each one down.
+- **The step-up prompt itself** (asking for the code again) is D6; D0 only records
+  the factor and answers "is it fresh".
+- **Personal libraries' text out of backups** comes with the text, in D2.
+
+## 6. Email in — why last, and how
+
+Email is the only intake that accepts content from the internet, so it gets the
+narrowest design: home **pulls** from a dedicated mailbox over IMAP (outbound only; no
+mail port is opened), on a schedule; accepts only the R5 file types under a size cap;
+drops everything else unread; and puts arrivals in the member's "To file" tray —
+never straight into a library. A sender allowlist helps with noise but senders can be
+forged, so nothing received by mail is trusted more than an upload from a stranger:
+it is parsed only by the engine (R5).
+
+## 7. Not in scope
+
+Office formats, editing or signing PDFs, sharing a document by link, documents on the
+TV app, machine-learned auto-classification, handwriting.
+
+## 8. Open questions for the owner
+
+None open. The four asked on 2026-11-28 are answered in section 1.

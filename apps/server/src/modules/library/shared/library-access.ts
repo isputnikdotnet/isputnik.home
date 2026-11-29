@@ -3,7 +3,7 @@
 // the codebase migrates. All role resolution now goes through `assignments`.
 import { db } from "../../../db.js";
 import { userHasItemShare } from "./share-access.js";
-import { mediaKind, type MediaModule } from "./library-types.js";
+import { BOOK_TYPES_SQL, mediaKind, type MediaModule } from "./library-types.js";
 import {
   EVERYONE_GROUP_ID,
   resolveObjectRole,
@@ -19,6 +19,8 @@ import {
 import type { DocumentFileRow, LibraryItemRow, LibraryRow, UserRow } from "../../../db/rows.js";
 // Library checks on the system libraries are answered by their own rules (phase 4).
 import "../gallery/system-library-access.js";
+// …and a home-network-only library is fenced off for requests from outside.
+import { libraryHiddenHere } from "./library-network.js";
 import { canSeeAppFile, isAppFilesLibrary } from "../gallery/app-files-access.js";
 import { canSeeThroughPeople, deleteAccessSettingsForSubject } from "../gallery/people-access.js";
 
@@ -246,8 +248,13 @@ export function canUserWriteAsset(itemId: string, library: LibraryRoleInput & { 
 // item's share namespace ("audiobook" | "ebook" | "gallery") — pass the right one
 // or a share of the wrong type silently fails to resolve. Gallery items are also
 // reachable through a live album share (see above).
-export function canUserAccessBook(bookId: string, library: LibraryRoleInput, userId: string, userRole: string, module: MediaModule): boolean {
+//
+// `module` is null for a library type that has no share namespace (mediaKind): then
+// the library role is the only way in. And none of the role-less ways in below
+// reaches a library fenced off from this request (library-network.ts).
+export function canUserAccessBook(bookId: string, library: LibraryRoleInput, userId: string, userRole: string, module: MediaModule | null): boolean {
   if (canUserAccessLibrary(library, userId, userRole)) return true;
+  if (!module || libraryHiddenHere(library.id)) return false;
   // A file in App files is seen through what owns it (gallery/app-files-access.ts).
   if (module === "gallery" && isAppFilesLibrary(library.id) && canSeeAppFile({ id: userId, role: userRole }, bookId)) return true;
   if (userHasItemShare(module, bookId, userId)) return true;
@@ -259,8 +266,9 @@ export function canUserAccessBook(bookId: string, library: LibraryRoleInput, use
 // Book-level download: needs the Member+ download capability, OR a user share
 // (per-item, or — for gallery — a live album share), OR — for gallery — a photo
 // shared by person, which is view AND download (docs/people-sharing-plan.md, D4).
-export function canUserDownloadBook(bookId: string, library: LibraryRoleInput, userId: string, userRole: string, module: MediaModule): boolean {
+export function canUserDownloadBook(bookId: string, library: LibraryRoleInput, userId: string, userRole: string, module: MediaModule | null): boolean {
   if (canUserDownloadLibrary(library, userId, userRole)) return true;
+  if (!module || libraryHiddenHere(library.id)) return false;
   if (module === "gallery" && isAppFilesLibrary(library.id) && canSeeAppFile({ id: userId, role: userRole }, bookId)) return true;
   if (userHasItemShare(module, bookId, userId)) return true;
   if (module === "gallery" && userHasGalleryAlbumShareForItem(bookId, userId)) return true;
@@ -292,6 +300,7 @@ export function getReadableDocument(bookId: string, documentId: string, user: { 
     WHERE document_files.id = ?
       AND document_files.item_id = ?
       AND library_items.deleted_at IS NULL
+      AND libraries.type IN (${BOOK_TYPES_SQL})
   `).get(documentId, bookId) as
     | (Pick<DocumentFileRow, "id" | "status"> & { library_id: LibraryRow["id"]; library_type: LibraryRow["type"] })
     | undefined;

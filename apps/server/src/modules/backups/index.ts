@@ -6,6 +6,7 @@ import { z } from "zod";
 import { db, logActivity } from "../../db.js";
 import { config, mfaKeyFilePath } from "../../config.js";
 import { parseBody } from "../../core/shared.js";
+import { backupDownloadBlocked } from "../../core/security.js";
 import { receiveUpload, UploadError } from "../uploads/index.js";
 import { configuredThumbnailPathValue } from "../library/shared/thumbnail.js";
 import { configureScheduledJob } from "../maintenance/scheduler.js";
@@ -207,7 +208,7 @@ export async function backupsPlugin(app: FastifyInstance) {
   // One container's backups, apart from these (app-backups.ts).
   registerAppBackupRoutes(app);
 
-  app.get("/api/backups", { preHandler: app.requireAdmin }, async () => {
+  app.get("/api/backups", { preHandler: app.requireAdmin }, async (request) => {
     const backups = listBackupFiles();
     const run = backupRunState();
     return {
@@ -215,6 +216,9 @@ export async function backupsPlugin(app: FastifyInstance) {
       backupPath: backupDir(),
       settings: getSettings(),
       coversAvailable: Boolean(configuredThumbnailPathValue()),
+      // Whether THIS request may download a backup file (home network only by
+      // default), so the page says so instead of offering a link that answers 403.
+      downloadAllowed: !backupDownloadBlocked(request),
       totalSizeBytes: backups.reduce((sum, b) => sum + b.sizeBytes, 0),
       runningSince: run.startedAt,
       runningKind: run.kind,
@@ -253,6 +257,21 @@ export async function backupsPlugin(app: FastifyInstance) {
 
   app.get("/api/backups/:name/download", { preHandler: app.requireAdmin }, async (request, reply) => {
     const name = (request.params as { name: string }).name;
+    // Home network only unless the policy says otherwise (core/security.ts).
+    if (backupDownloadBlocked(request)) {
+      logActivity({
+        event: "backup.download_refused",
+        actorUserId: request.user!.id,
+        targetType: "backup",
+        targetId: name,
+        detail: `Refused to download backup "${name}" from outside the home network.`,
+        ipAddress: request.ip
+      });
+      return reply.code(403).send({
+        error: "Backups can be downloaded only on the home network.",
+        code: "backup.home_only"
+      });
+    }
     const filePath = resolveBackupPath(name);
     if (!filePath || !fs.existsSync(filePath)) {
       return reply.code(404).send({ error: "Backup not found" });

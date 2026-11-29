@@ -722,7 +722,7 @@ export async function mfaRoutes(app: FastifyInstance) {
       // The sign-in is complete: clear the failure tally the same way a successful
       // password does (accountFailureCount only counts failures after a success).
       recordLoginAttempt(user.email, request.ip, true);
-      issueSession(reply, user.id, request);
+      issueSession(reply, user.id, request, { secondFactor: true });
       reviewSignInLocation(user, request);
       logActivity({
         event: "auth.mfa_verified",

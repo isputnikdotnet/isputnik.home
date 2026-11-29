@@ -71,6 +71,27 @@ export function registerObjectRoleOverride(objectType: string, override: ObjectR
   roleOverrides.set(objectType, override);
 }
 
+// --- Fences ------------------------------------------------------------------------
+//
+// A fence hides an object from EVERYONE for the request at hand, whatever role they
+// hold: a library that answers only on the home network has no role for a request
+// from outside (docs/documents-plan.md, R2). It is asked before the overrides and
+// before the admin rule, so nothing that grants can outvote it. Core knows nothing
+// about which objects are fenced or why; the module that owns the type registers it.
+export type ObjectFence = (objectId: string) => boolean;
+
+const fences = new Map<string, ObjectFence>();
+
+export function registerObjectFence(objectType: string, fence: ObjectFence): void {
+  fences.set(objectType, fence);
+}
+
+/** Whether the object is hidden from the request being answered. Paths that grant
+ *  access WITHOUT a role (an item share, a guest link) must ask this themselves. */
+export function isObjectFenced(objectType: string, objectId: string): boolean {
+  return fences.get(objectType)?.(objectId) === true;
+}
+
 /** The strongest non-deny role `user` holds on an object through a user grant, one
  *  of their groups, or the Everyone group — without the admin or deny rules. For
  *  overrides that keep a plain list of grants of their own. */
@@ -89,13 +110,16 @@ export function strongestGrantedRole(objectType: string, objectId: string, user:
 
 // Resolve the effective role a user holds on one object, or null for no access.
 //
-// - A registered override for the object type answers first, when it answers.
+// - A fence (above) answers first: a fenced object has no role for anyone.
+// - Then a registered override for the object type, when it answers.
 // - Server admins act as `manager` on everything EXCEPT a private object (no Everyone
 //   grant) they have no grant on — that stays off-limits until they take ownership.
 //   `deny` does not affect admins.
 // - For everyone else: a `deny` (theirs or a group's) blocks outright; otherwise the
 //   strongest explicit grant wins and overrides the Everyone baseline.
 export function resolveObjectRole(objectType: string, objectId: string, user: AuthUser): ObjectRole | null {
+  if (isObjectFenced(objectType, objectId)) return null;
+
   const overridden = roleOverrides.get(objectType)?.(objectId, user);
   if (overridden !== undefined) return overridden;
 

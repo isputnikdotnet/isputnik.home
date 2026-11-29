@@ -44,6 +44,8 @@ export interface SessionOptions {
   label?: string | null;
   /** Lifetime override in days. Defaults to config.sessionDays. */
   days?: number;
+  /** This sign-in passed a second factor (a code, a backup code, a passkey). */
+  secondFactor?: boolean;
 }
 
 /** Mints a session, sets the cookie, and returns the new session's id. */
@@ -58,8 +60,8 @@ export function issueSession(
   const expiresAt = addDays(opts.days ?? config.sessionDays).toISOString();
 
   db.prepare(`
-    INSERT INTO sessions (id, token_hash, user_id, expires_at, device_name, ip_address, kind, label)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    INSERT INTO sessions (id, token_hash, user_id, expires_at, device_name, ip_address, kind, label, mfa_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
   `).run(
     sessionId,
     sha256(token),
@@ -68,7 +70,10 @@ export function issueSession(
     request.headers["user-agent"] ?? null,
     request.ip,
     opts.kind ?? "browser",
-    opts.label ?? null
+    opts.label ?? null,
+    // A linked device never carries a factor: whoever approved it passed theirs
+    // on their own device, and the thing holding this session is a TV in a room.
+    opts.secondFactor && (opts.kind ?? "browser") === "browser" ? new Date().toISOString() : null
   );
 
   reply.setCookie(cookieName, token, {
@@ -105,7 +110,8 @@ export async function registerAuthDecorators(app: FastifyInstance) {
 
     const tokenHash = sha256(token);
     const row = db.prepare(`
-      SELECT users.*, sessions.kind AS session_kind, sessions.id AS session_id, sessions.profile_id AS session_profile_id
+      SELECT users.*, sessions.kind AS session_kind, sessions.id AS session_id, sessions.profile_id AS session_profile_id,
+             sessions.mfa_at AS session_mfa_at
       FROM sessions
       JOIN users ON users.id = sessions.user_id
       WHERE sessions.token_hash = ?
@@ -113,7 +119,7 @@ export async function registerAuthDecorators(app: FastifyInstance) {
         AND sessions.expires_at > strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
         AND users.deleted_at IS NULL
         AND users.is_active = 1
-    `).get(tokenHash) as (User & { session_kind: SessionKind; session_id: string; session_profile_id: string | null }) | undefined;
+    `).get(tokenHash) as (User & { session_kind: SessionKind; session_id: string; session_profile_id: string | null; session_mfa_at: string | null }) | undefined;
 
     if (!row) {
       clearSession(reply);
@@ -123,9 +129,10 @@ export async function registerAuthDecorators(app: FastifyInstance) {
     }
 
     db.prepare("UPDATE sessions SET last_seen_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE token_hash = ?").run(tokenHash);
-    const { session_kind: sessionKind, session_id: sessionId, session_profile_id: profileId, ...user } = row;
+    const { session_kind: sessionKind, session_id: sessionId, session_profile_id: profileId, session_mfa_at: mfaAt, ...user } = row;
     request.user = user as User;
     request.sessionKind = sessionKind;
+    request.sessionMfaAt = mfaAt ?? null;
     request.sessionId = sessionId;
     request.profileId = profileId ?? null;
 
@@ -180,6 +187,25 @@ export function currentUserPayload(request: FastifyRequest) {
   return request.user
     ? { ...selfUser(request.user), sessionKind: request.sessionKind ?? "browser", previewBy: request.previewBy ?? null }
     : null;
+}
+
+/** Whether this session passed a second factor itself, within the last
+ *  `withinMinutes` when given. The step-up check for anything that must not open
+ *  on a password alone (docs/documents-plan.md, R4). A linked device and an admin's
+ *  "Preview as" never qualify: neither is the person at their own keyboard. */
+export function sessionHasSecondFactor(request: FastifyRequest, withinMinutes?: number): boolean {
+  if (request.sessionKind !== "browser" || request.previewBy) return false;
+  const at = request.sessionMfaAt ? Date.parse(request.sessionMfaAt) : Number.NaN;
+  if (Number.isNaN(at)) return false;
+  return withinMinutes === undefined || Date.now() - at <= withinMinutes * 60_000;
+}
+
+/** Stamp the current session after a second factor was checked again mid-session. */
+export function markSessionSecondFactor(request: FastifyRequest): void {
+  if (!request.sessionId || request.sessionKind !== "browser") return;
+  const now = new Date().toISOString();
+  db.prepare("UPDATE sessions SET mfa_at = ? WHERE id = ? AND revoked_at IS NULL").run(now, request.sessionId);
+  request.sessionMfaAt = now;
 }
 
 export function revokeCurrentSession(request: FastifyRequest) {

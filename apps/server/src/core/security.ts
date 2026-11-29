@@ -23,6 +23,7 @@ export interface SecurityPolicy {
   reputationAutoEscalate: boolean; // auto-blocks become permanent when the score crosses…
   reputationEscalateThreshold: number; // …this abuseConfidenceScore (0–100)
   trustedDeletesOnly: boolean; // refuse delete/purge actions from outside trusted networks
+  backupDownloadHomeOnly: boolean; // a backup file leaves the server only to the home network
   exposure: Exposure; // graded as a home-only server, or one reachable from the internet
 }
 
@@ -53,6 +54,7 @@ export const DEFAULT_SECURITY_POLICY: SecurityPolicy = {
   reputationAutoEscalate: true,
   reputationEscalateThreshold: 90,
   trustedDeletesOnly: false,
+  backupDownloadHomeOnly: true,
   exposure: "internal"
 };
 
@@ -215,6 +217,29 @@ export function isTrustedIp(ip: string | null | undefined): boolean {
 export function isTrustedRequest(request: { ip: string | null | undefined; headers: Record<string, unknown> }): boolean {
   if (hasForwardedHeader(request.headers) && !isProxyTrustConfigured()) return false;
   return isTrustedIp(request.ip);
+}
+
+// ── Where a request comes from ───────────────────────────────────────────────
+
+/** Where a request came from, as every "home network only" rule judges it: a
+ *  trusted zone, a private address (the house, a VPN), or the internet. */
+export type NetworkClass = "trusted" | "home" | "internet";
+
+/** The class of the request's network. Fails toward "internet": behind a proxy
+ *  whose trust is not configured, request.ip is the proxy's own (often private)
+ *  address and proves nothing about the client — the same direction
+ *  isTrustedRequest takes. */
+export function networkClass(request: { ip: string | null | undefined; headers: Record<string, unknown> }): NetworkClass {
+  if (hasForwardedHeader(request.headers) && !isProxyTrustConfigured()) return "internet";
+  if (!request.ip) return "internet";
+  if (isTrustedIp(request.ip)) return "trusted";
+  if (isPrivateIp(request.ip)) return "home";
+  return "internet";
+}
+
+/** Whether the request is provably inside the house (or a trusted zone). */
+export function isHomeRequest(request: { ip: string | null | undefined; headers: Record<string, unknown> }): boolean {
+  return networkClass(request) !== "internet";
 }
 
 // Does the outside-MFA policy force a second factor on this sign-in? True only
@@ -477,6 +502,18 @@ export function deletionBlocked(
   if (!destructive) return false;
   if (!getSecurityPolicy().trustedDeletesOnly) return false;
   return !isTrustedRequest(request);
+}
+
+// True when a backup file must not leave the server to this request
+// (SecurityPolicy.backupDownloadHomeOnly, ON by default). A backup is the whole
+// database — every account's password hash, the key the second factors are sealed
+// with, the text of shared documents — so by default it is handed only to the home
+// network: a trusted zone or a private address, which a VPN also gives. An admin
+// who really does manage the server from outside turns the policy off; a stolen
+// admin session on the internet cannot, without also being inside to matter.
+export function backupDownloadBlocked(request: { ip: string | null | undefined; headers: Record<string, unknown> }): boolean {
+  if (!getSecurityPolicy().backupDownloadHomeOnly) return false;
+  return !isHomeRequest(request);
 }
 
 export function unblockIp(ip: string): boolean {

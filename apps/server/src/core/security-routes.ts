@@ -73,6 +73,8 @@ const policySchema = z.object({
   reputationAutoEscalate: z.boolean(),
   reputationEscalateThreshold: z.number().int().min(50).max(100),
   trustedDeletesOnly: z.boolean(),
+  // Optional: omitted (a client that predates it) keeps what is stored.
+  backupDownloadHomeOnly: z.boolean().optional(),
   // Defaulted so a client that predates the field still saves cleanly.
   exposure: z.enum(["internal", "internet"]).default("internal")
 });
@@ -213,6 +215,7 @@ export async function securityRoutes(app: FastifyInstance) {
     const next: SecurityPolicy = {
       ...restPolicy,
       alertAdminsDeviceLinked: restPolicy.alertAdminsDeviceLinked ?? before.alertAdminsDeviceLinked,
+      backupDownloadHomeOnly: restPolicy.backupDownloadHomeOnly ?? before.backupDownloadHomeOnly,
       abuseIpdbKey: clearAbuseIpdbKey ? "" : submittedKey?.length ? sealSecret(submittedKey) : getStoredAbuseIpdbKeyRaw()
     };
     setSecurityPolicy(next, request.user!.id);

@@ -8,6 +8,8 @@ declare module "fastify" {
     // app.authenticate. A 'device' session belongs to a linked display rather
     // than to someone at a keyboard, and requireAdmin refuses it.
     sessionKind?: SessionKind;
+    /** When this session last passed a second factor; null if it never did. */
+    sessionMfaAt?: string | null;
     // The session row's id and the viewing profile it wears (modules/profiles;
     // null is the account itself), set alongside `user` by app.authenticate.
     sessionId?: string;

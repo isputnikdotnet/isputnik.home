@@ -7,6 +7,7 @@ import { resolveCoverKey, LIBRARY_BUCKET_RE } from "./shared/thumbnail.js";
 import { getAccessibleLibrary, userHasGalleryAlbumShareForItem } from "./shared/library-access.js";
 import { userHasItemShare } from "./shared/share-access.js";
 import { mediaKind } from "./shared/library-types.js";
+import { libraryHiddenHere } from "./shared/library-network.js";
 import { db } from "../../db.js";
 import { appFileItemForThumbnail, canSeeAppFile, isAppFilesLibrary } from "./gallery/app-files-access.js";
 import { canSeeThumbnailThroughPeople } from "./gallery/people-access.js";
@@ -33,16 +34,19 @@ function mimeTypeForCover(storageKey: string) {
  *  (people-access.ts, peopleOnlyViewOf). */
 function canSeeThumbnailThroughShares(userId: string, storageKey: string): boolean {
   const item = db.prepare(`
-    SELECT library_items.id, libraries.type FROM library_items
+    SELECT library_items.id, library_items.library_id, libraries.type FROM library_items
     JOIN libraries ON libraries.id = library_items.library_id
     WHERE library_items.deleted_at IS NULL AND library_items.id IN (
       SELECT item_id FROM item_metadata WHERE cover_storage_key = ?
       UNION SELECT item_id FROM gallery_details WHERE preview_storage_key = ?
       UNION SELECT item_id FROM gallery_faces WHERE thumb_storage_key = ?)
     LIMIT 1
-  `).get(storageKey, storageKey, storageKey) as { id: string; type: string } | undefined;
+  `).get(storageKey, storageKey, storageKey) as { id: string; library_id: string; type: string } | undefined;
   if (!item) return false;
   const module = mediaKind(item.type);
+  // A type with no share namespace has no shares; a library fenced off from this
+  // request gives nothing through one either (shared/library-network.ts).
+  if (!module || libraryHiddenHere(item.library_id)) return false;
   if (userHasItemShare(module, item.id, userId)) return true;
   return module === "gallery" && userHasGalleryAlbumShareForItem(item.id, userId);
 }

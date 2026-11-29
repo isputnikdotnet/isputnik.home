@@ -1,0 +1,62 @@
+// A library's network rule (docs/documents-plan.md, R2): `home` means the library
+// answers only to requests from inside the house — a trusted zone or a private
+// address, which is also what a VPN gives — and is simply not there for anyone
+// else, whatever role they hold, admins included.
+//
+// It is enforced as a FENCE on the access resolver (core/permissions.ts), not route
+// by route: a request from outside has no role on the library, so every list, search,
+// tag, bookmark, cover and file route that asks "may this person open it?" answers
+// as if the library did not exist. The paths that let someone in WITHOUT a library
+// role (an item share, an album share, a guest link) ask libraryHiddenHere() too —
+// library-access.ts and the guest share routes.
+//
+// Judged per request, from the request the handler is answering
+// (core/viewer-context.ts). Code with no request — a scan, a scheduled job, startup —
+// is the server itself and is never fenced. A check made in a hook BEFORE the handler
+// has no request either, so a hook must never be the only gate on library content;
+// today's hooks only restrict (the personal-library guard), and the handler asks again.
+//
+// Fails closed: a request whose address cannot be believed (a forwarded header with
+// no proxy trust configured) counts as outside — core/security.ts, networkClass().
+import { db } from "../../../db.js";
+import { registerObjectFence } from "../../../core/permissions.js";
+import { networkClass } from "../../../core/security.js";
+import { currentRequest, viewerMemo } from "../../../core/viewer-context.js";
+import type { LibraryRow } from "../../../db/rows.js";
+
+export const LIBRARY_NETWORK_RULES = ["anywhere", "home"] as const;
+export type LibraryNetworkRule = (typeof LIBRARY_NETWORK_RULES)[number];
+
+/** Whether the request being answered comes from outside the house. */
+function fromOutside(): boolean {
+  const request = currentRequest();
+  if (!request) return false;
+  return viewerMemo("library.network:outside", () =>
+    networkClass(request as { ip: string; headers: Record<string, unknown> }) === "internet");
+}
+
+// Worked out once per request: there are a handful of libraries, and a row mapper
+// may ask about the same one thousands of times.
+function homeOnlyLibraryIds(): Set<string> {
+  return viewerMemo("library.network:home-only", () => new Set(
+    (db.prepare("SELECT id FROM libraries WHERE network_rule = 'home'").all() as Pick<LibraryRow, "id">[]).map((row) => row.id)
+  ));
+}
+
+/** Whether this library is hidden from the request being answered. */
+export function libraryHiddenHere(libraryId: string | null | undefined): boolean {
+  if (!libraryId || !fromOutside()) return false;
+  return homeOnlyLibraryIds().has(libraryId);
+}
+
+export function libraryNetworkRule(libraryId: string): LibraryNetworkRule {
+  const row = db.prepare("SELECT network_rule FROM libraries WHERE id = ?").get(libraryId) as Pick<LibraryRow, "network_rule"> | undefined;
+  return row?.network_rule === "home" ? "home" : "anywhere";
+}
+
+export function setLibraryNetworkRule(libraryId: string, rule: LibraryNetworkRule): boolean {
+  return db.prepare("UPDATE libraries SET network_rule = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = ?")
+    .run(rule, libraryId).changes > 0;
+}
+
+registerObjectFence("library", libraryHiddenHere);

@@ -9,6 +9,7 @@ import { db } from "../../db.js";
 import { accessibleLibraryIds } from "./shared/library-access.js";
 import { userHasItemShare } from "./shared/share-access.js";
 import { mediaKind } from "./shared/library-types.js";
+import { libraryHiddenHere } from "./shared/library-network.js";
 import type {
   AudioBookmarkRow,
   ItemMetadataRow,
@@ -81,8 +82,11 @@ export function registerBookmarkRoutes(app: FastifyInstance) {
     // Library access precomputed once across every type; a per-item share still grants
     // access to a single book inside an otherwise inaccessible library.
     const allowed = accessibleLibraryIds(user.id, user.role);
-    const canSee = (libraryId: string, libraryType: string, bookId: string) =>
-      allowed.has(libraryId) || userHasItemShare(mediaKind(libraryType), bookId, user.id);
+    const canSee = (libraryId: string, libraryType: string, bookId: string) => {
+      if (allowed.has(libraryId)) return true;
+      const module = mediaKind(libraryType);
+      return module !== null && !libraryHiddenHere(libraryId) && userHasItemShare(module, bookId, user.id);
+    };
 
     const common = (row: ListenRow | ReadRow) => ({
       bookId: row.book_id,

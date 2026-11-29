@@ -922,6 +922,7 @@ export interface LibraryRow {
   personal_user_id: string | null;
   personal_orphaned_at: string | null;
   personal_adopted_at: string | null;
+  network_rule: "anywhere" | "home";
   created_by: string;
   created_at: string;
   updated_at: string;
@@ -1208,6 +1209,7 @@ export interface SessionRow {
   label: string | null;
   revoked_at: string | null;
   profile_id: string | null;
+  mfa_at: string | null;
 }
 
 /** `share_link_drops` */

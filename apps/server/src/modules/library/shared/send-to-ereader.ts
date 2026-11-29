@@ -4,7 +4,7 @@ import { db, type User } from "../../../db.js";
 import { sendMail, isMailConfigured } from "../../../core/mail.js";
 import { pathIsInside } from "./storage-roots.js";
 import { getLibraryForBook, canUserAccessBook, canUserDownloadBook } from "./library-access.js";
-import { mediaKind } from "./library-types.js";
+import { BOOK_TYPES_SQL, mediaKind } from "./library-types.js";
 import type { DocumentFileRow, LibraryRow } from "../../../db/rows.js";
 
 // EPUB and PDF are the formats Amazon's Send-to-Kindle (and Kobo's email-in) accept
@@ -52,6 +52,7 @@ export function resolveSendableDocument(bookId: string): SendableDoc | null {
       AND document_files.role = 'content'
       AND document_files.format IN ('epub', 'pdf')
       AND library_items.deleted_at IS NULL
+      AND libraries.type IN (${BOOK_TYPES_SQL})
     ORDER BY CASE document_files.format WHEN 'epub' THEN 0 ELSE 1 END
     LIMIT 1
   `).get(bookId) as DocRow | undefined;

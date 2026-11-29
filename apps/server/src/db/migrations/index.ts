@@ -73,6 +73,7 @@ import * as m091 from "./091-session-profile.js";
 import * as m092 from "./092-household-profiles.js";
 import * as m093 from "./093-retire-stremio-tokens.js";
 import * as m094 from "./094-signin-event-device.js";
+import * as m095 from "./095-network-rule-session-factor.js";
 
 export interface Migration {
   readonly version: number;
@@ -85,5 +86,5 @@ export const migrations: readonly Migration[] = [
   m053, m054, m055, m056, m057, m058, m059, m060, m061, m062,
   m063, m064, m065, m066, m067, m068, m069, m070, m071, m072,
   m073, m074, m075, m076, m077, m078, m079, m080,
-  m081, m082, m083, m084, m085, m086, m087, m088, m089, m090, m091, m092, m093, m094
+  m081, m082, m083, m084, m085, m086, m087, m088, m089, m090, m091, m092, m093, m094, m095
 ];

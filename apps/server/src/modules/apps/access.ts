@@ -14,8 +14,7 @@ import type { FastifyRequest } from "fastify";
 import { z } from "zod";
 import { db } from "../../db.js";
 import { EVERYONE_GROUP_ID, resolveObjectRole } from "../../core/permissions.js";
-import { hasForwardedHeader, isProxyTrustConfigured, isTrustedIp } from "../../core/security.js";
-import { isPrivateIp } from "../../core/cidr.js";
+import { networkClass as coreNetworkClass, type NetworkClass } from "../../core/security.js";
 import type { AppSettingRow, AssignmentRow } from "../../db/rows.js";
 import { NETWORK_RULES, type AppCapability, type AppDefinition, type AppId, type NetworkRule } from "./registry.js";
 
@@ -26,8 +25,9 @@ export const APP_GRANT_ROLES = ["member", "manager", "deny"] as const;
 export type AppGrantRole = (typeof APP_GRANT_ROLES)[number];
 
 /** How the gateway judged where a request came from, as the container is told
- *  (X-Isputnik-Network) so it can hide what a rule would refuse anyway. */
-export type NetworkClass = "trusted" | "home" | "internet";
+ *  (X-Isputnik-Network) so it can hide what a rule would refuse anyway. The
+ *  judgement itself is core's (core/security.ts), shared with library rules. */
+export type { NetworkClass };
 
 // ── Stored settings ──────────────────────────────────────────────────────────
 
@@ -182,19 +182,8 @@ export function setRule(app: AppDefinition, capabilityId: string, rule: NetworkR
   return true;
 }
 
-/** Whether the address can be believed at all: behind a proxy whose trust is not
- *  configured, request.ip is the proxy's own (often private) address, and every
- *  rule keyed on it would let the whole internet through. Judged per request,
- *  as core/security.ts does for its own exemptions. */
-function addressBelievable(request: FastifyRequest): boolean {
-  return !(hasForwardedHeader(request.headers as Record<string, unknown>) && !isProxyTrustConfigured());
-}
-
 export function networkClass(request: FastifyRequest): NetworkClass {
-  if (!addressBelievable(request)) return "internet";
-  if (isTrustedIp(request.ip)) return "trusted";
-  if (isPrivateIp(request.ip)) return "home";
-  return "internet";
+  return coreNetworkClass(request as { ip: string; headers: Record<string, unknown> });
 }
 
 /** Whether a request from this network may use a capability under this rule.
