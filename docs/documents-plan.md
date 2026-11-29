@@ -311,12 +311,12 @@ Limits, known and accepted for now:
 
 ### D3 — built 2026-11-28, but for two pieces
 
-- **Upload in the app.**  and an
+- **Upload in the app.** `POST /api/library/document-libraries/:id/upload` and an
   Upload button on the Documents page for anyone with the library's upload right.
   Every file is checked by content before any is given a place; one that is not
   what its name says refuses the whole upload. Names are made safe and never
   overwrite. Up to 50 files; the library's upload size limit applies.
-- **The scanner's folder and the "To file" tray** (). One folder
+- **The scanner's folder and the "To file" tray** (`document/tray.ts`). One folder
   for the household, set on Applications › Documents › Settings; it must be in a
   storage container and apart from every library. The folder is the tray: there is
   no table of waiting papers. Documents › To file lists what waits; a paper is
