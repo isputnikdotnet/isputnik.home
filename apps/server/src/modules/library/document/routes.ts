@@ -28,7 +28,7 @@ import { coreLibraryCreateSchema, coreLibraryUpdateSchema, createLibraryRecord, 
 import { publicLibrary } from "../shared/library-serializer.js";
 import { setLibraryNetworkRule } from "../shared/library-network.js";
 import { validateLibrarySource, LibrarySourceError } from "../shared/library-source.js";
-import { negotiateFileRequest, pipeFileToReply } from "../shared/document-stream.js";
+import { sendDocument } from "./send.js";
 import { normaliseRelativePath, pathIsInside } from "../shared/storage-roots.js";
 import { removeThumbnailsForLibrary } from "../shared/thumbnail.js";
 import { applyItemAlphaIndex } from "../shared/alphabet-index.js";
@@ -110,6 +110,7 @@ function publicDocument(row: DocumentRow, match?: TextMatch) {
 
 /** How many papers one upload may carry. */
 export const MAX_DOCUMENT_UPLOAD_FILES = 50;
+export { uniqueDocumentFileName };
 
 // A safe, unused file name in `dir` for a client's file: no path, no control
 // characters, no leading dot (dot-entries are the app's own and are not scanned),
@@ -595,52 +596,20 @@ export async function documentRoutesPlugin(app: FastifyInstance) {
       return reply.code(404).send({ error: "Document not found" });
     }
 
-    const stat = fs.statSync(filePath);
-    // Nothing of a document stays in a browser cache (R6).
-    const negotiated = negotiateFileRequest(request, reply, stat, "private, no-store");
-    if (!negotiated) return;
-    const { range, validators } = negotiated;
-
-    // Every open is recorded (R7) — once at the start of a transfer, so a viewer
-    // fetching a PDF in ranges writes one line, and with no title in it.
-    if (!range || range.start === 0) {
-      logActivity({
+    sendDocument(request, reply, {
+      filePath,
+      format,
+      fileName: row.relative_path.split("/").pop() ?? "document",
+      download,
+      // Every open is recorded (R7) — once per transfer, and with no title in it.
+      onStart: () => logActivity({
         event: download ? "library.document.downloaded" : "library.document.viewed",
         actorUserId: user.id,
         targetType: "document",
         targetId: id,
         detail: `${download ? "Downloaded" : "Opened"} a document (${networkClass(request as { ip: string; headers: Record<string, unknown> }) === "internet" ? "outside" : "home network"}).`,
         ipAddress: request.ip
-      });
-    }
-
-    const fileName = row.relative_path.split("/").pop() ?? "document";
-    const asciiName = fileName.replace(/[^\x20-\x7E]/g, "_").replace(/["\\]/g, "_");
-    reply.hijack();
-    const headers: Record<string, string | number> = {
-      // The type is ours, from the format the scan verified — never the file's
-      // or the client's — and the browser is told not to second-guess it.
-      "Content-Type": format.mime,
-      "X-Content-Type-Options": "nosniff",
-      "Content-Disposition": `${download ? "attachment" : "inline"}; filename="${asciiName}"; filename*=UTF-8''${encodeURIComponent(fileName)}`,
-      "Accept-Ranges": "bytes",
-      "Cache-Control": "private, no-store",
-      "Referrer-Policy": "no-referrer",
-      "X-Robots-Tag": "noindex, nofollow",
-      // Shown only inside this app's own pages. An image gets the full sandbox;
-      // a PDF cannot (a sandboxed frame has no PDF viewer), so it gets everything
-      // short of it: no script, no network, no forms, no framing elsewhere.
-      "Content-Security-Policy": format.image
-        ? "sandbox; default-src 'none'; frame-ancestors 'self'"
-        : "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'self'; form-action 'none'",
-      ...validators
-    };
-    if (range) {
-      reply.raw.writeHead(206, { ...headers, "Content-Range": `bytes ${range.start}-${range.end}/${stat.size}`, "Content-Length": range.size });
-      pipeFileToReply(reply, filePath, { start: range.start, end: range.end });
-    } else {
-      reply.raw.writeHead(200, { ...headers, "Content-Length": stat.size });
-      pipeFileToReply(reply, filePath);
-    }
+      })
+    });
   });
 }

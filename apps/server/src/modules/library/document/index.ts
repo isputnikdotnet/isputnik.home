@@ -1,6 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import { db } from "../../../db.js";
 import { documentRoutesPlugin } from "./routes.js";
+import { documentTrayRoutesPlugin } from "./tray-routes.js";
 import { startDocumentScanWorker } from "./scanner.js";
 import { startDocumentTextWorker } from "./text/scanner.js";
 import { registerDocumentMediaType } from "./media-type.js";
@@ -39,6 +40,7 @@ export async function documentPlugin(app: FastifyInstance) {
     }
   });
   await app.register(documentRoutesPlugin);
+  await app.register(documentTrayRoutesPlugin);
 
   const stopWorker = startDocumentScanWorker();
   const stopTextWorker = startDocumentTextWorker();

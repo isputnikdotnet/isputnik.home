@@ -1,0 +1,225 @@
+// The "To file" tray's routes (tray.ts says what the tray is and who sees it).
+//
+// Every route but the settings asks trayOpenTo(): a filer, on their own device,
+// on the home network. To anyone else the tray answers as if there were none —
+// an empty list, a 404 — so nothing says that papers are waiting.
+import fs from "node:fs";
+import path from "node:path";
+import type { FastifyInstance } from "fastify";
+import { z } from "zod";
+import { db, logActivity } from "../../../db.js";
+import { can, parsePolicy } from "../../../core/permissions.js";
+import { parseBody } from "../../../core/shared.js";
+import { accessibleLibraryIds } from "../shared/library-access.js";
+import { validateLibrarySource } from "../shared/library-source.js";
+import { applyItemAlphaIndex } from "../shared/alphabet-index.js";
+import { normaliseRelativePath } from "../shared/storage-roots.js";
+import { formatById, verifiedFormat } from "./formats.js";
+import { uniqueDocumentFileName } from "./routes.js";
+import { ingestDocumentFile } from "./scanner.js";
+import { sendDocument } from "./send.js";
+import { enqueueDocumentTextScans, processDocumentTextQueue } from "./text/scanner.js";
+import {
+  TRAY_LIST_LIMIT, TrayError, addTrayFiler, listTray, moveFile, publicTrayItem, removeTrayFiler,
+  setTrayFolder, trayFilersView, trayFolder, trayItem, trayOpenTo
+} from "./tray.js";
+import type { LibraryRow } from "../../../db/rows.js";
+
+const fileIntoSchema = z.object({
+  libraryId: z.string().trim().min(1).max(64),
+  /** What to call it; the file's own name when left out. */
+  title: z.string().trim().min(1).max(300).optional()
+});
+
+const settingsSchema = z.object({
+  /** The folder on the server; null turns the tray off. */
+  path: z.string().trim().min(1).max(1000).nullable()
+});
+
+const filerSchema = z.object({
+  subjectType: z.enum(["user", "group"]),
+  subjectId: z.string().trim().min(1).max(64)
+});
+
+export async function documentTrayRoutesPlugin(app: FastifyInstance) {
+  /** The document libraries this person may file into, from here. */
+  const targets = (user: { id: string; role: string }) => {
+    const allowed = accessibleLibraryIds(user.id, user.role, "document");
+    const rows = db.prepare("SELECT id, name, policy_json FROM libraries WHERE type = 'document' ORDER BY name COLLATE NOCASE")
+      .all() as Pick<LibraryRow, "id" | "name" | "policy_json">[];
+    return rows
+      .filter((row) => allowed.has(row.id) && can(user, { objectType: "library", objectId: row.id, policy: parsePolicy(row.policy_json) }, "upload"))
+      .map((row) => ({ id: row.id, name: row.name }));
+  };
+
+  // What is waiting. Always 200: "not for you" and "nothing set up" look the same.
+  app.get("/api/library/document-tray", { preHandler: app.authenticate, config: { previewSafe: true } }, async (request) => {
+    if (!trayOpenTo(request)) return { available: false, items: [], libraries: [], more: false };
+    const waiting = listTray();
+    if (waiting === null) return { available: false, items: [], libraries: [], more: false };
+    return {
+      available: true,
+      items: waiting.map(publicTrayItem),
+      libraries: targets(request.user!),
+      more: waiting.length >= TRAY_LIST_LIMIT
+    };
+  });
+
+  app.get("/api/library/document-tray/:id/file", { preHandler: app.authenticate, config: { previewSafe: true } }, async (request, reply) => {
+    const item = trayOpenTo(request) ? trayItem((request.params as { id: string }).id) : null;
+    const format = item?.format ? formatById(item.format) : null;
+    // A file that is not what its name says is never sent to a browser.
+    if (!item || !format) return reply.code(404).send({ error: "Not found" });
+    sendDocument(request, reply, { filePath: item.absolutePath, format, fileName: item.fileName, download: false });
+  });
+
+  // File one paper: move it into a document library and catalogue it there.
+  app.post("/api/library/document-tray/:id/file-into", { preHandler: app.authenticate }, async (request, reply) => {
+    if (!trayOpenTo(request)) return reply.code(404).send({ error: "Not found" });
+    const parsed = parseBody(fileIntoSchema, request.body);
+    if (parsed.error) return reply.code(400).send({ error: "Invalid filing details", details: parsed.error });
+    const user = request.user!;
+    const item = trayItem((request.params as { id: string }).id);
+    if (!item) return reply.code(404).send({ error: "That paper is no longer in the tray." });
+
+    const library = targets(user).find((entry) => entry.id === parsed.data.libraryId);
+    if (!library) return reply.code(403).send({ error: "You can't add documents to that library." });
+    const row = db.prepare("SELECT source_path FROM libraries WHERE id = ?").get(library.id) as Pick<LibraryRow, "source_path">;
+
+    // Content again, at the moment of filing: the file may have been replaced
+    // since the list was drawn.
+    const format = verifiedFormat(item.absolutePath, item.extension);
+    if (!format) {
+      return reply.code(415).send({ error: `"${item.fileName}" is not what its name says and cannot be filed. Discard it.`, code: "document.content_mismatch" });
+    }
+
+    let root: string;
+    try {
+      root = validateLibrarySource(row.source_path);
+    } catch (err) {
+      return reply.code(400).send({ error: err instanceof Error ? err.message : "The library's folder is unavailable." });
+    }
+    const finalName = uniqueDocumentFileName(root, item.fileName);
+    if (!finalName) return reply.code(400).send({ error: "That file's name cannot be used." });
+    const finalPath = path.join(root, finalName);
+    try {
+      moveFile(item.absolutePath, finalPath);
+    } catch (err) {
+      return reply.code(500).send({ error: err instanceof Error ? err.message : "Could not move the file into the library." });
+    }
+
+    const stat = fs.statSync(finalPath);
+    const id = ingestDocumentFile(library.id, {
+      relativePath: normaliseRelativePath(path.relative(root, finalPath)),
+      fileName: finalName,
+      size: stat.size,
+      mtimeMs: Math.floor(stat.mtimeMs)
+    }, format, "drop");
+    if (parsed.data.title) {
+      // A name a person gave: the next scan leaves it alone.
+      db.prepare("UPDATE item_metadata SET source = 'manual', title = ?, sort_title = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE item_id = ?")
+        .run(parsed.data.title, parsed.data.title.toLowerCase(), id);
+      applyItemAlphaIndex(id);
+    }
+    if (enqueueDocumentTextScans([library.id]).length > 0) void processDocumentTextQueue();
+
+    // That one was filed, and where; never what it was called.
+    logActivity({
+      event: "library.document.filed",
+      actorUserId: user.id,
+      targetType: "document",
+      targetId: id,
+      detail: "Filed a paper from the To file tray.",
+      ipAddress: request.ip
+    });
+    return reply.code(201).send({ id, libraryId: library.id });
+  });
+
+  // Discard one paper: the file is removed from the scanner's folder for good.
+  app.delete("/api/library/document-tray/:id", { preHandler: app.authenticate }, async (request, reply) => {
+    if (!trayOpenTo(request)) return reply.code(404).send({ error: "Not found" });
+    const item = trayItem((request.params as { id: string }).id);
+    if (!item) return reply.code(404).send({ error: "That paper is no longer in the tray." });
+    try {
+      fs.rmSync(item.absolutePath);
+    } catch (err) {
+      return reply.code(500).send({ error: err instanceof Error ? err.message : "Could not remove the file." });
+    }
+    logActivity({
+      event: "library.document.tray_discarded",
+      actorUserId: request.user!.id,
+      targetType: "document_tray",
+      targetId: null,
+      detail: "Discarded a paper from the To file tray.",
+      ipAddress: request.ip
+    });
+    return reply.send({ discarded: true });
+  });
+
+  // ── Setting it up (administrators) ─────────────────────────────────────────
+
+  const settings = () => {
+    const folder = trayFolder();
+    let reachable = false;
+    try { reachable = folder !== null && fs.statSync(folder).isDirectory(); } catch { reachable = false; }
+    return { path: folder, reachable, waiting: reachable ? listTray()?.length ?? 0 : 0, ...trayFilersView() };
+  };
+
+  app.get("/api/library/document-tray/settings", { preHandler: app.requireAdmin }, async () => settings());
+
+  app.put("/api/library/document-tray/settings", { preHandler: app.requireAdmin }, async (request, reply) => {
+    const parsed = parseBody(settingsSchema, request.body);
+    if (parsed.error) return reply.code(400).send({ error: "Invalid folder", details: parsed.error });
+    try {
+      setTrayFolder(parsed.data.path, request.user!.id);
+    } catch (err) {
+      if (err instanceof TrayError) return reply.code(err.statusCode).send({ error: err.message });
+      throw err;
+    }
+    logActivity({
+      event: "library.document.tray_folder",
+      actorUserId: request.user!.id,
+      targetType: "document_tray",
+      targetId: null,
+      detail: parsed.data.path === null ? "Turned the To file tray off." : "Set the folder of the To file tray.",
+      ipAddress: request.ip
+    });
+    return reply.send(settings());
+  });
+
+  app.post("/api/library/document-tray/filers", { preHandler: app.requireAdmin }, async (request, reply) => {
+    const parsed = parseBody(filerSchema, request.body);
+    if (parsed.error) return reply.code(400).send({ error: "Invalid member", details: parsed.error });
+    try {
+      addTrayFiler(parsed.data.subjectType, parsed.data.subjectId, request.user!.id);
+    } catch (err) {
+      if (err instanceof TrayError) return reply.code(err.statusCode).send({ error: err.message });
+      throw err;
+    }
+    logActivity({
+      event: "library.document.tray_filer_added",
+      actorUserId: request.user!.id,
+      targetType: parsed.data.subjectType,
+      targetId: parsed.data.subjectId,
+      detail: "Named someone to file papers from the To file tray.",
+      ipAddress: request.ip
+    });
+    return reply.send(settings());
+  });
+
+  // untrustedAllow: taking someone OFF a list protects; it destroys nothing.
+  app.delete("/api/library/document-tray/filers/:subjectType/:subjectId", { preHandler: app.requireAdmin, config: { untrustedAllow: true } }, async (request, reply) => {
+    const params = filerSchema.safeParse(request.params);
+    if (!params.success) return reply.code(400).send({ error: "Invalid member" });
+    removeTrayFiler(params.data.subjectType, params.data.subjectId);
+    logActivity({
+      event: "library.document.tray_filer_removed",
+      actorUserId: request.user!.id,
+      targetType: params.data.subjectType,
+      targetId: params.data.subjectId,
+      detail: "Took someone off the To file tray.",
+      ipAddress: request.ip
+    });
+    return reply.send(settings());
+  });
+}
