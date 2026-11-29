@@ -2716,3 +2716,28 @@ CREATE TABLE IF NOT EXISTS diagnostic_reports (
   text        TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_diagnostic_reports_created ON diagnostic_reports(created_at);
+
+-- ── Documents (docs/documents-plan.md) ────────────────────────────────────────
+-- A document library holds papers: PDFs and scanned page images. One FILE is one
+-- document — a library_items row of type 'document' whose folder_path is the
+-- file's path in the library — and this is its file. Deliberately NOT a row in
+-- document_files: that is the book file table, and every route that serves from
+-- it filters on the book types, so nothing here can be reached through a reader,
+-- OPDS or send-to-e-reader route even by mistake (R1).
+CREATE TABLE IF NOT EXISTS document_items (
+  item_id       TEXT PRIMARY KEY REFERENCES library_items(id) ON DELETE CASCADE,
+  relative_path TEXT NOT NULL,            -- within the library source_path
+  format        TEXT NOT NULL CHECK (format IN ('pdf', 'jpeg', 'png', 'tiff', 'heic')),
+  size          INTEGER NOT NULL DEFAULT 0,
+  mtime_ms      INTEGER,
+  -- Pages in the file; NULL until the engine has read it (phase D2).
+  page_count    INTEGER,
+  -- The date ON the paper (YYYY-MM-DD), as a person entered it or, later, as it
+  -- was read from the text. NULL = not known. Never the file's own date.
+  document_date TEXT,
+  -- How the file arrived: found by a scan, uploaded, dropped by the scanner
+  -- folder, or received by mail (phases D3 and D4).
+  source        TEXT NOT NULL DEFAULT 'scan' CHECK (source IN ('scan', 'upload', 'drop', 'email')),
+  status        TEXT NOT NULL DEFAULT 'available' CHECK (status IN ('available', 'missing'))
+);
+CREATE INDEX IF NOT EXISTS idx_document_items_date ON document_items(document_date);

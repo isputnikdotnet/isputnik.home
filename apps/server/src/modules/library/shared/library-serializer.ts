@@ -19,6 +19,7 @@ export interface LibraryListRow extends Pick<
   personal_user_id?: LibraryRow["personal_user_id"];
   personal_orphaned_at?: LibraryRow["personal_orphaned_at"];
   personal_adopted_at?: LibraryRow["personal_adopted_at"];
+  network_rule?: LibraryRow["network_rule"];
   book_count: number;
   // Audiobooks count audio files; ebooks count available documents.
   file_count?: number;
@@ -78,6 +79,8 @@ export function publicLibrary(row: LibraryListRow, includeSourcePath: boolean, c
     visibility: everyoneRole ? "public" : "private",
     publicRole: everyoneRole ?? "member",
     mode: policy.mode ?? "managed",
+    // Where the library answers from: "home" = the home network only.
+    networkRule: row.network_rule === "home" ? "home" : "anywhere",
     // A system library (gallery): 'inbox' = the Photo Inbox, 'app-files' = App
     // files. Exposed to everyone, not only admins — the gallery labels both,
     // leaves them out of its implicit scope, and routes the review page on the Inbox.

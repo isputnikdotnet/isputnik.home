@@ -1,4 +1,7 @@
-export const LIBRARY_TYPES = ["audiobook", "ebook", "gallery"] as const;
+// "document" is a library type and nothing more: it is in neither list below, so it
+// is not book-like (no feeds, categories, authors) and has no share namespace — a
+// document is opened through its library's grants and no other way.
+export const LIBRARY_TYPES = ["audiobook", "ebook", "gallery", "document"] as const;
 export type LibraryType = typeof LIBRARY_TYPES[number];
 
 // Library types whose items are rows in `library_items` with a primary category

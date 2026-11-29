@@ -9,6 +9,7 @@ import { ensureAppStorageParts } from "./app-storage-service.js";
 import { audiobookPlugin } from "./audiobook/index.js";
 import { ebookPlugin } from "./ebook/index.js";
 import { galleryPlugin } from "./gallery/index.js";
+import { documentPlugin } from "./document/index.js";
 import { libraryMembersPlugin } from "./shared/members.js";
 import { scanRulesPlugin } from "./shared/scan-rules-routes.js";
 import { folderLocksPlugin } from "./shared/folder-locks-routes.js";
@@ -51,6 +52,7 @@ export async function libraryPlugin(app: FastifyInstance) {
   await app.register(audiobookPlugin);
   await app.register(ebookPlugin);
   await app.register(galleryPlugin);
+  await app.register(documentPlugin);
 
   // Custom scan rules (cross-type; preview dispatches to the media scanner).
   await app.register(scanRulesPlugin);

@@ -213,7 +213,7 @@ export function seedScheduledJobDefaults(): void {
 // Grouped by what the job is about, then by name — the admin page lists them in
 // this order, so the three library scans sit together instead of being scattered
 // among the housekeeping jobs. Media types come before the system chores.
-const CATEGORY_ORDER: ScheduledJobCategory[] = ["audiobooks", "ebooks", "gallery", "system"];
+const CATEGORY_ORDER: ScheduledJobCategory[] = ["audiobooks", "ebooks", "gallery", "documents", "system"];
 
 export function listScheduledJobs(): ScheduledJobView[] {
   return definitions().map(view).sort((a, b) =>

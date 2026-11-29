@@ -26,6 +26,12 @@ function summarizeTaskResult(type: string, result: Record<string, unknown> | nul
     return `${result.discoveredBooks ?? 0} books, ${result.discoveredFiles ?? 0} files${errors > 0 ? ` · ${errors} skipped` : ""}`;
   }
   if (type === "SCAN_EBOOK_LIBRARY") return result.books != null ? `${result.books} book${result.books === 1 ? "" : "s"}` : null;
+  if (type === "SCAN_DOCUMENT_LIBRARY") {
+    const skipped = Number(result.skipped ?? 0);
+    return result.documents != null
+      ? `${result.documents} document${result.documents === 1 ? "" : "s"}${skipped > 0 ? ` · ${skipped} skipped` : ""}`
+      : null;
+  }
   if (type === "SCAN_GALLERY_LIBRARY") return result.assets != null ? `${result.assets} item${result.assets === 1 ? "" : "s"}` : null;
   if (type === "SCAN_GALLERY_FACES") {
     // A whole-photo tag handed to the single face it could only have meant (adopt.ts).
@@ -92,6 +98,7 @@ const PROGRESS_UNIT: Record<string, string> = {
   SCAN_GALLERY_SCENES: "photos",
   SCAN_GALLERY_LIBRARY: "items",
   SCAN_EBOOK_LIBRARY: "books",
+  SCAN_DOCUMENT_LIBRARY: "files",
   "gallery-slideshow-render": "seconds",
   TRANSCODE_GALLERY_VIDEO: "seconds",
   SCAN_GALLERY_DUPLICATES: "files",
@@ -154,6 +161,7 @@ const TASK_COLUMNS = `
 const STALE_AFTER_SECONDS: Record<string, number> = {
   SCAN_AUDIOBOOK_LIBRARY: 15 * 60,
   SCAN_EBOOK_LIBRARY: 15 * 60,
+  SCAN_DOCUMENT_LIBRARY: 15 * 60,
   SCAN_GALLERY_LIBRARY: 15 * 60,
   SCAN_GALLERY_FACES: 15 * 60,
   SCAN_GALLERY_SCENES: 15 * 60,

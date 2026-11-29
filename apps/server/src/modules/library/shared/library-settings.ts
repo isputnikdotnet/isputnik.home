@@ -168,7 +168,10 @@ export const LIBRARY_TYPE_DEFAULTS: Partial<Record<LibraryType, { extensions: st
   gallery: {
     extensions: ["jpg", "jpeg", "png", "webp", "gif", "heic", "heif", "tiff", "bmp", "avif", "mp4", "mov", "m4v", "webm", "avi", "mkv"],
     companions: []
-  }
+  },
+  // Documents: PDFs and page images, each checked by content (document/formats.ts).
+  // The list is fixed by that table; a library's own extension setting is ignored.
+  document: { extensions: ["pdf", "jpg", "jpeg", "png", "tif", "tiff", "heic", "heif"], companions: [] }
 };
 
 export function defaultCompanionExtensions(type: LibraryType): string[] {

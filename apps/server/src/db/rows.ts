@@ -233,6 +233,19 @@ export interface DocumentFileRow {
   deleted_at: string | null;
 }
 
+/** `document_items` */
+export interface DocumentItemRow {
+  item_id: string;
+  relative_path: string;
+  format: "pdf" | "jpeg" | "png" | "tiff" | "heic";
+  size: number;
+  mtime_ms: number | null;
+  page_count: number | null;
+  document_date: string | null;
+  source: "scan" | "upload" | "drop" | "email";
+  status: "available" | "missing";
+}
+
 /** `duplicate_job_actions` */
 export interface DuplicateJobActionRow {
   id: string;
@@ -1677,6 +1690,7 @@ export interface TableRows {
   device_link_windows: DeviceLinkWindowRow;
   diagnostic_reports: DiagnosticReportRow;
   document_files: DocumentFileRow;
+  document_items: DocumentItemRow;
   duplicate_job_actions: DuplicateJobActionRow;
   duplicate_job_errors: DuplicateJobErrorRow;
   duplicate_job_folder_preferences: DuplicateJobFolderPreferenceRow;

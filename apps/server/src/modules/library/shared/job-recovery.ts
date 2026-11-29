@@ -100,7 +100,8 @@ export function requeueInterruptedJobs(jobType: string, message = INTERRUPTED_ME
 const LIBRARY_SCAN_JOB_TYPES = [
   "SCAN_AUDIOBOOK_LIBRARY",
   "SCAN_EBOOK_LIBRARY",
-  "SCAN_GALLERY_LIBRARY"
+  "SCAN_GALLERY_LIBRARY",
+  "SCAN_DOCUMENT_LIBRARY"
 ];
 
 export const INTERRUPTED_SCAN_REASON =

@@ -12,7 +12,7 @@ import type { AppSettingRow } from "../db/rows.js";
 // Games and Video are among them, on top of their containers being set up: an
 // install without a games or video container has no such entry whatever this says.
 
-export const SECTION_KEYS = ["audiobooks", "ebooks", "gallery", "familyTree", "stories", "games", "video"] as const;
+export const SECTION_KEYS = ["audiobooks", "ebooks", "gallery", "familyTree", "stories", "games", "video", "documents"] as const;
 export type SectionKey = (typeof SECTION_KEYS)[number];
 export type Sections = Record<SectionKey, boolean>;
 
@@ -25,7 +25,8 @@ export const ALL_SECTIONS_ON: Sections = {
   familyTree: true,
   stories: true,
   games: true,
-  video: true
+  video: true,
+  documents: true
 };
 
 export const sectionsSchema = z.object({
@@ -36,7 +37,8 @@ export const sectionsSchema = z.object({
   stories: z.boolean(),
   games: z.boolean(),
   // Optional: a settings body saved before video existed still validates.
-  video: z.boolean().default(true)
+  video: z.boolean().default(true),
+  documents: z.boolean().default(true)
 });
 
 export function getSections(): Sections {

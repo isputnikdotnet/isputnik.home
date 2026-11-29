@@ -20,7 +20,7 @@
 // (test/helpers/media-types.ts).
 import type { RulePreviewRow } from "./scan-rules.js";
 
-export type MediaJobCategory = "audiobooks" | "ebooks" | "gallery";
+export type MediaJobCategory = "audiobooks" | "ebooks" | "gallery" | "documents";
 
 /** A recurring maintenance job a media type brings. modules/maintenance lists,
  *  schedules and runs these alongside its own system jobs. */
