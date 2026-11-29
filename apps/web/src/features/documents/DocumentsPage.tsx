@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { FileImage, FileText, FolderClosed } from "lucide-react";
+import { FileImage, FileText, FolderClosed, Upload } from "lucide-react";
 import { api } from "../../api";
 import { DashboardShell } from "../../app/DashboardShell";
 import { followRoute } from "../../router";
@@ -13,8 +13,9 @@ import { SortMenu } from "../../shared/SortMenu";
 import { formatDate } from "../../shared/dates";
 import { useDebouncedValue } from "../../shared/useDebouncedValue";
 import { formatBytes } from "../../shared/utils";
+import { DocumentUpload } from "./DocumentUpload";
 import { DocumentView } from "./DocumentView";
-import { DOCUMENTS_HREF, documentHref, type DocumentCatalog, type DocumentFilters, type DocumentItem, type DocumentSort } from "./types";
+import { DOCUMENTS_HREF, documentHref, type DocumentCatalog, type DocumentFilters, type DocumentItem, type DocumentLibrary, type DocumentSort } from "./types";
 import "../../styles/documents.css";
 
 const PAGE = 60;
@@ -38,6 +39,19 @@ export function DocumentsPage({ openId = null }: { openId?: string | null }) {
   // Bumped when a paper's details were edited, so the list shows the new title.
   const [revision, setRevision] = useState(0);
   const request = useRef(0);
+  // The libraries this person may add papers to; the Upload button exists only
+  // when there is one. A failed read just means no button.
+  const [uploadable, setUploadable] = useState<DocumentLibrary[]>([]);
+  const [uploading, setUploading] = useState(false);
+  const [notice, setNotice] = useState("");
+
+  useEffect(() => {
+    let live = true;
+    api<{ libraries: DocumentLibrary[] }>("/api/library/document-libraries")
+      .then((answer) => { if (live) setUploadable(answer.libraries.filter((library) => library.canUpload)); })
+      .catch(() => { if (live) setUploadable([]); });
+    return () => { live = false; };
+  }, []);
 
   const load = useCallback(async (offset: number) => {
     const mine = ++request.current;
@@ -113,12 +127,19 @@ export function DocumentsPage({ openId = null }: { openId?: string | null }) {
                   { value: "size", label: t("documents.sort.size") }
                 ]}
               />
+              {uploadable.length > 0 && (
+                <Button variant="toolbar" className="primary" onClick={() => { setNotice(""); setUploading(true); }}>
+                  <Upload size={16} aria-hidden="true" />
+                  <span>{t("documents.upload.button")}</span>
+                </Button>
+              )}
             </>
           }
         />
         <FacetFilterChips<keyof DocumentFilters> value={filters} onChange={setFilters} empty={EMPTY} labels={chipLabels} />
 
         {error && <MessageBox tone="error" title={t("documents.loadFailedTitle")}>{error}</MessageBox>}
+        {notice && <MessageBox tone="success" title={t("documents.upload.doneTitle")}>{notice}</MessageBox>}
 
         {data && documents.length === 0 && !error ? (
           <div className="empty-state library-empty">
@@ -148,6 +169,17 @@ export function DocumentsPage({ openId = null }: { openId?: string | null }) {
         )}
       </section>
 
+      {uploading && (
+        <DocumentUpload
+          libraries={uploadable}
+          onClose={() => setUploading(false)}
+          onUploaded={(count, libraryName) => {
+            setUploading(false);
+            setNotice(t("documents.upload.done", { count, library: libraryName }));
+            setRevision((n) => n + 1);
+          }}
+        />
+      )}
       {openId && <DocumentView id={openId} closeHref={DOCUMENTS_HREF} onChanged={() => setRevision((n) => n + 1)} />}
     </DashboardShell>
   );

@@ -21,6 +21,7 @@ const paper = (over: Partial<DocumentItem>): DocumentItem => ({
 let catalog: DocumentCatalog;
 let detail: DocumentDetail;
 let lastQuery: Record<string, unknown> | null;
+let libraries: { id: string; name: string; canUpload: boolean; uploadExtensions: string[]; maxUploadMB: number | null }[];
 
 beforeEach(() => {
   window.history.replaceState({}, "", "/documents");
@@ -31,6 +32,7 @@ beforeEach(() => {
   };
   detail = { ...paper({}), canEdit: true, canDownload: true };
   lastQuery = null;
+  libraries = [{ id: "lib", name: "Family papers", canUpload: true, uploadExtensions: ["pdf", "png"], maxUploadMB: null }];
   mockApi.mockReset();
   mockApi.mockImplementation(async (path, options) => {
     if (path === "/api/library/documents/catalog") {
@@ -43,6 +45,7 @@ beforeEach(() => {
       return { document: detail };
     }
     if (path === "/api/library/documents/d1") return { document: detail };
+    if (path === "/api/library/document-libraries") return { libraries };
     throw new Error(`unexpected ${path}`);
   });
 });
@@ -99,6 +102,22 @@ describe("the Documents page", () => {
       method: "PATCH", body: JSON.stringify({ title: "Mum's passport", documentDate: "2019-06-03" })
     }));
     expect(await screen.findByRole("dialog", { name: "Mum's passport" })).toBeInTheDocument();
+  });
+});
+
+describe("uploading from the Documents page", () => {
+  it("offers Upload only to someone who may add to a library", async () => {
+    libraries = [{ ...libraries[0], canUpload: false }];
+    render(<DocumentsPage />);
+    await screen.findByRole("link", { name: /Passport/ });
+    expect(screen.queryByRole("button", { name: "Upload" })).toBeNull();
+  });
+
+  it("opens a dialog that says what a document library takes", async () => {
+    render(<DocumentsPage />);
+    await userEvent.click(await screen.findByRole("button", { name: "Upload" }));
+    const dialog = await screen.findByRole("dialog", { name: "Upload documents" });
+    expect(dialog).toHaveTextContent("Accepted: .pdf, .png. Each file becomes a document.");
   });
 });
 

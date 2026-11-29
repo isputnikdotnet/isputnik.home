@@ -11,7 +11,10 @@ import path from "node:path";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { db, logActivity } from "../../../db.js";
+import { nanoid } from "nanoid";
 import { parseBody, parseQuery } from "../../../core/shared.js";
+import { can, parsePolicy } from "../../../core/permissions.js";
+import { receiveUploadBatch, UploadError } from "../../uploads/index.js";
 import { networkClass } from "../../../core/security.js";
 import {
   accessibleLibraryIds,
@@ -21,16 +24,16 @@ import {
   getAccessibleLibrary,
   libraryCapabilities
 } from "../shared/library-access.js";
-import { coreLibraryCreateSchema, coreLibraryUpdateSchema, createLibraryRecord, updateLibraryRecord } from "../shared/library-crud.js";
+import { coreLibraryCreateSchema, coreLibraryUpdateSchema, createLibraryRecord, resolveUploadMaxBytes, updateLibraryRecord } from "../shared/library-crud.js";
 import { publicLibrary } from "../shared/library-serializer.js";
 import { setLibraryNetworkRule } from "../shared/library-network.js";
 import { validateLibrarySource, LibrarySourceError } from "../shared/library-source.js";
 import { negotiateFileRequest, pipeFileToReply } from "../shared/document-stream.js";
-import { pathIsInside } from "../shared/storage-roots.js";
+import { normaliseRelativePath, pathIsInside } from "../shared/storage-roots.js";
 import { removeThumbnailsForLibrary } from "../shared/thumbnail.js";
 import { applyItemAlphaIndex } from "../shared/alphabet-index.js";
-import { DOCUMENT_SCAN_JOB, enqueueDocumentScan, processDocumentScanQueue } from "./scanner.js";
-import { formatById } from "./formats.js";
+import { DOCUMENT_SCAN_JOB, enqueueDocumentScan, ingestDocumentFile, processDocumentScanQueue } from "./scanner.js";
+import { DOCUMENT_EXTENSIONS, formatById, verifiedFormat } from "./formats.js";
 import type { DocumentItemRow, ItemMetadataRow, LibraryItemRow, LibraryRow } from "../../../db/rows.js";
 
 type DocumentLibraryRow = LibraryRow & { book_count: number; file_count: number; total_size_bytes: number };
@@ -93,6 +96,31 @@ function publicDocument(row: DocumentRow) {
     addedAt: row.discovered_at,
     fileUrl: `/api/library/documents/${row.id}/file`
   };
+}
+
+/** How many papers one upload may carry. */
+export const MAX_DOCUMENT_UPLOAD_FILES = 50;
+
+// A safe, unused file name in `dir` for a client's file: no path, no control
+// characters, no leading dot (dot-entries are the app's own and are not scanned),
+// and " (2)", " (3)" … when the name is taken. Null when nothing usable is left.
+function uniqueDocumentFileName(dir: string, filename: string): string | null {
+  const ext = path.extname(filename).toLowerCase();
+  const stem = Array.from(path.basename(filename, path.extname(filename)))
+    .filter((ch) => ch.charCodeAt(0) >= 32)
+    .join("")
+    .replace(/[\\/:*?"<>|]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .replace(/^\.+/, "")
+    .slice(0, 150)
+    .replace(/[\s.]+$/g, "");
+  if (!stem) return null;
+  let candidate = `${stem}${ext}`;
+  for (let counter = 2; fs.existsSync(path.join(dir, candidate)); counter += 1) {
+    candidate = `${stem} (${counter})${ext}`;
+  }
+  return candidate;
 }
 
 const likePattern = (text: string) => `%${text.replace(/[\\%_]/g, (ch) => `\\${ch}`)}%`;
@@ -255,6 +283,95 @@ export async function documentRoutesPlugin(app: FastifyInstance) {
       ipAddress: request.ip
     });
     return reply.send({ deleted: true });
+  });
+
+  // ── Upload ─────────────────────────────────────────────────────────────────
+  //
+  // Papers from the browser (docs/documents-plan.md, phase D3). Each file is a
+  // document of its own. Files stream into a hidden staging folder inside the
+  // library; every one is then checked by its CONTENT against what its name says
+  // (R5) before any of them is given a place. One file that is not what it claims
+  // refuses the whole upload: half a batch is harder to put right than none.
+  app.post("/api/library/document-libraries/:id/upload", { preHandler: guarded }, async (request, reply) => {
+    const libraryId = (request.params as { id: string }).id;
+    const user = request.user!;
+    const library = db.prepare(
+      "SELECT id, name, source_path, policy_json, type, owner_id, owner_type FROM libraries WHERE id = ? AND type = 'document'"
+    ).get(libraryId) as Pick<LibraryRow, "id" | "name" | "source_path" | "policy_json" | "type" | "owner_id" | "owner_type"> | undefined;
+    if (!library || !canUserAccessLibrary(library, user.id, user.role)) {
+      return reply.code(404).send({ error: "Document library not found" });
+    }
+    const policy = parsePolicy(library.policy_json);
+    if (!can(user, { objectType: "library", objectId: library.id, policy }, "upload")) {
+      return reply.code(403).send({ error: "Uploading is not allowed in this library." });
+    }
+
+    let root: string;
+    try {
+      root = validateLibrarySource(library.source_path);
+    } catch (err) {
+      return reply.code(400).send({ error: err instanceof Error ? err.message : "Library source folder is unavailable." });
+    }
+
+    const stagingDir = path.join(root, `.upload-${nanoid(10)}`);
+    let received;
+    try {
+      received = await receiveUploadBatch(
+        request,
+        { accept: DOCUMENT_EXTENSIONS, maxBytes: resolveUploadMaxBytes(policy.maxUploadMB) },
+        stagingDir,
+        MAX_DOCUMENT_UPLOAD_FILES
+      );
+    } catch (err) {
+      fs.rmSync(stagingDir, { recursive: true, force: true });
+      const status = err instanceof UploadError ? err.statusCode : 400;
+      return reply.code(status).send({ error: err instanceof Error ? err.message : "Upload failed" });
+    }
+
+    try {
+      // Content first, for every file, before anything moves.
+      const checked = received.map((file) => ({ file, format: verifiedFormat(file.tmpPath, file.extension) }));
+      const wrong = checked.find((entry) => !entry.format);
+      if (wrong) {
+        return reply.code(415).send({
+          error: `"${wrong.file.filename}" is not what its name says: its content is not a .${wrong.file.extension} file. Nothing was uploaded.`,
+          code: "document.content_mismatch"
+        });
+      }
+
+      const created: string[] = [];
+      for (const { file, format } of checked) {
+        const finalName = uniqueDocumentFileName(root, file.filename);
+        if (!finalName || !format) continue;
+        const finalPath = path.join(root, finalName);
+        fs.renameSync(file.tmpPath, finalPath);
+        const stat = fs.statSync(finalPath);
+        created.push(ingestDocumentFile(library.id, {
+          relativePath: normaliseRelativePath(path.relative(root, finalPath)),
+          fileName: finalName,
+          size: stat.size,
+          mtimeMs: Math.floor(stat.mtimeMs)
+        }, format, "upload"));
+      }
+      if (created.length === 0) {
+        return reply.code(400).send({ error: "No documents were added from the upload." });
+      }
+
+      // How many, never which (R6).
+      logActivity({
+        event: "library.document.uploaded",
+        actorUserId: user.id,
+        targetType: "library",
+        targetId: library.id,
+        detail: `Uploaded ${created.length} document${created.length === 1 ? "" : "s"}.`,
+        ipAddress: request.ip
+      });
+      return reply.code(201).send({ uploaded: created.length, ids: created });
+    } catch (err) {
+      return reply.code(500).send({ error: err instanceof Error ? err.message : "Could not store the uploaded files." });
+    } finally {
+      fs.rmSync(stagingDir, { recursive: true, force: true });
+    }
   });
 
   // ── The list ───────────────────────────────────────────────────────────────

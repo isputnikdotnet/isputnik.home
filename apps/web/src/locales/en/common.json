@@ -1547,6 +1547,15 @@
     "save": "Save",
     "saving": "Saving…",
     "homeOnlyNote": "Documents open only on the home network or over VPN, and every time one is opened it is recorded.",
+    "upload": {
+      "button": "Upload",
+      "title": "Upload documents",
+      "hint": "Accepted: {{types}}. Each file becomes a document.",
+      "hintWithSize": "Accepted: {{types}} · up to {{mb}} MB per file. Each file becomes a document.",
+      "doneTitle": "Uploaded",
+      "done_one": "{{count}} document added to {{library}}.",
+      "done_other": "{{count}} documents added to {{library}}."
+    },
     "sort": {
       "recent": "Recently added",
       "date": "Date on the paper",

@@ -261,6 +261,19 @@ Left out of D1, to pick up:
 - **Tags on documents**: the tag routes accept a document through its library
   role, but the viewer has no tag editor yet.
 
+### D3 — in progress
+
+Built 2026-11-28:
+
+- **Upload in the app.** `POST /api/library/document-libraries/:id/upload` and an
+  Upload button on the Documents page for anyone with the library's upload right.
+  Every file is checked by content before any is given a place; one that is not
+  what its name says refuses the whole upload. Names are made safe and never
+  overwrite. Up to 50 files; the library's upload size limit applies.
+
+Still to build: taking a picture of a paper with the phone, the scanner drop
+folder, the "To file" tray, and a member's own personal library.
+
 ## 6. Email in — why last, and how
 
 Email is the only intake that accepts content from the internet, so it gets the

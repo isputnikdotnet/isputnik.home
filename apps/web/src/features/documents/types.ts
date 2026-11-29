@@ -42,5 +42,14 @@ export interface DocumentCatalog {
   };
 }
 
+/** A document library as the Documents page needs it: can this person add to it. */
+export interface DocumentLibrary {
+  id: string;
+  name: string;
+  canUpload: boolean;
+  uploadExtensions: string[];
+  maxUploadMB: number | null;
+}
+
 /** What a browser can show in the page; the rest is offered as a download. */
 export const canPreview = (format: DocumentItem["format"]): boolean => format === "pdf" || format === "jpeg" || format === "png";
