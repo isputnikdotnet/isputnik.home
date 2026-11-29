@@ -23,7 +23,7 @@ export interface DocumentItem {
   pageCount: number | null;
   /** The date on the paper (YYYY-MM-DD), when someone has entered it. */
   documentDate: string | null;
-  source: "scan" | "upload" | "drop" | "email";
+  source: "scan" | "upload" | "drop";
   addedAt: string;
   fileUrl: string;
   /** A picture of the first page, once the document has been read. */

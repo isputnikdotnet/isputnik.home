@@ -18,7 +18,7 @@ is checked against them.
 | OCR | A second model in the existing faces engine, next to scene search. English and Russian from the first version. |
 | Outside the home network | A document library answers **only on the home network by default**. An admin can open one library to the outside; it then always needs a second factor. |
 | Ownership | Both kinds, per library: a personal library (one member, admins locked out, as Gallery personal libraries work today) or a shared one with grants. |
-| Intake | Folder scan, upload in the app, a scanner drop folder, and email — email last (section 6). |
+| Intake | Folder scan, upload in the app, and a scanner drop folder. Email intake was planned and then dropped (2026-11-28: "don't need it"). |
 | Backups | The extracted text of **personal** libraries is left out of backups; it is rebuilt by re-reading the files after a restore. Shared libraries' text is backed up. |
 | Outside switch | A property of the library only. Who may open it stays with the library's grants. |
 | Drop folder | One for the household, feeding a "To file" tray; whoever files the paper picks the library. |
@@ -156,7 +156,7 @@ reasonable later addition and is independent of documents.
 
 **Storage.** A document is a `library_items` row of type `document` plus
 `document_items` (file path, size, hash, page count, document date, source: scan /
-upload / drop / email) and `document_pages` (page number, text, where the text came
+upload / drop) and `document_pages` (page number, text, where the text came
 from: text layer or OCR). Search is an FTS5 table over page text and title, always
 joined to the network-aware `accessibleLibraryIds`. Russian has no stemmer in FTS5;
 start with `unicode61` and prefix matching, measure, fall back to the trigram tokenizer
@@ -190,7 +190,7 @@ Members, not in the workspace.
 | **D1 Library** | Type `document`, folder scan, browse page, viewer, activity entries (R7), home-only. No text yet; page thumbnails need the engine's render endpoint, so until D2 cards show a file icon. | D0 |
 | **D2 Text** | Engine benchmark and endpoints, OCR pass, FTS5 search, Recognition-style status page. | D1, scene search released |
 | **D3 Intake** | Upload with content check, phone camera capture, scanner drop folder (path set in the app, not the container), a "To file" tray where new arrivals wait for a title and library. | D1 |
-| **D4 Email** | Section 6. | D3 |
+| ~~D4 Email~~ | Dropped by the owner, 2026-11-28. Nothing was built. The number is left unused so D5 and D6 keep theirs. | — |
 | **D5 Filing** | Correspondent, document type, document date read from the text, suggestions. Paperless's auto-matching, only if D1–D3 show the need. | D2 |
 | **D6 Outside** | Per-library outside switch, step-up window, view-only outside, access log page. Last on purpose: the feature is proven on the home network first. | D0–D3 |
 
@@ -335,19 +335,16 @@ Not built:
   phone, and there is no in-app capture or page straightening.
 - **A member's own personal library**, made on demand.
 
-## 6. Email in — why last, and how
+## 6. Email in — dropped
 
-Email is the only intake that accepts content from the internet, so it gets the
-narrowest design: home **pulls** from a dedicated mailbox over IMAP (outbound only; no
-mail port is opened), on a schedule; accepts only the R5 file types under a size cap;
-drops everything else unread; and puts arrivals in the member's "To file" tray —
-never straight into a library. A sender allowlist helps with noise but senders can be
-forged, so nothing received by mail is trusted more than an upload from a stranger:
-it is parsed only by the engine (R5).
+Planned as an outbound IMAP pull from a dedicated mailbox into the "To file" tray,
+then dropped by the owner on 2026-11-28 as not needed. Nothing was built, and no
+inbound channel from the internet exists. If it is ever wanted again, the tray is
+where it would deliver, and the same content check and named-filers rule apply.
 
 ## 7. Not in scope
 
-Office formats, editing or signing PDFs, sharing a document by link, documents on the
+Email intake, office formats, editing or signing PDFs, sharing a document by link, documents on the
 TV app, machine-learned auto-classification, handwriting.
 
 ## 8. Open questions for the owner

@@ -242,7 +242,7 @@ export interface DocumentItemRow {
   mtime_ms: number | null;
   page_count: number | null;
   document_date: string | null;
-  source: "scan" | "upload" | "drop" | "email";
+  source: "scan" | "upload" | "drop";
   status: "available" | "missing";
 }
 

@@ -2735,9 +2735,9 @@ CREATE TABLE IF NOT EXISTS document_items (
   -- The date ON the paper (YYYY-MM-DD), as a person entered it or, later, as it
   -- was read from the text. NULL = not known. Never the file's own date.
   document_date TEXT,
-  -- How the file arrived: found by a scan, uploaded, dropped by the scanner
-  -- folder, or received by mail (phases D3 and D4).
-  source        TEXT NOT NULL DEFAULT 'scan' CHECK (source IN ('scan', 'upload', 'drop', 'email')),
+  -- How the file arrived: found by a scan, uploaded, or filed from the scanner's
+  -- folder (phase D3).
+  source        TEXT NOT NULL DEFAULT 'scan' CHECK (source IN ('scan', 'upload', 'drop')),
   status        TEXT NOT NULL DEFAULT 'available' CHECK (status IN ('available', 'missing'))
 );
 CREATE INDEX IF NOT EXISTS idx_document_items_date ON document_items(document_date);
