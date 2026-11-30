@@ -244,7 +244,9 @@ export const APPLICATIONS: ApplicationDef[] = [
     key: "documents",
     icon: FileText,
     tabs: [
-      { section: "documentsSetup", kind: "setup" },
+      // Document categories is a page under the Overview, which lists it under
+      // Organize, as Genres is for Videos.
+      { section: "documentsSetup", kind: "setup", pages: ["documentCategories"] },
       // The scanner's folder and who files what arrives in it.
       { section: "documentSettings", kind: "settings" }
     ]
@@ -281,7 +283,7 @@ export const APPLICATIONS: ApplicationDef[] = [
 /** Shared pages, and the workspace tab each application opens them under. */
 const SHARED_PAGE_PARENTS: Partial<Record<ControlSection, Partial<Record<AppKey, ControlSection>>>> = {
   categories: { ebooks: "ebooksSetup", audiobooks: "audiobooksSetup" },
-  tags: { gallery: "gallerySetup", ebooks: "ebooksSetup", audiobooks: "audiobooksSetup" },
+  tags: { gallery: "gallerySetup", ebooks: "ebooksSetup", audiobooks: "audiobooksSetup", documents: "documentsSetup" },
   maps: { gallery: "mapSetup", stories: "storySettings", familyTree: "familyTreeSetup" }
 };
 

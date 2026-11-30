@@ -75,6 +75,7 @@ const DuplicateCleanupSection = lazy(() => import("./sections/duplicates/Duplica
 const AppearanceSection = lazy(() => import("./sections/AppearanceSection").then((m) => ({ default: m.AppearanceSection })));
 const MailSection = lazy(() => import("./sections/MailSection").then((m) => ({ default: m.MailSection })));
 const NotificationsSection = lazy(() => import("./sections/NotificationsSection").then((m) => ({ default: m.NotificationsSection })));
+const DocumentCategoriesSection = lazy(() => import("./sections/DocumentCategoriesSection").then((m) => ({ default: m.DocumentCategoriesSection })));
 const DocumentSettingsSection = lazy(() => import("./sections/DocumentSettingsSection").then((m) => ({ default: m.DocumentSettingsSection })));
 const StorySettingsSection = lazy(() => import("./sections/StorySettingsSection").then((m) => ({ default: m.StorySettingsSection })));
 const AppsAccessSection = lazy(() => import("./sections/AppsSection").then((m) => ({ default: m.AppsAccessSection })));
@@ -261,6 +262,7 @@ function ControlSectionBody({
     case "audiobooksSetup": return <AppSetupSection app="audiobooks" />;
     case "documentsSetup": return <AppSetupSection app="documents" />;
     case "documentSettings": return <DocumentSettingsSection />;
+    case "documentCategories": return <DocumentCategoriesSection />;
     case "storiesSetup":    return <AppSetupSection app="stories" />;
     case "familyTreeSetup": return <AppSetupSection app="familyTree" />;
     case "gamesSetup":      return <AppSetupSection app="games" />;

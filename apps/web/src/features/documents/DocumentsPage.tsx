@@ -19,7 +19,7 @@ import { DOCUMENTS_HREF, TO_FILE_HREF, documentHref, type DocumentCatalog, type 
 import "../../styles/documents.css";
 
 const PAGE = 60;
-const EMPTY: DocumentFilters = { libraries: [], formats: [], years: [] };
+const EMPTY: DocumentFilters = { categories: [], tags: [], libraries: [], years: [], formats: [] };
 
 // Documents (docs/documents-plan.md): the family's papers. One list across every
 // document library this person may open, newest first; a paper opens over it.
@@ -76,7 +76,7 @@ export function DocumentsPage({ openId = null }: { openId?: string | null }) {
     } catch (err) {
       if (mine !== request.current) return;
       setError(err instanceof Error ? err.message : t("documents.loadFailed"));
-      if (offset === 0) setData({ documents: [], total: 0, facets: { libraries: [], formats: [], years: [] } });
+      if (offset === 0) setData({ documents: [], total: 0, facets: { libraries: [], formats: [], years: [], categories: [], tags: [] } });
     }
   }, [query, sort, filters, t]);
 
@@ -85,20 +85,23 @@ export function DocumentsPage({ openId = null }: { openId?: string | null }) {
   const formatLabel = useCallback((id: string) => t(`documents.format.${id}`, { defaultValue: id.toUpperCase() }), [t]);
   const facets = data?.facets;
   const order: FacetDef<keyof DocumentFilters>[] = useMemo(() => [
+    { key: "categories", title: t("documents.filter.categories"), searchable: false },
+    { key: "tags", title: t("documents.filter.tags"), searchable: true },
     { key: "libraries", title: t("documents.filter.libraries"), searchable: false },
     { key: "years", title: t("documents.filter.years"), searchable: false },
     { key: "formats", title: t("documents.filter.formats"), searchable: false }
   ], [t]);
   const libraryNames = useMemo(() => Object.fromEntries((facets?.libraries ?? []).map((library) => [library.id, library.name])), [facets]);
   const labels = useMemo(() => ({
+    categories: Object.fromEntries((facets?.categories ?? []).map((category) => [category.id, category.id === "none" ? t("documents.filter.noCategory") : category.name])),
     libraries: libraryNames,
     years: { none: t("documents.filter.noDate") },
     formats: Object.fromEntries((facets?.formats ?? []).map((format) => [format.id, formatLabel(format.id)]))
   }), [libraryNames, facets, formatLabel, t]);
-  const chipLabels = useMemo(() => ({ ...labels.libraries, ...labels.formats, ...labels.years }), [labels]);
+  const chipLabels = useMemo(() => ({ ...labels.libraries, ...labels.formats, ...labels.years, ...labels.categories }), [labels]);
 
   const documents = data?.documents ?? [];
-  const filtered = query !== "" || filters.libraries.length + filters.formats.length + filters.years.length > 0;
+  const filtered = query !== "" || Object.values(filters).some((list) => list.length > 0);
   const more = data ? data.total - documents.length : 0;
 
   return (
@@ -117,6 +120,9 @@ export function DocumentsPage({ openId = null }: { openId?: string | null }) {
               <FacetFilterButton
                 order={order}
                 facets={{
+                  // Only categories that hold something of this person's.
+                  categories: (facets?.categories ?? []).filter((category) => category.count > 0).map((category) => category.id),
+                  tags: (facets?.tags ?? []).map((tag) => tag.name),
                   libraries: (facets?.libraries ?? []).map((library) => library.id),
                   years: (facets?.years ?? []).map((year) => year.id),
                   formats: (facets?.formats ?? []).map((format) => format.id)
@@ -232,6 +238,12 @@ function DocumentCard({ item, formatLabel }: { item: DocumentItem; formatLabel: 
             {" · "}
             {formatBytes(item.sizeBytes)}
           </small>
+          {(item.category || item.tags.length > 0) && (
+            <small className="document-card-labels">
+              {item.category && <span className="document-card-category">{item.category.name}</span>}
+              {item.tags.length > 0 && <span className="document-card-tags">{item.tags.join(" · ")}</span>}
+            </small>
+          )}
           <small className="document-card-place">
             <FolderClosed size={13} aria-hidden="true" />
             <span>{item.folder ? `${item.libraryName} / ${item.folder}` : item.libraryName}</span>

@@ -87,6 +87,7 @@
       "maps": "Maps",
       "storySettings": "Story settings",
       "documentSettings": "Document settings",
+      "documentCategories": "Document categories",
       "appsAccess": "App access",
       "services": "Services",
       "appsSetup": "Pairing",
@@ -128,6 +129,31 @@
     "sharedTools": "Shared tools",
     "tagsScope": "Across applications"
   },
+  "documentCategories": {
+    "headDescription": "The kinds of paper a document can be filed under. One per document.",
+    "loadFailedTitle": "Unable to load categories",
+    "loadFailed": "The categories could not be loaded.",
+    "listTitle": "Categories",
+    "listNote": "The order here is the order they are offered in. Tags are separate and free-form: anyone who can edit a document adds them.",
+    "count_one": "{{count}} document",
+    "count_other": "{{count}} documents",
+    "add": "Add category",
+    "addTitle": "Add a category",
+    "nameLabel": "Name",
+    "namePlaceholder": "Pets",
+    "create": "Add category",
+    "creating": "Adding…",
+    "save": "Save",
+    "saving": "Saving…",
+    "moveUp": "Move up",
+    "moveDown": "Move down",
+    "delete": "Delete category",
+    "deleteTitle": "Delete \"{{name}}\"?",
+    "deleteBody_one": "{{count}} document is in this category and will be left with none. The document itself, its file and its tags are not affected.",
+    "deleteBody_other": "{{count}} documents are in this category and will be left with none. The documents themselves, their files and their tags are not affected.",
+    "deleteConfirm": "Delete category",
+    "deleting": "Deleting…"
+  },
   "documentSettings": {
     "headDescription": "The scanner's folder, and who files what arrives in it.",
     "loadFailedTitle": "Unable to load document settings",
@@ -162,6 +188,7 @@
   "appSetup": {
     "documents": {
       "count": "Documents",
+      "categoriesSub": "The kinds of paper a document can be filed under.",
       "textRead": "Text read",
       "textReadValue": "{{read}} of {{total}}",
       "textFailed_one": "{{count}} could not be read",

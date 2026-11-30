@@ -9,7 +9,10 @@ import { MessageBox } from "../../shared/MessageBox";
 import { Modal } from "../../shared/Modal";
 import { formatDate } from "../../shared/dates";
 import { formatBytes } from "../../shared/utils";
-import { canPreview, type DocumentDetail, type DocumentText } from "./types";
+import { SelectField } from "../../shared/SelectField";
+import { TagEditor } from "../../shared/tags/TagEditor";
+import { useTagSuggestions } from "../../shared/tags/useTagSuggestions";
+import { canPreview, type DocumentCategory, type DocumentDetail, type DocumentText } from "./types";
 
 // One paper, open over the list: the page on the left, what is known about it on
 // the right. The file comes straight from the server each time (it is never
@@ -84,6 +87,8 @@ export function DocumentView({ id, closeHref, onChanged }: { id: string; closeHr
           </div>
           <aside className="document-view-details">
             <dl>
+              <dt>{t("documents.field.category")}</dt>
+              <dd>{doc.category?.name ?? t("documents.notSetNeutral")}</dd>
               <dt>{t("documents.field.date")}</dt>
               <dd>{doc.documentDate ? formatDate(doc.documentDate, "long", { utc: true }) : t("documents.notSet")}</dd>
               <dt>{t("documents.field.library")}</dt>
@@ -101,6 +106,11 @@ export function DocumentView({ id, closeHref, onChanged }: { id: string; closeHr
               <dt>{t("documents.field.added")}</dt>
               <dd>{formatDate(doc.addedAt, "long")}</dd>
             </dl>
+            {doc.tags.length > 0 && (
+              <div className="document-view-tags">
+                <TagEditor tags={doc.tags} suggestions={[]} tagHref={(tag) => `/tags/${encodeURIComponent(tag)}`} />
+              </div>
+            )}
             <div className="document-view-actions">
               {doc.canEdit && (
                 <Button variant="secondary" onClick={() => setEditing(true)}>
@@ -138,8 +148,21 @@ function EditDetails({ doc, onClose, onSaved }: { doc: DocumentDetail; onClose: 
   const { t } = useTranslation();
   const [title, setTitle] = useState(doc.title);
   const [date, setDate] = useState(doc.documentDate ?? "");
+  const [categoryId, setCategoryId] = useState(doc.category?.id ?? "");
+  const [tags, setTags] = useState<string[]>(doc.tags);
+  const [categories, setCategories] = useState<DocumentCategory[]>(doc.category ? [doc.category] : []);
+  const suggestions = useTagSuggestions("document");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+
+  useEffect(() => {
+    let live = true;
+    api<{ categories: DocumentCategory[] }>("/api/library/document-categories")
+      .then((answer) => { if (live) setCategories(answer.categories); })
+      // The one it is in stays offered; the rest come when the list can be read.
+      .catch(() => undefined);
+    return () => { live = false; };
+  }, []);
 
   const save = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -148,7 +171,7 @@ function EditDetails({ doc, onClose, onSaved }: { doc: DocumentDetail; onClose: 
     try {
       const answer = await api<{ document: DocumentDetail }>(`/api/library/documents/${encodeURIComponent(doc.id)}`, {
         method: "PATCH",
-        body: JSON.stringify({ title: title.trim(), documentDate: date || null })
+        body: JSON.stringify({ title: title.trim(), documentDate: date || null, categoryId: categoryId || null, tags })
       });
       onSaved(answer.document);
     } catch (err) {
@@ -160,7 +183,24 @@ function EditDetails({ doc, onClose, onSaved }: { doc: DocumentDetail; onClose: 
   return (
     <Modal variant="card" title={t("documents.editDetails")} busy={busy} onClose={onClose} onSubmit={(event) => void save(event)}>
       <Field label={t("documents.field.title")} value={title} onChange={setTitle} />
+      <SelectField
+        label={t("documents.field.category")}
+        value={categoryId}
+        onChange={setCategoryId}
+        disabled={busy}
+        options={[{ value: "", label: t("documents.noCategory") }, ...categories.map((category) => ({ value: category.id, label: category.name }))]}
+      />
       <Field label={t("documents.field.dateOnPaper")} type="date" value={date} onChange={setDate} required={false} />
+      <div className="field">
+        <span>{t("documents.field.tags")}</span>
+        <TagEditor
+          tags={tags}
+          suggestions={suggestions}
+          alwaysOpen
+          onAdd={(tag) => setTags((current) => [...current, tag])}
+          onRemove={(tag) => setTags((current) => current.filter((other) => other !== tag))}
+        />
+      </div>
       {error && <MessageBox tone="error" title={t("errors.unableToSave")}>{error}</MessageBox>}
       <div className="modal-actions">
         <Button variant="secondary" disabled={busy} onClick={onClose}>{t("common.cancel")}</Button>

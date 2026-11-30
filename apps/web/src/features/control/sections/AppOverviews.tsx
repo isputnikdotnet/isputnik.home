@@ -305,6 +305,10 @@ export function DocumentsOverviewBody({ state, visibility, side }: OverviewProps
           <NavRow icon={<Link2 size={17} />} label={t("control:appSetup.documents.readerAway")} sub={reading.engine.reason ?? undefined} href={controlHref("services")} />
         </GroupedList>
       )}
+      <GroupedList title={t("control:nav.workspace.organize")}>
+        <NavRow icon={<Shapes size={17} />} label={sectionTitle("documentCategories")} sub={t("control:appSetup.documents.categoriesSub")} href={controlHref("documentCategories")} />
+        <NavRow icon={<Tags size={17} />} label={sectionTitle("tags")} sub={t("control:organization.tagsBody")} href={controlHrefFrom("tags", "documents")} />
+      </GroupedList>
       <GroupedList title={t("control:appSetup.documents.protectionTitle")} note={t("control:appSetup.documents.protectionNote")}>
         <InfoRow icon={<HousePlus size={17} />} label={t("control:appSetup.documents.homeOnly")} sub={t("control:appSetup.documents.homeOnlySub")} />
         <InfoRow icon={<Link2Off size={17} />} label={t("control:appSetup.documents.noSharing")} sub={t("control:appSetup.documents.noSharingSub")} />

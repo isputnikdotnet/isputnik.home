@@ -13,7 +13,7 @@ export interface TagSuggestion {
   uses?: number;
 }
 
-export type TagScope = "audiobook" | "ebook" | "gallery" | "story" | "family";
+export type TagScope = "audiobook" | "ebook" | "gallery" | "story" | "family" | "document";
 
 interface TagListEntry {
   name: string;
@@ -22,6 +22,8 @@ interface TagListEntry {
   galleryCount: number;
   familyCount: number;
   storyCount: number;
+  /** Absent from a server that predates documents. */
+  documentCount?: number;
 }
 
 const COUNT: Record<TagScope, keyof Omit<TagListEntry, "name">> = {
@@ -29,7 +31,8 @@ const COUNT: Record<TagScope, keyof Omit<TagListEntry, "name">> = {
   ebook: "ebookCount",
   gallery: "galleryCount",
   story: "storyCount",
-  family: "familyCount"
+  family: "familyCount",
+  document: "documentCount"
 };
 
 export function useTagSuggestions(scope: TagScope | TagScope[], enabled = true): TagSuggestion[] {

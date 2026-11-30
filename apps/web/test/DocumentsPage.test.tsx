@@ -15,7 +15,7 @@ const mockApi = vi.mocked(api);
 const paper = (over: Partial<DocumentItem>): DocumentItem => ({
   id: "d1", libraryId: "lib", libraryName: "Family papers", title: "Passport", fileName: "Passport.pdf", folder: "",
   format: "pdf", image: false, sizeBytes: 2048, pageCount: null, documentDate: null, source: "scan",
-  addedAt: "2026-11-20T10:00:00.000Z", fileUrl: "/api/library/documents/d1/file", previewUrl: null, coverUrl: null, match: null, ...over
+  addedAt: "2026-11-20T10:00:00.000Z", fileUrl: "/api/library/documents/d1/file", previewUrl: null, coverUrl: null, match: null, category: null, tags: [], ...over
 });
 
 let catalog: DocumentCatalog;
@@ -27,9 +27,12 @@ let libraries: { id: string; name: string; canUpload: boolean; uploadExtensions:
 beforeEach(() => {
   window.history.replaceState({}, "", "/documents");
   catalog = {
-    documents: [paper({}), paper({ id: "d2", title: "Tax return 2024", fileName: "2024.pdf", folder: "Taxes", documentDate: "2025-03-28" })],
+    documents: [paper({}), paper({ id: "d2", title: "Tax return 2024", fileName: "2024.pdf", folder: "Taxes", documentDate: "2025-03-28", category: { id: "c-tax", name: "Taxes" }, tags: ["2024", "irs"] })],
     total: 2,
-    facets: { libraries: [{ id: "lib", name: "Family papers", count: 2 }], formats: [{ id: "pdf", count: 2 }], years: [{ id: "2025", count: 1 }, { id: "none", count: 1 }] }
+    facets: { libraries: [{ id: "lib", name: "Family papers", count: 2 }], formats: [{ id: "pdf", count: 2 }], years: [{ id: "2025", count: 1 }, { id: "none", count: 1 }],
+      categories: [{ id: "c-tax", name: "Taxes", count: 1 }, { id: "c-med", name: "Medical", count: 0 }, { id: "none", name: "", count: 1 }],
+      tags: [{ name: "2024", count: 1 }]
+    }
   };
   detail = { ...paper({}), canEdit: true, canDownload: true };
   lastQuery = null;
@@ -42,12 +45,17 @@ beforeEach(() => {
       return catalog;
     }
     if (path === "/api/library/documents/d1" && options?.method === "PATCH") {
-      const body = JSON.parse(String(options.body)) as { title: string; documentDate: string | null };
-      detail = { ...detail, title: body.title, documentDate: body.documentDate };
+      const body = JSON.parse(String(options.body)) as { title: string; documentDate: string | null; categoryId: string | null; tags: string[] };
+      detail = {
+        ...detail, title: body.title, documentDate: body.documentDate, tags: body.tags,
+        category: body.categoryId ? { id: body.categoryId, name: "Taxes" } : null
+      };
       return { document: detail };
     }
     if (path === "/api/library/documents/d1") return { document: detail };
     if (path === "/api/library/document-libraries") return { libraries };
+    if (path === "/api/library/document-categories") return { categories: [{ id: "c-tax", name: "Taxes", sortOrder: 0 }, { id: "c-med", name: "Medical", sortOrder: 1 }] };
+    if (path === "/api/library/tags") return { tags: [] };
     if (path === "/api/library/documents/d1/text") return text;
     throw new Error(`unexpected ${path}`);
   });
@@ -71,7 +79,7 @@ describe("the Documents page", () => {
   });
 
   it("says so when there is nothing, and differently when a search found nothing", async () => {
-    catalog = { documents: [], total: 0, facets: { libraries: [], formats: [], years: [] } };
+    catalog = { documents: [], total: 0, facets: { libraries: [], formats: [], years: [], categories: [], tags: [] } };
     render(<DocumentsPage />);
     expect(await screen.findByText("No documents yet")).toBeInTheDocument();
     await userEvent.type(screen.getByRole("searchbox"), "zzz");
@@ -112,9 +120,32 @@ describe("the Documents page", () => {
     await userEvent.type(screen.getByLabelText("Date on the paper"), "2019-06-03");
     await userEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(mockApi).toHaveBeenCalledWith("/api/library/documents/d1", {
-      method: "PATCH", body: JSON.stringify({ title: "Mum's passport", documentDate: "2019-06-03" })
+      method: "PATCH", body: JSON.stringify({ title: "Mum's passport", documentDate: "2019-06-03", categoryId: null, tags: [] })
     }));
     expect(await screen.findByRole("dialog", { name: "Mum's passport" })).toBeInTheDocument();
+  });
+});
+
+describe("categories and tags on documents", () => {
+  it("shows a paper's category and tags on its card", async () => {
+    const { container } = render(<DocumentsPage />);
+    await screen.findByRole("link", { name: /Tax return 2024/ });
+    expect(container.querySelector(".document-card-category")).toHaveTextContent("Taxes");
+    expect(container.querySelector(".document-card-tags")).toHaveTextContent("2024 · irs");
+    // A paper with neither has no empty row.
+    expect(container.querySelectorAll(".document-card-labels")).toHaveLength(1);
+  });
+
+  it("files a paper under a category from Edit details", async () => {
+    render(<DocumentsPage openId="d1" />);
+    await userEvent.click(await screen.findByRole("button", { name: "Edit details" }));
+    await screen.findByRole("option", { name: "Medical" });
+    await userEvent.selectOptions(screen.getByLabelText("Category"), "c-tax");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(mockApi).toHaveBeenCalledWith("/api/library/documents/d1", {
+      method: "PATCH", body: JSON.stringify({ title: "Passport", documentDate: null, categoryId: "c-tax", tags: [] })
+    }));
+    await waitFor(() => expect(document.querySelector(".document-view-details dd")).toHaveTextContent("Taxes"));
   });
 });
 

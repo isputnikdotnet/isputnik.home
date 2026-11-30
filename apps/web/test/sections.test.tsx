@@ -53,9 +53,9 @@ describe("the sections", () => {
   });
 
   it("leave a hidden section's scope out of the Tags page", () => {
-    expect(getTagScopes().map((scope) => scope.value)).toEqual(["all", "audiobook", "ebook", "gallery", "family", "story"]);
+    expect(getTagScopes().map((scope) => scope.value)).toEqual(["all", "audiobook", "ebook", "gallery", "family", "story", "document"]);
     rememberSections({ ...ALL_SECTIONS_ON, familyTree: false, stories: false });
-    expect(getTagScopes().map((scope) => scope.value)).toEqual(["all", "audiobook", "ebook", "gallery"]);
+    expect(getTagScopes().map((scope) => scope.value)).toEqual(["all", "audiobook", "ebook", "gallery", "document"]);
   });
 });
 

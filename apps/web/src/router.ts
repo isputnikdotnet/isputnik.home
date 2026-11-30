@@ -16,7 +16,7 @@ export type ControlSection =
   | "phoneSync" | "duplicateCleanup" | "missingPhotos" | "recognition" | "mapSetup"
   | "genres" | "videoSettings" | "videoDownloads"
   | "categories"
-  | "storySettings" | "documentSettings"
+  | "storySettings" | "documentSettings" | "documentCategories"
   | "tags"
   // Security & Members: the directory, then its two sections' tabs
   | "securityMembers"
@@ -78,6 +78,7 @@ export const CONTROL_PATHS: Record<ControlSection, string> = {
   categories: "/control/apps/ebooks/categories",
   storySettings: "/control/apps/stories/settings",
   documentSettings: "/control/apps/documents/settings",
+  documentCategories: "/control/apps/documents/categories",
   // Shared organization: tags cross every application. An app's Organize page opens
   // it with ?from=<app>.
   tags: "/control/apps/shared",

@@ -6,7 +6,13 @@ export const documentHref = (id: string): string => `/documents/${encodeURICompo
 
 export type DocumentSort = "recent" | "date" | "title" | "size";
 
-export type DocumentFilters = Record<"libraries" | "formats" | "years", string[]>;
+export type DocumentFilters = Record<"categories" | "tags" | "libraries" | "years" | "formats", string[]>;
+
+/** A kind of paper a document can be filed under: one per document. */
+export interface DocumentCategory {
+  id: string;
+  name: string;
+}
 
 export interface DocumentItem {
   id: string;
@@ -23,6 +29,10 @@ export interface DocumentItem {
   pageCount: number | null;
   /** The date on the paper (YYYY-MM-DD), when someone has entered it. */
   documentDate: string | null;
+  /** What kind of paper it is, from the managed list; null for none. */
+  category: DocumentCategory | null;
+  /** Its free-form tags, alphabetical. */
+  tags: string[];
   source: "scan" | "upload" | "drop";
   addedAt: string;
   fileUrl: string;
@@ -53,6 +63,9 @@ export interface DocumentCatalog {
     libraries: { id: string; name: string; count: number }[];
     formats: { id: string; count: number }[];
     years: { id: string; count: number }[];
+    /** Every category in the list's order; id "none" last when any document has none. */
+    categories: { id: string; name: string; count: number }[];
+    tags: { name: string; count: number }[];
   };
 }
 

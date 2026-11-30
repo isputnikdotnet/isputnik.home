@@ -279,3 +279,35 @@ button.document-card {
 .documents-page a.library-toolbar-button {
   text-decoration: none;
 }
+
+/* What kind of paper it is, and its tags, on a card and in the viewer. */
+.document-card-labels {
+  display: flex;
+  gap: 6px;
+  min-width: 0;
+}
+
+.document-card-category {
+  flex: none;
+  padding: 0 7px;
+  border-radius: 999px;
+  color: var(--ink);
+  background: var(--active);
+}
+
+.document-card-tags {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.document-view-tags {
+  min-width: 0;
+}
+
+/* Move up / Move down in a category's window. */
+.document-category-order {
+  display: flex;
+  gap: 8px;
+}

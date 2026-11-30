@@ -1746,9 +1746,14 @@
     "filter": {
       "libraries": "Библиотека",
       "years": "Год",
-      "formats": "Тип",
-      "noDate": "Без даты"
+      "formats": "Тип файла",
+      "noDate": "Без даты",
+      "categories": "Категория",
+      "tags": "Теги",
+      "noCategory": "Без категории"
     },
+    "noCategory": "Без категории",
+    "notSetNeutral": "Нет",
     "format": {
       "pdf": "PDF",
       "jpeg": "JPEG",
@@ -1763,8 +1768,10 @@
       "library": "Библиотека",
       "folder": "Папка",
       "file": "Файл",
-      "kind": "Тип",
-      "added": "Добавлен"
+      "kind": "Тип файла",
+      "added": "Добавлен",
+      "category": "Категория",
+      "tags": "Теги"
     }
   }
 }

@@ -13,7 +13,7 @@ import { Modal } from "../../shared/Modal";
 import { SelectField } from "../../shared/SelectField";
 import { formatDateTime } from "../../shared/dates";
 import { formatBytes } from "../../shared/utils";
-import { DOCUMENTS_HREF, canPreview, type DocumentItem, type DocumentTray, type TrayItem } from "./types";
+import { DOCUMENTS_HREF, canPreview, type DocumentCategory, type DocumentItem, type DocumentTray, type TrayItem } from "./types";
 import "../../styles/documents.css";
 
 // To file: the papers the scanner left in the household's folder, waiting for
@@ -111,7 +111,17 @@ function TrayPaper({ item, libraries, onClose, onDone }: {
   const { t } = useTranslation();
   const [libraryId, setLibraryId] = useState(libraries[0]?.id ?? "");
   const [title, setTitle] = useState("");
+  const [categoryId, setCategoryId] = useState("");
+  const [categories, setCategories] = useState<DocumentCategory[]>([]);
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    let live = true;
+    api<{ categories: DocumentCategory[] }>("/api/library/document-categories")
+      .then((answer) => { if (live) setCategories(answer.categories); })
+      .catch(() => undefined);
+    return () => { live = false; };
+  }, []);
   const [error, setError] = useState("");
   const [discarding, setDiscarding] = useState(false);
   const fileable = item.format !== null && libraries.length > 0;
@@ -123,7 +133,7 @@ function TrayPaper({ item, libraries, onClose, onDone }: {
     try {
       await api(`/api/library/document-tray/${item.id}/file-into`, {
         method: "POST",
-        body: JSON.stringify({ libraryId, ...(title.trim() ? { title: title.trim() } : {}) })
+        body: JSON.stringify({ libraryId, ...(title.trim() ? { title: title.trim() } : {}), ...(categoryId ? { categoryId } : {}) })
       });
       onDone(t("documents.tray.filed", { library: libraries.find((library) => library.id === libraryId)?.name ?? "" }));
     } catch (err) {
@@ -173,6 +183,15 @@ function TrayPaper({ item, libraries, onClose, onDone }: {
                 disabled={busy}
                 options={libraries.map((library) => ({ value: library.id, label: library.name }))}
               />
+              {categories.length > 0 && (
+                <SelectField
+                  label={t("documents.field.category")}
+                  value={categoryId}
+                  onChange={setCategoryId}
+                  disabled={busy}
+                  options={[{ value: "", label: t("documents.noCategory") }, ...categories.map((category) => ({ value: category.id, label: category.name }))]}
+                />
+              )}
               <Field label={t("documents.tray.titleLabel")} value={title} onChange={setTitle} placeholder={item.fileName.replace(/\.[^.]+$/, "")} required={false} disabled={busy} />
             </>
           ) : item.format !== null && (

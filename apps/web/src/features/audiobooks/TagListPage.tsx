@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { BookOpen, BookText, Headphones, Images, Tag as TagIcon, TreeDeciduous } from "lucide-react";
+import { BookOpen, BookText, FileText, Headphones, Images, Tag as TagIcon, TreeDeciduous } from "lucide-react";
 import i18n from "../../i18n";
 import { api } from "../../api";
 import { currentSections } from "../../app/sections";
@@ -22,9 +22,11 @@ export interface TagSummary {
   galleryCount: number;
   familyCount: number;
   storyCount: number;
+  /** Zero unless this person may open a document library from where they are. */
+  documentCount?: number;
 }
 
-export type TagScope = "all" | "audiobook" | "ebook" | "gallery" | "family" | "story";
+export type TagScope = "all" | "audiobook" | "ebook" | "gallery" | "family" | "story" | "document";
 
 type TagSort = "count" | "name";
 
@@ -51,7 +53,8 @@ export function getTagScopes(): {
     { value: "ebook" as const, label: i18n.t("common:nav.ebooks"), icon: BookOpen, countOf: (tag: TagSummary) => tag.ebookCount, on: sections.ebooks },
     { value: "gallery" as const, label: i18n.t("common:nav.gallery"), icon: Images, countOf: (tag: TagSummary) => tag.galleryCount, on: sections.gallery },
     { value: "family" as const, label: i18n.t("common:nav.familyTree"), icon: TreeDeciduous, countOf: (tag: TagSummary) => tag.familyCount, on: sections.familyTree },
-    { value: "story" as const, label: i18n.t("common:nav.stories"), icon: BookText, countOf: (tag: TagSummary) => tag.storyCount, on: sections.stories }
+    { value: "story" as const, label: i18n.t("common:nav.stories"), icon: BookText, countOf: (tag: TagSummary) => tag.storyCount, on: sections.stories },
+    { value: "document" as const, label: i18n.t("common:nav.documents"), icon: FileText, countOf: (tag: TagSummary) => tag.documentCount ?? 0, on: sections.documents }
   ].filter((scope) => scope.on).map(({ on: _on, ...scope }) => scope);
 }
 

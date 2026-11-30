@@ -1612,9 +1612,14 @@
     "filter": {
       "libraries": "Library",
       "years": "Year",
-      "formats": "Kind",
-      "noDate": "No date"
+      "formats": "File kind",
+      "noDate": "No date",
+      "categories": "Category",
+      "tags": "Tags",
+      "noCategory": "No category"
     },
+    "noCategory": "No category",
+    "notSetNeutral": "None",
     "format": {
       "pdf": "PDF",
       "jpeg": "JPEG",
@@ -1629,8 +1634,10 @@
       "library": "Library",
       "folder": "Folder",
       "file": "File",
-      "kind": "Kind",
-      "added": "Added"
+      "kind": "File kind",
+      "added": "Added",
+      "category": "Category",
+      "tags": "Tags"
     }
   }
 }

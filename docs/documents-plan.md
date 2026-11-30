@@ -353,3 +353,13 @@ TV app, machine-learned auto-classification, handwriting.
 ## 8. Open questions for the owner
 
 None open. The four asked on 2026-11-28 are answered in section 1.
+
+## Categories and tags (built 2026-11-30)
+
+Asked for after the first Unraid test, modelled on what ebooks have. Encryption was raised in the same breath and set aside for now.
+
+- **Category**: one per document, from a managed list (`document_categories`, `document_item_category`). Twelve starters are seeded once (Identity, Taxes, Banking, Insurance, Medical, House, Car, Work, Education, Legal, Receipts and warranties, Other). Admins add, rename, reorder and delete them on Control panel › Applications › Documents › Document categories; deleting one leaves its documents with none.
+- **Tags**: the shared tag system, free-form, set in Edit details by anyone who can edit the document. The Tags pages gain a Documents scope and list a tag's documents.
+- **Where they show**: on each card, in the viewer's details, as Category and Tags facets in the Filter (with "No category"), and as a category choice when filing from the To file tray.
+- **Security**: tag and category lookups go through the same library fence, so a home-only library's documents, counts and tags are not there from outside, and never on a linked display. Category names are household-wide and are not secret.
+- **Not built**: choosing a category at upload; bulk filing of several documents at once; suggesting a category from the text.
