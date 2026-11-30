@@ -9,6 +9,7 @@ import type { FastifyInstance } from "fastify";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { db } from "../src/db.js";
 import { scrubBackupCopy, scrubDocumentsCopy } from "../src/modules/backups/run.js";
+import { excludedThumbnailBuckets } from "../src/modules/backups/exclusions.js";
 import { snapshotDocumentsDatabase } from "../src/db/documents-database.js";
 import { documentPlugin } from "../src/modules/library/document/index.js";
 import { enqueueDocumentScan, processDocumentScanQueue } from "../src/modules/library/document/scanner.js";
@@ -292,6 +293,32 @@ describe("finding a document by what it says", () => {
     const res = await app.inject({ method: "DELETE", url: "/api/library/document-libraries/papers", remoteAddress: HOME, headers: session.headers });
     expect(res.statusCode).toBe(200);
     expect(db.prepare("SELECT COUNT(*) AS n FROM document_text").get()).toEqual({ n: 0 });
+  });
+});
+
+describe("a backup and the pictures of first pages", () => {
+  it("leaves every document library's page pictures out, and has them drawn again after a restore", async () => {
+    await scanAndRead();
+    const lease = idOf("Lease.pdf")!;
+    const key = (db.prepare("SELECT cover_storage_key FROM item_metadata WHERE item_id = ?").get(lease) as { cover_storage_key: string }).cover_storage_key;
+    expect(key).toBeTruthy();
+    // Out of the thumbnail store's share of a backup, whatever its kind…
+    expect([...excludedThumbnailBuckets()]).toContain("papers");
+
+    // …and the copy of the database does not point at pictures it does not carry.
+    const copyPath = path.join(dir, "pictures-copy.sqlite");
+    await db.backup(copyPath);
+    expect(scrubBackupCopy(copyPath)).toContain("the page pictures of documents");
+    const copy = new Database(copyPath, { readonly: true });
+    try {
+      expect(copy.prepare("SELECT cover_storage_key FROM item_metadata WHERE item_id = ?").get(lease)).toEqual({ cover_storage_key: null });
+      // Not "read" in the copy: a restore reads the document again, which draws its picture.
+      expect(copy.prepare("SELECT COUNT(*) AS n FROM item_model_scans WHERE item_id = ?").get(lease)).toEqual({ n: 0 });
+    } finally {
+      copy.close();
+    }
+    // The live database still has its picture.
+    expect(db.prepare("SELECT cover_storage_key FROM item_metadata WHERE item_id = ?").get(lease)).toEqual({ cover_storage_key: key });
   });
 });
 

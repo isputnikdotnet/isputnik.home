@@ -48,6 +48,33 @@ export async function documentPlugin(app: FastifyInstance) {
     JOIN libraries ON libraries.id = library_items.library_id
     WHERE libraries.type = 'document' AND libraries.personal_user_id IS NOT NULL
   `;
+  // The picture of a document's first page is the page: readable by anyone who
+  // opens the file it is in. An encrypted library seals its pictures in its own
+  // folder, so they never reach a backup; an ordinary library's are in the
+  // thumbnail store, and are left out of every backup instead. They are derived,
+  // so nothing is lost: in the backup's copy the documents are marked as not yet
+  // read, and after a restore they are read again, which draws the pictures.
+  const ORDINARY_ITEMS = `
+    SELECT library_items.id FROM library_items
+    JOIN libraries ON libraries.id = library_items.library_id
+    WHERE libraries.type = 'document'
+      AND libraries.id NOT IN (SELECT library_id FROM document_library_keys)
+  `;
+  registerBackupExclusion({
+    what: "the page pictures of documents",
+    scrubDatabase(copy) {
+      const has = (name: string) => copy.prepare("SELECT 1 FROM sqlite_master WHERE name = ?").get(name) != null;
+      if (!has("document_library_keys") || !has("item_model_scans")) return 0;
+      const pictures = copy.prepare(`UPDATE item_metadata SET cover_storage_key = NULL WHERE cover_storage_key IS NOT NULL AND item_id IN (${ORDINARY_ITEMS})`).run().changes;
+      // Only where a picture went: a document that never had one is not read again for it.
+      if (pictures > 0) copy.prepare(`DELETE FROM item_model_scans WHERE pass = '${OCR_PASS}' AND item_id IN (${ORDINARY_ITEMS})`).run();
+      return pictures;
+    },
+    thumbnailBuckets() {
+      return (db.prepare("SELECT id FROM libraries WHERE type = 'document'").all() as { id: string }[]).map((row) => row.id);
+    }
+  });
+
   registerBackupExclusion({
     what: "the text of personal documents",
     // The main database's copy: forget that these were read, so a restore reads

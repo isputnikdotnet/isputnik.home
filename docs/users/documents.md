@@ -104,6 +104,9 @@ A backup (zip) carries the documents database. With encryption set up it goes in
 as it is, encrypted; the key that lets a server unlock by itself is never put in a
 backup. Restoring a backup restores the documents database with it.
 
+The pictures of first pages are never put in a backup. After a restore, documents
+in an ordinary library are read again, which draws them.
+
 The app does not back up any library's files. Back up an encrypted library's folder
 with whatever backs up your server: what it copies is encrypted, and the folder
 holds a small file (`isputnik-keys.json`) with the keys it needs, themselves locked

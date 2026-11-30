@@ -280,7 +280,13 @@ async function writeZip(destination: string, tmpDb: string, kind: BackupKind, sc
   // itself as "with covers".
   const coverRoot = configuredThumbnailPathValue();
   const haveStore = Boolean(coverRoot) && fs.existsSync(coverRoot);
-  const art = haveStore && scope === "irreplaceable" ? listIrreplaceableArt() : [];
+  // A bucket its owner keeps out of backups (exclusions.ts) is kept out of the
+  // short list too, not only out of the whole store below: a minimal backup
+  // carried the first pages of documents this way.
+  const kept = excludedThumbnailBuckets();
+  const art = haveStore && scope === "irreplaceable"
+    ? listIrreplaceableArt().filter((picture) => !kept.has(picture.key.replace(/\\/g, "/").split("/")[0] ?? ""))
+    : [];
   if (haveStore && scope === "all") {
     contents.artFiles = -1;
     contents.note = ", with every cover";

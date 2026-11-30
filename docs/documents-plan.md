@@ -801,6 +801,18 @@ Done:
   nothing. `ignoringLibraryHiders()` in `shared/library-network.ts` exists
   for that one question and must never wrap anything that reads content.
 
+- **No page picture of a document goes into a backup** (found 2026-11-30 when
+  the owner asked whether their backup was right). The first-page pictures of
+  ORDINARY document libraries are in the thumbnail store, unencrypted, and both
+  the full and the minimal backup carried them: 21 first pages in a backup that
+  was otherwise ciphertext. Every document library's bucket is now left out of
+  every kind of backup, the copy of the database no longer points at them, and
+  those documents are marked unread in the copy, so a restore reads them again
+  and draws the pictures. An encrypted library's pictures were never affected:
+  they are sealed in its own folder. A bucket kept out of backups is now kept
+  out of the minimal kind too, which also closes the same hole for personal
+  libraries.
+
 Not done, and why:
 
 - **HEIC in an encrypted library.** Converting one needs ffmpeg to read a file,
