@@ -2,7 +2,7 @@
 
 Status, 2026-11-30: D0–D3 and categories and tags are built and on the preview
 branch. Encryption (section 2.3) is planned: its trials (E0), its keys and lock (E1), the encrypted library (E2), the encrypted database (E3) and recovery (E4) are built. The format has not been reviewed by anyone outside the project, and
-Documents is not released until it is built.
+Documents is not released until it has been.
 
 A Paperless-like library for the family's papers: passports, tax returns, contracts,
 receipts, letters. Files are PDFs and scanned images; the app reads the text out of
