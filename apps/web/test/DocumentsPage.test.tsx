@@ -264,6 +264,43 @@ describe("moving documents to another library", () => {
   });
 });
 
+describe("deleting documents", () => {
+  beforeEach(() => {
+    const serve = mockApi.getMockImplementation()!;
+    mockApi.mockImplementation(async (path, options) => {
+      if (path === "/api/library/documents/delete") return { deleted: (JSON.parse(String(options?.body)) as { ids: string[] }).ids.length, forbidden: 0, failed: 0 };
+      return serve(path, options);
+    });
+  });
+
+  it("asks first, saying it is for good, then deletes what was ticked", async () => {
+    render(<DocumentsPage />);
+    await userEvent.click(await screen.findByRole("button", { name: "Select" }));
+    await userEvent.click(screen.getByRole("checkbox", { name: /Passport/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Delete" }));
+    expect(screen.getByText("Delete 1 document?")).toBeInTheDocument();
+    expect(screen.getByText(/deleted for good/)).toBeInTheDocument();
+    // Nothing has been sent yet.
+    expect(mockApi).not.toHaveBeenCalledWith("/api/library/documents/delete", expect.anything());
+    await userEvent.click(screen.getByRole("button", { name: "Delete document" }));
+    await waitFor(() => expect(mockApi).toHaveBeenCalledWith("/api/library/documents/delete", { method: "POST", body: JSON.stringify({ ids: ["d1"] }) }));
+    expect(await screen.findByText("1 document deleted.")).toBeInTheDocument();
+  });
+
+  it("offers Delete in the viewer only to someone who may delete there, and names the document", async () => {
+    render(<DocumentsPage openId="d1" />);
+    await screen.findByRole("dialog", { name: "Passport" });
+    expect(screen.queryByRole("button", { name: "Delete" })).toBeNull();
+  });
+
+  it("names the document it is about to delete", async () => {
+    detail = { ...detail, canDelete: true };
+    render(<DocumentsPage openId="d1" />);
+    await userEvent.click(await screen.findByRole("button", { name: "Delete" }));
+    expect(screen.getByText("Delete \"Passport\"?")).toBeInTheDocument();
+  });
+});
+
 describe("the documents routes", () => {
   it("has a list and one address per paper", () => {
     window.history.replaceState({}, "", "/documents");

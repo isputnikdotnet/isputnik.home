@@ -4,6 +4,8 @@ A place for the household's papers: passports, tax returns, contracts, receipts,
 letters. Files are PDFs and scanned or photographed pages. The app reads the text
 out of them, so a paper can be found by what it says.
 
+![The Documents page: a search box, Filter, Sort, To file, Select and Upload over a grid of papers, each with its first page, title, date and library](images/134-documents.png)
+
 These are the most sensitive files the app holds, so Documents behaves differently
 from the other libraries:
 
@@ -38,6 +40,8 @@ Control panel › Applications › Documents › Settings › **Set up encryptio
 
 The passphrase and the recovery key are the only things that open your documents.
 Neither is stored anywhere. **If both are lost, everything encrypted is lost.**
+
+![Document settings: under Encryption, rows for Documents (Unlocked), Lock now, After a restart, Change passphrase, New recovery key and Replace the documents key](images/136-documents-encryption.png)
 
 From then on, what your libraries hold (titles, file names, tags, the text of every
 page and the search index) is kept in one encrypted database, for every document
@@ -75,6 +79,8 @@ server while Documents is unlocked.
   category and its tags. Administrators manage the list of categories under
   Applications › Documents › Document categories.
 
+![A document open: the page on the left; on the right its category, date, library, folder and file, its tags, and Edit details, Move to library, Show text, Download and Delete](images/135-document-view.png)
+
 ## Moving a document into an encrypted library
 
 Open a document and choose **Move to library…**, or press **Select** on the
@@ -84,6 +90,13 @@ Moving into an encrypted library encrypts the file, checks the copy against the
 original, and then **deletes the original** from its folder. Its title, date,
 category, tags and text go with it. Deleting a file does not scrub the disk
 underneath; for that the disk itself must be encrypted or erased.
+
+## Deleting a document
+
+**Delete** on an open document, or Select and Delete for several, removes the
+document and its file for good, with its picture, tags and the text read from it.
+There is no recycle bin for documents. It needs the right to delete in that
+library. Deleting does not scrub the disk underneath.
 
 ## Backups
 
@@ -116,6 +129,10 @@ recovery key you printed. A recovery you have rehearsed is one you can rely on.
 
 ## If a key may have leaked
 
+The settings page shows how long checking the passphrase takes on your server
+("Checking it takes 0.4 s"). That delay is deliberate: it is what every guess
+costs someone trying passphrases against a stolen copy.
+
 - **Change passphrase** if someone may know it.
 - **New recovery key** if the printed one may have been seen. The old one stops
   working.
@@ -130,4 +147,5 @@ recovery key you printed. A recovery you have rehearsed is one you can rely on.
 
 - Opening a document library from outside the home network.
 - A preview for HEIC photos in an encrypted library (they can be downloaded).
-- Moving a whole library at once.
+- Moving a whole library in one step. Select, then All, moves or deletes
+  everything listed.

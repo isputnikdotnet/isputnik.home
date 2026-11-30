@@ -38,6 +38,7 @@ import {
 import { SealedFileError } from "./sealed/format.js";
 import { receiveSealedBatch } from "./sealed/upload.js";
 import { MoveError, moveDocument } from "./move.js";
+import { RemoveError, deleteDocument } from "./remove.js";
 import { heicToJpeg } from "./heic.js";
 import {
   CategoryError, createDocumentCategory, deleteDocumentCategory, listDocumentCategories,
@@ -212,6 +213,8 @@ const editSchema = z.object({
   tags: z.array(z.string().trim().min(1).max(100)).max(50).optional()
 });
 
+const deleteSchema = z.object({ ids: z.array(z.string().trim().min(1).max(64)).min(1).max(200) });
+
 const moveSchema = z.object({
   ids: z.array(z.string().trim().min(1).max(64)).min(1).max(200),
   libraryId: z.string().trim().min(1).max(64)
@@ -337,9 +340,25 @@ export async function documentRoutesPlugin(app: FastifyInstance) {
     if (parsed.error) {
       return reply.code(400).send({ error: "Invalid library details", details: parsed.error });
     }
-    const result = updateLibraryRecord({ type: "document", id, data: parsed.data, userId: request.user!.id, ip: request.ip });
+    // An administrator has no role on a private library that was not granted
+    // to them, but may change who it belongs to and who may open it — themselves
+    // included. That is allowed (a library whose owner has left must not be
+    // stranded) and never silent: it is written down as what it is.
+    const admin = request.user!;
+    const couldOpen = libraryCapabilities({ id }, admin.id, admin.role).role !== null;
+    const result = updateLibraryRecord({ type: "document", id, data: parsed.data, userId: admin.id, ip: request.ip });
     if ("error" in result) {
       return reply.code(result.status).send({ error: result.error });
+    }
+    if (!couldOpen && !documentsLocked() && libraryCapabilities({ id }, admin.id, admin.role).role !== null) {
+      logActivity({
+        event: "library.document.access_taken",
+        actorUserId: admin.id,
+        targetType: "library",
+        targetId: id,
+        detail: "An administrator changed a document library they could not open so that they can.",
+        ipAddress: request.ip
+      });
     }
     const updated = db.prepare(LIBRARY_LIST_SQL.replace("%WHERE%", "AND libraries.id = ?")).get(id) as DocumentLibraryRow;
     return reply.send({ library: publicLibrary(updated, true, libraryCapabilities(updated, request.user!.id, request.user!.role)) });
@@ -735,7 +754,44 @@ export async function documentRoutesPlugin(app: FastifyInstance) {
     if (!row) return reply.code(404).send({ error: "Document not found" });
     const user = request.user!;
     const caps = libraryCapabilities({ id: row.library_id }, user.id, user.role);
-    return reply.send({ document: { ...publicDocument(row, undefined, documentTags(row.id)), canEdit: caps.canEdit, canDownload: caps.canDownload, canMove: caps.canDelete } });
+    return reply.send({ document: { ...publicDocument(row, undefined, documentTags(row.id)), canEdit: caps.canEdit, canDownload: caps.canDownload, canMove: caps.canDelete, canDelete: caps.canDelete } });
+  });
+
+  // Delete documents for good, files included (remove.ts). Needs the right to
+  // delete in each document's library; a deletion-protection policy that keeps
+  // deleting to trusted networks applies as it does everywhere.
+  app.post("/api/library/documents/delete", { preHandler: guarded, config: { destructive: true } }, async (request, reply) => {
+    const parsed = parseBody(deleteSchema, request.body);
+    if (parsed.error) return reply.code(400).send({ error: "Choose documents to delete.", details: parsed.error });
+    const user = request.user!;
+    let deleted = 0;
+    let forbidden = 0;
+    let failed = 0;
+    let problem: string | null = null;
+    for (const id of [...new Set(parsed.data.ids)]) {
+      const row = readableDocument(request, id);
+      if (!row) { failed += 1; continue; }
+      if (!libraryCapabilities({ id: row.library_id }, user.id, user.role).canDelete) { forbidden += 1; continue; }
+      try {
+        if (!deleteDocument(id)) { failed += 1; continue; }
+      } catch (err) {
+        if (!(err instanceof RemoveError)) throw err;
+        failed += 1;
+        problem ??= err.message;
+        continue;
+      }
+      deleted += 1;
+      // That one was deleted, and from where; never what it was called.
+      logActivity({
+        event: "library.document.deleted_document",
+        actorUserId: user.id,
+        targetType: "library",
+        targetId: row.library_id,
+        detail: "Deleted a document and its file.",
+        ipAddress: request.ip
+      });
+    }
+    return reply.send({ deleted, forbidden, failed, ...(problem ? { problem } : {}) });
   });
 
   // Move documents to another library: into an encrypted one to protect a paper

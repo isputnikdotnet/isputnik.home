@@ -770,6 +770,42 @@ With E4 the encryption phases are built. What stands between this and a release 
 Documents is the outside review, a test on the owner's server, and the leftovers
 above; D5 (filing help) and D6 (outside access) come after.
 
+### After E4 — the leftovers, 2026-11-30
+
+Done:
+
+- **Deleting a document** (`document/remove.ts`): from the viewer, or Select and
+  Delete for several. For good, file included: no recycle bin for documents. The
+  file goes first, and if it cannot be removed nothing else is. Needs the right
+  to delete in the library; the deletion-protection policy applies. Logged without
+  a name.
+- **An administrator and a library that is not theirs.** Checked: with no role
+  on a private library an administrator cannot open its member list, so cannot
+  add themselves. They can still change the library's owner or make it public on
+  its settings. That stays allowed, so a library whose owner has left is not
+  stranded, and is now recorded as `library.document.access_taken`, shown under
+  Documents activity.
+- **Timing the passphrase check on the server.** The settings card shows how
+  long the last check took ("Checking it takes 0.4 s on this server"), so the
+  cost can be read on the NAS itself. 0.1 s on the dev PC.
+- **Screenshots for the guide**: the list, an open document and the encryption
+  settings, taken from the demo rig's invented papers (shots 134–136).
+- **The image builds with the new driver**: the E3 preview build succeeded.
+
+Not done, and why:
+
+- **HEIC in an encrypted library.** Converting one needs ffmpeg to read a file,
+  and the dev machine has neither a HEIC sample nor an ffmpeg that decodes one,
+  so a version that pipes the bytes in could not be tried. Building it blind
+  would be worse than the stated limit.
+- **Opening `documents.sqlite` with a standard SQLCipher tool.** No independent
+  SQLCipher build installs on Windows; it wants trying on Linux with the
+  `sqlcipher` command and the key from `recover-documents.mjs --database-key`.
+- **Moving a whole library in one step.** The owner chose moving by document;
+  Select, then All, covers everything listed.
+- **Outside review of the format**, which only someone outside can do.
+- D5 (filing help) and D6 (outside access) are phases of their own.
+
 ### D0 — built 2026-11-28
 
 - `mediaKind()` returns null for a type outside `MEDIA_MODULES`; `getShareableBook`

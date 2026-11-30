@@ -251,7 +251,8 @@
     "rotateLimit": "Files already encrypted in a library keep their own keys. To encrypt those again, move the documents into a new encrypted library.",
     "rotateConfirm": "Replace key",
     "rotating": "Replacing…",
-    "rotateFailed": "Unable to replace the key"
+    "rotateFailed": "Unable to replace the key",
+    "checkTakes": "Checking it takes {{seconds}} s on this server"
   },
   "documentSettings": {
     "headDescription": "Encryption, the scanner's folder, and who files what arrives in it.",

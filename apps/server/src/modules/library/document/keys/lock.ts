@@ -191,6 +191,8 @@ export interface EncryptionStatus {
   recoveryKeyMadeAt: string | null;
   /** When the documents key itself was last replaced; null if never. */
   keyRotatedAt: string | null;
+  /** Milliseconds the last passphrase took to check on this server; null until one has been. */
+  passphraseCheckMs: number | null;
 }
 
 export function encryptionStatus(): EncryptionStatus {
@@ -202,7 +204,8 @@ export function encryptionStatus(): EncryptionStatus {
     unlockedAt: stored && key ? unlockedAt : null,
     passphraseChangedAt: stored?.passphrase.changedAt ?? null,
     recoveryKeyMadeAt: stored?.recovery.madeAt ?? null,
-    keyRotatedAt: stored?.rotatedAt ?? null
+    keyRotatedAt: stored?.rotatedAt ?? null,
+    passphraseCheckMs: stored ? passphraseMs : null
   };
 }
 
@@ -269,9 +272,16 @@ export async function setUpEncryption(passphrase: string, userId: string | null)
 
 // ── Unlocking ────────────────────────────────────────────────────────────────
 
+// How long the last passphrase took to stretch on this server, for the
+// settings page: the cost is meant to be felt, and is only worth what it costs
+// on the machine that actually runs it. Not kept across restarts.
+let passphraseMs: number | null = null;
+
 async function keyFromPassphrase(stored: Stored, passphrase: string): Promise<Buffer | null> {
   if (passphrase.length === 0 || passphrase.length > PASSPHRASE_MAX) return null;
+  const started = performance.now();
   const wrapping = await passphraseKey(passphrase, stored.passphrase.cost);
+  passphraseMs = Math.round(performance.now() - started);
   const documents = unwrapKey(wrapping, stored.passphrase.wrapped, PURPOSE.passphrase);
   wipe(wrapping);
   return documents;

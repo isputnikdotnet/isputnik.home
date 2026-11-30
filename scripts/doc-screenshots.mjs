@@ -118,6 +118,24 @@ const SHOTS = [
     `
   },
   { name: "133-recognition", url: "control/apps/gallery/recognition", wait: 2500, state: "search by content on and the photos described" },
+  // Documents (docs/users/documents.md). The papers in these pictures must be
+  // invented ones (D:/Demo/media/Documents on the demo rig): a real household's
+  // titles, tags and page pictures are exactly what this feature exists to keep
+  // private. Needs document encryption set up and unlocked.
+  { name: "134-documents", url: "documents", wait: 2500, state: "a document library of invented papers, encryption set up and unlocked" },
+  {
+    name: "135-document-view",
+    url: "documents",
+    wait: 2500,
+    state: "a document library of invented papers, encryption set up and unlocked",
+    setup: `
+      const card = [...document.querySelectorAll(".document-card")].find((el) => /tax return/i.test(el.textContent)) ?? document.querySelector(".document-card");
+      if (!card) return "no documents on the page";
+      card.click(); await sleep(3000);
+      return document.querySelector(".document-view") ? "opened" : "the viewer did not open";
+    `
+  },
+  { name: "136-documents-encryption", url: "control/apps/documents/settings", wait: 2500, height: 1000, state: "a document library of invented papers, encryption set up and unlocked" },
   { name: "34-gallery-map", url: "gallery/map", wait: 5000, state: "photos with GPS" },
   { name: "35-gallery-albums", url: "gallery/albums", state: "at least one album" },
   { name: "36-gallery-slideshows", url: "gallery/slideshows", state: "at least one slideshow" },

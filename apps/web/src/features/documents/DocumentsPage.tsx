@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Check, CheckCheck, CheckSquare, FileImage, FileText, FolderClosed, FolderInput, Inbox, Upload, X } from "lucide-react";
+import { Check, CheckCheck, CheckSquare, FileImage, FileText, FolderClosed, FolderInput, Inbox, Trash2, Upload, X } from "lucide-react";
 import { api } from "../../api";
 import { DashboardShell } from "../../app/DashboardShell";
 import { followRoute } from "../../router";
@@ -15,6 +15,7 @@ import { useDebouncedValue } from "../../shared/useDebouncedValue";
 import { formatBytes } from "../../shared/utils";
 import { DocumentUpload } from "./DocumentUpload";
 import { DocumentView } from "./DocumentView";
+import { DeleteDocuments, deleteSummary, type DeleteOutcome } from "./DeleteDocuments";
 import { MoveDocuments, type MoveOutcome } from "./MoveDocuments";
 import { moveSummary } from "./moveSummary";
 import { DOCUMENTS_HREF, TO_FILE_HREF, documentHref, type DocumentCatalog, type DocumentFilters, type DocumentItem, type DocumentLibrary, type DocumentSort, type DocumentTray } from "./types";
@@ -50,6 +51,8 @@ export function DocumentsPage({ openId = null }: { openId?: string | null }) {
   const [selected, setSelected] = useState<Set<string> | null>(null);
   const [moving, setMoving] = useState(false);
   const [moved, setMoved] = useState<MoveOutcome | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [deleted, setDeleted] = useState<DeleteOutcome | null>(null);
   const toggle = useCallback((id: string) => setSelected((current) => {
     if (!current) return current;
     const next = new Set(current);
@@ -140,6 +143,10 @@ export function DocumentsPage({ openId = null }: { openId?: string | null }) {
                   <FolderInput size={16} aria-hidden="true" />
                   <span className="toolbar-label">{t("documents.move.button")}</span>
                 </Button>
+                <Button variant="toolbar" onClick={() => setDeleting(true)} disabled={selected.size === 0}>
+                  <Trash2 size={16} aria-hidden="true" />
+                  <span className="toolbar-label">{t("documents.delete.button")}</span>
+                </Button>
                 <span className="library-toolbar-divider" aria-hidden="true" />
                 <Button variant="toolbar" onClick={() => setSelected(null)}>
                   <X size={16} aria-hidden="true" />
@@ -183,8 +190,8 @@ export function DocumentsPage({ openId = null }: { openId?: string | null }) {
                 </a>
               )}
               {/* Somewhere to move to: a second library this person may add to. */}
-              {uploadable.length > 0 && libraries.length > 1 && (
-                <Button variant="toolbar" onClick={() => { setNotice(""); setMoved(null); setSelected(new Set()); }}>
+              {uploadable.length > 0 && (
+                <Button variant="toolbar" onClick={() => { setNotice(""); setMoved(null); setDeleted(null); setSelected(new Set()); }}>
                   <CheckSquare size={16} aria-hidden="true" />
                   <span className="toolbar-label">{t("documents.select")}</span>
                 </Button>
@@ -204,6 +211,9 @@ export function DocumentsPage({ openId = null }: { openId?: string | null }) {
         {notice && <MessageBox tone="success" title={t("documents.upload.doneTitle")}>{notice}</MessageBox>}
         {moved && (
           <MessageBox tone={moved.failed + moved.forbidden > 0 ? "warning" : "success"} title={t("documents.move.doneTitle")}>{moveSummary(t, moved)}</MessageBox>
+        )}
+        {deleted && (
+          <MessageBox tone={deleted.failed + deleted.forbidden > 0 ? "warning" : "success"} title={t("documents.delete.doneTitle")}>{deleteSummary(t, deleted)}</MessageBox>
         )}
         {data?.locked && <MessageBox tone="warning" title={t("documents.lockedTitle")}>{t("documents.lockedBody")}</MessageBox>}
 
@@ -247,6 +257,13 @@ export function DocumentsPage({ openId = null }: { openId?: string | null }) {
             setNotice(t("documents.upload.done", { count, library: libraryName }));
             setRevision((n) => n + 1);
           }}
+        />
+      )}
+      {deleting && selected && (
+        <DeleteDocuments
+          ids={documents.filter((item) => selected.has(item.id)).map((item) => item.id)}
+          onClose={() => setDeleting(false)}
+          onDeleted={(outcome) => { setDeleting(false); setSelected(null); setDeleted(outcome); setRevision((n) => n + 1); }}
         />
       )}
       {moving && selected && (() => {

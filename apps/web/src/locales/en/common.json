@@ -1670,6 +1670,26 @@
       "kept": "Kept",
       "category": "Category",
       "tags": "Tags"
+    },
+    "delete": {
+      "button": "Delete",
+      "titleNamed": "Delete \"{{name}}\"?",
+      "title_one": "Delete {{count}} document?",
+      "title_other": "Delete {{count}} documents?",
+      "body_one": "The document and its file are deleted for good, with its picture, tags and the text read from it. There is no recycle bin for documents. Deleting does not scrub the disk underneath.",
+      "body_other": "The documents and their files are deleted for good, with their pictures, tags and the text read from them. There is no recycle bin for documents. Deleting does not scrub the disk underneath.",
+      "confirm_one": "Delete document",
+      "confirm_other": "Delete {{count}} documents",
+      "deleting": "Deleting…",
+      "failed": "The documents could not be deleted.",
+      "doneTitle": "Documents deleted",
+      "done_one": "{{count}} document deleted.",
+      "done_other": "{{count}} documents deleted.",
+      "none": "Nothing was deleted.",
+      "forbidden_one": "{{count}} was left: you may not delete in its library.",
+      "forbidden_other": "{{count}} were left: you may not delete in their library.",
+      "someFailed_one": "{{count}} could not be deleted and is as it was.",
+      "someFailed_other": "{{count}} could not be deleted and are as they were."
     }
   }
 }

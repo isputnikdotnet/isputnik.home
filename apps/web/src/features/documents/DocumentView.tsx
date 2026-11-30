@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Download, FileText, FolderInput, Pencil, TextSearch } from "lucide-react";
+import { Download, FileText, FolderInput, Pencil, TextSearch, Trash2 } from "lucide-react";
 import { api } from "../../api";
 import { navigate } from "../../router";
 import { Button } from "../../shared/Button";
@@ -12,6 +12,7 @@ import { formatBytes } from "../../shared/utils";
 import { SelectField } from "../../shared/SelectField";
 import { TagEditor } from "../../shared/tags/TagEditor";
 import { useTagSuggestions } from "../../shared/tags/useTagSuggestions";
+import { DeleteDocuments } from "./DeleteDocuments";
 import { MoveDocuments, type MoveOutcome } from "./MoveDocuments";
 import { moveSummary } from "./moveSummary";
 import { canPreview, type DocumentCategory, type DocumentDetail, type DocumentLibrary, type DocumentText } from "./types";
@@ -28,6 +29,7 @@ export function DocumentView({ id, closeHref, onChanged }: { id: string; closeHr
   // Moving it to another library: the libraries are asked for when the dialog opens.
   const [moveTo, setMoveTo] = useState<DocumentLibrary[] | null>(null);
   const [moved, setMoved] = useState<MoveOutcome | null>(null);
+  const [deleting, setDeleting] = useState(false);
   const [reload, setReload] = useState(0);
   // What the document says, fetched only when someone asks to see it.
   const [showText, setShowText] = useState(false);
@@ -67,6 +69,15 @@ export function DocumentView({ id, closeHref, onChanged }: { id: string; closeHr
   return (
     <Modal variant="panel" title={doc?.title ?? t("documents.opening")} className="document-view-modal" onClose={close}>
       {error && <MessageBox tone="error" title={t("documents.openFailedTitle")}>{error}</MessageBox>}
+      {doc && deleting && (
+        <DeleteDocuments
+          ids={[doc.id]}
+          name={doc.title}
+          onClose={() => setDeleting(false)}
+          // Gone: back to the list, which is asked to read itself again.
+          onDeleted={() => { setDeleting(false); onChanged(); close(); }}
+        />
+      )}
       {doc && moveTo && (
         <MoveDocuments
           ids={[doc.id]}
@@ -164,6 +175,14 @@ export function DocumentView({ id, closeHref, onChanged }: { id: string; closeHr
                 </a>
               )}
             </div>
+            {doc.canDelete && (
+              <div className="document-view-actions">
+                <Button variant="text" danger onClick={() => setDeleting(true)}>
+                  <Trash2 size={15} aria-hidden="true" />
+                  <span>{t("documents.delete.button")}</span>
+                </Button>
+              </div>
+            )}
             {moved && (
               <MessageBox tone={moved.failed + moved.forbidden > 0 ? "warning" : "success"} title={t("documents.move.doneTitle")}>{moveSummary(t, moved)}</MessageBox>
             )}

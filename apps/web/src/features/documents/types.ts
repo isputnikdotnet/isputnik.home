@@ -58,6 +58,8 @@ export interface DocumentDetail extends DocumentItem {
   canDownload: boolean;
   /** May take it out of its library, to move it to another. */
   canMove?: boolean;
+  /** May delete it, file and all. */
+  canDelete?: boolean;
 }
 
 export interface DocumentCatalog {

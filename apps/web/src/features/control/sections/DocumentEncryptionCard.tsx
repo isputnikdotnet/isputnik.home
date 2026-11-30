@@ -20,6 +20,8 @@ export interface EncryptionStatus {
   recoveryKeyMadeAt: string | null;
   /** When the documents key itself was last replaced; null if never. */
   keyRotatedAt?: string | null;
+  /** Milliseconds the last passphrase took to check on this server. */
+  passphraseCheckMs?: number | null;
   /** Whether this request comes from the home network, where changes are allowed. */
   here: boolean;
   /** Whether the server can protect a passphrase at all. */
@@ -147,7 +149,11 @@ export function DocumentEncryptionCard() {
               onClick={() => open("mode")}
             />
             <NavRow icon={<KeyRound size={17} />} label={t("control:documentEncryption.changePassphrase")}
-              sub={status.passphraseChangedAt ? t("control:documentEncryption.changedOn", { when: formatDateTime(status.passphraseChangedAt) }) : undefined}
+              sub={[
+                status.passphraseChangedAt ? t("control:documentEncryption.changedOn", { when: formatDateTime(status.passphraseChangedAt) }) : "",
+                // The cost of a guess, on the machine that would have to make it.
+                status.passphraseCheckMs != null ? t("control:documentEncryption.checkTakes", { seconds: (status.passphraseCheckMs / 1000).toFixed(1) }) : ""
+              ].filter(Boolean).join(" · ") || undefined}
               disabled={away} onClick={() => open("passphrase")} />
             <NavRow icon={<RotateCcwKey size={17} />} label={t("control:documentEncryption.newRecoveryKey")}
               sub={status.recoveryKeyMadeAt ? t("control:documentEncryption.madeOn", { when: formatDateTime(status.recoveryKeyMadeAt) }) : undefined}

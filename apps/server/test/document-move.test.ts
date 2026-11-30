@@ -16,6 +16,7 @@ import { enqueueDocumentScan, processDocumentScanQueue } from "../src/modules/li
 import { setDocumentEngine, type DocumentEngine } from "../src/modules/library/document/text/engine-client.js";
 import { processDocumentTextQueue } from "../src/modules/library/document/text/scanner.js";
 import { registerTagRoutes } from "../src/modules/library/tags.js";
+import { libraryMembersPlugin } from "../src/modules/library/shared/members.js";
 import { bootApp, type BootedApp } from "./helpers/boot.js";
 import { grant, makeLibrary, makeUser, resetDb } from "./helpers/seed.js";
 
@@ -94,7 +95,7 @@ beforeEach(async () => {
   fs.writeFileSync(path.join(papers(), "Leaflet.pdf"), OTHER);
 
   setDocumentEngine(engine());
-  booted = await bootApp({ plugins: [[multipart, { limits: { files: 1, fields: 10, fieldSize: 100 * 1024 } }], documentPlugin], afterRegister: (instance) => registerTagRoutes(instance) });
+  booted = await bootApp({ plugins: [[multipart, { limits: { files: 1, fields: 10, fieldSize: 100 * 1024 } }], documentPlugin, libraryMembersPlugin], afterRegister: (instance) => registerTagRoutes(instance) });
   app = booted.app;
   await setUpEncryption("four unrelated plain words", "admin");
   const made = await as("admin", "POST", "/api/library/document-libraries", { name: "Vault", sourcePath: vault(), encrypted: true });
@@ -226,5 +227,76 @@ describe("the other directions", () => {
   it("says so when asked to move a document to where it already is", async () => {
     const [deed] = (await catalog()).filter((doc) => doc.title === "House deed");
     expect(await move("admin", [deed.id], "papers")).toMatchObject({ moved: 0, failed: 0, forbidden: 0 });
+  });
+});
+
+describe("deleting a document", () => {
+  const remove = async (who: string, ids: string[]) => {
+    const res = await as(who, "POST", "/api/library/documents/delete", { ids });
+    return { status: res.statusCode, ...(res.json() as { deleted?: number; forbidden?: number; failed?: number }) };
+  };
+
+  it("removes the file, the picture, the text and every row, in an ordinary library", async () => {
+    const [deed] = (await catalog()).filter((doc) => doc.title === "House deed");
+    expect(await remove("admin", [deed.id])).toMatchObject({ status: 200, deleted: 1, forbidden: 0, failed: 0 });
+    expect(fs.existsSync(path.join(papers(), "House deed.pdf"))).toBe(false);
+    expect(holding(root, SECRET)).toEqual([]);
+    expect(holding(thumbs, "first page picture")).toHaveLength(1); // the leaflet's
+    expect(db.prepare("SELECT COUNT(*) AS n FROM library_items WHERE id = ?").get(deed.id)).toEqual({ n: 0 });
+    for (const table of ["document_items", "document_pages", "document_text", "document_tags", "document_item_category"]) {
+      expect(db.prepare(`SELECT COUNT(*) AS n FROM ${table} WHERE item_id = ?`).get(deed.id)).toEqual({ n: 0 });
+    }
+    expect((await catalog("deed of sale"))).toEqual([]);
+    // It does not come back with the next scan: its file is gone.
+    enqueueDocumentScan("papers");
+    await settle();
+    expect((await catalog()).map((doc) => doc.title)).toEqual(["Leaflet"]);
+  });
+
+  it("removes the sealed file and its picture, in an encrypted library", async () => {
+    const [deed] = (await catalog()).filter((doc) => doc.title === "House deed");
+    await move("admin", [deed.id], vaultId);
+    expect(everyFile(vault()).length).toBeGreaterThan(1);
+    expect(await remove("admin", [deed.id])).toMatchObject({ deleted: 1 });
+    expect(everyFile(vault()).map(({ file }) => path.basename(file))).toEqual(["isputnik-keys.json"]);
+    expect((await catalog()).map((doc) => doc.title)).toEqual(["Leaflet"]);
+  });
+
+  it("needs the right to delete in the library, and says how each went", async () => {
+    const ids = (await catalog()).map((doc) => doc.id);
+    // Mum may add to Papers and edit, but not delete.
+    expect(await remove("mum", ids)).toMatchObject({ deleted: 0, forbidden: 2 });
+    expect(await remove("admin", [...ids, "no-such-document"])).toMatchObject({ deleted: 2, failed: 1 });
+    expect(everyFile(papers())).toEqual([]);
+  });
+
+  it("writes down that a document was deleted, and not what it was", async () => {
+    const [deed] = (await catalog()).filter((doc) => doc.title === "House deed");
+    await remove("admin", [deed.id]);
+    const logged = db.prepare("SELECT detail FROM activity_logs WHERE event = 'library.document.deleted_document'").all();
+    expect(logged).toEqual([{ detail: "Deleted a document and its file." }]);
+  });
+});
+
+describe("an administrator and a library that is not theirs", () => {
+  it("cannot add themselves to it, and is written down when they open it another way", async () => {
+    makeUser("dad");
+    fs.mkdirSync(path.join(root, "dads"));
+    makeLibrary("dads", { createdBy: "dad", type: "document" });
+    db.prepare("UPDATE libraries SET source_path = ?, network_rule = 'home', owner_id = 'dad', owner_type = 'user' WHERE id = 'dads'").run(path.join(root, "dads"));
+    db.prepare("DELETE FROM assignments WHERE object_type = 'library' AND object_id = 'dads'").run();
+    grant("user", "dad", "dads", "manager");
+
+    // No role, so no member list to add themselves to.
+    expect((await as("admin", "POST", "/api/library/libraries/dads/members", { subjectType: "user", subjectId: "admin", role: "manager" })).statusCode).toBe(403);
+    expect((await as("admin", "GET", "/api/library/document-libraries")).json()).toMatchObject({ libraries: expect.not.arrayContaining([expect.objectContaining({ id: "dads" })]) });
+
+    // Making it public is theirs to do — and is never silent.
+    expect((await as("admin", "PATCH", "/api/library/document-libraries/dads", { name: "Dads papers", visibility: "public" })).statusCode).toBe(200);
+    const logged = db.prepare("SELECT actor_user_id, target_id FROM activity_logs WHERE event = 'library.document.access_taken'").all();
+    expect(logged).toEqual([{ actor_user_id: "admin", target_id: "dads" }]);
+    // A change to a library they could already open is not that event.
+    expect((await as("admin", "PATCH", "/api/library/document-libraries/papers", { name: "Family papers" })).statusCode).toBe(200);
+    expect(db.prepare("SELECT COUNT(*) AS n FROM activity_logs WHERE event = 'library.document.access_taken'").get()).toEqual({ n: 1 });
   });
 });
