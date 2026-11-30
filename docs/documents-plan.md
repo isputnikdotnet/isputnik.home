@@ -1,7 +1,7 @@
 # Documents library and OCR — plan
 
 Status, 2026-11-30: D0–D3 and categories and tags are built and on the preview
-branch. Encryption (section 2.3) is planned: its trials (E0), its keys and lock (E1), the encrypted library (E2) and the encrypted database (E3) are built; E4 (recovery tool, key rotation, guide) is not started, and
+branch. Encryption (section 2.3) is planned: its trials (E0), its keys and lock (E1), the encrypted library (E2), the encrypted database (E3) and recovery (E4) are built. The format has not been reviewed by anyone outside the project, and
 Documents is not released until it is built.
 
 A Paperless-like library for the family's papers: passports, tax returns, contracts,
@@ -372,7 +372,7 @@ Members, not in the workspace.
 | **D5 Filing** | Correspondent, document type, document date read from the text, suggestions. Paperless's auto-matching, only if D1–D3 show the need. | D2 |
 | **D6 Outside** | Per-library outside switch, step-up window, view-only outside (which only removes the Download button: a browser that is shown a page can keep it, and the switch says so), access log page. Last on purpose: the feature is proven on the home network first. | D0–D3 |
 
-### Encryption phases (planned 2026-11-30; E0–E3 done, E4 not started)
+### Encryption phases (planned 2026-11-30; E0–E4 built)
 
 These come before D5 and D6, and before any release of Documents.
 
@@ -708,6 +708,67 @@ Not done, or to know:
 - Library keys of encrypted libraries stay in the main database, wrapped.
 - Still to do from the review: whether an administrator can grant themselves a
   private library; deleting a document from the app.
+
+### E4 — built 2026-11-30
+
+Recovery without the app, a new documents key, and the guide.
+
+- **The recovery tool**, `scripts/recover-documents.mjs`: one file that imports
+  nothing but Node (24.7 or newer). Given a copy of an encrypted library's folder
+  and the passphrase or the recovery key, it writes every document out as an
+  ordinary file under the name it was added with; `--pictures` adds the first-page
+  pictures, `--database-key` prints the key of `documents.sqlite`. The secret is
+  asked for, or read from the environment, never from the command line. A damaged
+  file is named and the rest are still recovered.
+- **It shares no code with the app**, which makes it the second, independent
+  reader of the format. The suite runs it as a separate process against libraries
+  the app wrote (`document-recovery-tool.test.ts`), and it was run against the dev
+  server's own encrypted library after a key replacement.
+- **The format, written down**: `docs/documents-encryption-format.md` — the key
+  hierarchy, every wrap and its associated data, the key file, the sealed file
+  byte by byte, the database key. It says plainly that it has not been audited.
+- **Replacing the documents key** (Settings › Replace the documents key).
+  Changing the passphrase changes what opens the key, not the key, so an old
+  backup still opens with the passphrase of its time. Replacement makes a new
+  documents key: the database is re-keyed, each encrypted library's key is wrapped
+  again, a new recovery key is shown and the old one stops working. The new key,
+  wrapped by the old, is stored before anything is re-keyed, and every step first
+  checks whether it is already done, so an interruption is finished by the next
+  unlock (with the passphrase or with the old recovery key), which then shows a
+  recovery key that works. `document-key-rotation.test.ts`.
+- **A backup never carries the unlock key**: a test puts `documents.key` beside
+  the database and checks that neither a full nor a minimal zip contains it, while
+  both contain `documents.sqlite`.
+- **The guide**: `docs/users/documents.md`, on the Help page under Documents. It
+  covers the two kinds of library, setting encryption up, locked and unlocked,
+  moving documents, backups, the recovery drill ("try it once now"), and what to do
+  if a key may have leaked. No screenshots yet.
+
+Different from the plan as written:
+
+- **"Library key rotation" became "documents key replacement".** The plan
+  promised that rotating a library key would only rewrap file headers. The format
+  as built binds the whole header, wrapped key included, into every chunk, so a
+  library key cannot be changed without encrypting each file again. What was built
+  instead is the rotation that answers the likely leak (an old backup and its
+  passphrase) and costs a second. Library and file keys do not change in it;
+  moving documents into a new encrypted library is how those are renewed, and the
+  dialog and the guide say so.
+
+Not done:
+
+- **Outside review of the format.** Still required before Documents is released;
+  the format description and the release notes say it has not happened.
+- Opening `documents.sqlite` with a SQLCipher tool other than the app's own driver
+  has not been tried.
+- Screenshots for the guide.
+- From earlier phases: HEIC previews in an encrypted library, deleting a document
+  from the app, moving a whole library, whether an administrator can grant
+  themselves a private library, timing the passphrase hashing on the NAS.
+
+With E4 the encryption phases are built. What stands between this and a release of
+Documents is the outside review, a test on the owner's server, and the leftovers
+above; D5 (filing help) and D6 (outside access) come after.
 
 ### D0 — built 2026-11-28
 

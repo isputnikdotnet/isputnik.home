@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Copy, KeyRound, Lock, LockOpen, RotateCcwKey, ServerCog, ShieldCheck } from "lucide-react";
+import { Copy, KeyRound, Lock, LockOpen, RefreshCcwDot, RotateCcwKey, ServerCog, ShieldCheck } from "lucide-react";
 import { api } from "../../../api";
 import { Button } from "../../../shared/Button";
 import { ConfirmDialog } from "../../../shared/ConfirmDialog";
@@ -18,6 +18,8 @@ export interface EncryptionStatus {
   unlockedAt: string | null;
   passphraseChangedAt: string | null;
   recoveryKeyMadeAt: string | null;
+  /** When the documents key itself was last replaced; null if never. */
+  keyRotatedAt?: string | null;
   /** Whether this request comes from the home network, where changes are allowed. */
   here: boolean;
   /** Whether the server can protect a passphrase at all. */
@@ -29,7 +31,7 @@ export interface EncryptionStatus {
 }
 
 const URL = "/api/library/manage/document-encryption";
-type Dialog = "setup" | "unlock" | "lock" | "passphrase" | "recovery" | "mode" | "cleanup" | null;
+type Dialog = "setup" | "unlock" | "lock" | "passphrase" | "recovery" | "mode" | "cleanup" | "rotate" | null;
 
 // Documents › Settings › Encryption (docs/documents-plan.md, phase E1): the key
 // that stands over every encrypted library, and the lock. Set it up with a
@@ -150,6 +152,9 @@ export function DocumentEncryptionCard() {
             <NavRow icon={<RotateCcwKey size={17} />} label={t("control:documentEncryption.newRecoveryKey")}
               sub={status.recoveryKeyMadeAt ? t("control:documentEncryption.madeOn", { when: formatDateTime(status.recoveryKeyMadeAt) }) : undefined}
               disabled={away || status.state !== "unlocked"} onClick={() => open("recovery")} />
+            <NavRow icon={<RefreshCcwDot size={17} />} label={t("control:documentEncryption.rotate")}
+              sub={status.keyRotatedAt ? t("control:documentEncryption.rotatedOn", { when: formatDateTime(status.keyRotatedAt) }) : t("control:documentEncryption.rotateSub")}
+              disabled={away || status.state !== "unlocked"} onClick={() => open("rotate")} />
           </>
         )}
       </GroupedList>
@@ -227,6 +232,22 @@ export function DocumentEncryptionCard() {
             <Button variant="primary" type="submit"
               disabled={busy || next.length < min || next !== again || (useRecovery ? recoveryInput.trim() === "" : passphrase === "")}>
               {busy ? t("control:documentEncryption.saving") : t("control:documentEncryption.save")}
+            </Button>
+          </div>
+        </Modal>
+      )}
+
+      {dialog === "rotate" && (
+        <Modal variant="card" title={t("control:documentEncryption.rotateTitle")} busy={busy} onClose={close}
+          onSubmit={(event) => { event.preventDefault(); void run(() => post("/rotate", { passphrase })); }}>
+          <p className="muted">{t("control:documentEncryption.rotateBody")}</p>
+          <Field label={t("control:documentEncryption.passphrase")} type="password" autoComplete="current-password" value={passphrase} onChange={setPassphrase} disabled={busy} />
+          <p className="muted">{t("control:documentEncryption.rotateLimit")}</p>
+          {dialogError && <MessageBox tone="error" title={t("control:documentEncryption.rotateFailed")}>{dialogError}</MessageBox>}
+          <div className="modal-actions">
+            <Button variant="secondary" disabled={busy} onClick={close}>{t("common:common.cancel")}</Button>
+            <Button variant="primary" type="submit" disabled={busy || passphrase === ""}>
+              {busy ? t("control:documentEncryption.rotating") : t("control:documentEncryption.rotateConfirm")}
             </Button>
           </div>
         </Modal>

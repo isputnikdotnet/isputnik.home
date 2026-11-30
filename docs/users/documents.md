@@ -1,0 +1,133 @@
+# Documents
+
+A place for the household's papers: passports, tax returns, contracts, receipts,
+letters. Files are PDFs and scanned or photographed pages. The app reads the text
+out of them, so a paper can be found by what it says.
+
+These are the most sensitive files the app holds, so Documents behaves differently
+from the other libraries:
+
+- A document library answers **only on the home network** (or over VPN). From
+  anywhere else it is not there, for administrators too.
+- Documents cannot be shared by link, and never appear on a linked TV.
+- Every time a document is opened or downloaded, it is recorded: who, when, and
+  from where. The record does not include what the document is called.
+
+## Two kinds of library
+
+When you add a Documents library (Control panel › Libraries & Scanning › Add
+library), you choose how its documents are kept.
+
+| | Encrypted | A folder as it is |
+| --- | --- | --- |
+| Where the files are | In a folder the app fills itself | Where they already are |
+| On disk | Encrypted. Nothing in the folder is readable | Ordinary files, readable over the network share |
+| Adding documents | Upload, the scanner's folder, or Move | Also by copying files into the folder |
+| Good for | New papers, and anything private | A folder you already have and want to keep as it is |
+
+An encrypted library needs document encryption set up first (below), and an empty
+folder.
+
+## Setting up encryption
+
+Control panel › Applications › Documents › Settings › **Set up encryption**.
+
+1. Choose a passphrase of at least 12 characters. A few unrelated words work well.
+2. The **recovery key** is shown once: thirteen groups of four characters. Print
+   it or write it down, and keep it away from the server and from its backups.
+
+The passphrase and the recovery key are the only things that open your documents.
+Neither is stored anywhere. **If both are lost, everything encrypted is lost.**
+
+From then on, what your libraries hold (titles, file names, tags, the text of every
+page and the search index) is kept in one encrypted database, for every document
+library, whichever kind it is.
+
+## Locked and unlocked
+
+After the server restarts, Documents is **locked**. No document library can be
+opened, searched, scanned or read until an administrator enters the passphrase on
+the same settings page. Other parts of the app are not affected.
+
+- **Lock now** closes Documents at once. A file already downloaded, or a page
+  already open in someone's browser, cannot be taken back.
+- **After a restart** lets you choose. *Ask for the passphrase* (the default)
+  keeps nothing on the server that opens documents. *Unlock by itself* keeps a key
+  on the server so Documents opens without anyone typing; someone who copies the
+  whole server then gets that key with the data. A backup, or a single drive
+  taken from the server, is still protected either way.
+
+What encryption protects against: a drive taken out of the server, a copied data
+folder, a stolen backup. What it does not: someone with access to the running
+server while Documents is unlocked.
+
+## Adding and finding documents
+
+- **Upload** on the Documents page, into any library you may add to.
+- **The scanner's folder**: set one folder on Documents › Settings and point your
+  scanner at it. What arrives waits on Documents › **To file**, where you look at
+  each paper, name it, pick a library and a category, and file it. Files in that
+  folder are not encrypted until they are filed.
+- **Search** looks at titles and at what documents say. A word finds its other
+  forms, in English and Russian.
+- **Filter** by category, tag, library, year and file kind.
+- **Edit details** on a document sets its title, the date on the paper, its
+  category and its tags. Administrators manage the list of categories under
+  Applications › Documents › Document categories.
+
+## Moving a document into an encrypted library
+
+Open a document and choose **Move to library…**, or press **Select** on the
+Documents page, tick several, and move them together.
+
+Moving into an encrypted library encrypts the file, checks the copy against the
+original, and then **deletes the original** from its folder. Its title, date,
+category, tags and text go with it. Deleting a file does not scrub the disk
+underneath; for that the disk itself must be encrypted or erased.
+
+## Backups
+
+A backup (zip) carries the documents database. With encryption set up it goes in
+as it is, encrypted; the key that lets a server unlock by itself is never put in a
+backup. Restoring a backup restores the documents database with it.
+
+The app does not back up any library's files. Back up an encrypted library's folder
+with whatever backs up your server: what it copies is encrypted, and the folder
+holds a small file (`isputnik-keys.json`) with the keys it needs, themselves locked
+by your passphrase and recovery key.
+
+## Getting your documents back without the app
+
+An encrypted library can be opened without iSputnik, from a copy of its folder and
+your passphrase or recovery key. The tool is one file,
+[`scripts/recover-documents.mjs`](https://github.com/isputnikdotnet/isputnik.home/blob/main/scripts/recover-documents.mjs),
+and needs only [Node.js](https://nodejs.org) 24.7 or newer: no install, no network.
+
+```
+node recover-documents.mjs <library folder> <empty output folder>
+```
+
+It asks for the passphrase or the recovery key and writes every document out as an
+ordinary file under the name it was added with. Titles, dates, categories and tags
+are in the app's database, not in the folder, so they are not recovered this way.
+
+**Try it once now**, on another computer, with a copy of the folder and the
+recovery key you printed. A recovery you have rehearsed is one you can rely on.
+
+## If a key may have leaked
+
+- **Change passphrase** if someone may know it.
+- **New recovery key** if the printed one may have been seen. The old one stops
+  working.
+- **Replace the documents key** if an old backup *and* the passphrase of its time
+  may both be in the wrong hands. Changing the passphrase alone does not help
+  there: the old backup still opens with the old passphrase. Replacing the key
+  makes old copies open nothing current, and shows a new recovery key. Files
+  already encrypted in a library keep their own keys; to encrypt those again,
+  move the documents into a new encrypted library.
+
+## What is not there yet
+
+- Opening a document library from outside the home network.
+- A preview for HEIC photos in an encrypted library (they can be downloaded).
+- Moving a whole library at once.

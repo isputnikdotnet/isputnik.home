@@ -154,6 +154,24 @@ describe("the three kinds", () => {
       .toEqual(["backup.json", "database.sqlite", "mfa.key", "thumbnails/covers/one.jpg"]);
   });
 
+  it("carries the documents database, and never the key that unlocks it by itself", async () => {
+    // Beside the main database: the documents database (ciphertext, when document
+    // encryption is on) and, on a server told to unlock by itself, documents.key.
+    // A backup holding that key would hold the lock and its key together.
+    fs.writeFileSync(path.join(workdir, "documents.sqlite"), Buffer.from("an encrypted documents database, as far as a backup can tell"));
+    fs.writeFileSync(path.join(workdir, "documents.key"), "the key a server keeps to unlock by itself");
+    await bootWithPlugin();
+    for (const kind of ["full", "minimal"] as const) {
+      await create(kind);
+      const { backups } = await list();
+      const zip = backups.find((backup) => backup.kind === kind)!;
+      const entries = await entryNames(path.join(backupPath, zip.name));
+      expect(entries).toContain("documents.sqlite");
+      expect(entries.some((entry) => entry.includes("documents.key"))).toBe(false);
+      expect(fs.readFileSync(path.join(backupPath, zip.name)).includes("the key a server keeps to unlock by itself")).toBe(false);
+    }
+  });
+
   it("a minimal backup is the database, the key and nothing else when there is no art", async () => {
     await bootWithPlugin();
     await create("minimal");

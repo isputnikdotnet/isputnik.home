@@ -16,7 +16,7 @@ import { cleanUpPlainResidue, plainResidueSince } from "./database.js";
 import { listBackupFiles } from "../../../backups/run.js";
 import {
   EncryptionError, PASSPHRASE_MAX, PASSPHRASE_MIN, changePassphrase, encryptionStatus, lockDocuments, replaceRecoveryKey,
-  setRemembered, setUpEncryption, unlockDocuments, type Secret
+  rotateDocumentsKey, setRemembered, setUpEncryption, takeRecoveryKeyUnseen, unlockDocuments, type Secret
 } from "./lock.js";
 
 const URL = "/api/library/manage/document-encryption";
@@ -104,6 +104,14 @@ export async function documentEncryptionRoutesPlugin(app: FastifyInstance) {
         return reply.code(403).send({ error: withRecovery ? "That is not the recovery key." : "That is not the passphrase." });
       }
       log(request, "documents.encryption.unlocked", withRecovery ? "Documents unlocked with the recovery key" : "Documents unlocked");
+      // A replacement of the documents key was finished by this unlock: the
+      // recovery key made for it was never shown, so a fresh one is made and
+      // shown now.
+      if (takeRecoveryKeyUnseen()) {
+        const { recoveryKey } = replaceRecoveryKey(request.user!.id);
+        log(request, "documents.encryption.key_rotated", "Finished replacing the documents key");
+        return reply.header("Cache-Control", "no-store").send({ ...view(request), recoveryKey });
+      }
       return reply.send(view(request));
     } catch (err) {
       return fail(reply, err);
@@ -129,6 +137,25 @@ export async function documentEncryptionRoutesPlugin(app: FastifyInstance) {
       }
       log(request, "documents.encryption.passphrase_changed", withRecovery ? "Passphrase changed with the recovery key" : "Passphrase changed");
       return reply.send(view(request));
+    } catch (err) {
+      return fail(reply, err);
+    }
+  });
+
+  // A new documents key (lock.ts, "A new documents key"). The answer carries
+  // the new recovery key, once.
+  app.post(`${URL}/rotate`, { preHandler: app.requireAdmin, ...SLOW }, async (request, reply) => {
+    if (refuseOutside(request, reply)) return reply;
+    const parsed = parseBody(setUpSchema, request.body);
+    if (parsed.error) return reply.code(400).send({ error: "Enter the passphrase." });
+    try {
+      const rotated = await rotateDocumentsKey(parsed.data.passphrase, request.user!.id);
+      if (!rotated) {
+        log(request, "documents.encryption.unlock_failed", "A wrong passphrase was tried");
+        return reply.code(403).send({ error: "That is not the passphrase." });
+      }
+      log(request, "documents.encryption.key_rotated", "Documents key replaced");
+      return reply.header("Cache-Control", "no-store").send({ ...view(request), recoveryKey: rotated.recoveryKey });
     } catch (err) {
       return fail(reply, err);
     }

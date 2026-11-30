@@ -1,5 +1,5 @@
 import {
-  BookOpen, BookText, Boxes, FolderTree, HardDrive, Headphones, Images, Inbox, KeyRound, LibraryBig, Link2, Mail, MonitorSmartphone,
+  BookOpen, BookText, Boxes, FileLock2, FolderTree, HardDrive, Headphones, Images, Inbox, KeyRound, LibraryBig, Link2, Mail, MonitorSmartphone,
   Quote, Rocket, ScanSearch, Send, Settings, ShieldCheck, Smartphone, Trash2, Tv, UserRound, Wifi, type LucideIcon
 } from "lucide-react";
 
@@ -62,6 +62,12 @@ export const GUIDES = {
     icon: BookOpen,
     title: "Ebooks",
     description: "EPUB and PDF, the in-app reader, and books that come in more than one format."
+  },
+  documents: {
+    slug: guide("documents.md"),
+    icon: FileLock2,
+    title: "Documents",
+    description: "Papers and scans, search by what they say, encryption, and getting them back without the app."
   },
   gallery: {
     slug: guide("library-gallery.md"),
@@ -223,6 +229,7 @@ export interface HelpShelf {
 const SHELVES: HelpShelf[] = [
   { id: "photos", icon: Images, title: "Photos", guides: ["gallery", "photoSearch", "phoneBackup", "phoneBackupLinking", "photoInbox", "duplicateCleanup"] },
   { id: "books", icon: BookOpen, title: "Books", guides: ["audiobooks", "ebooks", "quotes"] },
+  { id: "documents", icon: FileLock2, title: "Documents", guides: ["documents"] },
   { id: "family", icon: FolderTree, title: "Family", guides: ["familyTree", "stories", "familySharing"] },
   { id: "account", icon: KeyRound, title: "You & sign-in", guides: ["yourAccount", "passkeys", "twoFactor", "linkDevice"] },
   { id: "watching", icon: Tv, title: "On the TV", guides: ["tvApp"] },

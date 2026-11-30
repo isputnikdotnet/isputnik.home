@@ -36,6 +36,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import type Database from "better-sqlite3";
+import DatabaseDriver from "better-sqlite3";
 import { besideDatabase, config } from "../config.js";
 
 export const DOCS = "docs";
@@ -281,6 +282,46 @@ export function openEncryptedDocumentsDatabase(db: Database.Database, keyHex: st
     throw new Error("The documents database does not open with this key. It belongs to another set-up of document encryption.");
   }
   states.set(db, "encrypted");
+}
+
+/** Put the documents database file under a new key. Safe to run again after an
+ *  interruption: a file that already opens with the new key is left alone. Does
+ *  nothing when there is no encrypted file. The database must not be attached
+ *  while this runs (rekeyDocumentsDatabase below sees to that). */
+function rekeyFile(file: string, fromHex: string, toHex: string): void {
+  const opens = (keyHex: string, then?: (solo: Database.Database) => void): boolean => {
+    const solo = new DatabaseDriver(file);
+    try {
+      solo.pragma("cipher = 'sqlcipher'");
+      solo.pragma("legacy = 4");
+      solo.pragma(`key = "x'${keyHex}'"`);
+      solo.prepare("SELECT count(*) FROM sqlite_master").get();
+      then?.(solo);
+      return true;
+    } catch {
+      return false;
+    } finally {
+      solo.close();
+    }
+  };
+  if (opens(toHex)) return;
+  if (!opens(fromHex, (solo) => { solo.pragma(`rekey = "x'${toHex}'"`); })) {
+    throw new Error("The documents database opens with neither the old key nor the new one.");
+  }
+}
+
+/** Re-key the documents database from one key to another, whatever is attached
+ *  now, and leave it attached with the new key if it was open. */
+export function rekeyDocumentsDatabase(db: Database.Database, fromHex: string, toHex: string): void {
+  const file = documentsDatabasePath();
+  if (!fs.existsSync(file) || isPlainFile(file)) return;
+  const wasOpen = documentsDatabaseState(db) === "encrypted";
+  if (wasOpen) {
+    detach(db, DOCS);
+    attachStandIn(db);
+  }
+  rekeyFile(file, fromHex, toHex);
+  if (wasOpen) openEncryptedDocumentsDatabase(db, toHex);
 }
 
 /** Take the documents database away and leave the stand-in: what a lock does.

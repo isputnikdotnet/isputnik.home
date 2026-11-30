@@ -15,10 +15,10 @@ import { db } from "../../../../db.js";
 import { log } from "../../../../core/logger.js";
 import {
   adoptLegacyDocumentTables, closeDocumentsDatabase, documentsDatabaseState, openEncryptedDocumentsDatabase, openPlainDocumentsDatabase,
-  sweepOrphanDocuments
+  rekeyDocumentsDatabase, sweepOrphanDocuments
 } from "../../../../db/documents-database.js";
 import { wipe } from "./envelope.js";
-import { encryptionStatus, onDocumentsLock, onDocumentsUnlock, unlockAtStart } from "./lock.js";
+import { encryptionStatus, onDocumentsKeyRotation, onDocumentsLock, onDocumentsUnlock, unlockAtStart } from "./lock.js";
 
 function databaseKey(documentsKey: Buffer): string {
   const key = Buffer.from(crypto.hkdfSync("sha256", documentsKey, Buffer.alloc(0), "isputnik.documents/database/v1", 32));
@@ -117,6 +117,11 @@ export function cleanUpPlainResidue(): void {
 onDocumentsUnlock((documentsKey) => {
   openEncryptedDocumentsDatabase(db, databaseKey(documentsKey));
   settle();
+});
+
+// A new documents key: the database file goes under the key made from it.
+onDocumentsKeyRotation((from, to) => {
+  rekeyDocumentsDatabase(db, databaseKey(from), databaseKey(to));
 });
 
 // Lock: the file is detached, which also drops its key from the connection.

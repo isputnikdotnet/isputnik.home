@@ -28,6 +28,7 @@ import type { AppSettingRow } from "../../../../db/rows.js";
 
 const SETTINGS_KEY = "documents.encryption";
 const PURPOSE = {
+  rotation: "isputnik.documents/key/rotation/v1",
   passphrase: "isputnik.documents/key/passphrase/v1",
   recovery: "isputnik.documents/key/recovery/v1",
   remembered: "isputnik.documents/key/remembered/v1"
@@ -43,6 +44,12 @@ interface Stored {
   recovery: { wrapped: Wrapped; madeAt: string };
   /** Present while "remember on this server" is on. */
   remembered: { wrapped: Wrapped } | null;
+  /** When the documents key itself was last replaced. */
+  rotatedAt?: string;
+  /** A replacement of the documents key that has begun and not finished: the
+   *  NEW key, wrapped by the passphrase, by a new recovery key, and by the old
+   *  documents key — so whoever can open the old key can finish the job. */
+  pending?: { passphrase: Stored["passphrase"]; recovery: Stored["recovery"]; byOld: Wrapped };
 }
 
 export class EncryptionError extends Error {
@@ -182,6 +189,8 @@ export interface EncryptionStatus {
   unlockedAt: string | null;
   passphraseChangedAt: string | null;
   recoveryKeyMadeAt: string | null;
+  /** When the documents key itself was last replaced; null if never. */
+  keyRotatedAt: string | null;
 }
 
 export function encryptionStatus(): EncryptionStatus {
@@ -192,7 +201,8 @@ export function encryptionStatus(): EncryptionStatus {
     setUpAt: stored?.setUpAt ?? null,
     unlockedAt: stored && key ? unlockedAt : null,
     passphraseChangedAt: stored?.passphrase.changedAt ?? null,
-    recoveryKeyMadeAt: stored?.recovery.madeAt ?? null
+    recoveryKeyMadeAt: stored?.recovery.madeAt ?? null,
+    keyRotatedAt: stored?.rotatedAt ?? null
   };
 }
 
@@ -288,11 +298,121 @@ export async function unlockDocuments(secret: Secret): Promise<boolean> {
   refuseIfTooManyTries();
   const documents = await keyFrom(stored, secret);
   if (!settle(documents !== null)) return false;
-  open(documents!);
+  // A replacement of the documents key that was cut short is finished first:
+  // the database may already be under the new key.
+  const finished = stored.pending ? finishRotation(stored, documents!) : null;
+  open(finished ?? documents!);
+  if (finished) {
+    // The recovery key made for the new key was never shown to anyone.
+    recoveryKeyUnseen = true;
+    keysChanged();
+    return true;
+  }
   // "Remember" was on but its file is gone (a restore onto another server, a
   // deleted file): it is off now, and says so, rather than quietly coming back.
   if (stored.remembered && !readRememberedFile()) write({ ...stored, remembered: null }, null);
   return true;
+}
+
+// ── A new documents key ──────────────────────────────────────────────────────
+//
+// Changing the passphrase changes what OPENS the documents key; the key itself
+// stays, so an old copy of the wrapped key — in an old backup, in an old copy of
+// a library's key file — still opens it with the passphrase of its time.
+// Rotation makes a new documents key: the documents database is re-keyed, each
+// encrypted library's key is wrapped again, and a new recovery key is made.
+// After it, old wrapped copies open a key that opens nothing current.
+//
+// What it does not change: the keys of encrypted libraries and of the files in
+// them. Someone holding an OLD wrapped library key and the old documents key can
+// still open that library's files if they get them. Re-encrypting files means
+// moving the documents into a new encrypted library (document/move.ts).
+
+const rotationListeners = new Set<(from: Buffer, to: Buffer) => void>();
+
+/** Run when the documents key is replaced, with the old key and the new: put
+ *  what the old key protected under the new one. MUST be safe to run again
+ *  after being interrupted at any point (check for the new key first). */
+export function onDocumentsKeyRotation(listener: (from: Buffer, to: Buffer) => void): () => void {
+  rotationListeners.add(listener);
+  return () => rotationListeners.delete(listener);
+}
+
+// Set when a rotation was finished at an unlock, where the new recovery key
+// could not be shown: the unlock route makes another and shows that.
+let recoveryKeyUnseen = false;
+export function takeRecoveryKeyUnseen(): boolean {
+  const unseen = recoveryKeyUnseen;
+  recoveryKeyUnseen = false;
+  return unseen;
+}
+
+/** Complete a rotation recorded in `stored.pending`, given the old documents
+ *  key. Returns the new key; the stored settings then describe it alone. */
+function finishRotation(stored: Stored, from: Buffer): Buffer {
+  const pending = stored.pending!;
+  const to = unwrapKey(from, pending.byOld, PURPOSE.rotation);
+  if (!to) throw new EncryptionError("A replacement of the documents key was begun and cannot be finished with this key.", 500);
+  for (const listener of rotationListeners) listener(from, to);
+  // "Remember on this server" follows the key, when its file is there.
+  const serverKey = stored.remembered ? readRememberedFile() : null;
+  const next: Stored = {
+    version: 1,
+    setUpAt: stored.setUpAt,
+    passphrase: pending.passphrase,
+    recovery: pending.recovery,
+    remembered: serverKey ? { wrapped: wrapKey(serverKey, to, PURPOSE.remembered) } : null,
+    rotatedAt: new Date().toISOString()
+  };
+  wipe(serverKey);
+  write(next, null);
+  return to;
+}
+
+/** Replace the documents key. Documents must be unlocked, and the passphrase
+ *  is asked for again: it wraps the new key. Returns a new recovery key (the
+ *  old one stops working), or null when the passphrase is wrong. */
+export async function rotateDocumentsKey(passphrase: string, userId: string | null): Promise<{ recoveryKey: string } | null> {
+  const stored = read();
+  if (!stored) throw new EncryptionError("Encryption is not set up.", 409);
+  if (!key) throw new EncryptionError("Unlock documents first.", 409);
+  refuseIfTooManyTries();
+  const proved = await keyFromPassphrase(stored, passphrase);
+  const right = proved !== null && key !== null && proved.equals(key);
+  wipe(proved);
+  if (!settle(right)) return null;
+
+  const cost = newPassphraseCost();
+  const fromPassphrase = await passphraseKey(passphrase, cost);
+  const current = key;
+  if (!current) throw new EncryptionError("Unlock documents first.", 409);
+  const next = randomKey();
+  const recoveryKey = newRecoveryKey();
+  const fromRecovery = recoveryWrappingKey(recoveryKey)!;
+  const now = new Date().toISOString();
+  // Written BEFORE anything is re-keyed: from here on, whoever can open the
+  // old key can finish, whatever interrupts this.
+  const begun: Stored = {
+    ...(read() ?? stored),
+    pending: {
+      passphrase: { cost, wrapped: wrapKey(fromPassphrase, next, PURPOSE.passphrase), changedAt: stored.passphrase.changedAt },
+      recovery: { wrapped: wrapKey(fromRecovery, next, PURPOSE.recovery), madeAt: now },
+      byOld: wrapKey(current, next, PURPOSE.rotation)
+    }
+  };
+  wipe(fromPassphrase);
+  wipe(fromRecovery);
+  write(begun, userId);
+  try {
+    wipe(finishRotation(begun, current));
+  } catch (err) {
+    wipe(next);
+    throw new EncryptionError(`The documents key could not be replaced: ${err instanceof Error ? err.message : String(err)} Lock and unlock documents to finish or try again.`, 500);
+  }
+  key = next;
+  wipe(current);
+  keysChanged();
+  return { recoveryKey };
 }
 
 // ── Changing what opens it ───────────────────────────────────────────────────
@@ -371,7 +491,12 @@ export function unlockAtStart(): "off" | "locked" | "unlocked" | "remembered-key
   const documents = serverKey ? unwrapKey(serverKey, stored.remembered.wrapped, PURPOSE.remembered) : null;
   wipe(serverKey);
   if (!documents) return "remembered-key-missing";
-  open(documents);
+  const finished = stored.pending ? finishRotation(stored, documents) : null;
+  open(finished ?? documents);
+  if (finished) {
+    recoveryKeyUnseen = true;
+    keysChanged();
+  }
   return "unlocked";
 }
 

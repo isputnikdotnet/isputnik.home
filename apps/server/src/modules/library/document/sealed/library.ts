@@ -25,7 +25,7 @@ import path from "node:path";
 import { nanoid } from "nanoid";
 import { db } from "../../../../db.js";
 import { unwrapKey, wipe, wrapKey, randomKey } from "../keys/envelope.js";
-import { documentsKey, documentsLocked, onDocumentsKeysChanged, onDocumentsLock, wrappedDocumentsKeys } from "../keys/lock.js";
+import { documentsKey, documentsLocked, onDocumentsKeyRotation, onDocumentsKeysChanged, onDocumentsLock, wrappedDocumentsKeys } from "../keys/lock.js";
 import { registerLibraryHider } from "../../shared/library-network.js";
 import { SealWriter, SealedFileError, openSealed, sealBuffer, sealFile, type SealedFile, type SealedMeta } from "./format.js";
 import type { LibraryRow } from "../../../../db/rows.js";
@@ -108,6 +108,23 @@ onDocumentsKeysChanged(() => {
   `).all() as Pick<LibraryRow, "id" | "source_path">[];
   for (const library of libraries) {
     try { writeKeyFile(library.id, library.source_path); } catch { /* an unreachable folder gets it at the next change */ }
+  }
+});
+
+// A new documents key: each library's own key (which does not change) is
+// wrapped by the new one. One at a time, and a library already under the new
+// key is left alone, so this can be run again after an interruption.
+onDocumentsKeyRotation((from, to) => {
+  const rows = db.prepare("SELECT library_id, wrapped_key FROM document_library_keys").all() as { library_id: string; wrapped_key: string }[];
+  const update = db.prepare("UPDATE document_library_keys SET wrapped_key = ? WHERE library_id = ?");
+  for (const row of rows) {
+    const purpose = PURPOSE + row.library_id;
+    const already = unwrapKey(to, row.wrapped_key, purpose);
+    if (already) { wipe(already); continue; }
+    const key = unwrapKey(from, row.wrapped_key, purpose);
+    if (!key) throw new Error("An encrypted library's key opens with neither the old documents key nor the new one.");
+    update.run(wrapKey(to, key, purpose), row.library_id);
+    wipe(key);
   }
 });
 
