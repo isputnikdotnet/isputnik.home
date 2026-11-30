@@ -231,7 +231,7 @@ export const APP_LOG_PREFIXES: Partial<Record<AppKey, string[]>> = {
   videos: ["library.video."],
   ebooks: ["library.ebook."],
   audiobooks: ["library.audiobook."],
-  documents: ["library.document."],
+  documents: ["library.document.", "documents."],
   stories: ["story."],
   familyTree: ["familytree."],
   games: ["games."]

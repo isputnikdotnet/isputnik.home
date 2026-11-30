@@ -11,6 +11,7 @@ import { GroupedList, InfoRow, NavRow } from "../../../shared/GroupedList";
 import { MessageBox } from "../../../shared/MessageBox";
 import { Modal } from "../../../shared/Modal";
 import { ControlSectionHead } from "../ControlSectionHead";
+import { DocumentEncryptionCard } from "./DocumentEncryptionCard";
 
 interface TraySettings {
   path: string | null;
@@ -67,6 +68,8 @@ export function DocumentSettingsSection() {
       {data && data.path !== null && !data.reachable && (
         <MessageBox tone="warning" title={t("control:documentSettings.folderMissing")}>{t("control:documentSettings.folderMissingBody")}</MessageBox>
       )}
+
+      <DocumentEncryptionCard />
 
       <GroupedList id="document-tray" title={t("control:documentSettings.trayTitle")} note={t("control:documentSettings.trayNote")}>
         <NavRow

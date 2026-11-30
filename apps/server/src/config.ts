@@ -105,3 +105,11 @@ export const config = {
 export function mfaKeyFilePath(): string {
   return path.join(path.dirname(config.dbPath), "mfa.key");
 }
+
+// Where "remember on this server" keeps the key that lets document encryption
+// unlock itself at start (modules/library/document/keys/lock.ts). Beside the
+// database, like mfa.key — and unlike mfa.key it is NEVER put in a backup: a
+// backup must hold wrapped keys only. Nothing in modules/backups may name it.
+export function documentsKeyFilePath(): string {
+  return path.join(path.dirname(config.dbPath), "documents.key");
+}

@@ -311,3 +311,18 @@ button.document-card {
   display: flex;
   gap: 8px;
 }
+
+/* The recovery key as it is shown once: large, selectable, wrapping by group. */
+.document-recovery-key {
+  display: block;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface-2, var(--active));
+  color: var(--ink);
+  font-size: 1.05rem;
+  line-height: 1.7;
+  letter-spacing: 0.04em;
+  overflow-wrap: anywhere;
+  user-select: all;
+}

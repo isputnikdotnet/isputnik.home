@@ -1,7 +1,7 @@
 # Documents library and OCR — plan
 
 Status, 2026-11-30: D0–D3 and categories and tags are built and on the preview
-branch. Encryption (section 2.3) is planned: its trials (E0) are done, E1–E4 are not started, and
+branch. Encryption (section 2.3) is planned: its trials (E0) and its keys and lock (E1) are done, E2–E4 are not started, and
 Documents is not released until it is built.
 
 A Paperless-like library for the family's papers: passports, tax returns, contracts,
@@ -372,7 +372,7 @@ Members, not in the workspace.
 | **D5 Filing** | Correspondent, document type, document date read from the text, suggestions. Paperless's auto-matching, only if D1–D3 show the need. | D2 |
 | **D6 Outside** | Per-library outside switch, step-up window, view-only outside (which only removes the Download button: a browser that is shown a page can keep it, and the switch says so), access log page. Last on purpose: the feature is proven on the home network first. | D0–D3 |
 
-### Encryption phases (planned 2026-11-30; E0 done, E1–E4 not started)
+### Encryption phases (planned 2026-11-30; E0 and E1 done, E2–E4 not started)
 
 These come before D5 and D6, and before any release of Documents.
 
@@ -475,6 +475,58 @@ not only from home. It answers 401 without the pairing secret, and with the
 secret it only turns a file someone already has into text; it holds no documents.
 The guide will show the unpublished, shared-network setup as the one to prefer
 for document libraries.
+
+### E1 — built 2026-11-30
+
+The keys and the lock. Nothing is encrypted with them yet; E2 and E3 use them.
+
+- **Server** (`modules/library/document/keys/`): `envelope.ts` is the cryptography
+  alone (wrap and unwrap a key with AES-256-GCM bound to a purpose, Argon2id for a
+  passphrase, the recovery key's alphabet); `lock.ts` holds the documents key in
+  memory and the wrapped copies in `app_settings` (`documents.encryption`);
+  `routes.ts` is the admin API under `/api/library/manage/document-encryption`.
+- **Setting up**: a passphrase of 12 characters or more. The answer carries the
+  recovery key once: 256 random bits as 13 groups of four letters and digits, in an
+  alphabet without look-alikes, forgiving of case, spaces and O/0, I/l/1 when typed
+  back. It is stored nowhere.
+- **The lock**: locked after every start; Unlock takes the passphrase or the
+  recovery key; Lock now tells whatever registered with `onDocumentsLock()` and
+  overwrites the key in memory. Five wrong tries in ten minutes and the server
+  stops listening to tries for the rest of that time.
+- **After a restart**: ask for the passphrase (default), or remember on this
+  server. Remembering keeps a key in `documents.key` beside the database and the
+  documents key wrapped by it in the settings; a backup takes the settings and
+  never that file, so a backup alone opens nothing. If the file is gone (a copy
+  restored on another server) documents stay locked, and after the passphrase
+  opens them remembering is off until asked for again.
+- **Changing things**: a new passphrase, proved by the current one or by the
+  recovery key (which is how a forgotten passphrase is replaced); a new recovery
+  key, which ends the old one. Neither changes the documents key.
+- **Who and from where** (owner, 2026-11-30: any administrator): administrators
+  only, and only from the home network. Lock is the exception: it is accepted from
+  anywhere, since it only protects. From outside the page reports the state.
+- **The log**: set up, unlocked, a wrong try, locked, passphrase changed, recovery
+  key replaced, mode changed — who and from where, never a secret. They show under
+  Documents activity.
+- **Web**: an Encryption card at the top of Applications › Documents › Settings
+  (`DocumentEncryptionCard.tsx`), findable in the control panel's search.
+- **Tests**: `apps/server/test/document-encryption.test.ts` (the walk the plan
+  asked for, and that the database and the log hold no passphrase, recovery key or
+  key) and `apps/web/test/DocumentEncryptionCard.test.tsx`.
+
+Different from the plan as written, and why:
+
+- **No fresh second factor is asked for to unlock.** The app cannot yet ask for a
+  code again mid-session (that prompt is part of D6). The passphrase is itself a
+  secret only an administrator holds, and the routes need the home network. When
+  the prompt exists, unlock, the mode switch and a new recovery key should ask it.
+- **Lock now has nothing to close yet.** The listeners arrive with what they
+  close: document streams and the reading job in E2, the database in E3. The
+  registry and its test are here.
+- **Hashing cost not yet measured on the NAS.** 64 MiB, 3 passes; to be timed on
+  the Unraid server before release.
+
+To do in E4: a test that a backup archive never contains `documents.key`.
 
 ### D0 — built 2026-11-28
 
@@ -634,14 +686,14 @@ TV app, machine-learned auto-classification, handwriting.
 
 ## 8. Open questions for the owner
 
-One, before E1: the security proposal says application administrators should not
+Who may unlock is answered (2026-11-30: any administrator). One point from the
+security proposal stays open: it says application administrators should not
 get access to documents automatically. That already holds for reading: a document
 library is made private, and the resolver gives an administrator no role on a
 private library they were not granted (`resolveObjectRole`, `core/permissions.ts`),
 as it gives none on someone's personal library. What is open is the step around it:
 whether an administrator can grant themselves a private document library from the
-access screens (to check in E1, and to log as a security event if so), and who may
-unlock encrypted libraries: any administrator, or named people as with the tray.
+access screens (to check in E2, and to log as a security event if so).
 
 ## Categories and tags (built 2026-11-30)
 

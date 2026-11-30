@@ -8,6 +8,8 @@ import { registerDocumentMediaType } from "./media-type.js";
 import { registerBackupExclusion } from "../../backups/exclusions.js";
 import { OCR_PASS } from "./text/model-id.js";
 import { seedDocumentCategories } from "./categories.js";
+import { documentEncryptionRoutesPlugin } from "./keys/routes.js";
+import { lockDocuments, unlockAtStart } from "./keys/lock.js";
 
 // Documents: papers, as a media type under library/ (docs/documents-plan.md).
 export async function documentPlugin(app: FastifyInstance) {
@@ -43,11 +45,19 @@ export async function documentPlugin(app: FastifyInstance) {
   });
   await app.register(documentRoutesPlugin);
   await app.register(documentTrayRoutesPlugin);
+  await app.register(documentEncryptionRoutesPlugin);
+
+  // Encrypted documents start locked; a server set to remember unlocks itself.
+  const atStart = unlockAtStart();
+  if (atStart === "unlocked") app.log.info("Documents: unlocked with the key remembered on this server.");
+  else if (atStart === "locked") app.log.info("Documents: locked until an administrator enters the passphrase.");
+  else if (atStart === "remembered-key-missing") app.log.warn("Documents: set to unlock by themselves, but the remembered key is missing; locked until an administrator enters the passphrase.");
 
   const stopWorker = startDocumentScanWorker();
   const stopTextWorker = startDocumentTextWorker();
   app.addHook("onClose", async () => {
     stopWorker();
     stopTextWorker();
+    lockDocuments();
   });
 }
