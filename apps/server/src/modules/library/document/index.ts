@@ -11,6 +11,7 @@ import { seedDocumentCategories } from "./categories.js";
 import { documentEncryptionRoutesPlugin } from "./keys/routes.js";
 import { lockDocuments, onDocumentsUnlock } from "./keys/lock.js";
 import { startDocumentsDatabase } from "./keys/database.js";
+import { writeKeyFiles } from "./sealed/library.js";
 import { documentsDatabaseState } from "../../../db/documents-database.js";
 import { enqueueDocumentScan, processDocumentScanQueue } from "./scanner.js";
 import { enqueueDocumentTextScans, processDocumentTextQueue } from "./text/scanner.js";
@@ -28,6 +29,10 @@ export async function documentPlugin(app: FastifyInstance) {
   else if (atStart === "locked") app.log.info("Documents: locked until an administrator enters the passphrase.");
   else if (atStart === "remembered-key-missing") app.log.warn("Documents: set to unlock by themselves, but the remembered key is missing; locked until an administrator enters the passphrase.");
   else if (atStart === "unreadable") app.log.error("Documents: the documents database could not be opened. Document libraries are unavailable.");
+  // Each encrypted library's key file, written again from what is stored: one
+  // that a crash or an unreachable folder left behind catches up here.
+  const behind = writeKeyFiles();
+  if (behind.length > 0) app.log.warn(`Documents: the key file of ${behind.length} encrypted ${behind.length === 1 ? "library" : "libraries"} could not be written; the folder's own copy of the keys is out of date.`);
 
   // After an unlock: catch up on what waited. A library made or changed while
   // locked is scanned, and what was not read is read.

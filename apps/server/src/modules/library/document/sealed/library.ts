@@ -25,7 +25,7 @@ import path from "node:path";
 import { nanoid } from "nanoid";
 import { db } from "../../../../db.js";
 import { unwrapKey, wipe, wrapKey, randomKey } from "../keys/envelope.js";
-import { documentsKey, documentsLocked, onDocumentsKeyRotation, onDocumentsKeysChanged, onDocumentsLock, wrappedDocumentsKeys } from "../keys/lock.js";
+import { documentsKey, documentsLocked, onDocumentsKeyRotation, onDocumentsKeysChanged, onDocumentsLock, onDocumentsUnlock, wrappedDocumentsKeys } from "../keys/lock.js";
 import { registerLibraryHider } from "../../shared/library-network.js";
 import { SealWriter, SealedFileError, openSealed, sealBuffer, sealFile, type SealedFile, type SealedMeta } from "./format.js";
 import type { LibraryRow } from "../../../../db/rows.js";
@@ -99,17 +99,61 @@ function writeKeyFile(libraryId: string, root: string): void {
   fs.renameSync(`${target}.part`, target);
 }
 
-// A new passphrase or recovery key: every encrypted library's folder gets the
-// new wrapped copies, or its key file would stop matching what opens it.
-onDocumentsKeysChanged(() => {
+const BEHIND_KEY = "documents.key_files_behind";
+
+/** Write every encrypted library's key file again, from what is stored now.
+ *  Needs no key (the file holds wrapped keys only), so it runs locked too.
+ *  A folder that cannot be written is RECORDED: its key file still opens with
+ *  the passphrase and recovery key of before, not the current ones, and the
+ *  settings page says so until a later try succeeds. Never throws. Returns the
+ *  libraries left behind. */
+export function writeKeyFiles(): string[] {
   const libraries = db.prepare(`
     SELECT libraries.id, libraries.source_path FROM libraries
     JOIN document_library_keys ON document_library_keys.library_id = libraries.id
   `).all() as Pick<LibraryRow, "id" | "source_path">[];
+  const behind: string[] = [];
   for (const library of libraries) {
-    try { writeKeyFile(library.id, library.source_path); } catch { /* an unreachable folder gets it at the next change */ }
+    try { writeKeyFile(library.id, library.source_path); } catch { behind.push(library.id); }
   }
-});
+  try {
+    if (behind.length > 0) {
+      db.prepare(`
+        INSERT INTO app_settings (key, value, updated_at) VALUES (?, ?, strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+        ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at
+      `).run(BEHIND_KEY, JSON.stringify(behind));
+    } else {
+      db.prepare("DELETE FROM app_settings WHERE key = ?").run(BEHIND_KEY);
+    }
+  } catch { /* the next try records it */ }
+  return behind;
+}
+
+/** The names of encrypted libraries whose key file could not be brought up to
+ *  date: with the folder alone, those open with the OLD passphrase and recovery
+ *  key only. */
+export function keyFilesBehind(): string[] {
+  const row = db.prepare("SELECT value FROM app_settings WHERE key = ?").get(BEHIND_KEY) as { value: string } | undefined;
+  if (!row) return [];
+  try {
+    const ids = JSON.parse(row.value) as unknown;
+    if (!Array.isArray(ids)) return [];
+    const name = db.prepare("SELECT name FROM libraries WHERE id = ?");
+    return ids.flatMap((id) => {
+      const library = typeof id === "string" ? name.get(id) as Pick<LibraryRow, "name"> | undefined : undefined;
+      return library ? [library.name] : [];
+    });
+  } catch {
+    return [];
+  }
+}
+
+// A new passphrase or recovery key: every encrypted library's folder gets the
+// new wrapped copies, or its key file would stop matching what opens it. And at
+// every unlock (and at start, document/index.ts), which is what brings up to
+// date a file that could not be written then, or that a crash got in before.
+onDocumentsKeysChanged(() => { writeKeyFiles(); });
+onDocumentsUnlock(() => { writeKeyFiles(); });
 
 // A new documents key: each library's own key (which does not change) is
 // wrapped by the new one. One at a time, and a library already under the new

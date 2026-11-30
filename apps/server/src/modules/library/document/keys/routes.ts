@@ -14,6 +14,7 @@ import { parseBody } from "../../../../core/shared.js";
 import { passphraseHashingAvailable } from "./envelope.js";
 import { cleanUpPlainResidue, plainResidueSince } from "./database.js";
 import { listBackupFiles } from "../../../backups/run.js";
+import { keyFilesBehind, writeKeyFiles } from "../sealed/library.js";
 import {
   EncryptionError, PASSPHRASE_MAX, PASSPHRASE_MIN, changePassphrase, encryptionStatus, lockDocuments, replaceRecoveryKey,
   rotateDocumentsKey, setRemembered, setUpEncryption, takeRecoveryKeyUnseen, unlockDocuments, type Secret
@@ -48,6 +49,9 @@ export async function documentEncryptionRoutesPlugin(app: FastifyInstance) {
     ...encryptionStatus(),
     /** Set while unencrypted traces of documents remain in the main database's file. */
     residue: residue(),
+    /** Encrypted libraries whose folder's own copy of the keys could not be
+     *  brought up to date (names). */
+    keyFilesBehind: keyFilesBehind(),
     /** Whether this request may change anything: it comes from the home network. */
     here: isHomeRequest(request),
     /** Whether this server can protect a passphrase at all. */
@@ -109,7 +113,7 @@ export async function documentEncryptionRoutesPlugin(app: FastifyInstance) {
       // shown now.
       if (takeRecoveryKeyUnseen()) {
         const { recoveryKey } = replaceRecoveryKey(request.user!.id);
-        log(request, "documents.encryption.key_rotated", "Finished replacing the documents key");
+        log(request, "documents.encryption.recovery_key_replaced", "Finished an interrupted change of keys; a new recovery key was made");
         return reply.header("Cache-Control", "no-store").send({ ...view(request), recoveryKey });
       }
       return reply.send(view(request));
@@ -171,6 +175,16 @@ export async function documentEncryptionRoutesPlugin(app: FastifyInstance) {
     } catch (err) {
       return fail(reply, err);
     }
+  });
+
+  // Write each encrypted library's key file again, after one could not be.
+  app.post(`${URL}/key-files`, { preHandler: app.requireAdmin }, async (request, reply) => {
+    if (refuseOutside(request, reply)) return reply;
+    const behind = writeKeyFiles();
+    log(request, "documents.encryption.key_files_written", behind.length === 0
+      ? "Key files of encrypted libraries written"
+      : `Key files could not be written for ${behind.length} encrypted ${behind.length === 1 ? "library" : "libraries"}`);
+    return reply.send(view(request));
   });
 
   // Rewrite the main database's file without the pages that held document

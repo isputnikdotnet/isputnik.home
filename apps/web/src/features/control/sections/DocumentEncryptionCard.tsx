@@ -30,6 +30,8 @@ export interface EncryptionStatus {
   /** Unencrypted traces of documents left in the main database's file by an
    *  earlier version, and the backups made before they were moved out. */
   residue?: { since: string; backups: string[] } | null;
+  /** Encrypted libraries whose folder's own copy of the keys is out of date. */
+  keyFilesBehind?: string[];
   passphraseMin: number;
 }
 
@@ -110,6 +112,15 @@ export function DocumentEncryptionCard() {
         >
           {t("control:documentEncryption.residueBody")}
           {status.residue.backups.length > 0 && ` ${t("control:documentEncryption.residueBackups", { count: status.residue.backups.length, names: status.residue.backups.join(", ") })}`}
+        </MessageBox>
+      )}
+      {status?.keyFilesBehind && status.keyFilesBehind.length > 0 && (
+        <MessageBox
+          tone="warning"
+          title={t("control:documentEncryption.keyFilesTitle")}
+          action={<Button variant="secondary" compact disabled={away || busy} onClick={() => void run(() => post("/key-files"))}>{t("control:documentEncryption.keyFilesRetry")}</Button>}
+        >
+          {t("control:documentEncryption.keyFilesBody", { count: status.keyFilesBehind.length, names: status.keyFilesBehind.join(", ") })}
         </MessageBox>
       )}
       {status && !status.available && (

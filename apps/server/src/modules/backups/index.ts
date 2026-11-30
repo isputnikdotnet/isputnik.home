@@ -11,7 +11,7 @@ import { receiveUpload, UploadError } from "../uploads/index.js";
 import { configuredThumbnailPathValue } from "../library/shared/thumbnail.js";
 import { configureScheduledJob } from "../maintenance/scheduler.js";
 import { registerAppBackupRoutes } from "./app-backups.js";
-import { extractFromZip, isBackupDatabaseEntry, isBackupManifestEntry, isBackupDocumentsEntry, isBackupMfaKeyEntry, readZipEntryText, zipHasEntry } from "./zip-read.js";
+import { extractFromZip, isBackupDatabaseEntry, isBackupManifestEntry, isBackupDocumentsEntry, isBackupDocumentsLogEntry, isBackupMfaKeyEntry, readZipEntryText, zipHasEntry } from "./zip-read.js";
 import {
   BACKUP_KINDS,
   NAME_PATTERN,
@@ -383,8 +383,12 @@ export async function backupsPlugin(app: FastifyInstance) {
         // The documents database is staged the same way and for the same reason:
         // it belongs to the main database in this zip, wrapped keys and all, and
         // db.ts swaps the two together at the next start.
+        // A log staged by an earlier restore that was never applied belongs to
+        // another backup's file.
+        fs.rmSync(`${documentsDatabasePath()}.restore-wal`, { force: true });
         await extractFromZip(filePath, (entry) =>
-          isBackupDocumentsEntry(entry) ? `${documentsDatabasePath()}.restore` : null
+          isBackupDocumentsEntry(entry) ? `${documentsDatabasePath()}.restore`
+            : isBackupDocumentsLogEntry(entry) ? `${documentsDatabasePath()}.restore-wal` : null
         );
 
         // Restore covers live into the thumbnail cache — the configured one, so they

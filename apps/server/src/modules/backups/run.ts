@@ -309,6 +309,9 @@ async function writeZip(destination: string, tmpDb: string, kind: BackupKind, sc
     // keys are in the main database above. The key that lets a server unlock by
     // itself (documents.key) is never added to a backup.
     if (tmpDocuments) archive.file(tmpDocuments, { name: "documents.sqlite" });
+    // Its write-ahead log, when the copy was taken locked after an unclean stop
+    // (snapshotDocumentsDatabase says why): the file is not whole without it.
+    if (tmpDocuments && fs.existsSync(`${tmpDocuments}-wal`)) archive.file(`${tmpDocuments}-wal`, { name: "documents.sqlite-wal" });
     // Only when the install actually keeps one: with MFA_ENCRYPTION_KEY set there
     // is no file, and the env key is expected to be configured on the host that
     // restores. Absent is therefore normal, not a fault.

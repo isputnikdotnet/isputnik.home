@@ -132,6 +132,12 @@ export function isBackupDocumentsEntry(entryName: string): boolean {
   return entryName === "documents.sqlite" || entryName.endsWith("/documents.sqlite");
 }
 
+// The documents database's write-ahead log: in a backup only when the copy was
+// taken while documents were locked after an unclean stop.
+export function isBackupDocumentsLogEntry(entryName: string): boolean {
+  return entryName === "documents.sqlite-wal" || entryName.endsWith("/documents.sqlite-wal");
+}
+
 // The MFA encryption key inside a backup, matched the same way. Absent from backups
 // written before this shipped, and from any install that sets MFA_ENCRYPTION_KEY.
 export function isBackupMfaKeyEntry(entryName: string): boolean {

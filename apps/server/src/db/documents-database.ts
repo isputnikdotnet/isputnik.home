@@ -259,18 +259,38 @@ export function openEncryptedDocumentsDatabase(db: Database.Database, keyHex: st
     db.exec(`ATTACH DATABASE '${sqlPath(fresh)}' AS ${INCOMING} KEY "x'${keyHex}'"`);
     try {
       db.exec(documentsSchema(INCOMING));
+      // What is copied must be the plain FILE. After a set-up that stored its
+      // keys and was interrupted before this point, the server starts locked
+      // with the stand-in attached and the plain file beside it: copying the
+      // stand-in would encrypt nothing and then delete every document's row.
+      if (exists && documentsDatabaseState(db) !== "plain") {
+        detach(db, DOCS);
+        attachFile(db, file, null);
+        states.set(db, "plain");
+      }
       ensureDocumentsDatabase(db);
       db.exec(copyAll(DOCS, INCOMING));
     } catch (err) {
       detach(db, INCOMING);
       removeFile(fresh);
+      // Locked again, and nothing of the plain file left attached. (With no
+      // file — the main database in memory — what is attached IS the documents
+      // database, and stays.)
+      if (exists) {
+        detach(db, DOCS);
+        attachStandIn(db);
+      }
       throw err;
     }
     detach(db, INCOMING);
     detach(db, DOCS);
-    // The plain file goes. Its bytes are not scrubbed from the disk: that takes
-    // the disk's own encryption or erasure (docs/documents-plan.md, 2.3).
-    removeFile(file);
+    // The encrypted file takes the plain one's place in ONE step (a rename over
+    // it), so there is never a moment with neither on disk. The plain file's
+    // write-ahead log goes first: detaching folded it into the file, and a log
+    // left behind would be read as the new file's. The plain file's bytes are
+    // not scrubbed from the disk: that takes the disk's own encryption or
+    // erasure (docs/documents-plan.md, 2.3).
+    for (const suffix of ["-wal", "-shm", "-journal"]) fs.rmSync(`${file}${suffix}`, { force: true });
     fs.renameSync(fresh, file);
   } else {
     detach(db, DOCS);
@@ -320,7 +340,14 @@ export function rekeyDocumentsDatabase(db: Database.Database, fromHex: string, t
     detach(db, DOCS);
     attachStandIn(db);
   }
-  rekeyFile(file, fromHex, toHex);
+  try {
+    rekeyFile(file, fromHex, toHex);
+  } catch (err) {
+    // Not re-keyed: open again as it was, rather than leave documents unlocked
+    // over an empty stand-in.
+    if (wasOpen) openEncryptedDocumentsDatabase(db, fromHex);
+    throw err;
+  }
   if (wasOpen) openEncryptedDocumentsDatabase(db, toHex);
 }
 
@@ -392,7 +419,15 @@ export function adoptLegacyDocumentTables(db: Database.Database): number {
  *  backup. An encrypted database is copied as it is — ciphertext, which is what
  *  a backup should hold. Returns what the copy is, or null when there is no
  *  documents database to copy. Synchronous on purpose: nothing can write
- *  between settling the file and copying it. */
+ *  between settling the file and copying it.
+ *
+ *  While documents are LOCKED the file cannot be opened, so its write-ahead log
+ *  cannot be folded in. Usually there is none (detaching folds it in). After a
+ *  server that stopped without closing — a crash, a power cut, a killed
+ *  container — the newest changes are still in the log, and the file alone is
+ *  the database as it was some time before. The log is then copied too, to
+ *  `destination` + "-wal": the pair is the whole database, and SQLite reads it
+ *  as such wherever the two are put side by side. */
 export function snapshotDocumentsDatabase(db: Database.Database, destination: string): "plain" | "encrypted" | null {
   const file = documentsDatabasePath();
   const state = documentsDatabaseState(db);
@@ -405,8 +440,14 @@ export function snapshotDocumentsDatabase(db: Database.Database, destination: st
   }
   // Open: fold the write-ahead log into the file first. Locked: the file was
   // settled when it was detached.
+  fs.rmSync(`${destination}-wal`, { force: true });
   if (state !== "stand-in") db.exec(`PRAGMA ${DOCS}.wal_checkpoint(TRUNCATE)`);
   fs.copyFileSync(file, destination);
+  if (state === "stand-in") {
+    let logBytes = 0;
+    try { logBytes = fs.statSync(`${file}-wal`).size; } catch { /* none: the usual case */ }
+    if (logBytes > 0) fs.copyFileSync(`${file}-wal`, `${destination}-wal`);
+  }
   return isPlainFile(destination) ? "plain" : "encrypted";
 }
 

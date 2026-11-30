@@ -31,6 +31,7 @@ beforeEach(() => {
       status = { ...status, state: "unlocked", unlockedAt: "2026-11-30T11:00:00.000Z" };
       return status;
     }
+    if (path === `${URL}/key-files`) { status = { ...status, keyFilesBehind: [] }; return status; }
     if (path === `${URL}/lock`) { status = { ...status, state: "locked", unlockedAt: null }; return status; }
     if (path === `${URL}/mode`) { status = { ...status, mode: (JSON.parse(String(options?.body)) as { mode: "remembered" }).mode }; return status; }
     throw new Error(`unexpected ${path}`);
@@ -38,6 +39,15 @@ beforeEach(() => {
 });
 
 describe("the Encryption card", () => {
+  it("says when a library's own key file is out of date, and writes it again", async () => {
+    status = { ...base, state: "unlocked", setUpAt: "2026-11-30T10:00:00.000Z", unlockedAt: "2026-11-30T10:00:00.000Z", keyFilesBehind: ["Vault"] };
+    render(<DocumentEncryptionCard />);
+    expect(await screen.findByText("A library's own copy of the keys is out of date")).toBeInTheDocument();
+    expect(screen.getByText(/The key file in the folder of Vault could not be written/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await waitFor(() => expect(screen.queryByText("A library's own copy of the keys is out of date")).toBeNull());
+  });
+
   it("sets encryption up and shows the recovery key once", async () => {
     render(<DocumentEncryptionCard />);
     expect(await screen.findByText("Not set up")).toBeInTheDocument();

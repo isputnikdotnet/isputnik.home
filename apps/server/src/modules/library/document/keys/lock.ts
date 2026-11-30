@@ -50,6 +50,10 @@ interface Stored {
    *  NEW key, wrapped by the passphrase, by a new recovery key, and by the old
    *  documents key — so whoever can open the old key can finish the job. */
   pending?: { passphrase: Stored["passphrase"]; recovery: Stored["recovery"]; byOld: Wrapped };
+  /** Set while the recovery key on record has been shown to nobody: a set-up
+   *  that stored its keys and then could not open the database. The next unlock
+   *  makes another and shows that one. */
+  recoveryUnseen?: true;
 }
 
 export class EncryptionError extends Error {
@@ -238,12 +242,40 @@ function settle(opened: boolean): boolean {
   return opened;
 }
 
+// ── One at a time ────────────────────────────────────────────────────────────
+
+// Setting up, unlocking, a new passphrase and a new documents key each read
+// what is stored, wait on Argon2id, and write. Two of them interleaved could
+// write a wrap of a key that is no longer the documents key (a passphrase
+// changed while the key was being replaced would open nothing). So they take
+// turns. Locking does not wait its turn: it must always work at once.
+let turn: Promise<unknown> = Promise.resolve();
+
+function oneAtATime<T>(work: () => Promise<T>): Promise<T> {
+  const run = turn.then(work);
+  turn = run.catch(() => undefined);
+  return run;
+}
+
+/** A replacement of the documents key that has begun must finish before what
+ *  opens the key changes: the unfinished one carries its own wraps, which would
+ *  replace whatever was changed in between. */
+function refuseWhilePending(stored: Stored): void {
+  if (stored.pending) {
+    throw new EncryptionError("A replacement of the documents key was begun and not finished. Unlock documents, or replace the key again, to finish it first.", 409);
+  }
+}
+
 // ── Setting up ───────────────────────────────────────────────────────────────
 
 /** Turn encryption on: make the documents key, keep it wrapped by the
  *  passphrase and by a new recovery key, and leave documents unlocked. The
  *  recovery key is returned this once and is not stored anywhere. */
-export async function setUpEncryption(passphrase: string, userId: string | null): Promise<{ recoveryKey: string }> {
+export function setUpEncryption(passphrase: string, userId: string | null): Promise<{ recoveryKey: string }> {
+  return oneAtATime(() => setUp(passphrase, userId));
+}
+
+async function setUp(passphrase: string, userId: string | null): Promise<{ recoveryKey: string }> {
   if (read()) throw new EncryptionError("Encryption is already set up.", 409);
   checkPassphrase(passphrase);
   const cost = newPassphraseCost();
@@ -263,9 +295,18 @@ export async function setUpEncryption(passphrase: string, userId: string | null)
   };
   wipe(fromPassphrase);
   wipe(fromRecovery);
-  // Open first: this is where the documents database becomes an encrypted
-  // file. A set-up that cannot do that leaves nothing stored.
-  open(documents);
+  // Stored FIRST. Opening is where the documents database becomes an encrypted
+  // file; were the keys stored after that, a crash or a failed write between
+  // the two would leave an encrypted database that nothing on record opens.
+  // This way round, whatever interrupts leaves a database the passphrase opens
+  // (still plain, it is encrypted at the first unlock). The recovery key is
+  // marked as shown to nobody until this returns it.
+  write({ ...stored, recoveryUnseen: true }, userId);
+  try {
+    open(documents);
+  } catch (err) {
+    throw new EncryptionError(`Encryption is set up, but the documents database could not be opened: ${err instanceof Error ? err.message : String(err)} Unlock with the passphrase to try again; a recovery key is shown then.`, 500);
+  }
   write(stored, userId);
   return { recoveryKey };
 }
@@ -302,7 +343,11 @@ async function keyFrom(stored: Stored, secret: Secret): Promise<Buffer | null> {
 }
 
 /** Unlock with the passphrase or the recovery key. False when it is wrong. */
-export async function unlockDocuments(secret: Secret): Promise<boolean> {
+export function unlockDocuments(secret: Secret): Promise<boolean> {
+  return oneAtATime(() => unlock(secret));
+}
+
+async function unlock(secret: Secret): Promise<boolean> {
   const stored = read();
   if (!stored) throw new EncryptionError("Encryption is not set up.", 409);
   refuseIfTooManyTries();
@@ -352,7 +397,7 @@ export function onDocumentsKeyRotation(listener: (from: Buffer, to: Buffer) => v
 // could not be shown: the unlock route makes another and shows that.
 let recoveryKeyUnseen = false;
 export function takeRecoveryKeyUnseen(): boolean {
-  const unseen = recoveryKeyUnseen;
+  const unseen = recoveryKeyUnseen || read()?.recoveryUnseen === true;
   recoveryKeyUnseen = false;
   return unseen;
 }
@@ -382,7 +427,11 @@ function finishRotation(stored: Stored, from: Buffer): Buffer {
 /** Replace the documents key. Documents must be unlocked, and the passphrase
  *  is asked for again: it wraps the new key. Returns a new recovery key (the
  *  old one stops working), or null when the passphrase is wrong. */
-export async function rotateDocumentsKey(passphrase: string, userId: string | null): Promise<{ recoveryKey: string } | null> {
+export function rotateDocumentsKey(passphrase: string, userId: string | null): Promise<{ recoveryKey: string } | null> {
+  return oneAtATime(() => rotate(passphrase, userId));
+}
+
+async function rotate(passphrase: string, userId: string | null): Promise<{ recoveryKey: string } | null> {
   const stored = read();
   if (!stored) throw new EncryptionError("Encryption is not set up.", 409);
   if (!key) throw new EncryptionError("Unlock documents first.", 409);
@@ -391,6 +440,25 @@ export async function rotateDocumentsKey(passphrase: string, userId: string | nu
   const right = proved !== null && key !== null && proved.equals(key);
   wipe(proved);
   if (!settle(right)) return null;
+
+  // A replacement that began and did not finish (the database could not be
+  // re-keyed, a library's key could not be written) is FINISHED, never begun
+  // again: the database may already be under that replacement's key, and a
+  // second new key would leave it opening with neither.
+  if (stored.pending) {
+    const old = key;
+    if (!old) throw new EncryptionError("Unlock documents first.", 409);
+    let finished: Buffer;
+    try {
+      finished = finishRotation(stored, old);
+    } catch (err) {
+      throw new EncryptionError(`The documents key could not be replaced: ${err instanceof Error ? err.message : String(err)} Nothing is lost: try again.`, 500);
+    }
+    key = finished;
+    wipe(old);
+    // The recovery key made when it began was shown to nobody.
+    return makeRecoveryKey(userId);
+  }
 
   const cost = newPassphraseCost();
   const fromPassphrase = await passphraseKey(passphrase, cost);
@@ -417,7 +485,7 @@ export async function rotateDocumentsKey(passphrase: string, userId: string | nu
     wipe(finishRotation(begun, current));
   } catch (err) {
     wipe(next);
-    throw new EncryptionError(`The documents key could not be replaced: ${err instanceof Error ? err.message : String(err)} Lock and unlock documents to finish or try again.`, 500);
+    throw new EncryptionError(`The documents key could not be replaced: ${err instanceof Error ? err.message : String(err)} Nothing is lost: try again to finish.`, 500);
   }
   key = next;
   wipe(current);
@@ -429,9 +497,14 @@ export async function rotateDocumentsKey(passphrase: string, userId: string | nu
 
 /** A new passphrase, proved by the current one or by the recovery key. The
  *  documents key itself does not change: nothing is encrypted again. */
-export async function changePassphrase(proof: Secret, next: string, userId: string | null): Promise<boolean> {
+export function changePassphrase(proof: Secret, next: string, userId: string | null): Promise<boolean> {
+  return oneAtATime(() => newPassphrase(proof, next, userId));
+}
+
+async function newPassphrase(proof: Secret, next: string, userId: string | null): Promise<boolean> {
   const stored = read();
   if (!stored) throw new EncryptionError("Encryption is not set up.", 409);
+  refuseWhilePending(stored);
   checkPassphrase(next);
   refuseIfTooManyTries();
   const documents = await keyFrom(stored, proof);
@@ -451,10 +524,19 @@ export async function changePassphrase(proof: Secret, next: string, userId: stri
 export function replaceRecoveryKey(userId: string | null): { recoveryKey: string } {
   const stored = read();
   if (!stored) throw new EncryptionError("Encryption is not set up.", 409);
+  refuseWhilePending(stored);
+  return makeRecoveryKey(userId);
+}
+
+function makeRecoveryKey(userId: string | null): { recoveryKey: string } {
+  const stored = read();
+  if (!stored) throw new EncryptionError("Encryption is not set up.", 409);
   if (!key) throw new EncryptionError("Unlock documents first.", 409);
   const recoveryKey = newRecoveryKey();
   const wrapping = recoveryWrappingKey(recoveryKey)!;
-  write({ ...stored, recovery: { wrapped: wrapKey(wrapping, key, PURPOSE.recovery), madeAt: new Date().toISOString() } }, userId);
+  const rest = { ...stored };
+  delete rest.recoveryUnseen;
+  write({ ...rest, recovery: { wrapped: wrapKey(wrapping, key, PURPOSE.recovery), madeAt: new Date().toISOString() } }, userId);
   wipe(wrapping);
   keysChanged();
   return { recoveryKey };
@@ -484,6 +566,7 @@ export function setRemembered(on: boolean, userId: string | null): void {
     return;
   }
   if (!key) throw new EncryptionError("Unlock documents first.", 409);
+  refuseWhilePending(stored);
   const serverKey = randomKey();
   fs.writeFileSync(documentsKeyFilePath(), `${serverKey.toString("base64")}\n`, { mode: 0o600 });
   write({ ...stored, remembered: { wrapped: wrapKey(serverKey, key, PURPOSE.remembered) } }, userId);

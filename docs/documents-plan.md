@@ -827,6 +827,37 @@ Not done, and why:
 - **Outside review of the format**, which only someone outside can do.
 - D5 (filing help) and D6 (outside access) are phases of their own.
 
+### First outside read of the code, 2026-11-30
+
+The owner ran the branch through an AI code review. It was an implementation
+review, not a cryptographic audit; it found five faults in what happens when
+something is interrupted, all real, all fixed the same day
+(`test/document-key-safety.test.ts` holds a case for each):
+
+1. **Set-up stored its keys after encrypting the database.** A crash or a
+   failed write between the two left an encrypted database nothing on record
+   opened. The keys are now stored first; an interrupted set-up leaves a server
+   the passphrase opens, which encrypts the (still plain) file at the first
+   unlock and shows a recovery key then. Found on the way: that unlock would
+   have encrypted the empty stand-in and deleted the plain file, and the plain
+   file was removed before the encrypted one was renamed into place; it is now
+   one rename over it.
+2. **A replacement of the documents key, tried again after failing, began
+   anew** and overwrote the record of the first, leaving a database that opened
+   with neither key. A second try now finishes the first. While one is
+   unfinished, the passphrase, the recovery key and "remember" cannot be
+   changed.
+3. **A backup taken while locked copied the database file without its
+   write-ahead log.** After a server that stopped without closing, the newest
+   changes are only in the log. It now goes into the zip
+   (`documents.sqlite-wal`) and a restore puts the two back together.
+4. **A passphrase changed while the key was being replaced** could store a wrap
+   of the old key and report success. Set-up, unlock, a new passphrase and a
+   new key now take turns. Locking never waits.
+5. **A library's key file that could not be written was passed over in
+   silence.** It is now recorded, said on the Encryption card with a "Try
+   again", and every key file is written again at each start and each unlock.
+
 ### D0 — built 2026-11-28
 
 - `mediaKind()` returns null for a type outside `MEDIA_MODULES`; `getShareableBook`

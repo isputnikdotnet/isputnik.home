@@ -113,8 +113,10 @@ const restoredThisBoot = (function applyPendingRestore(): boolean {
         for (const ext of ["-wal", "-shm"]) fs.rmSync(`${documentsPath}${ext}`, { force: true });
         if (fs.existsSync(documentsPath)) fs.renameSync(documentsPath, `${documentsPath}.previous`);
         fs.renameSync(stagedDocuments, documentsPath);
+        // Its write-ahead log, when the backup carried one: the two are one database.
+        if (fs.existsSync(`${stagedDocuments}-wal`)) fs.renameSync(`${stagedDocuments}-wal`, `${documentsPath}-wal`);
       } catch (err) {
-        try { fs.rmSync(stagedDocuments, { force: true }); } catch { /* ignore */ }
+        try { fs.rmSync(stagedDocuments, { force: true }); fs.rmSync(`${stagedDocuments}-wal`, { force: true }); } catch { /* ignore */ }
         log.error({ err }, "Restored database, but could not put its documents database in place.");
       }
     }
