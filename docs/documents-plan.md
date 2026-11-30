@@ -792,6 +792,15 @@ Done:
   settings, taken from the demo rig's invented papers (shots 134–136).
 - **The image builds with the new driver**: the E3 preview build succeeded.
 
+- **Locked is said, not hidden** (owner, 2026-11-30, after testing on the dev
+  server: with Documents locked the menu entry was simply gone, for the owner
+  too). The owner confirmed that a lock closes every document library, and
+  asked that it be shown. The Documents card now stays for anyone who has a
+  document library to open from here, marked "Locked", and its page explains.
+  Someone with no document library, or asking from outside, still learns
+  nothing. `ignoringLibraryHiders()` in `shared/library-network.ts` exists
+  for that one question and must never wrap anything that reads content.
+
 Not done, and why:
 
 - **HEIC in an encrypted library.** Converting one needs ffmpeg to read a file,

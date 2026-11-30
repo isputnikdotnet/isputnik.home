@@ -16,6 +16,7 @@ import { db } from "../src/db.js";
 import {
   adoptLegacyDocumentTables, documentsDatabasePath, documentsDatabaseState, snapshotDocumentsDatabase
 } from "../src/db/documents-database.js";
+import { homePlugin } from "../src/modules/home/index.js";
 import { documentPlugin } from "../src/modules/library/document/index.js";
 import { forgetForRestart, lockDocuments, setUpEncryption, unlockAtStart, unlockDocuments } from "../src/modules/library/document/keys/lock.js";
 import { enqueueDocumentScan, processDocumentScanQueue } from "../src/modules/library/document/scanner.js";
@@ -79,7 +80,7 @@ beforeEach(async () => {
   grant("user", "admin", "papers", "manager");
   fs.writeFileSync(path.join(papers(), NAME), PDF);
   setDocumentEngine(engine());
-  booted = await bootApp({ plugins: [[multipart, { limits: { files: 1, fields: 10, fieldSize: 100 * 1024 } }], documentPlugin] });
+  booted = await bootApp({ plugins: [[multipart, { limits: { files: 1, fields: 10, fieldSize: 100 * 1024 } }], documentPlugin, homePlugin] });
   app = booted.app;
   enqueueDocumentScan("papers");
   await settle();
@@ -160,6 +161,35 @@ describe("with encryption set up", () => {
     expect(managed.libraries).toEqual([expect.objectContaining({ id: "papers", locked: true, encrypted: false })]);
     // Deleting a library now would strand its catalogue.
     expect((await as("admin", "DELETE", "/api/library/document-libraries/papers")).statusCode).toBe(423);
+  });
+
+  it("keeps the Documents card for someone who has documents, marked locked, and for nobody else", async () => {
+    makeUser("mum");
+    makeUser("guest");
+    grant("user", "mum", "papers", "viewer");
+    const card = async (who: string, remoteAddress = HOME) => {
+      const session = await booted.session(who);
+      return (await app.inject({ method: "GET", url: "/api/home/libraries", remoteAddress, headers: session.headers })).json() as { documents: number | null; documentsLocked?: boolean };
+    };
+    expect(await card("mum")).toMatchObject({ documents: 1 });
+    expect(await card("mum")).not.toHaveProperty("documentsLocked");
+
+    await setUpEncryption(PASSPHRASE, "admin");
+    lockDocuments();
+    // She has papers here: the card stays and says why it is empty.
+    expect(await card("mum")).toMatchObject({ documents: null, documentsLocked: true });
+    expect(await card("admin")).toMatchObject({ documents: null, documentsLocked: true });
+    // Someone with no document library learns nothing, locked or not.
+    expect(await card("guest")).toMatchObject({ documents: null });
+    expect(await card("guest")).not.toHaveProperty("documentsLocked");
+    // Nor does anyone from outside the home network.
+    expect(await card("mum", "203.0.113.9")).not.toHaveProperty("documentsLocked");
+    // And knowing it is locked opens nothing.
+    expect(await catalog()).toMatchObject({ total: 0, documents: [] });
+
+    expect(await unlockDocuments({ passphrase: PASSPHRASE })).toBe(true);
+    expect(await card("mum")).toMatchObject({ documents: 1 });
+    expect(await card("mum")).not.toHaveProperty("documentsLocked");
   });
 
   it("does not scan or read while locked, so nothing is catalogued twice", async () => {

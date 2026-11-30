@@ -62,6 +62,21 @@ export function registerLibraryHider(hider: (libraryId: string) => boolean): voi
   hiders.push(hider);
 }
 
+// For ONE question only: "would this person have a library here, if it were
+// not hidden by its media type?" — so the menu can say "Documents are locked"
+// to someone who has documents, instead of showing them nothing at all. The
+// network rule and the linked-display rule still apply inside it. Never wrap
+// anything that reads or returns a library's content in this.
+let hidersOff = 0;
+export function ignoringLibraryHiders<T>(question: () => T): T {
+  hidersOff += 1;
+  try {
+    return question();
+  } finally {
+    hidersOff -= 1;
+  }
+}
+
 /** Whether this library is hidden from the request being answered: a
  *  home-network-only library asked for from outside, or a document library asked
  *  for by a linked display. The document routes refuse a display themselves; this
@@ -71,7 +86,7 @@ export function libraryHiddenHere(libraryId: string | null | undefined): boolean
   if (!libraryId) return false;
   // Only requests: a job with no request is the server itself, and asks the
   // media type's own check where it matters.
-  if (currentRequest() && hiders.some((hider) => hider(libraryId))) return true;
+  if (hidersOff === 0 && currentRequest() && hiders.some((hider) => hider(libraryId))) return true;
   if (fromLinkedDisplay() && documentLibraryIds().has(libraryId)) return true;
   return fromOutside() && homeOnlyLibraryIds().has(libraryId);
 }

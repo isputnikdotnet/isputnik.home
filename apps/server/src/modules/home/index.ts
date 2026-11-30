@@ -14,6 +14,8 @@ import { editionRepresentativeSql } from "../library/shared/catalog-core.js";
 import { accessibleLibraryIds } from "../library/shared/library-access.js";
 import { loadForYouRows } from "../social/for-you.js";
 import { registerWhatsNewRoutes } from "./whats-new.js";
+import { documentsLocked } from "../library/document/keys/lock.js";
+import { ignoringLibraryHiders } from "../library/shared/library-network.js";
 
 /** How many waiting rows the front page shows before "See all". */
 const HOME_WAITING_ROWS = 3;
@@ -62,7 +64,14 @@ export async function homePlugin(app: FastifyInstance) {
       WHERE library_items.deleted_at IS NULL
         AND library_items.library_id IN (${documentLibraries.map(() => "?").join(", ")})
     `).get(...documentLibraries) as { n: number }).n;
-    return { audiobooks: books("audiobook"), ebooks: books("ebook"), photos, documents };
+    // Locked (document encryption is set up and nobody has unlocked since the
+    // last start): every document library is hidden, so the count above is null
+    // for everyone. Someone who HAS a document library to open from here is told
+    // so — the card stays, marked locked — or their papers would simply seem to
+    // have gone. Someone with none still learns nothing.
+    const documentsAreLocked = documents === null && getSections().documents && request.sessionKind !== "device" && documentsLocked()
+      && ignoringLibraryHiders(() => accessibleLibraryIds(user.id, user.role, "document").size > 0);
+    return { audiobooks: books("audiobook"), ebooks: books("ebook"), photos, documents, ...(documentsAreLocked ? { documentsLocked: true } : {}) };
   });
 
   // `date` is the VIEWER'S local calendar date (the server may sit in another

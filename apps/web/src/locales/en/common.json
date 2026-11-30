@@ -311,7 +311,8 @@
     "feedTitle": "Around the family",
     "memoriesSub": "from this day over the years",
     "memories_one": "{{count}} memory",
-    "memories_other": "{{count}} memories"
+    "memories_other": "{{count}} memories",
+    "documentsLocked": "Locked"
   },
   "home": {
     "welcome": "Welcome back, {{name}}",

@@ -9,6 +9,7 @@ import { GroupedList, InfoRow, NavRow } from "../../../shared/GroupedList";
 import { MessageBox } from "../../../shared/MessageBox";
 import { Modal } from "../../../shared/Modal";
 import { formatDateTime } from "../../../shared/dates";
+import { forgetLibraryCounts } from "../../../app/OrbitLibraries";
 import "../../../styles/documents.css";
 
 export interface EncryptionStatus {
@@ -76,6 +77,7 @@ export function DocumentEncryptionCard() {
     try {
       const { recoveryKey: made, ...answer } = await work();
       setStatus(answer);
+      forgetLibraryCounts();
       setPassphrase(""); setAgain(""); setNext(""); setRecoveryInput("");
       setDialog(null);
       if (made) { setCopied(false); setRecoveryKey(made); }

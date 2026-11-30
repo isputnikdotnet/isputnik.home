@@ -331,7 +331,8 @@
     "memories_one": "{{count}} воспоминание",
     "memories_few": "{{count}} воспоминания",
     "memories_many": "{{count}} воспоминаний",
-    "memories_other": "{{count}} воспоминания"
+    "memories_other": "{{count}} воспоминания",
+    "documentsLocked": "Заблокированы"
   },
   "home": {
     "welcome": "С возвращением, {{name}}",

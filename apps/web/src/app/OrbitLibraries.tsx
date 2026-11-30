@@ -32,8 +32,14 @@ interface LibraryCard {
   badge: number;
 }
 
-// documents is null when this person has no document library to open from here.
-type Counts = Partial<Record<LibraryKey, number | null>>;
+// documents is null when this person has no document library to open from here
+// — or has one and Documents is locked, which documentsLocked then says.
+type Counts = Partial<Record<LibraryKey, number | null>> & { documentsLocked?: boolean };
+
+/** Ask again next time: Documents was just locked or unlocked, so its card changes. */
+export function forgetLibraryCounts(): void {
+  ownCounts = null;
+}
 
 // How much is in each library, for this person. Asked once per page load: home
 // answers for what it keeps, and the engine for video once video is known to be here.
@@ -77,7 +83,13 @@ function useLibraryCards(): LibraryCard[] {
     sections.gallery && { key: "photos", label: t("nav.photos"), sub: known.photos == null ? null : t("orbit.photosCount", { count: known.photos }), href: "/gallery", art: photosArt, icon: Image, external: false, badge: 0 },
     videoOn && { key: "video", label: t("nav.video"), sub: titles(known.video), href: "/videos", art: videoArt, icon: Clapperboard, external: false, badge: 0 },
     // Only where the server says there is a document library to open from here.
-    sections.documents && known.documents != null && { key: "documents", label: t("nav.documents"), sub: t("orbit.documentsCount", { count: known.documents }), href: "/documents", art: documentsArt, icon: FileText, external: false, badge: 0 },
+    // Locked, the card stays for whoever has one, and says so: the page it opens
+    // explains, where a missing card would only look like missing papers.
+    sections.documents && (known.documents != null || known.documentsLocked === true) && {
+      key: "documents", label: t("nav.documents"),
+      sub: known.documents != null ? t("orbit.documentsCount", { count: known.documents }) : t("orbit.documentsLocked"),
+      href: "/documents", art: documentsArt, icon: FileText, external: false, badge: 0
+    },
     gamesAvailable && sections.games && { key: "games", label: t("nav.games"), sub: t("orbit.gamesSub"), href: "/games/", art: gamesArt, icon: Gamepad2, external: true, badge: waiting }
   ];
   return cards.filter((card): card is LibraryCard => Boolean(card));
