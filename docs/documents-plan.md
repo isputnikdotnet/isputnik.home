@@ -1,7 +1,7 @@
 # Documents library and OCR — plan
 
 Status, 2026-11-30: D0–D3 and categories and tags are built and on the preview
-branch. Encryption (section 2.3, phases E0–E4) is planned and not started, and
+branch. Encryption (section 2.3) is planned: its trials (E0) are done, E1–E4 are not started, and
 Documents is not released until it is built.
 
 A Paperless-like library for the family's papers: passports, tax returns, contracts,
@@ -158,8 +158,8 @@ our own beyond putting the pieces together):
 
 1. **The documents key**: 256 random bits, made once. It is never stored as it is.
    It is stored wrapped, once per way of unlocking:
-   - by a **passphrase** an administrator chooses (Argon2id; scrypt if the trial in
-     E0 finds Argon2id is not in the Node we ship);
+   - by a **passphrase** an administrator chooses (Argon2id, from Node's own
+     `crypto`; E0 confirmed it);
    - by a **recovery key**: random, shown once when encryption is set up, to be
      printed and kept away from the server and from its backups;
    - optionally by a **key kept on this server** (see Unlocking).
@@ -172,11 +172,32 @@ headers; no document is encrypted again. A copy of the wrapped keys is written
 into each encrypted library's folder, so the folder and the passphrase (or the
 recovery key) are enough to recover it without the database.
 
+In the first release one documents key unlocks every encrypted library. The
+hierarchy is kept so that a library can later be unlocked on its own (a member's
+personal papers without everyone else's): that only means wrapping that library's
+key a second way, by something its owner holds. Nothing in E1–E4 may assume that
+all libraries are unlocked together; code asks "is this library unlocked".
+
 #### Files
 
-AES-256-GCM in 64 KiB chunks, each with its own nonce (the chunk number) and tag,
-the last chunk marked so a file cannot be cut short unnoticed. The header carries a
-format version. Chunks make two things possible: a file larger than memory, and
+AES-256-GCM in 64 KiB chunks, following the published STREAM construction (the one
+age and Tink use) rather than one of our own. The rules, each with a test:
+
+- **A new key for every write.** A file key encrypts one file once. Replacing a
+  document, or writing it again for any reason, makes a new random key; a key and
+  a chunk number are never used together twice.
+- **The header is authenticated.** Format version, chunk size and the file's id are
+  bound into every chunk, so a header cannot be swapped or altered.
+- **A chunk is bound to its place.** The nonce is the chunk's number and a
+  last-chunk flag: chunks cannot be reordered, dropped, repeated or moved between
+  files, and a file cut short fails instead of opening as a shorter document.
+- **Each file describes itself.** The header also carries a small encrypted block:
+  the original file name, the title, the date on the paper and the format. That is
+  what lets the recovery tool give documents back under their own names from the
+  folder alone, without the database.
+- **Review.** The format is written down with test vectors before E2 builds on it,
+  and is to be read by someone outside the project before Documents is released.
+  Until that has happened the release notes say it has not. Chunks make two things possible: a file larger than memory, and
 answering a browser's range request for the middle of a PDF by decrypting only the
 chunks it covers. The format is written down in `docs/` and is what the recovery
 tool reads.
@@ -186,6 +207,15 @@ thumbnail, and a HEIC photo's JPEG copy. Nothing of an encrypted library is ever
 written unencrypted to disk: files are decrypted into a stream or into memory, sent
 to the engine over the Docker network, and dropped. E2 audits every temporary file
 (upload spooling, the HEIC conversion) against this.
+
+Reading sends a decrypted document to the engine. What holds there today: every
+request carries the pairing secret, the engine keeps and logs nothing a document
+says, and browsers reach only its admin window through home's gateway. To add:
+home refuses to send an encrypted library's document to an engine that is not on
+this host unless the link is TLS; the guide recommends running the engine with no
+published port and with a memory limit (both are Docker settings on the engine's
+own container, so they are advice, not something home can enforce); E0 checks what
+the engine's Unraid template publishes today.
 
 The scanner's drop folder is the one exception by its nature: a scanner writes
 plain files there over the share, and they stay plain until someone files them.
@@ -210,7 +240,8 @@ asked for no second database: there is no separate Documents database today, onl
 home's one file, and encrypting that whole file would mean the app could not start
 or sign anyone in before it had the key.
 
-How the file is encrypted is the first thing E0 settles: an SQLite build with
+E0 settled how (see "E0 — done"): the first of these two, on a connection of its
+own. As it was put before the trial: an SQLite build with
 page-level encryption (SQLCipher-compatible) if one works with our stack on Windows
 and in the image; otherwise the file is kept encrypted as a whole with the file
 format above and loaded into memory on unlock, which a household's papers allow.
@@ -232,6 +263,12 @@ The administrator chooses, in the app (Applications › Documents › Settings),
   system data, so documents unlock by themselves. The setting says what this gives
   up: a copy of the whole server then holds the key with the data, and only a
   single drive or a backup is still protected. That key is never put in a backup.
+
+**Lock now** does all of this, and E1 tests each: ends every document stream in
+progress, stops the reading job at the page it is on, closes the encrypted
+database, and drops the keys and anything decrypted that was held in memory. It
+cannot take back what has already reached a device: a downloaded file, a page open
+in a browser tab. The button says so.
 
 No container setting, variable or mount is involved either way.
 
@@ -333,9 +370,9 @@ Members, not in the workspace.
 | ~~D4 Email~~ | Dropped by the owner, 2026-11-28. Nothing was built. The number is left unused so D5 and D6 keep theirs. | — |
 | **E0–E4 Encryption** | See "Encryption phases" below. Before D5, D6 and any release. | D0–D3 |
 | **D5 Filing** | Correspondent, document type, document date read from the text, suggestions. Paperless's auto-matching, only if D1–D3 show the need. | D2 |
-| **D6 Outside** | Per-library outside switch, step-up window, view-only outside, access log page. Last on purpose: the feature is proven on the home network first. | D0–D3 |
+| **D6 Outside** | Per-library outside switch, step-up window, view-only outside (which only removes the Download button: a browser that is shown a page can keep it, and the switch says so), access log page. Last on purpose: the feature is proven on the home network first. | D0–D3 |
 
-### Encryption phases (planned 2026-11-30, nothing built)
+### Encryption phases (planned 2026-11-30; E0 done, E1–E4 not started)
 
 These come before D5 and D6, and before any release of Documents.
 
@@ -350,6 +387,18 @@ These come before D5 and D6, and before any release of Documents.
 
 What this changes for what is already built:
 
+- **Plain data from the preview is cleaned up, not just abandoned.** Titles, text
+  and first-page pictures of documents were written unencrypted by the preview
+  builds. E3 ends with a cleanup that runs once: the old `document_*` tables are
+  dropped, the main database is compacted and its write-ahead log emptied, the
+  documents' thumbnails are deleted, and upload and conversion temporary folders
+  are swept. It then lists every backup and safety copy made while the preview ran,
+  since each holds the old text, and asks for them to be deleted. Only the preview
+  installs (the owner's Unraid and the dev machine) are affected; nothing was
+  released. What the app cannot promise is that deleted bytes are gone from the
+  disk itself: on an SSD or an array that takes the disk's own secure erase, or
+  encryption underneath, and the cleanup page says so.
+
 - The `document_*` tables were added in `schema.sql` only and have never been
   released, so they can move without a migration. A preview install loses its
   catalogue and text at E3 and rebuilds them by scanning and reading again; the
@@ -360,6 +409,72 @@ What this changes for what is already built:
 - The branch also carries scene search. Holding Documents back until E4 holds
   nothing else back only if scene search is released from a branch without the
   document type switched on; decided at release time.
+
+### E0 — done 2026-11-30
+
+Three trials on the dev PC (Windows, Node 24.16), throwaway code, nothing in the
+product. Each has its answer.
+
+**1. Passphrase hashing: Argon2id, from Node itself.** `crypto.argon2` is in the
+Node we run (24.16 here; the image is Node 26) and gives the RFC 9106 test vector.
+At 64 MiB and 3 passes it takes about 0.1 s here; at 256 MiB, 0.4 s. E1 starts at
+64 MiB / 3 passes / 1 lane, stores the parameters beside the wrapped key so they
+can be raised later, and measures on the Unraid server before fixing them. No
+added dependency, and no scrypt fallback needed.
+
+**2. The encrypted database: yes, with `better-sqlite3-multiple-ciphers`.** The
+fork of the driver home already uses (13.2.0, SQLite 3.54), in SQLCipher 4 mode
+with a raw 256-bit key, so its own passphrase hashing is not relied on:
+
+- FTS5 is compiled in; a Russian prefix search over 5,000 pages answers in under
+  a millisecond. Writing those pages took 0.5 s against 0.24 s unencrypted.
+- The file, its write-ahead log and its shared-memory file hold no readable title
+  or word and no SQLite header, open or closed.
+- No key and a wrong key are both refused. Changing the key of that 24 MB file
+  took 0.4 s.
+- It attaches beside a plain database and joins across the two; detached, it is
+  gone from the connection.
+- It runs in the same process as the stock driver without conflict.
+
+Decision: the documents database gets **its own connection through the fork**;
+the rest of home stays on the stock driver. Only document code touches the fork,
+and nothing needs a join across the two (the library ids an asker may open are
+passed in as values, as they are today). Lock is closing that connection.
+Not tried: the Docker image. The package installed a ready-made binary on
+Windows; whether one exists for Node 26 on Linux or it compiles in the image
+(which already has the compiler for the stock driver) is seen on the first
+preview build of E3. The fallback stays as written in section 2.3.
+
+**3. The file format: yes.** A prototype of the format in section 2.3 (header
+with file id, plain length, wrapped key and an encrypted name-title-date block;
+64 KiB chunks; the header's hash bound into every chunk):
+
+- 136 MB encrypts at about 600 MB/s and decrypts at about 450 MB/s with flat
+  memory. Overhead is 16 bytes per chunk plus a header of a few hundred.
+- 500 random ranges of a 13.5 MB PDF came back identical, 0.4 ms each, and so
+  did the seams: first byte, across a chunk boundary, last byte, the tail.
+- The browser's PDF viewer opened that PDF through decryption and paged to its
+  end; range requests made from the browser returned bytes identical to the
+  original's.
+- The name, the title and the PDF marker are not readable in the file; the name
+  and title come back from the file alone, which is what recovery needs.
+- Every attempt to break it was refused: a flipped bit, two chunks swapped, cut
+  at a chunk boundary, cut mid-chunk, the length lowered to match a cut, the
+  chunk size changed, the file id changed, the name block altered, a chunk taken
+  from another write of the same document, another file's header on this body,
+  a wrong library key. E2's tests are this list.
+- The same document written twice shares no key and no ciphertext.
+
+One thing the trial showed: the browser fetched this 13.5 MB PDF whole rather
+than by ranges, so a large document is decrypted start to finish on open. At
+these speeds that is not a cost.
+
+**Also checked: the engine's port.** Its Unraid template publishes port 4400 on
+the server's address, so the reading endpoint is reachable from the home network,
+not only from home. It answers 401 without the pairing secret, and with the
+secret it only turns a file someone already has into text; it holds no documents.
+The guide will show the unpublished, shared-network setup as the one to prefer
+for document libraries.
 
 ### D0 — built 2026-11-28
 
