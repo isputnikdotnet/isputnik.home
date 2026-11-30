@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { FileImage, FileText, FolderClosed, Inbox, Upload } from "lucide-react";
+import { Check, CheckCheck, CheckSquare, FileImage, FileText, FolderClosed, FolderInput, Inbox, Upload, X } from "lucide-react";
 import { api } from "../../api";
 import { DashboardShell } from "../../app/DashboardShell";
 import { followRoute } from "../../router";
@@ -15,6 +15,8 @@ import { useDebouncedValue } from "../../shared/useDebouncedValue";
 import { formatBytes } from "../../shared/utils";
 import { DocumentUpload } from "./DocumentUpload";
 import { DocumentView } from "./DocumentView";
+import { MoveDocuments, type MoveOutcome } from "./MoveDocuments";
+import { moveSummary } from "./moveSummary";
 import { DOCUMENTS_HREF, TO_FILE_HREF, documentHref, type DocumentCatalog, type DocumentFilters, type DocumentItem, type DocumentLibrary, type DocumentSort, type DocumentTray } from "./types";
 import "../../styles/documents.css";
 
@@ -41,8 +43,19 @@ export function DocumentsPage({ openId = null }: { openId?: string | null }) {
   const request = useRef(0);
   // The libraries this person may add papers to; the Upload button exists only
   // when there is one. A failed read just means no button.
-  const [uploadable, setUploadable] = useState<DocumentLibrary[]>([]);
+  const [libraries, setLibraries] = useState<DocumentLibrary[]>([]);
+  const uploadable = useMemo(() => libraries.filter((library) => library.canUpload), [libraries]);
   const [uploading, setUploading] = useState(false);
+  // Choosing documents to move: null while not selecting.
+  const [selected, setSelected] = useState<Set<string> | null>(null);
+  const [moving, setMoving] = useState(false);
+  const [moved, setMoved] = useState<MoveOutcome | null>(null);
+  const toggle = useCallback((id: string) => setSelected((current) => {
+    if (!current) return current;
+    const next = new Set(current);
+    if (!next.delete(id)) next.add(id);
+    return next;
+  }), []);
   const [notice, setNotice] = useState("");
   // Papers waiting in the household's tray; null for anyone it is not for.
   const [waiting, setWaiting] = useState<number | null>(null);
@@ -58,8 +71,8 @@ export function DocumentsPage({ openId = null }: { openId?: string | null }) {
   useEffect(() => {
     let live = true;
     api<{ libraries: DocumentLibrary[] }>("/api/library/document-libraries")
-      .then((answer) => { if (live) setUploadable(answer.libraries.filter((library) => library.canUpload)); })
-      .catch(() => { if (live) setUploadable([]); });
+      .then((answer) => { if (live) setLibraries(answer.libraries); })
+      .catch(() => { if (live) setLibraries([]); });
     return () => { live = false; };
   }, []);
 
@@ -115,6 +128,26 @@ export function DocumentsPage({ openId = null }: { openId?: string | null }) {
           searchPlaceholder={t("documents.searchPlaceholder")}
         />
         <LibraryPageToolbar
+          selection={selected ? {
+            count: selected.size,
+            actions: (
+              <>
+                <Button variant="toolbar" onClick={() => setSelected(new Set(documents.map((item) => item.id)))} disabled={documents.length === 0}>
+                  <CheckCheck size={16} aria-hidden="true" />
+                  <span className="toolbar-label">{t("common.all")}</span>
+                </Button>
+                <Button variant="toolbar" onClick={() => setMoving(true)} disabled={selected.size === 0}>
+                  <FolderInput size={16} aria-hidden="true" />
+                  <span className="toolbar-label">{t("documents.move.button")}</span>
+                </Button>
+                <span className="library-toolbar-divider" aria-hidden="true" />
+                <Button variant="toolbar" onClick={() => setSelected(null)}>
+                  <X size={16} aria-hidden="true" />
+                  <span className="toolbar-label">{t("common.done")}</span>
+                </Button>
+              </>
+            )
+          } : null}
           tools={
             <>
               <FacetFilterButton
@@ -149,6 +182,13 @@ export function DocumentsPage({ openId = null }: { openId?: string | null }) {
                   <span>{t("documents.tray.button", { count: waiting })}</span>
                 </a>
               )}
+              {/* Somewhere to move to: a second library this person may add to. */}
+              {uploadable.length > 0 && libraries.length > 1 && (
+                <Button variant="toolbar" onClick={() => { setNotice(""); setMoved(null); setSelected(new Set()); }}>
+                  <CheckSquare size={16} aria-hidden="true" />
+                  <span className="toolbar-label">{t("documents.select")}</span>
+                </Button>
+              )}
               {uploadable.length > 0 && (
                 <Button variant="toolbar" className="primary" onClick={() => { setNotice(""); setUploading(true); }}>
                   <Upload size={16} aria-hidden="true" />
@@ -162,6 +202,9 @@ export function DocumentsPage({ openId = null }: { openId?: string | null }) {
 
         {error && <MessageBox tone="error" title={t("documents.loadFailedTitle")}>{error}</MessageBox>}
         {notice && <MessageBox tone="success" title={t("documents.upload.doneTitle")}>{notice}</MessageBox>}
+        {moved && (
+          <MessageBox tone={moved.failed + moved.forbidden > 0 ? "warning" : "success"} title={t("documents.move.doneTitle")}>{moveSummary(t, moved)}</MessageBox>
+        )}
         {data?.locked && <MessageBox tone="warning" title={t("documents.lockedTitle")}>{t("documents.lockedBody")}</MessageBox>}
 
         {data && documents.length === 0 && !error ? (
@@ -172,7 +215,9 @@ export function DocumentsPage({ openId = null }: { openId?: string | null }) {
           </div>
         ) : (
           <ul className="documents-grid">
-            {documents.map((item) => <DocumentCard key={item.id} item={item} formatLabel={formatLabel} />)}
+            {documents.map((item) => (
+              <DocumentCard key={item.id} item={item} formatLabel={formatLabel} selected={selected ? selected.has(item.id) : null} onToggle={toggle} />
+            ))}
           </ul>
         )}
 
@@ -203,6 +248,20 @@ export function DocumentsPage({ openId = null }: { openId?: string | null }) {
           }}
         />
       )}
+      {moving && selected && (() => {
+        const chosen = documents.filter((item) => selected.has(item.id));
+        const from = new Set(chosen.map((item) => item.libraryId));
+        return (
+          <MoveDocuments
+            ids={chosen.map((item) => item.id)}
+            libraries={uploadable}
+            fromLibraryId={from.size === 1 ? [...from][0] : undefined}
+            fromEncrypted={chosen.some((item) => item.encrypted)}
+            onClose={() => setMoving(false)}
+            onMoved={(outcome) => { setMoving(false); setSelected(null); setMoved(outcome); setRevision((n) => n + 1); }}
+          />
+        );
+      })()}
       {openId && <DocumentView id={openId} closeHref={DOCUMENTS_HREF} onChanged={() => setRevision((n) => n + 1)} />}
     </DashboardShell>
   );
@@ -221,13 +280,30 @@ function MatchSnippet({ text }: { text: string }) {
   );
 }
 
-function DocumentCard({ item, formatLabel }: { item: DocumentItem; formatLabel: (id: string) => string }) {
+function DocumentCard({ item, formatLabel, selected, onToggle }: {
+  item: DocumentItem;
+  formatLabel: (id: string) => string;
+  /** null while documents are not being chosen; otherwise whether this one is. */
+  selected: boolean | null;
+  onToggle: (id: string) => void;
+}) {
   const { t } = useTranslation();
   const href = documentHref(item.id);
   const Icon = item.image ? FileImage : FileText;
   return (
     <li>
-      <a className="document-card" href={href} onClick={(event) => followRoute(event, href)}>
+      <a
+        className={`document-card${selected ? " is-selected" : ""}`}
+        href={href}
+        // While choosing documents a card is a tick box, not a link.
+        {...(selected !== null ? { role: "checkbox", "aria-checked": selected } : {})}
+        onClick={(event) => {
+          if (selected === null) { followRoute(event, href); return; }
+          event.preventDefault();
+          onToggle(item.id);
+        }}
+      >
+        {selected !== null && <span className="document-card-check" aria-hidden="true">{selected && <Check size={14} />}</span>}
         <span className={`document-card-sheet${item.coverUrl ? " has-cover" : ""}`} aria-hidden="true">
           {item.coverUrl ? <img src={item.coverUrl} alt="" loading="lazy" /> : <Icon size={34} />}
           <span className="document-card-format">{formatLabel(item.format)}</span>

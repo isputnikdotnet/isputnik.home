@@ -231,6 +231,18 @@ export function openSealedDocument(libraryId: string, root: string, itemId: stri
   return file;
 }
 
+/** Opens a sealed document that is still waiting for its place, to check it. */
+export function openIncoming(libraryId: string, incoming: Pick<IncomingDocument, "path">): SealedFile {
+  return openSealed(incoming.path, libraryKey(libraryId));
+}
+
+/** Removes a document's sealed file and the picture of its first page. Needs no
+ *  key: it is used once the document has gone elsewhere. */
+export function removeSealedDocument(root: string, itemId: string): void {
+  fs.rmSync(sealedDocumentPath(root, itemId), { force: true });
+  fs.rmSync(sealedCoverPath(root, itemId), { force: true });
+}
+
 export function sealedDocumentExists(root: string, itemId: string): boolean {
   return fs.existsSync(sealedDocumentPath(root, itemId));
 }

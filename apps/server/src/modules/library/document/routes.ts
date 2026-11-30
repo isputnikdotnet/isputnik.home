@@ -36,6 +36,7 @@ import {
 } from "./sealed/library.js";
 import { SealedFileError } from "./sealed/format.js";
 import { receiveSealedBatch } from "./sealed/upload.js";
+import { MoveError, moveDocument } from "./move.js";
 import { heicToJpeg } from "./heic.js";
 import {
   CategoryError, createDocumentCategory, deleteDocumentCategory, listDocumentCategories,
@@ -208,6 +209,11 @@ const editSchema = z.object({
   categoryId: z.string().trim().min(1).max(64).nullable().optional(),
   // The whole set of tags it should wear.
   tags: z.array(z.string().trim().min(1).max(100)).max(50).optional()
+});
+
+const moveSchema = z.object({
+  ids: z.array(z.string().trim().min(1).max(64)).min(1).max(200),
+  libraryId: z.string().trim().min(1).max(64)
 });
 
 const categoryNameSchema = z.object({ name: z.string().trim().min(1).max(80) });
@@ -731,7 +737,58 @@ export async function documentRoutesPlugin(app: FastifyInstance) {
     if (!row) return reply.code(404).send({ error: "Document not found" });
     const user = request.user!;
     const caps = libraryCapabilities({ id: row.library_id }, user.id, user.role);
-    return reply.send({ document: { ...publicDocument(row, undefined, entityTagsByIds("library_item", [row.id]).get(row.id) ?? []), canEdit: caps.canEdit, canDownload: caps.canDownload } });
+    return reply.send({ document: { ...publicDocument(row, undefined, entityTagsByIds("library_item", [row.id]).get(row.id) ?? []), canEdit: caps.canEdit, canDownload: caps.canDownload, canMove: caps.canDelete } });
+  });
+
+  // Move documents to another library: into an encrypted one to protect a paper
+  // that already exists, or any other way round (move.ts). Taking a document out
+  // of a library needs the right to delete there; putting it into one needs the
+  // right to add. Both libraries must be open to the asker from here, so a
+  // locked library can be neither end.
+  app.post("/api/library/documents/move", { preHandler: guarded }, async (request, reply) => {
+    const parsed = parseBody(moveSchema, request.body);
+    if (parsed.error) return reply.code(400).send({ error: "Choose documents and a library.", details: parsed.error });
+    const user = request.user!;
+    const target = getAccessibleLibrary(parsed.data.libraryId, user.id, user.role, "document")
+      ? db.prepare("SELECT id, source_path, policy_json FROM libraries WHERE id = ? AND type = 'document'").get(parsed.data.libraryId) as Pick<LibraryRow, "id" | "source_path" | "policy_json"> | undefined
+      : undefined;
+    if (!target) return reply.code(404).send({ error: "Document library not found" });
+    if (!can(user, { objectType: "library", objectId: target.id, policy: parsePolicy(target.policy_json) }, "upload")) {
+      return reply.code(403).send({ error: "You can't add documents to that library." });
+    }
+
+    let moved = 0;
+    let forbidden = 0;
+    let failed = 0;
+    let problem: string | null = null;
+    let encrypted = false;
+    for (const id of [...new Set(parsed.data.ids)]) {
+      const row = readableDocument(request, id);
+      if (!row) { failed += 1; continue; }
+      if (row.library_id === target.id) continue;
+      if (!libraryCapabilities({ id: row.library_id }, user.id, user.role).canDelete) { forbidden += 1; continue; }
+      const fromEncrypted = row.encrypted_library !== null;
+      try {
+        encrypted = moveDocument(id, target).encrypted;
+        moved += 1;
+      } catch (err) {
+        if (!(err instanceof MoveError) && !(err instanceof DocumentsLockedError)) throw err;
+        problem ??= err.message;
+        // 207: it moved, and something was left behind. Anything else: it did not.
+        if (!(err instanceof MoveError && err.statusCode === 207)) { failed += 1; continue; }
+        moved += 1;
+      }
+      // That one moved, between which kinds of library; never what it was called.
+      logActivity({
+        event: "library.document.moved",
+        actorUserId: user.id,
+        targetType: "document",
+        targetId: id,
+        detail: `Moved a document from ${fromEncrypted ? "an encrypted" : "a standard"} library to ${isEncryptedLibrary(target.id) ? "an encrypted" : "a standard"} one.`,
+        ipAddress: request.ip
+      });
+    }
+    return reply.send({ moved, forbidden, failed, encrypted, ...(problem ? { problem } : {}) });
   });
 
   app.patch("/api/library/documents/:id", { preHandler: guarded }, async (request, reply) => {

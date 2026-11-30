@@ -56,6 +56,8 @@ export interface DocumentText {
 export interface DocumentDetail extends DocumentItem {
   canEdit: boolean;
   canDownload: boolean;
+  /** May take it out of its library, to move it to another. */
+  canMove?: boolean;
 }
 
 export interface DocumentCatalog {
@@ -80,6 +82,9 @@ export interface DocumentLibrary {
   canUpload: boolean;
   uploadExtensions: string[];
   maxUploadMB: number | null;
+  /** Kept encrypted by the app; `locked` while documents wait for the passphrase. */
+  encrypted?: boolean;
+  locked?: boolean;
 }
 
 /** A paper waiting in the household's "To file" tray. */

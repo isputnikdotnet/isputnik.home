@@ -326,3 +326,30 @@ button.document-card {
   overflow-wrap: anywhere;
   user-select: all;
 }
+
+/* Choosing documents to move: a card is a tick box. */
+.document-card { position: relative; }
+
+.document-card-check {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border: 1.5px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface, transparent);
+  color: var(--accent);
+}
+
+.document-card.is-selected {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.document-card.is-selected .document-card-check {
+  border-color: var(--accent);
+  background: var(--active);
+}

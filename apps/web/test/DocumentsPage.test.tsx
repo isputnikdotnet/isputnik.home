@@ -211,6 +211,59 @@ describe("encrypted libraries", () => {
   });
 });
 
+describe("moving documents to another library", () => {
+  beforeEach(() => {
+    libraries = [
+      { id: "lib", name: "Family papers", canUpload: true, uploadExtensions: ["pdf"], maxUploadMB: null },
+      { id: "vault", name: "Vault", canUpload: true, uploadExtensions: ["pdf"], maxUploadMB: null, encrypted: true } as (typeof libraries)[number]
+    ];
+    const serve = mockApi.getMockImplementation()!;
+    mockApi.mockImplementation(async (path, options) => {
+      if (path === "/api/library/documents/move") return { moved: (JSON.parse(String(options?.body)) as { ids: string[] }).ids.length, forbidden: 0, failed: 0, encrypted: true };
+      return serve(path, options);
+    });
+  });
+
+  it("ticks documents in Select mode and moves them, saying what happens to the files", async () => {
+    render(<DocumentsPage />);
+    await userEvent.click(await screen.findByRole("button", { name: "Select" }));
+    // A card is a tick box now, not a link.
+    await userEvent.click(screen.getByRole("checkbox", { name: /Passport/ }));
+    await userEvent.click(screen.getByRole("checkbox", { name: /Tax return 2024/ }));
+    expect(screen.getByText("2 selected")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Move to library…" }));
+
+    const dialog = await screen.findByRole("dialog", { name: "Move 2 documents" });
+    // The library they are all in is not offered; the encrypted one is, and says so.
+    expect(screen.getByRole("option", { name: "Vault (encrypted)" })).toBeInTheDocument();
+    expect(screen.queryByRole("option", { name: "Family papers" })).toBeNull();
+    expect(dialog).toHaveTextContent(/original is then deleted from its folder/);
+    await userEvent.click(screen.getByRole("button", { name: "Move 2 documents" }));
+
+    await waitFor(() => expect(mockApi).toHaveBeenCalledWith("/api/library/documents/move", {
+      method: "POST", body: JSON.stringify({ ids: ["d1", "d2"], libraryId: "vault" })
+    }));
+    expect(await screen.findByText("2 documents moved to Vault.")).toBeInTheDocument();
+    // Selecting is over.
+    expect(screen.queryByRole("checkbox")).toBeNull();
+  });
+
+  it("offers Move in the viewer only to someone who may take the document out", async () => {
+    render(<DocumentsPage openId="d1" />);
+    await screen.findByRole("dialog", { name: "Passport" });
+    expect(screen.queryByRole("button", { name: "Move to library…" })).toBeNull();
+  });
+
+  it("moves the open document from the viewer", async () => {
+    detail = { ...detail, canMove: true };
+    render(<DocumentsPage openId="d1" />);
+    await userEvent.click(await screen.findByRole("button", { name: "Move to library…" }));
+    await screen.findByRole("dialog", { name: "Move this document" });
+    await userEvent.click(screen.getByRole("button", { name: "Move document" }));
+    expect(await screen.findByText("1 document moved to Vault.")).toBeInTheDocument();
+  });
+});
+
 describe("the documents routes", () => {
   it("has a list and one address per paper", () => {
     window.history.replaceState({}, "", "/documents");

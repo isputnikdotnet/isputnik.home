@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Download, FileText, Pencil, TextSearch } from "lucide-react";
+import { Download, FileText, FolderInput, Pencil, TextSearch } from "lucide-react";
 import { api } from "../../api";
 import { navigate } from "../../router";
 import { Button } from "../../shared/Button";
@@ -12,7 +12,9 @@ import { formatBytes } from "../../shared/utils";
 import { SelectField } from "../../shared/SelectField";
 import { TagEditor } from "../../shared/tags/TagEditor";
 import { useTagSuggestions } from "../../shared/tags/useTagSuggestions";
-import { canPreview, type DocumentCategory, type DocumentDetail, type DocumentText } from "./types";
+import { MoveDocuments, type MoveOutcome } from "./MoveDocuments";
+import { moveSummary } from "./moveSummary";
+import { canPreview, type DocumentCategory, type DocumentDetail, type DocumentLibrary, type DocumentText } from "./types";
 
 // One paper, open over the list: the page on the left, what is known about it on
 // the right. The file comes straight from the server each time (it is never
@@ -23,6 +25,10 @@ export function DocumentView({ id, closeHref, onChanged }: { id: string; closeHr
   const [doc, setDoc] = useState<DocumentDetail | null>(null);
   const [error, setError] = useState("");
   const [editing, setEditing] = useState(false);
+  // Moving it to another library: the libraries are asked for when the dialog opens.
+  const [moveTo, setMoveTo] = useState<DocumentLibrary[] | null>(null);
+  const [moved, setMoved] = useState<MoveOutcome | null>(null);
+  const [reload, setReload] = useState(0);
   // What the document says, fetched only when someone asks to see it.
   const [showText, setShowText] = useState(false);
   const [text, setText] = useState<DocumentText | null>(null);
@@ -46,7 +52,14 @@ export function DocumentView({ id, closeHref, onChanged }: { id: string; closeHr
       .then((answer) => { if (live) setDoc(answer.document); })
       .catch((err: unknown) => { if (live) setError(err instanceof Error ? err.message : t("documents.loadFailed")); });
     return () => { live = false; };
-  }, [id, t]);
+  }, [id, t, reload]);
+
+  useEffect(() => { setMoved(null); }, [id]);
+  const openMove = () => {
+    api<{ libraries: DocumentLibrary[] }>("/api/library/document-libraries")
+      .then((answer) => setMoveTo(answer.libraries))
+      .catch(() => setMoveTo([]));
+  };
 
   const close = () => navigate(closeHref);
   const formatLabel = doc ? t(`documents.format.${doc.format}`, { defaultValue: doc.format.toUpperCase() }) : "";
@@ -54,6 +67,16 @@ export function DocumentView({ id, closeHref, onChanged }: { id: string; closeHr
   return (
     <Modal variant="panel" title={doc?.title ?? t("documents.opening")} className="document-view-modal" onClose={close}>
       {error && <MessageBox tone="error" title={t("documents.openFailedTitle")}>{error}</MessageBox>}
+      {doc && moveTo && (
+        <MoveDocuments
+          ids={[doc.id]}
+          libraries={moveTo}
+          fromLibraryId={doc.libraryId}
+          fromEncrypted={doc.encrypted === true}
+          onClose={() => setMoveTo(null)}
+          onMoved={(outcome) => { setMoveTo(null); setMoved(outcome); setReload((n) => n + 1); onChanged(); }}
+        />
+      )}
       {doc && (
         <div className="document-view">
           <div className="document-view-page">
@@ -124,6 +147,12 @@ export function DocumentView({ id, closeHref, onChanged }: { id: string; closeHr
                   <span>{t("documents.editDetails")}</span>
                 </Button>
               )}
+              {doc.canMove && (
+                <Button variant="secondary" onClick={openMove}>
+                  <FolderInput size={15} aria-hidden="true" />
+                  <span>{t("documents.move.button")}</span>
+                </Button>
+              )}
               <Button variant="secondary" aria-pressed={showText} onClick={() => setShowText((on) => !on)}>
                 <TextSearch size={15} aria-hidden="true" />
                 <span>{showText ? t("documents.text.showPage") : t("documents.text.show")}</span>
@@ -135,6 +164,9 @@ export function DocumentView({ id, closeHref, onChanged }: { id: string; closeHr
                 </a>
               )}
             </div>
+            {moved && (
+              <MessageBox tone={moved.failed + moved.forbidden > 0 ? "warning" : "success"} title={t("documents.move.doneTitle")}>{moveSummary(t, moved)}</MessageBox>
+            )}
             <p className="document-view-note">{t("documents.homeOnlyNote")}</p>
           </aside>
         </div>

@@ -528,7 +528,7 @@ Different from the plan as written, and why:
 
 To do in E4: a test that a backup archive never contains `documents.key`.
 
-### E2 — built 2026-11-30, but for two pieces
+### E2 — built 2026-11-30, but for one piece
 
 The encrypted library: its files, sealed.
 
@@ -578,13 +578,39 @@ The encrypted library: its files, sealed.
 
 Not built in E2:
 
-- **Moving a Standard library's documents into an Encrypted one.** Until it is,
-  existing papers get encrypted by uploading them again or filing them from the
-  scanner's folder.
 - **HEIC in an encrypted library.** Converting one needs a plain file on disk for
   ffmpeg, which such a library never has. A HEIC photo is stored and can be
   downloaded, but has no preview and is not read. Needs a converter that works
   from memory.
+
+**Moving documents between libraries** (owner, 2026-11-30: by the document, not
+by the whole library) — built the same day, `document/move.ts`:
+
+- One document or several are moved to another library: *Move to library…* in
+  the viewer, or Select on the Documents page, tick, and move. Any direction:
+  into an encrypted library, out of one, between two encrypted ones, between
+  two ordinary folders.
+- It stays the same document. Its id, title, date, category, tags and the text
+  read from it go with it; it is not read again. Its page picture is kept the
+  way the new library keeps pictures.
+- The order makes it safe: write the copy, read it back and compare it with the
+  original by SHA-256, change the catalogue, and only then remove the original.
+  A failure before the catalogue changes leaves the document where it was.
+- **The plain original is deleted** when a document moves into an encrypted
+  library; left in its folder, the next scan would catalogue it again. The
+  dialog says so before anything is done, and says that deleting a file does not
+  scrub the disk. Moving out of an encrypted library says the file will be
+  stored unencrypted again.
+- Taking a document out of a library needs the right to delete there; putting
+  it into one needs the right to add. A locked library can be neither end.
+- The log records that a document moved and between which kinds of library,
+  never what it was.
+- A document moved into an ordinary folder lands at that folder's top level; a
+  subfolder cannot be chosen yet.
+- Tests: `apps/server/test/document-move.test.ts`.
+
+Moving a whole library in one action was the other way considered; it can be
+built on the same function if wanted.
 
 Known, and waiting for E3: a document's title, file name, text, category and
 tags are still unencrypted in the main database. E2 protects the files.
