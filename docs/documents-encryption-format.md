@@ -119,7 +119,10 @@ failing.
 - **Name block**: AES-256-GCM(file key), nonce counter `0xFFFFFFFF` flag `2`,
   associated data H. Plaintext is a UTF-8 JSON object: `name` (the file name the
   document was added with), `format` (`pdf`, `jpeg`, `png`, `tiff`, `heic`, or
-  `cover`), `sealedAt` (ISO time).
+  `cover`), `sealedAt` (ISO time), and on a page picture `of`: the id of the
+  document it is the picture of, which the app checks before showing it (the
+  library's key opens every file of the library, so the place a file lies in
+  proves nothing).
 - **Chunk *i*** (from 0): AES-256-GCM(file key), nonce counter *i*, flag `1` for
   the last chunk and `0` for every other, associated data H. Each chunk on disk is
   ciphertext followed by its 16-byte tag. Every chunk but the last holds exactly

@@ -23,7 +23,10 @@ import {
   changePassphrase, documentsKey, encryptionStatus, forgetForRestart, onDocumentsKeyRotation, onDocumentsUnlock, replaceRecoveryKey, rotateDocumentsKey,
   setRemembered, setUpEncryption, takeRecoveryKeyUnseen, unlockDocuments
 } from "../src/modules/library/document/keys/lock.js";
-import { KEY_FILE, keyFilesBehind, makeLibraryEncrypted, writeKeyFiles } from "../src/modules/library/document/sealed/library.js";
+import { newPassphraseCost, passphraseKey, type PassphraseCost } from "../src/modules/library/document/keys/envelope.js";
+import {
+  KEY_FILE, keyFilesBehind, makeLibraryEncrypted, readSealedCover, sealedDocumentPath, storeSealedCover, writeKeyFiles
+} from "../src/modules/library/document/sealed/library.js";
 import { makeLibrary, makeUser, resetDb } from "./helpers/seed.js";
 
 const PASSPHRASE = "four unrelated plain words";
@@ -235,6 +238,31 @@ describe("a backup taken while locked", () => {
     const copy = path.join(root, "backup-documents.sqlite");
     expect(snapshotDocumentsDatabase(db, copy)).toBe("encrypted");
     expect(fs.existsSync(`${copy}-wal`)).toBe(false);
+  });
+});
+
+describe("the picture of a document's first page", () => {
+  const coverPath = (id: string) => sealedDocumentPath(root, id).replace(/\.isdoc$/, ".cover.isdoc");
+
+  it("is not shown in another document's place", async () => {
+    await setUpEncryption(PASSPHRASE, null);
+    makeVault();
+    makeLibraryEncrypted("vault", root);
+    storeSealedCover("vault", root, "one", Buffer.from("the first document's picture"));
+    storeSealedCover("vault", root, "two", Buffer.from("the second document's picture"));
+    expect(readSealedCover("vault", root, "one")!.toString()).toBe("the first document's picture");
+
+    fs.copyFileSync(coverPath("two"), coverPath("one"));
+    expect(readSealedCover("vault", root, "one")).toBeNull();
+    expect(readSealedCover("vault", root, "two")!.toString()).toBe("the second document's picture");
+  });
+});
+
+describe("the method a passphrase is protected with", () => {
+  it("is refused when it is not one this version knows", async () => {
+    const cost = newPassphraseCost();
+    await expect(passphraseKey(PASSPHRASE, cost)).resolves.toHaveLength(32);
+    await expect(passphraseKey(PASSPHRASE, { ...cost, kdf: "scrypt" } as unknown as PassphraseCost)).rejects.toThrow(/does not know/);
   });
 });
 

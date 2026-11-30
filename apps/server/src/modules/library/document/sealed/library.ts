@@ -312,7 +312,10 @@ export function storeSealedCover(libraryId: string, root: string, itemId: string
   const target = sealedCoverPath(root, itemId);
   fs.mkdirSync(path.dirname(target), { recursive: true });
   fs.rmSync(target, { force: true });
-  sealBuffer(target, libraryKey(libraryId), meta("cover.jpg", "cover"), jpeg);
+  // The picture says, inside its own seal, whose it is: the library's key opens
+  // every file of the library, so without this one document's picture put in
+  // another's place would be shown as that other's.
+  sealBuffer(target, libraryKey(libraryId), { ...meta("cover.jpg", "cover"), of: itemId }, jpeg);
   db.prepare("INSERT OR REPLACE INTO document_sealed_covers (item_id) VALUES (?)").run(itemId);
 }
 
@@ -321,6 +324,17 @@ export function readSealedCover(libraryId: string, root: string, itemId: string)
   let file: SealedFile | null = null;
   try {
     file = openSealed(sealedCoverPath(root, itemId), libraryKey(libraryId));
+    if (file.meta.format !== "cover") return null;
+    if (file.meta.of === undefined) {
+      // Sealed by a preview build, before pictures said whose they were: taken
+      // as this document's this once, and sealed again saying so.
+      const jpeg = file.readAll();
+      file.close();
+      file = null;
+      try { storeSealedCover(libraryId, root, itemId, jpeg); } catch { /* shown all the same */ }
+      return jpeg;
+    }
+    if (file.meta.of !== itemId) return null;
     return file.readAll();
   } catch (err) {
     if (err instanceof DocumentsLockedError) throw err;

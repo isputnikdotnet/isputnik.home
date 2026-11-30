@@ -52,6 +52,8 @@ export interface SealedMeta {
   format: string;
   /** When it was sealed, ISO. */
   sealedAt: string;
+  /** On a page picture: the id of the document it is the picture of. */
+  of?: string;
 }
 
 /** A sealed file that is damaged, altered, cut short, or not one at all — or the

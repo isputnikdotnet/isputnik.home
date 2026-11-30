@@ -91,6 +91,9 @@ export function passphraseHashingAvailable(): boolean {
 export function passphraseKey(passphrase: string, cost: PassphraseCost): Promise<Buffer> {
   const argon2 = (crypto as unknown as { argon2?: Argon2 }).argon2;
   if (typeof argon2 !== "function") return Promise.reject(new Error("This server's Node is too old to protect a passphrase (Argon2id needs Node 24.7 or newer)."));
+  // What is stored names its method. One this version does not know is refused,
+  // not quietly treated as Argon2id: the answer would be a wrong key at best.
+  if ((cost.kdf as string) !== "argon2id") return Promise.reject(new Error(`The passphrase is protected with "${String(cost.kdf)}", which this version does not know.`));
   return new Promise((resolve, reject) => {
     argon2("argon2id", {
       // NFKC: the same passphrase typed on a phone and on a PC is the same bytes.
