@@ -62,6 +62,7 @@ const VideoHomePage = lazy(() => import("../features/video/VideoHomePage").then(
 const VideoMyListPage = lazy(() => import("../features/video/VideoMyList").then((m) => ({ default: m.VideoMyListPage })));
 const ToFilePage = lazy(() => import("../features/documents/ToFilePage").then((m) => ({ default: m.ToFilePage })));
 const DocumentsPage = lazy(() => import("../features/documents/DocumentsPage").then((m) => ({ default: m.DocumentsPage })));
+const DocumentPage = lazy(() => import("../features/documents/DocumentView").then((m) => ({ default: m.DocumentPage })));
 const VideoBrowseRedirect = lazy(() => import("../features/video/VideoHomePage").then((m) => ({ default: m.VideoBrowseRedirect })));
 const VideoTitlePage = lazy(() => import("../features/video/VideoTitlePage").then((m) => ({ default: m.VideoTitlePage })));
 const VideoPersonPage = lazy(() => import("../features/video/VideoPersonPage").then((m) => ({ default: m.VideoPersonPage })));
@@ -540,7 +541,7 @@ export function App() {
     }
 
     if (route.name === "document") {
-      return <DocumentsPage openId={route.id} />;
+      return <DocumentPage id={route.id} />;
     }
 
     if (route.name === "gallery") {

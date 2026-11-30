@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Check, CheckCheck, CheckSquare, FileImage, FileText, FolderClosed, FolderInput, Inbox, Trash2, Upload, X } from "lucide-react";
+import { Check, CheckCheck, CheckSquare, FileImage, FileText, FolderClosed, FolderInput, Inbox, LockOpen, Trash2, Upload, X } from "lucide-react";
 import { api } from "../../api";
 import { DashboardShell } from "../../app/DashboardShell";
-import { followRoute } from "../../router";
+import { SessionContext } from "../../app/SessionContext";
+import { controlHref, followRoute } from "../../router";
 import { Button } from "../../shared/Button";
 import { FacetFilterButton, FacetFilterChips, type FacetDef } from "../../shared/FacetFilter";
 import { LibraryPageHeader } from "../../shared/LibraryPageHeader";
@@ -14,15 +15,36 @@ import { formatDate } from "../../shared/dates";
 import { useDebouncedValue } from "../../shared/useDebouncedValue";
 import { formatBytes } from "../../shared/utils";
 import { DocumentUpload } from "./DocumentUpload";
-import { DocumentView } from "./DocumentView";
 import { DeleteDocuments, deleteSummary, type DeleteOutcome } from "./DeleteDocuments";
 import { MoveDocuments, type MoveOutcome } from "./MoveDocuments";
 import { moveSummary } from "./moveSummary";
-import { DOCUMENTS_HREF, TO_FILE_HREF, documentHref, type DocumentCatalog, type DocumentFilters, type DocumentItem, type DocumentLibrary, type DocumentSort, type DocumentTray } from "./types";
+import { TO_FILE_HREF, documentHref, type DocumentCatalog, type DocumentFilters, type DocumentItem, type DocumentLibrary, type DocumentSort, type DocumentTray } from "./types";
 import "../../styles/documents.css";
 
 const PAGE = 60;
 const EMPTY: DocumentFilters = { categories: [], tags: [], libraries: [], years: [], formats: [] };
+const UNLOCK_HREF = `${controlHref("documentSettings")}#document-encryption`;
+const LIST_STATE = "documents.list";
+const SORTS: DocumentSort[] = ["recent", "date", "title", "size"];
+
+/** How the list was last being looked at in this tab, or the defaults. */
+function readListState(): { search: string; sort: DocumentSort; filters: DocumentFilters } {
+  try {
+    const kept = JSON.parse(sessionStorage.getItem(LIST_STATE) ?? "null") as { search?: unknown; sort?: unknown; filters?: Record<string, unknown> } | null;
+    if (!kept) throw new Error("nothing kept");
+    const list = (value: unknown) => (Array.isArray(value) ? value.filter((entry): entry is string => typeof entry === "string") : []);
+    return {
+      search: typeof kept.search === "string" ? kept.search : "",
+      sort: SORTS.includes(kept.sort as DocumentSort) ? kept.sort as DocumentSort : "recent",
+      filters: {
+        categories: list(kept.filters?.categories), tags: list(kept.filters?.tags), libraries: list(kept.filters?.libraries),
+        years: list(kept.filters?.years), formats: list(kept.filters?.formats)
+      }
+    };
+  } catch {
+    return { search: "", sort: "recent", filters: EMPTY };
+  }
+}
 
 // Documents (docs/documents-plan.md): the family's papers. One list across every
 // document library this person may open, newest first; a paper opens over it.
@@ -30,12 +52,20 @@ const EMPTY: DocumentFilters = { categories: [], tags: [], libraries: [], years:
 // The page asks the server for everything and decides nothing about access: a
 // library that does not answer from here (the home-network rule) is simply not in
 // what comes back.
-export function DocumentsPage({ openId = null }: { openId?: string | null }) {
+export function DocumentsPage() {
   const { t } = useTranslation();
-  const [search, setSearch] = useState("");
+  // A document opens on a page of its own, so the list remembers how it was
+  // being looked at (this tab only) for when the reader comes back.
+  const [kept] = useState(readListState);
+  const [search, setSearch] = useState(kept.search);
   const query = useDebouncedValue(search.trim(), 250);
-  const [sort, setSort] = useState<DocumentSort>("recent");
-  const [filters, setFilters] = useState<DocumentFilters>(EMPTY);
+  const [sort, setSort] = useState<DocumentSort>(kept.sort);
+  const [filters, setFilters] = useState<DocumentFilters>(kept.filters);
+  useEffect(() => {
+    try { sessionStorage.setItem(LIST_STATE, JSON.stringify({ search, sort, filters })); } catch { /* private mode: nothing kept */ }
+  }, [search, sort, filters]);
+  // Only an administrator can unlock, so only an administrator is sent there.
+  const isAdmin = useContext(SessionContext)?.isAdminSession === true;
   const [data, setData] = useState<DocumentCatalog | null>(null);
   const [error, setError] = useState("");
   const [loadingMore, setLoadingMore] = useState(false);
@@ -215,7 +245,20 @@ export function DocumentsPage({ openId = null }: { openId?: string | null }) {
         {deleted && (
           <MessageBox tone={deleted.failed + deleted.forbidden > 0 ? "warning" : "success"} title={t("documents.delete.doneTitle")}>{deleteSummary(t, deleted)}</MessageBox>
         )}
-        {data?.locked && <MessageBox tone="warning" title={t("documents.lockedTitle")}>{t("documents.lockedBody")}</MessageBox>}
+        {data?.locked && (
+          <MessageBox
+            tone="warning"
+            title={t("documents.lockedTitle")}
+            action={isAdmin ? (
+              <a className="secondary-button compact" href={UNLOCK_HREF} onClick={(event) => followRoute(event, UNLOCK_HREF)}>
+                <LockOpen size={15} aria-hidden="true" />
+                <span>{t("documents.unlock")}</span>
+              </a>
+            ) : undefined}
+          >
+            {isAdmin ? t("documents.lockedBodyAdmin") : t("documents.lockedBody")}
+          </MessageBox>
+        )}
 
         {/* Locked: the notice above says why there is nothing; "no documents yet" would be untrue. */}
         {data?.locked && documents.length === 0 ? null : data && documents.length === 0 && !error ? (
@@ -280,7 +323,6 @@ export function DocumentsPage({ openId = null }: { openId?: string | null }) {
           />
         );
       })()}
-      {openId && <DocumentView id={openId} closeHref={DOCUMENTS_HREF} onChanged={() => setRevision((n) => n + 1)} />}
     </DashboardShell>
   );
 }

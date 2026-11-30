@@ -4,6 +4,8 @@ import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { api } from "../src/api";
 import { DocumentsPage } from "../src/features/documents/DocumentsPage";
+import { DocumentPage } from "../src/features/documents/DocumentView";
+import { SessionContext, type Session } from "../src/app/SessionContext";
 import type { DocumentCatalog, DocumentDetail, DocumentItem } from "../src/features/documents/types";
 import { getRoute } from "../src/router";
 import { routeAllowed, ALL_SECTIONS_ON } from "../src/app/sections";
@@ -25,6 +27,7 @@ let text: { state: string; pages: { page: number; source: string; text: string }
 let libraries: { id: string; name: string; canUpload: boolean; uploadExtensions: string[]; maxUploadMB: number | null }[];
 
 beforeEach(() => {
+  sessionStorage.clear();
   window.history.replaceState({}, "", "/documents");
   catalog = {
     documents: [paper({}), paper({ id: "d2", title: "Tax return 2024", fileName: "2024.pdf", folder: "Taxes", documentDate: "2025-03-28", category: { id: "c-tax", name: "Taxes" }, tags: ["2024", "irs"] })],
@@ -87,18 +90,21 @@ describe("the Documents page", () => {
   });
 
   it("opens a paper in a frame of its own address, with what is known beside it", async () => {
-    render(<DocumentsPage openId="d1" />);
-    const dialog = await screen.findByRole("dialog", { name: "Passport" });
-    expect(dialog.querySelector("iframe")).toHaveAttribute("src", "/api/library/documents/d1/file");
+    render(<DocumentPage id="d1" />);
+    await screen.findByRole("heading", { name: "Passport" });
+    expect(document.querySelector(".document-view-page iframe")).toHaveAttribute("src", "/api/library/documents/d1/file");
+    // Its own page: nothing of it is a dialog, and the way back is a link to the list.
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByRole("link", { name: "Documents" })).toHaveAttribute("href", "/documents");
     expect(screen.getByRole("link", { name: "Download" })).toHaveAttribute("href", "/api/library/documents/d1/file?download=1");
     expect(screen.getByText("Not set")).toBeInTheDocument();
   });
 
   it("shows a HEIC photo through the picture the server makes of it", async () => {
     detail = { ...paper({ format: "heic", image: true, previewUrl: "/api/library/documents/d1/preview" }), canEdit: false, canDownload: true };
-    render(<DocumentsPage openId="d1" />);
-    const dialog = await screen.findByRole("dialog", { name: "Passport" });
-    expect(dialog.querySelector("img")).toHaveAttribute("src", "/api/library/documents/d1/preview");
+    render(<DocumentPage id="d1" />);
+    await screen.findByRole("heading", { name: "Passport" });
+    expect(document.querySelector(".document-view-page img")).toHaveAttribute("src", "/api/library/documents/d1/preview");
     expect(screen.queryByText("No preview in the browser")).toBeNull();
     // Download still gives the original file.
     expect(screen.getByRole("link", { name: "Download" })).toHaveAttribute("href", "/api/library/documents/d1/file?download=1");
@@ -106,13 +112,13 @@ describe("the Documents page", () => {
 
   it("offers a download instead of a preview for a kind a browser cannot show", async () => {
     detail = { ...paper({ format: "tiff", image: true }), canEdit: false, canDownload: true };
-    render(<DocumentsPage openId="d1" />);
+    render(<DocumentPage id="d1" />);
     expect(await screen.findByText("No preview in the browser")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Edit details" })).toBeNull();
   });
 
   it("saves a title and the date on the paper", async () => {
-    render(<DocumentsPage openId="d1" />);
+    render(<DocumentPage id="d1" />);
     await userEvent.click(await screen.findByRole("button", { name: "Edit details" }));
     const title = screen.getByLabelText("Title");
     await userEvent.clear(title);
@@ -122,7 +128,7 @@ describe("the Documents page", () => {
     await waitFor(() => expect(mockApi).toHaveBeenCalledWith("/api/library/documents/d1", {
       method: "PATCH", body: JSON.stringify({ title: "Mum's passport", documentDate: "2019-06-03", categoryId: null, tags: [] })
     }));
-    expect(await screen.findByRole("dialog", { name: "Mum's passport" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Mum's passport" })).toBeInTheDocument();
   });
 });
 
@@ -137,7 +143,7 @@ describe("categories and tags on documents", () => {
   });
 
   it("files a paper under a category from Edit details", async () => {
-    render(<DocumentsPage openId="d1" />);
+    render(<DocumentPage id="d1" />);
     await userEvent.click(await screen.findByRole("button", { name: "Edit details" }));
     await screen.findByRole("option", { name: "Medical" });
     await userEvent.selectOptions(screen.getByLabelText("Category"), "c-tax");
@@ -162,19 +168,20 @@ describe("what documents say", () => {
   });
 
   it("shows the text in place of the page, page by page, and back", async () => {
-    render(<DocumentsPage openId="d1" />);
-    const dialog = await screen.findByRole("dialog", { name: "Passport" });
+    render(<DocumentPage id="d1" />);
+    await screen.findByRole("heading", { name: "Passport" });
+    const page = () => document.querySelector(".document-view-page")!;
     await userEvent.click(screen.getByRole("button", { name: "Show text" }));
     expect(await screen.findByText("Passport of the bearer")).toBeInTheDocument();
     expect(screen.getByText("Visas and stamps")).toBeInTheDocument();
-    expect(dialog.querySelector("iframe")).toBeNull();
+    expect(page().querySelector("iframe")).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: "Show page" }));
-    expect(dialog.querySelector("iframe")).not.toBeNull();
+    expect(page().querySelector("iframe")).not.toBeNull();
   });
 
   it("says so when a document has not been read yet", async () => {
     text = { state: "waiting", pages: [] };
-    render(<DocumentsPage openId="d1" />);
+    render(<DocumentPage id="d1" />);
     await userEvent.click(await screen.findByRole("button", { name: "Show text" }));
     expect(await screen.findByText(/has not been read yet/)).toBeInTheDocument();
   });
@@ -206,7 +213,7 @@ describe("encrypted libraries", () => {
 
   it("says of a document that it is kept encrypted", async () => {
     detail = { ...detail, encrypted: true };
-    render(<DocumentsPage openId="d1" />);
+    render(<DocumentPage id="d1" />);
     expect(await screen.findByText("Encrypted on this server")).toBeInTheDocument();
   });
 });
@@ -249,14 +256,14 @@ describe("moving documents to another library", () => {
   });
 
   it("offers Move in the viewer only to someone who may take the document out", async () => {
-    render(<DocumentsPage openId="d1" />);
-    await screen.findByRole("dialog", { name: "Passport" });
+    render(<DocumentPage id="d1" />);
+    await screen.findByRole("heading", { name: "Passport" });
     expect(screen.queryByRole("button", { name: "Move to library…" })).toBeNull();
   });
 
   it("moves the open document from the viewer", async () => {
     detail = { ...detail, canMove: true };
-    render(<DocumentsPage openId="d1" />);
+    render(<DocumentPage id="d1" />);
     await userEvent.click(await screen.findByRole("button", { name: "Move to library…" }));
     await screen.findByRole("dialog", { name: "Move this document" });
     await userEvent.click(screen.getByRole("button", { name: "Move document" }));
@@ -288,16 +295,51 @@ describe("deleting documents", () => {
   });
 
   it("offers Delete in the viewer only to someone who may delete there, and names the document", async () => {
-    render(<DocumentsPage openId="d1" />);
-    await screen.findByRole("dialog", { name: "Passport" });
+    render(<DocumentPage id="d1" />);
+    await screen.findByRole("heading", { name: "Passport" });
     expect(screen.queryByRole("button", { name: "Delete" })).toBeNull();
   });
 
   it("names the document it is about to delete", async () => {
     detail = { ...detail, canDelete: true };
-    render(<DocumentsPage openId="d1" />);
+    render(<DocumentPage id="d1" />);
     await userEvent.click(await screen.findByRole("button", { name: "Delete" }));
     expect(screen.getByText("Delete \"Passport\"?")).toBeInTheDocument();
+  });
+});
+
+describe("a document on a page of its own", () => {
+  it("keeps the search and sort for when the reader comes back to the list", async () => {
+    const first = render(<DocumentsPage />);
+    await screen.findByRole("link", { name: /Passport/ });
+    await userEvent.type(screen.getByRole("searchbox"), "tax");
+    await waitFor(() => expect(lastQuery).toMatchObject({ q: "tax" }));
+    first.unmount();
+
+    // Away to a document's page and back: the list is as it was left.
+    render(<DocumentsPage />);
+    expect(await screen.findByRole("searchbox")).toHaveValue("tax");
+    await waitFor(() => expect(lastQuery).toMatchObject({ q: "tax" }));
+  });
+});
+
+describe("when documents are locked", () => {
+  const as = (isAdminSession: boolean) => ({ user: { id: "u" }, logout: async () => undefined, isAdminSession }) as unknown as Session;
+
+  it("sends an administrator to where they unlock", async () => {
+    catalog = { ...catalog, documents: [], total: 0, locked: true };
+    render(<SessionContext.Provider value={as(true)}><DocumentsPage /></SessionContext.Provider>);
+    expect(await screen.findByText("Documents are locked")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Unlock" })).toHaveAttribute("href", "/control/apps/documents/settings#document-encryption");
+    // "No documents yet" would be untrue.
+    expect(screen.queryByText("No documents yet")).toBeNull();
+  });
+
+  it("tells a member to ask, with no link to a page they cannot open", async () => {
+    catalog = { ...catalog, documents: [], total: 0, locked: true };
+    render(<SessionContext.Provider value={as(false)}><DocumentsPage /></SessionContext.Provider>);
+    expect(await screen.findByText(/until an administrator enters the passphrase/)).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Unlock" })).toBeNull();
   });
 });
 

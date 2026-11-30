@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import type { TFunction } from "i18next";
 import { api } from "../../api";
 import { ConfirmDialog } from "../../shared/ConfirmDialog";
 import { sendInBatches } from "../../shared/bulk";
@@ -60,7 +61,7 @@ export function DeleteDocuments({ ids, name, onClose, onDeleted }: {
 }
 
 /** What a delete did, in a sentence or three. */
-export function deleteSummary(t: (key: string, options?: Record<string, unknown>) => string, outcome: DeleteOutcome): string {
+export function deleteSummary(t: TFunction, outcome: DeleteOutcome): string {
   return [
     outcome.deleted > 0 ? t("documents.delete.done", { count: outcome.deleted }) : t("documents.delete.none"),
     outcome.forbidden > 0 ? t("documents.delete.forbidden", { count: outcome.forbidden }) : "",

@@ -1,4 +1,4 @@
-/* Documents (features/documents): the list of papers and one paper open over it.
+/* Documents (features/documents): the list of papers, and one paper on its own page.
    Loaded with those pages only. Colours are the theme's tokens throughout. */
 
 .audiobook-main-page.documents-page {
@@ -8,45 +8,58 @@
 
 .documents-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-  gap: 14px;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 30px 26px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-/* A paper: a small sheet with its kind on it, and what it is beside it. No
-   picture of the page yet — thumbnails arrive with the text engine. */
+/* A paper as the Videos page shows a film: its first page, tall, with no frame
+   around the card, a ring when you point at it, and what it is underneath.
+   Before a document has been read there is no picture: its kind's icon stands
+   in on the same sheet. */
 .document-card {
+  position: relative;
   display: grid;
-  grid-template-columns: 64px minmax(0, 1fr);
-  gap: 14px;
-  align-items: center;
+  align-content: start;
+  gap: 8px;
   min-width: 0;
-  padding: 12px 14px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
+  padding: 0;
+  border: 0;
   color: var(--ink);
-  background: var(--surface-raised);
+  background: none;
+  text-align: start;
   text-decoration: none;
-  transition: border-color 140ms ease, background-color 140ms ease;
-}
-
-.document-card:hover,
-.document-card:focus-visible {
-  border-color: var(--mint);
-  background: var(--active);
 }
 
 .document-card-sheet {
+  position: relative;
   display: grid;
   place-items: center;
   align-content: center;
-  gap: 4px;
-  height: 80px;
-  border-radius: 6px;
+  gap: 6px;
+  width: 100%;
+  /* A sheet of paper, near enough for A4 and Letter both. */
+  aspect-ratio: 3 / 4;
+  overflow: hidden;
+  border-radius: 10px;
   color: var(--mint);
   background: var(--active);
+  box-shadow: 0 8px 18px var(--shadow);
+  outline: 3px solid transparent;
+  outline-offset: 0;
+  transition: transform 140ms ease, outline-color 140ms ease;
+}
+
+.document-card:hover .document-card-sheet,
+.document-card:focus-visible .document-card-sheet {
+  outline-color: var(--mint);
+  transform: translateY(-2px);
+}
+
+.document-card:focus-visible {
+  outline: none;
 }
 
 .document-card-format {
@@ -174,17 +187,6 @@
   }
 }
 
-/* The viewer is a wide panel: a page needs the room. */
-.metadata-modal.document-view-modal {
-  width: min(100%, 1280px);
-  grid-template-rows: auto minmax(0, 1fr);
-}
-
-.document-view-modal .document-view,
-.document-view-modal > .message-box {
-  margin: 16px 20px 20px;
-}
-
 /* Once a document has been read, its card shows the first page. */
 .document-card-sheet.has-cover {
   position: relative;
@@ -200,12 +202,15 @@
   object-position: top;
 }
 
-.document-card-sheet.has-cover .document-card-format {
+/* The kind of file, as a small label in the corner of the sheet. */
+.document-card-sheet .document-card-format {
   position: absolute;
-  inset: auto 0 0 0;
-  padding: 1px 0;
-  text-align: center;
+  inset: auto auto 8px 8px;
+  padding: 2px 7px;
+  border-radius: 6px;
+  color: var(--ink);
   background: var(--surface);
+  box-shadow: 0 1px 4px var(--shadow);
 }
 
 /* Where a search found its words: the page, and the words around them. */
@@ -327,8 +332,7 @@ button.document-card {
   user-select: all;
 }
 
-/* Choosing documents to move: a card is a tick box. */
-.document-card { position: relative; }
+/* Choosing documents to move or delete: a card is a tick box. */
 
 .document-card-check {
   position: absolute;
@@ -344,9 +348,29 @@ button.document-card {
   color: var(--accent);
 }
 
-.document-card.is-selected {
-  outline: 2px solid var(--accent);
-  outline-offset: -2px;
+.document-card.is-selected .document-card-sheet {
+  outline-color: var(--accent);
+}
+
+/* One document on a page of its own: the page gets the height of the window. */
+.document-page .document-view {
+  height: max(520px, calc(100vh - 250px));
+}
+
+.document-page-head {
+  display: grid;
+  gap: 6px;
+}
+
+@media (max-width: 900px) {
+  .documents-grid {
+    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+    gap: 22px 16px;
+  }
+
+  .document-page .document-view {
+    height: auto;
+  }
 }
 
 .document-card.is-selected .document-card-check {

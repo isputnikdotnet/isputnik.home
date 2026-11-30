@@ -1541,7 +1541,7 @@
     },
     "loadFailedTitle": "Unable to load documents",
     "lockedTitle": "Documents are locked",
-    "lockedBody": "The server was restarted, and document libraries stay closed until an administrator enters the passphrase on Control panel › Applications › Documents › Settings.",
+    "lockedBody": "The server was restarted, and document libraries stay closed until an administrator enters the passphrase.",
     "keptEncrypted": "Encrypted on this server",
     "select": "Select",
     "move": {
@@ -1691,6 +1691,8 @@
       "forbidden_other": "{{count}} were left: you may not delete in their library.",
       "someFailed_one": "{{count}} could not be deleted and is as it was.",
       "someFailed_other": "{{count}} could not be deleted and are as they were."
-    }
+    },
+    "unlock": "Unlock",
+    "lockedBodyAdmin": "The server was restarted, and document libraries stay closed until the passphrase is entered on Documents › Settings."
   }
 }

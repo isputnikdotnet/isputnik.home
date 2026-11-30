@@ -1,8 +1,10 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Download, FileText, FolderInput, Pencil, TextSearch, Trash2 } from "lucide-react";
+import { ArrowLeft, Download, FileText, FolderInput, Pencil, TextSearch, Trash2 } from "lucide-react";
 import { api } from "../../api";
-import { navigate } from "../../router";
+import { DashboardShell } from "../../app/DashboardShell";
+import { LibraryPageHeader } from "../../shared/LibraryPageHeader";
+import { followRoute, navigate } from "../../router";
 import { Button } from "../../shared/Button";
 import { Field } from "../../shared/Field";
 import { MessageBox } from "../../shared/MessageBox";
@@ -15,13 +17,14 @@ import { useTagSuggestions } from "../../shared/tags/useTagSuggestions";
 import { DeleteDocuments } from "./DeleteDocuments";
 import { MoveDocuments, type MoveOutcome } from "./MoveDocuments";
 import { moveSummary } from "./moveSummary";
-import { canPreview, type DocumentCategory, type DocumentDetail, type DocumentLibrary, type DocumentText } from "./types";
+import { DOCUMENTS_HREF, canPreview, type DocumentCategory, type DocumentDetail, type DocumentLibrary, type DocumentText } from "./types";
+import "../../styles/documents.css";
 
 // One paper, open over the list: the page on the left, what is known about it on
 // the right. The file comes straight from the server each time (it is never
 // cached), in a frame for a PDF and as a picture for a scan; a kind a browser
 // cannot show is offered as a download instead.
-export function DocumentView({ id, closeHref, onChanged }: { id: string; closeHref: string; onChanged: () => void }) {
+export function DocumentPage({ id }: { id: string }) {
   const { t } = useTranslation();
   const [doc, setDoc] = useState<DocumentDetail | null>(null);
   const [error, setError] = useState("");
@@ -63,11 +66,19 @@ export function DocumentView({ id, closeHref, onChanged }: { id: string; closeHr
       .catch(() => setMoveTo([]));
   };
 
-  const close = () => navigate(closeHref);
+  const close = () => navigate(DOCUMENTS_HREF);
   const formatLabel = doc ? t(`documents.format.${doc.format}`, { defaultValue: doc.format.toUpperCase() }) : "";
 
   return (
-    <Modal variant="panel" title={doc?.title ?? t("documents.opening")} className="document-view-modal" onClose={close}>
+    <DashboardShell active="documents">
+      <section className="audiobook-main-page documents-page document-page">
+      <div className="document-page-head">
+        <a className="document-back" href={DOCUMENTS_HREF} onClick={(event) => followRoute(event, DOCUMENTS_HREF)}>
+          <ArrowLeft size={15} aria-hidden="true" />
+          <span>{t("nav.documents")}</span>
+        </a>
+        <LibraryPageHeader title={doc?.title ?? (error ? t("documents.openFailedTitle") : t("documents.opening"))} subtitle={doc?.libraryName} />
+      </div>
       {error && <MessageBox tone="error" title={t("documents.openFailedTitle")}>{error}</MessageBox>}
       {doc && deleting && (
         <DeleteDocuments
@@ -75,7 +86,7 @@ export function DocumentView({ id, closeHref, onChanged }: { id: string; closeHr
           name={doc.title}
           onClose={() => setDeleting(false)}
           // Gone: back to the list, which is asked to read itself again.
-          onDeleted={() => { setDeleting(false); onChanged(); close(); }}
+          onDeleted={() => { setDeleting(false); close(); }}
         />
       )}
       {doc && moveTo && (
@@ -85,7 +96,7 @@ export function DocumentView({ id, closeHref, onChanged }: { id: string; closeHr
           fromLibraryId={doc.libraryId}
           fromEncrypted={doc.encrypted === true}
           onClose={() => setMoveTo(null)}
-          onMoved={(outcome) => { setMoveTo(null); setMoved(outcome); setReload((n) => n + 1); onChanged(); }}
+          onMoved={(outcome) => { setMoveTo(null); setMoved(outcome); setReload((n) => n + 1); }}
         />
       )}
       {doc && (
@@ -194,10 +205,11 @@ export function DocumentView({ id, closeHref, onChanged }: { id: string; closeHr
         <EditDetails
           doc={doc}
           onClose={() => setEditing(false)}
-          onSaved={(next) => { setDoc(next); setEditing(false); onChanged(); }}
+          onSaved={(next) => { setDoc(next); setEditing(false); }}
         />
       )}
-    </Modal>
+      </section>
+    </DashboardShell>
   );
 }
 
