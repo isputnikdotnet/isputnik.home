@@ -1,0 +1,263 @@
+// An ENCRYPTED document library (docs/documents-plan.md, 2.3 and phase E2): a
+// library whose folder the app owns and fills with sealed files (format.ts).
+// Nothing of such a library is ever written to disk unencrypted — not a
+// document, not a page picture, not a staging copy of an upload.
+//
+//   <library folder>/
+//     isputnik-keys.json       the wrapped keys, so the folder and the passphrase
+//                              (or the recovery key) recover it without the app
+//     ab/abcdef….isdoc         a document, named by an opaque id
+//     ab/abcdef….cover.isdoc   the picture of its first page
+//     .incoming/               sealed files on their way in (ciphertext too)
+//
+// Each encrypted library has its own key, wrapped by the documents key
+// (keys/lock.ts) in `document_library_keys`; a row there is what makes a library
+// encrypted. While documents are locked the library key cannot be had, and the
+// library is fenced off from every request (library-network.ts): to the pages it
+// is as if it were not there, and the Documents page says that some are locked.
+//
+// Until phase E3 the catalogue beside these files is not encrypted: a document's
+// title, file name, text and tags are still in the main database. E2 protects
+// the files; E3 moves the rest.
+import crypto from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
+import { nanoid } from "nanoid";
+import { db } from "../../../../db.js";
+import { unwrapKey, wipe, wrapKey, randomKey } from "../keys/envelope.js";
+import { documentsKey, onDocumentsKeysChanged, onDocumentsLock, wrappedDocumentsKeys } from "../keys/lock.js";
+import { registerLibraryHider } from "../../shared/library-network.js";
+import { SealWriter, SealedFileError, openSealed, sealBuffer, sealFile, type SealedFile, type SealedMeta } from "./format.js";
+import type { LibraryRow } from "../../../../db/rows.js";
+
+const PURPOSE = "isputnik.documents/library-key/v1/";
+export const KEY_FILE = "isputnik-keys.json";
+const INCOMING = ".incoming";
+
+/** Documents are locked: the thing asked for needs the passphrase first. */
+export class DocumentsLockedError extends Error {
+  readonly statusCode = 423;
+  readonly code = "documents.locked";
+  constructor() {
+    super("Documents are locked. An administrator unlocks them on Control panel › Applications › Documents › Settings.");
+    this.name = "DocumentsLockedError";
+  }
+}
+
+// ── Which libraries, and their keys ──────────────────────────────────────────
+
+/** The ids of every encrypted library. A handful at most; asked often. */
+export function encryptedLibraryIds(): Set<string> {
+  return new Set((db.prepare("SELECT library_id FROM document_library_keys").all() as { library_id: string }[]).map((row) => row.library_id));
+}
+
+export function isEncryptedLibrary(libraryId: string): boolean {
+  return db.prepare("SELECT 1 FROM document_library_keys WHERE library_id = ?").get(libraryId) != null;
+}
+
+/** Whether this library cannot be read right now: encrypted, and documents locked. */
+export function libraryIsLocked(libraryId: string): boolean {
+  return documentsKey() === null && isEncryptedLibrary(libraryId);
+}
+
+/** Whether any library is locked right now. */
+export function anyLibraryLocked(): boolean {
+  return documentsKey() === null && db.prepare("SELECT 1 FROM document_library_keys LIMIT 1").get() != null;
+}
+
+const keys = new Map<string, Buffer>();
+onDocumentsLock(() => {
+  for (const key of keys.values()) wipe(key);
+  keys.clear();
+});
+
+/** The library's key. Throws DocumentsLockedError while documents are locked. */
+function libraryKey(libraryId: string): Buffer {
+  const held = keys.get(libraryId);
+  if (held) return held;
+  const documents = documentsKey();
+  if (!documents) throw new DocumentsLockedError();
+  const row = db.prepare("SELECT wrapped_key FROM document_library_keys WHERE library_id = ?").get(libraryId) as { wrapped_key: string } | undefined;
+  if (!row) throw new Error("This library is not encrypted.");
+  const key = unwrapKey(documents, row.wrapped_key, PURPOSE + libraryId);
+  if (!key) throw new Error("This library's key does not open with the documents key. It was encrypted on another server or with another set-up.");
+  keys.set(libraryId, key);
+  return key;
+}
+
+/** Writes the wrapped keys into the library's folder, so the folder can be
+ *  recovered on its own. Wrapped keys only: without the passphrase or the
+ *  recovery key the file opens nothing. */
+function writeKeyFile(libraryId: string, root: string): void {
+  const row = db.prepare("SELECT wrapped_key FROM document_library_keys WHERE library_id = ?").get(libraryId) as { wrapped_key: string } | undefined;
+  const documents = wrappedDocumentsKeys();
+  if (!row || !documents) return;
+  const body = JSON.stringify({
+    format: "isputnik.documents/keys/v1",
+    note: "Wrapped keys for the encrypted documents in this folder. Keep it with them. It opens nothing without the passphrase or the recovery key.",
+    libraryId,
+    libraryKey: row.wrapped_key,
+    documentsKey: documents
+  }, null, 2);
+  const target = path.join(root, KEY_FILE);
+  fs.writeFileSync(`${target}.part`, `${body}\n`, { mode: 0o600 });
+  fs.renameSync(`${target}.part`, target);
+}
+
+// A new passphrase or recovery key: every encrypted library's folder gets the
+// new wrapped copies, or its key file would stop matching what opens it.
+onDocumentsKeysChanged(() => {
+  const libraries = db.prepare(`
+    SELECT libraries.id, libraries.source_path FROM libraries
+    JOIN document_library_keys ON document_library_keys.library_id = libraries.id
+  `).all() as Pick<LibraryRow, "id" | "source_path">[];
+  for (const library of libraries) {
+    try { writeKeyFile(library.id, library.source_path); } catch { /* an unreachable folder gets it at the next change */ }
+  }
+});
+
+/** Why this folder cannot hold an encrypted library, or null when it can: the
+ *  app owns such a folder entirely, so it must start empty. */
+export function encryptedFolderProblem(root: string): string | null {
+  let entries: string[];
+  try {
+    entries = fs.readdirSync(root);
+  } catch {
+    return "The folder cannot be read.";
+  }
+  return entries.length === 0 ? null : "An encrypted library needs an empty folder: the app keeps only encrypted files in it. Choose or create an empty one.";
+}
+
+/** Make a library encrypted: a new key, wrapped by the documents key, and its
+ *  copy in the folder. Documents must be unlocked. */
+export function makeLibraryEncrypted(libraryId: string, root: string): void {
+  const documents = documentsKey();
+  if (!documents) throw new DocumentsLockedError();
+  const key = randomKey();
+  db.prepare("INSERT INTO document_library_keys (library_id, wrapped_key) VALUES (?, ?)").run(libraryId, wrapKey(documents, key, PURPOSE + libraryId));
+  keys.set(libraryId, key);
+  writeKeyFile(libraryId, root);
+}
+
+// ── Where things are ─────────────────────────────────────────────────────────
+
+/** A document's place in the folder: an opaque name that says nothing about it
+ *  and is the same on a case-blind disk. */
+function storedName(itemId: string): string {
+  return crypto.createHash("sha256").update(`isputnik.documents/stored-name/${itemId}`).digest("hex").slice(0, 32);
+}
+
+export function sealedDocumentPath(root: string, itemId: string): string {
+  const name = storedName(itemId);
+  return path.join(root, name.slice(0, 2), `${name}.isdoc`);
+}
+
+function sealedCoverPath(root: string, itemId: string): string {
+  const name = storedName(itemId);
+  return path.join(root, name.slice(0, 2), `${name}.cover.isdoc`);
+}
+
+// ── Putting documents in ─────────────────────────────────────────────────────
+
+/** A document sealed and waiting in the library's incoming folder for its place.
+ *  Ciphertext already: nothing plain has touched the library's disk. */
+export interface IncomingDocument {
+  path: string;
+  size: number;
+  /** The sealed file's own id, recorded against the document when it is placed. */
+  fileId: string;
+}
+
+function incomingPath(root: string): string {
+  const dir = path.join(root, INCOMING);
+  fs.mkdirSync(dir, { recursive: true });
+  return path.join(dir, `${nanoid(16)}.isdoc`);
+}
+
+const meta = (name: string, format: string): SealedMeta => ({ name, format, sealedAt: new Date().toISOString() });
+
+/** Starts sealing a document that will arrive in pieces (an upload). The caller
+ *  writes, then finish() or abort(). */
+export function beginIncoming(libraryId: string, root: string, name: string, format: string): { writer: SealWriter; path: string } {
+  const target = incomingPath(root);
+  return { writer: new SealWriter(target, libraryKey(libraryId), meta(name, format)), path: target };
+}
+
+/** Seals a file that is on disk elsewhere (the scanner's tray, another library). */
+export function sealIncomingFile(libraryId: string, root: string, sourcePath: string, name: string, format: string): IncomingDocument {
+  const target = incomingPath(root);
+  const { size, fileId } = sealFile(sourcePath, target, libraryKey(libraryId), meta(name, format));
+  return { path: target, size, fileId };
+}
+
+/** Gives a sealed incoming document its place, once the catalogue has an id for it. */
+export function placeIncoming(root: string, itemId: string, incoming: Pick<IncomingDocument, "path" | "fileId">): void {
+  const target = sealedDocumentPath(root, itemId);
+  fs.mkdirSync(path.dirname(target), { recursive: true });
+  fs.renameSync(incoming.path, target);
+  db.prepare("INSERT OR REPLACE INTO document_sealed_files (item_id, file_id) VALUES (?, ?)").run(itemId, incoming.fileId);
+}
+
+export function discardIncoming(incoming: Pick<IncomingDocument, "path">): void {
+  fs.rmSync(incoming.path, { force: true });
+  fs.rmSync(`${incoming.path}.part`, { force: true });
+}
+
+/** A name for the catalogue that no document in the library has: the file's own,
+ *  then " (2)", " (3)". In an encrypted library names live in the catalogue, not
+ *  on disk, so that is where a clash is looked for. */
+export function uniqueCatalogName(libraryId: string, filename: string): string {
+  const ext = path.extname(filename);
+  const stem = path.basename(filename, ext).replace(/\s+/g, " ").trim().slice(0, 150) || "document";
+  const taken = db.prepare("SELECT 1 FROM library_items WHERE library_id = ? AND folder_path = ? COLLATE NOCASE");
+  let candidate = `${stem}${ext.toLowerCase()}`;
+  for (let counter = 2; taken.get(libraryId, candidate); counter += 1) candidate = `${stem} (${counter})${ext.toLowerCase()}`;
+  return candidate;
+}
+
+// ── Getting documents out ────────────────────────────────────────────────────
+
+/** Opens a document of an encrypted library for reading. The caller closes it.
+ *  Throws DocumentsLockedError while locked, SealedFileError if it is damaged. */
+export function openSealedDocument(libraryId: string, root: string, itemId: string): SealedFile {
+  const file = openSealed(sealedDocumentPath(root, itemId), libraryKey(libraryId));
+  // The library's key opens every file of the library; this is what says the
+  // file in this document's place is this document's.
+  const known = db.prepare("SELECT file_id FROM document_sealed_files WHERE item_id = ?").get(itemId) as { file_id: string } | undefined;
+  if (!known || known.file_id !== file.fileId) {
+    file.close();
+    throw new SealedFileError();
+  }
+  return file;
+}
+
+export function sealedDocumentExists(root: string, itemId: string): boolean {
+  return fs.existsSync(sealedDocumentPath(root, itemId));
+}
+
+// ── The picture of the first page ────────────────────────────────────────────
+
+export function storeSealedCover(libraryId: string, root: string, itemId: string, jpeg: Buffer): void {
+  const target = sealedCoverPath(root, itemId);
+  fs.mkdirSync(path.dirname(target), { recursive: true });
+  fs.rmSync(target, { force: true });
+  sealBuffer(target, libraryKey(libraryId), meta("cover.jpg", "cover"), jpeg);
+  db.prepare("INSERT OR REPLACE INTO document_sealed_covers (item_id) VALUES (?)").run(itemId);
+}
+
+/** The picture, or null when there is none (or it cannot be opened). */
+export function readSealedCover(libraryId: string, root: string, itemId: string): Buffer | null {
+  let file: SealedFile | null = null;
+  try {
+    file = openSealed(sealedCoverPath(root, itemId), libraryKey(libraryId));
+    return file.readAll();
+  } catch (err) {
+    if (err instanceof DocumentsLockedError) throw err;
+    return null;
+  } finally {
+    file?.close();
+  }
+}
+
+// A locked library is hidden from every request, like one asked for from outside.
+registerLibraryHider((libraryId) => libraryIsLocked(libraryId));

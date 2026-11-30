@@ -1,7 +1,7 @@
 # Documents library and OCR — plan
 
 Status, 2026-11-30: D0–D3 and categories and tags are built and on the preview
-branch. Encryption (section 2.3) is planned: its trials (E0) and its keys and lock (E1) are done, E2–E4 are not started, and
+branch. Encryption (section 2.3) is planned: its trials (E0), its keys and lock (E1) and the encrypted library (E2) are built, E3 and E4 are not started, and
 Documents is not released until it is built.
 
 A Paperless-like library for the family's papers: passports, tax returns, contracts,
@@ -372,7 +372,7 @@ Members, not in the workspace.
 | **D5 Filing** | Correspondent, document type, document date read from the text, suggestions. Paperless's auto-matching, only if D1–D3 show the need. | D2 |
 | **D6 Outside** | Per-library outside switch, step-up window, view-only outside (which only removes the Download button: a browser that is shown a page can keep it, and the switch says so), access log page. Last on purpose: the feature is proven on the home network first. | D0–D3 |
 
-### Encryption phases (planned 2026-11-30; E0 and E1 done, E2–E4 not started)
+### Encryption phases (planned 2026-11-30; E0–E2 done, E3 and E4 not started)
 
 These come before D5 and D6, and before any release of Documents.
 
@@ -527,6 +527,71 @@ Different from the plan as written, and why:
   the Unraid server before release.
 
 To do in E4: a test that a backup archive never contains `documents.key`.
+
+### E2 — built 2026-11-30, but for two pieces
+
+The encrypted library: its files, sealed.
+
+- **The file format** (`document/sealed/format.ts`), as measured in E0 with two
+  changes. The plain length is not in the header, so a document can be sealed as
+  it arrives without knowing its size; a cut is caught instead by authenticating
+  the last chunk whenever a file is opened. And the name block carries the
+  original file name, the format and when it was sealed; a title or a date
+  entered later lives in the catalogue (E3) and in the recovery export (E4).
+- **A key per library** (`document/sealed/library.ts`, table
+  `document_library_keys`): made when the library is, wrapped by the documents
+  key. A row in that table is what makes a library encrypted.
+- **The folder**: `isputnik-keys.json` (the wrapped library key and the wrapped
+  documents key, written again when the passphrase or recovery key changes),
+  documents as `ab/<opaque name>.isdoc`, page pictures as `….cover.isdoc`, and
+  `.incoming/` for sealed files on their way in. Names on disk say nothing.
+- **Each file is bound to its document.** The library's key opens every file of
+  the library, so the file's own id is recorded when it is filed
+  (`document_sealed_files`) and checked on every open: one document's file put
+  in another's place is refused.
+- **Making one**: the Add library wizard asks how documents are kept: Encrypted
+  (preselected when documents are unlocked) or a folder as it is. Encrypted
+  needs documents unlocked and an empty folder.
+- **Adding documents**: an upload is checked from its first bytes and sealed as
+  it streams, so no plain copy reaches the library's disk, staging included. A
+  paper filed from the scanner's folder is sealed from there and the plain file
+  removed.
+- **Opening**: the same route, headers and range rules as a plain document,
+  decrypting only the chunks a range touches.
+- **Reading**: the document is decrypted in memory and sent to the engine; the
+  picture of the first page is sealed into the library's folder and served by
+  the document's own route. Nothing of an encrypted library goes to the
+  thumbnail store.
+- **Locked**: an encrypted library is fenced off from every request, the way a
+  home-only library is from outside: absent from lists, search, tags and every
+  document route. The Documents page says that encrypted documents are locked.
+  An administrator managing libraries still sees the library, marked locked.
+  The reading job skips it and marks nothing failed.
+- **Lock now** ends every sealed transfer under way (torn down, not ended, so
+  half a document is not taken for a whole one), drops the library keys from
+  memory, and stops the reading job at the document it is on.
+- **Tests**: `document-sealed-format.test.ts` (round trips, ranges, and the E0
+  list of alterations, each refused) and `document-encrypted-library.test.ts`,
+  which owns the rule: after uploading, filing and reading, no file under the
+  library's folder or the thumbnail store contains a known sentence, a file
+  name or a PDF marker.
+
+Not built in E2:
+
+- **Moving a Standard library's documents into an Encrypted one.** Until it is,
+  existing papers get encrypted by uploading them again or filing them from the
+  scanner's folder.
+- **HEIC in an encrypted library.** Converting one needs a plain file on disk for
+  ffmpeg, which such a library never has. A HEIC photo is stored and can be
+  downloaded, but has no preview and is not read. Needs a converter that works
+  from memory.
+
+Known, and waiting for E3: a document's title, file name, text, category and
+tags are still unencrypted in the main database. E2 protects the files.
+
+Also still to do: deleting a document from the app (there is no such action for
+any document library yet; for an encrypted one it must also remove the sealed
+files), and whether an administrator can grant themselves a private library.
 
 ### D0 — built 2026-11-28
 

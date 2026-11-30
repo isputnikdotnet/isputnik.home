@@ -162,6 +162,7 @@ export function DocumentsPage({ openId = null }: { openId?: string | null }) {
 
         {error && <MessageBox tone="error" title={t("documents.loadFailedTitle")}>{error}</MessageBox>}
         {notice && <MessageBox tone="success" title={t("documents.upload.doneTitle")}>{notice}</MessageBox>}
+        {data?.locked && <MessageBox tone="warning" title={t("documents.lockedTitle")}>{t("documents.lockedBody")}</MessageBox>}
 
         {data && documents.length === 0 && !error ? (
           <div className="empty-state library-empty">

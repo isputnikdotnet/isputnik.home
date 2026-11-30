@@ -8,7 +8,7 @@ import { Button } from "../../../shared/Button";
 import { MessageBox } from "../../../shared/MessageBox";
 import { formatManagedDate } from "../../../shared/utils";
 import i18n from "../../../i18n";
-import { tabLabel } from "../nav";
+import { sectionTitle, tabLabel } from "../nav";
 import {
   TYPE_ICON,
   accessSummary,
@@ -124,6 +124,12 @@ export function LibraryManagePage({
       key: "network",
       title: t("control:libraries.manage.homeOnlyTitle"),
       body: t("control:libraries.manage.homeOnlyBody")
+    }] : []),
+    ...(library.encrypted ? [{
+      key: "encrypted",
+      title: library.locked ? t("control:libraries.manage.encryptedLockedTitle") : t("control:libraries.manage.encryptedTitle"),
+      body: library.locked ? t("control:libraries.manage.encryptedLockedBody") : t("control:libraries.manage.encryptedBody"),
+      action: <a href={controlHref("documentSettings")}>{sectionTitle("documentSettings")}</a>
     }] : []),
     {
       key: "organizing",

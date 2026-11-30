@@ -2786,3 +2786,28 @@ CREATE TABLE IF NOT EXISTS document_item_category (
   category_id TEXT NOT NULL REFERENCES document_categories(id) ON DELETE CASCADE
 );
 CREATE INDEX IF NOT EXISTS idx_document_item_category ON document_item_category(category_id);
+
+-- An ENCRYPTED document library (docs/documents-plan.md, 2.3, phase E2): a row
+-- here is what makes a library one. Its key, wrapped by the documents key
+-- (app_settings, documents.encryption); useless without that key unlocked.
+CREATE TABLE IF NOT EXISTS document_library_keys (
+  library_id TEXT PRIMARY KEY REFERENCES libraries(id) ON DELETE CASCADE,
+  wrapped_key TEXT NOT NULL,
+  created_at  TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+);
+
+-- Which sealed file is which document's. The file's own id (in its
+-- authenticated header) is recorded when it is filed, and checked on every
+-- open: a sealed file of the same library put in another document's place is
+-- refused, though the library's key opens it.
+CREATE TABLE IF NOT EXISTS document_sealed_files (
+  item_id TEXT PRIMARY KEY REFERENCES library_items(id) ON DELETE CASCADE,
+  file_id TEXT NOT NULL
+);
+
+-- Documents of an encrypted library that have a picture of their first page.
+-- The picture is a sealed file in the library's own folder, not in the
+-- thumbnail store, so item_metadata.cover_storage_key stays empty for them.
+CREATE TABLE IF NOT EXISTS document_sealed_covers (
+  item_id TEXT PRIMARY KEY REFERENCES library_items(id) ON DELETE CASCADE
+);

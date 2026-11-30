@@ -19,6 +19,7 @@ import { uniqueDocumentFileName } from "./routes.js";
 import { ingestDocumentFile } from "./scanner.js";
 import { setDocumentCategory } from "./categories.js";
 import { sendDocument } from "./send.js";
+import { DocumentsLockedError, discardIncoming, isEncryptedLibrary, placeIncoming, sealIncomingFile, uniqueCatalogName } from "./sealed/library.js";
 import { enqueueDocumentTextScans, processDocumentTextQueue } from "./text/scanner.js";
 import {
   TRAY_LIST_LIMIT, TrayError, addTrayFiler, listTray, moveFile, publicTrayItem, removeTrayFiler,
@@ -102,6 +103,27 @@ export async function documentTrayRoutesPlugin(app: FastifyInstance) {
     } catch (err) {
       return reply.code(400).send({ error: err instanceof Error ? err.message : "The library's folder is unavailable." });
     }
+    let id: string;
+    if (isEncryptedLibrary(library.id)) {
+      // Sealed straight from the scanner's folder; the plain file there is then
+      // removed. It was plain where the scanner left it, never in this library.
+      let incoming;
+      try {
+        incoming = sealIncomingFile(library.id, root, item.absolutePath, item.fileName, format.id);
+      } catch (err) {
+        if (err instanceof DocumentsLockedError) return reply.code(err.statusCode).send({ error: err.message, code: err.code });
+        return reply.code(500).send({ error: "Could not store the file in the library." });
+      }
+      try {
+        const name = uniqueCatalogName(library.id, item.fileName);
+        id = ingestDocumentFile(library.id, { relativePath: name, fileName: name, size: incoming.size, mtimeMs: Date.now() }, format, "drop");
+        placeIncoming(root, id, incoming);
+      } catch (err) {
+        discardIncoming(incoming);
+        return reply.code(500).send({ error: err instanceof Error ? err.message : "Could not store the file in the library." });
+      }
+      fs.rmSync(item.absolutePath, { force: true });
+    } else {
     const finalName = uniqueDocumentFileName(root, item.fileName);
     if (!finalName) return reply.code(400).send({ error: "That file's name cannot be used." });
     const finalPath = path.join(root, finalName);
@@ -112,12 +134,13 @@ export async function documentTrayRoutesPlugin(app: FastifyInstance) {
     }
 
     const stat = fs.statSync(finalPath);
-    const id = ingestDocumentFile(library.id, {
+    id = ingestDocumentFile(library.id, {
       relativePath: normaliseRelativePath(path.relative(root, finalPath)),
       fileName: finalName,
       size: stat.size,
       mtimeMs: Math.floor(stat.mtimeMs)
     }, format, "drop");
+    }
     if (parsed.data.title) {
       // A name a person gave: the next scan leaves it alone.
       db.prepare("UPDATE item_metadata SET source = 'manual', title = ?, sort_title = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE item_id = ?")

@@ -261,12 +261,30 @@ export interface DocumentItemRow {
   status: "available" | "missing";
 }
 
+/** `document_library_keys` */
+export interface DocumentLibraryKeyRow {
+  library_id: string;
+  wrapped_key: string;
+  created_at: string;
+}
+
 /** `document_pages` */
 export interface DocumentPageRow {
   item_id: string;
   page: number;
   source: "layer" | "ocr";
   chars: number;
+}
+
+/** `document_sealed_covers` */
+export interface DocumentSealedCoverRow {
+  item_id: string;
+}
+
+/** `document_sealed_files` */
+export interface DocumentSealedFileRow {
+  item_id: string;
+  file_id: string;
 }
 
 /** `document_text` */
@@ -1756,7 +1774,10 @@ export interface TableRows {
   document_files: DocumentFileRow;
   document_item_category: DocumentItemCategoryRow;
   document_items: DocumentItemRow;
+  document_library_keys: DocumentLibraryKeyRow;
   document_pages: DocumentPageRow;
+  document_sealed_covers: DocumentSealedCoverRow;
+  document_sealed_files: DocumentSealedFileRow;
   document_text: DocumentTextRow;
   document_text_config: DocumentTextConfigRow;
   document_text_content: DocumentTextContentRow;

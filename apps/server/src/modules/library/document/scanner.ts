@@ -20,6 +20,7 @@ import { requeueInterruptedJobs, releaseAbandonedScanLibraries } from "../shared
 import { jobProgressWriter } from "../shared/job-progress.js";
 import { applyItemAlphaIndex } from "../shared/alphabet-index.js";
 import { DOCUMENT_EXTENSIONS, verifiedFormat, type DocumentFormat } from "./formats.js";
+import { isEncryptedLibrary, sealedDocumentExists } from "./sealed/library.js";
 import { enqueueDocumentTextScans, forgetDocumentRead } from "./text/scanner.js";
 import type { DocumentItemRow, ItemMetadataRow, JobRow, LibraryItemRow, LibraryRow } from "../../../db/rows.js";
 
@@ -179,6 +180,27 @@ async function scanDocumentLibrary(
   if (!library) throw new Error("Document library not found.");
 
   const rootPath = validateLibrarySource(library.source_path);
+
+  // An encrypted library has no files to find: its documents came in through
+  // the app and are named by id. A scan only checks that each is still there,
+  // which needs no key and so works while documents are locked.
+  if (isEncryptedLibrary(libraryId)) {
+    const known = stmt("SELECT id FROM library_items WHERE library_id = ? AND deleted_at IS NULL").all(libraryId) as Pick<LibraryItemRow, "id">[];
+    let removed = 0;
+    db.transaction(() => {
+      for (const item of known) {
+        if (sealedDocumentExists(rootPath, item.id)) continue;
+        stmt("UPDATE library_items SET deleted_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = ?").run(item.id);
+        stmt("UPDATE document_items SET status = 'missing' WHERE item_id = ?").run(item.id);
+        removed += 1;
+      }
+    })();
+    stmt("UPDATE libraries SET scan_status = 'idle', last_scanned_at = strftime('%Y-%m-%dT%H:%M:%fZ','now'), updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = ?")
+      .run(libraryId);
+    enqueueDocumentTextScans([libraryId]);
+    return { documents: known.length - removed, skipped: 0, removed };
+  }
+
   const files = walkDocumentFiles(rootPath);
 
   const present = new Set<string>();

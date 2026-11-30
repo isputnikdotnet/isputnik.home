@@ -156,7 +156,7 @@
   },
   "documentEncryption": {
     "title": "Encryption",
-    "note": "One passphrase stands over every encrypted document library. While documents are locked nothing in those libraries can be opened, searched or read by the server. Encrypted libraries themselves arrive in a later update; this is the key and the lock they will use.",
+    "note": "One passphrase stands over every encrypted document library. While documents are locked nothing in those libraries can be opened or read by the server. A library is made encrypted when it is added, under Libraries & Scanning.",
     "awayNote": "Document encryption is managed from the home network only. From here you can see how it stands and lock documents.",
     "loadFailedTitle": "Unable to load encryption status",
     "loadFailed": "The encryption status could not be loaded.",
@@ -996,6 +996,10 @@
       "organizingGallery": "Photos here are labelled with Tags — one shared set across books, photos, albums, stories and family-tree people.",
       "organizingVideo": "Films and shows here use Video genres, shared by every Video library.",
       "organizingDocuments": "Documents are found by folder, date and kind.",
+      "encryptedTitle": "Encrypted",
+      "encryptedBody": "The app keeps every document of this library encrypted in its folder. The folder holds nothing readable; documents are opened only through the app, while documents are unlocked.",
+      "encryptedLockedTitle": "Encrypted, and locked",
+      "encryptedLockedBody": "Nothing in this library can be opened or read until an administrator enters the passphrase.",
       "homeOnlyTitle": "Home network only",
       "homeOnlyBody": "This library answers on the home network or over VPN. From anywhere else it is not there, for administrators too.",
       "deleteBody": "Removes the library and its catalogue from the app. The files in its folder are not touched.",
@@ -1201,6 +1205,17 @@
       "reviewCardAria": "Library review",
       "reviewPublicValue": "Public · {{role}}",
       "reviewCompanions": "Companion files",
+      "documentKindLabel": "How documents are kept",
+      "documentKind": { "encrypted": "Encrypted", "standard": "A folder as it is" },
+      "documentKindHint": {
+        "encrypted": "The app stores the files itself, encrypted. Recommended. Documents are added by upload or from the scanner's folder, and are readable only through the app.",
+        "standard": "The files stay where they are, readable over the network share, and are not encrypted. For a folder you already have."
+      },
+      "documentEncryptionNeeded": {
+        "off": "Encrypted libraries need document encryption set up first:",
+        "locked": "Documents are locked. Unlock them to make an encrypted library:"
+      },
+      "documentEmptyFolder": "Choose an empty folder: the app keeps only encrypted files in it.",
       "glanceExternal": "External",
       "errorNameRequired": "Enter a library name (at least 2 characters).",
       "errorFolderRequired": "Browse and select a source folder for this library.",

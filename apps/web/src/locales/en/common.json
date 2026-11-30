@@ -1539,6 +1539,9 @@
       "empty": "No text was found in this document."
     },
     "loadFailedTitle": "Unable to load documents",
+    "lockedTitle": "Encrypted documents are locked",
+    "lockedBody": "The server was restarted, and encrypted libraries stay closed until an administrator enters the passphrase on Control panel › Applications › Documents › Settings. Documents in other libraries are shown as usual.",
+    "keptEncrypted": "Encrypted on this server",
     "loadFailed": "The documents could not be loaded.",
     "emptyTitle": "No documents yet",
     "emptyBody": "Papers appear here once a document library has been scanned.",
@@ -1636,6 +1639,7 @@
       "file": "File",
       "kind": "File kind",
       "added": "Added",
+      "kept": "Kept",
       "category": "Category",
       "tags": "Tags"
     }

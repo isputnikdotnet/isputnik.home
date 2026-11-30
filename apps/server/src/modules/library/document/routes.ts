@@ -28,7 +28,14 @@ import { coreLibraryCreateSchema, coreLibraryUpdateSchema, createLibraryRecord, 
 import { publicLibrary } from "../shared/library-serializer.js";
 import { setLibraryNetworkRule } from "../shared/library-network.js";
 import { validateLibrarySource, LibrarySourceError } from "../shared/library-source.js";
-import { sendDocument, sendDocumentPicture } from "./send.js";
+import { sendDocument, sendDocumentPicture, sendSealedDocument } from "./send.js";
+import { documentsKey } from "./keys/lock.js";
+import {
+  DocumentsLockedError, anyLibraryLocked, discardIncoming, encryptedFolderProblem, encryptedLibraryIds, isEncryptedLibrary, makeLibraryEncrypted,
+  openSealedDocument, placeIncoming, readSealedCover, uniqueCatalogName
+} from "./sealed/library.js";
+import { SealedFileError } from "./sealed/format.js";
+import { receiveSealedBatch } from "./sealed/upload.js";
 import { heicToJpeg } from "./heic.js";
 import {
   CategoryError, createDocumentCategory, deleteDocumentCategory, listDocumentCategories,
@@ -68,6 +75,10 @@ type DocumentRow = Pick<LibraryItemRow, "id" | "library_id" | "discovered_at">
     title: ItemMetadataRow["title"]; cover_storage_key: ItemMetadataRow["cover_storage_key"] | null;
     updated_at: LibraryItemRow["updated_at"]; library_name: LibraryRow["name"];
     category_id: string | null; category_name: string | null;
+    /** Set when the document is in an encrypted library. */
+    encrypted_library: string | null;
+    /** Set when an encrypted document has a picture of its first page. */
+    sealed_cover: string | null;
   };
 
 const DOCUMENT_COLUMNS = `
@@ -85,7 +96,9 @@ const DOCUMENT_COLUMNS = `
   library_items.updated_at,
   libraries.name AS library_name,
   document_categories.id AS category_id,
-  document_categories.name AS category_name
+  document_categories.name AS category_name,
+  document_library_keys.library_id AS encrypted_library,
+  document_sealed_covers.item_id AS sealed_cover
 `;
 
 const DOCUMENT_FROM = `
@@ -95,6 +108,8 @@ const DOCUMENT_FROM = `
   LEFT JOIN item_metadata ON item_metadata.item_id = library_items.id
   LEFT JOIN document_item_category ON document_item_category.item_id = library_items.id
   LEFT JOIN document_categories ON document_categories.id = document_item_category.category_id
+  LEFT JOIN document_library_keys ON document_library_keys.library_id = library_items.library_id
+  LEFT JOIN document_sealed_covers ON document_sealed_covers.item_id = library_items.id
 `;
 
 function publicDocument(row: DocumentRow, match?: TextMatch, tags: string[] = []) {
@@ -118,10 +133,16 @@ function publicDocument(row: DocumentRow, match?: TextMatch, tags: string[] = []
     source: row.source,
     addedAt: row.discovered_at,
     fileUrl: `/api/library/documents/${row.id}/file`,
-    // A kind a browser cannot show is shown as a picture made from it.
-    previewUrl: row.format === "heic" ? `/api/library/documents/${row.id}/preview` : null,
-    // A picture of the first page, once the document has been read.
-    coverUrl: row.cover_storage_key ? `/api/library/covers/${row.cover_storage_key}?v=${encodeURIComponent(row.updated_at)}` : null,
+    /** Kept encrypted on disk, in a library the app stores itself. */
+    encrypted: row.encrypted_library !== null,
+    // A kind a browser cannot show is shown as a picture made from it. Not in an
+    // encrypted library: the conversion needs a plain file on disk, which such a
+    // library never has.
+    previewUrl: row.format === "heic" && row.encrypted_library === null ? `/api/library/documents/${row.id}/preview` : null,
+    // A picture of the first page, once the document has been read. An encrypted
+    // library keeps it sealed in its own folder and serves it through its own route.
+    coverUrl: row.sealed_cover ? `/api/library/documents/${row.id}/cover?v=${encodeURIComponent(row.updated_at)}`
+      : row.cover_storage_key ? `/api/library/covers/${row.cover_storage_key}?v=${encodeURIComponent(row.updated_at)}` : null,
     // Where a search found its words in the text: the page, and a few words around them.
     match: match ? { page: match.page, snippet: match.snippet } : null
   };
@@ -215,6 +236,25 @@ export async function documentRoutesPlugin(app: FastifyInstance) {
       return reply.code(400).send({ error: "Invalid document library details", details: parsed.error });
     }
 
+    // An encrypted library (docs/documents-plan.md, 2.3): the app keeps only
+    // sealed files in its folder, so documents must be unlocked to make its key
+    // and the folder must start empty.
+    const encrypted = (request.body as { encrypted?: unknown } | null)?.encrypted === true;
+    if (encrypted) {
+      if (!documentsKey()) {
+        return reply.code(409).send({ error: "Set up document encryption, or unlock documents, before making an encrypted library: Control panel › Applications › Documents › Settings.", code: "documents.locked" });
+      }
+      let folder: string;
+      try {
+        folder = validateLibrarySource(parsed.data.sourcePath);
+      } catch (err) {
+        if (err instanceof LibrarySourceError) return reply.code(422).send({ error: err.message });
+        throw err;
+      }
+      const problem = encryptedFolderProblem(folder);
+      if (problem) return reply.code(422).send({ error: problem, code: "documents.folder_not_empty" });
+    }
+
     // Unlike every other library, a document library starts PRIVATE (the people
     // named on it, nobody else) unless the request says otherwise. Whoever makes
     // it owns it unless an owner is named: a private library with no owner would
@@ -236,6 +276,18 @@ export async function documentRoutesPlugin(app: FastifyInstance) {
     // …and answers only on the home network (R2). There is no way to open one to
     // the outside until that phase is built, on purpose.
     setLibraryNetworkRule(result.libraryId, "home");
+    if (encrypted) {
+      const made = db.prepare("SELECT source_path FROM libraries WHERE id = ?").get(result.libraryId) as Pick<LibraryRow, "source_path">;
+      makeLibraryEncrypted(result.libraryId, made.source_path);
+      logActivity({
+        event: "library.document.encrypted_created",
+        actorUserId: request.user!.id,
+        targetType: "library",
+        targetId: result.libraryId,
+        detail: "Created an encrypted document library.",
+        ipAddress: request.ip
+      });
+    }
 
     const jobId = enqueueDocumentScan(result.libraryId);
     void processDocumentScanQueue();
@@ -259,7 +311,16 @@ export async function documentRoutesPlugin(app: FastifyInstance) {
     const visible = manageAll
       ? rows.filter((row) => !row.personal_user_id || canUserAccessLibrary(row, user.id, user.role))
       : rows.filter((row) => canUserAccessLibrary(row, user.id, user.role));
-    return { libraries: visible.map((row) => publicLibrary(row, user.role === "admin", libraryCapabilities(row, user.id, user.role))) };
+    const sealed = encryptedLibraryIds();
+    const locked = documentsKey() === null;
+    return {
+      libraries: visible.map((row) => ({
+        ...publicLibrary(row, user.role === "admin", libraryCapabilities(row, user.id, user.role)),
+        /** Kept encrypted on disk; `locked` while documents wait for the passphrase. */
+        encrypted: sealed.has(row.id),
+        locked: locked && sealed.has(row.id)
+      }))
+    };
   });
 
   app.patch("/api/library/document-libraries/:id", { preHandler: app.requireAdmin }, async (request, reply) => {
@@ -354,6 +415,45 @@ export async function documentRoutesPlugin(app: FastifyInstance) {
       root = validateLibrarySource(library.source_path);
     } catch (err) {
       return reply.code(400).send({ error: err instanceof Error ? err.message : "Library source folder is unavailable." });
+    }
+
+    if (isEncryptedLibrary(library.id)) {
+      // Sealed as it arrives: no plain copy of an upload touches this library's disk.
+      let sealedFiles;
+      try {
+        sealedFiles = await receiveSealedBatch(
+          request,
+          { accept: DOCUMENT_EXTENSIONS, maxBytes: resolveUploadMaxBytes(policy.maxUploadMB) },
+          { id: library.id, root },
+          MAX_DOCUMENT_UPLOAD_FILES
+        );
+      } catch (err) {
+        const status = err instanceof UploadError ? err.statusCode : 400;
+        const code = (err as { code?: unknown }).code;
+        return reply.code(status).send({ error: err instanceof Error ? err.message : "Upload failed", ...(typeof code === "string" ? { code } : {}) });
+      }
+      const created: string[] = [];
+      try {
+        for (const file of sealedFiles) {
+          const name = uniqueCatalogName(library.id, file.filename);
+          const id = ingestDocumentFile(library.id, { relativePath: name, fileName: name, size: file.size, mtimeMs: Date.now() }, file.format, "upload");
+          placeIncoming(root, id, file);
+          created.push(id);
+        }
+      } catch (err) {
+        for (const file of sealedFiles) discardIncoming(file);
+        return reply.code(500).send({ error: err instanceof Error ? err.message : "Could not store the uploaded files." });
+      }
+      if (enqueueDocumentTextScans([library.id]).length > 0) void processDocumentTextQueue();
+      logActivity({
+        event: "library.document.uploaded",
+        actorUserId: user.id,
+        targetType: "library",
+        targetId: library.id,
+        detail: `Uploaded ${created.length} document${created.length === 1 ? "" : "s"}.`,
+        ipAddress: request.ip
+      });
+      return reply.code(201).send({ uploaded: created.length, ids: created });
     }
 
     const stagingDir = path.join(root, `.upload-${nanoid(10)}`);
@@ -489,6 +589,9 @@ export async function documentRoutesPlugin(app: FastifyInstance) {
     const query = parsed.data;
     const filters = query.filters ?? { libraries: [], formats: [], years: [], categories: [], tags: [] };
     const allowed = [...accessibleLibraryIds(user.id, user.role, "document")];
+    // Encrypted libraries wait for the passphrase and are absent from everything
+    // below. Said only inside the house, where a document library answers at all.
+    const locked = anyLibraryLocked() && networkClass(request as { ip: string; headers: Record<string, unknown> }) !== "internet";
 
     // Facets describe everything the person can open, whatever is filtered now.
     const inAllowed = allowed.map(() => "?").join(", ");
@@ -544,7 +647,7 @@ export async function documentRoutesPlugin(app: FastifyInstance) {
     // A library filter can only narrow what the person may open, never widen it.
     const wanted = (filters.libraries ?? []).length > 0 ? allowed.filter((id) => filters.libraries!.includes(id)) : allowed;
     if (wanted.length === 0) {
-      return reply.send({ documents: [], total: 0, facets });
+      return reply.send({ documents: [], total: 0, facets, locked });
     }
     const wantedCategories = filters.categories ?? [];
     const wantedTags = [...new Set((filters.tags ?? []).map(normalizeText).filter(Boolean))];
@@ -602,7 +705,12 @@ export async function documentRoutesPlugin(app: FastifyInstance) {
     `).all(...params, query.limit ?? 60, query.offset ?? 0) as DocumentRow[];
 
     const tagsOf = entityTagsByIds("library_item", rows.map((row) => row.id));
-    return reply.send({ documents: rows.map((row) => publicDocument(row, inText.get(row.id), tagsOf.get(row.id) ?? [])), total, facets });
+    return reply.send({
+      documents: rows.map((row) => publicDocument(row, inText.get(row.id), tagsOf.get(row.id) ?? [])),
+      total,
+      facets,
+      locked
+    });
   });
 
   // ── One document ───────────────────────────────────────────────────────────
@@ -683,7 +791,7 @@ export async function documentRoutesPlugin(app: FastifyInstance) {
   app.get("/api/library/documents/:id/preview", { preHandler: guarded, config: { previewSafe: true } }, async (request, reply) => {
     const id = (request.params as { id: string }).id;
     const row = readableDocument(request, id);
-    if (!row || row.format !== "heic") return reply.code(404).send({ error: "Document not found" });
+    if (!row || row.format !== "heic" || row.encrypted_library !== null) return reply.code(404).send({ error: "Document not found" });
     const filePath = path.join(row.source_path, ...row.relative_path.split("/"));
     if (!pathIsInside(filePath, row.source_path) || !fs.existsSync(filePath)) {
       return reply.code(404).send({ error: "Document not found" });
@@ -698,6 +806,23 @@ export async function documentRoutesPlugin(app: FastifyInstance) {
       detail: `Opened a document (${networkClass(request as { ip: string; headers: Record<string, unknown> }) === "internet" ? "outside" : "home network"}).`,
       ipAddress: request.ip
     });
+    sendDocumentPicture(reply, jpeg);
+  });
+
+  // The picture of an encrypted document's first page, from its sealed file.
+  // The same door as the document itself; a card's picture is not an "open".
+  app.get("/api/library/documents/:id/cover", { preHandler: guarded, config: { previewSafe: true } }, async (request, reply) => {
+    const id = (request.params as { id: string }).id;
+    const row = readableDocument(request, id);
+    if (!row || row.encrypted_library === null || !row.sealed_cover) return reply.code(404).send({ error: "Document not found" });
+    let jpeg: Buffer | null;
+    try {
+      jpeg = readSealedCover(row.library_id, row.source_path, id);
+    } catch (err) {
+      if (err instanceof DocumentsLockedError) return reply.code(err.statusCode).send({ error: err.message, code: err.code });
+      throw err;
+    }
+    if (!jpeg) return reply.code(404).send({ error: "Document not found" });
     sendDocumentPicture(reply, jpeg);
   });
 
@@ -756,17 +881,41 @@ export async function documentRoutesPlugin(app: FastifyInstance) {
     }
 
     const format = formatById(row.format);
+    if (!format) return reply.code(404).send({ error: "Document not found" });
+    const fileName = row.relative_path.split("/").pop() ?? "document";
+    // Every open is recorded (R7) — once per transfer, and with no title in it.
+    const onStart = () => logActivity({
+      event: download ? "library.document.downloaded" : "library.document.viewed",
+      actorUserId: user.id,
+      targetType: "document",
+      targetId: id,
+      detail: `${download ? "Downloaded" : "Opened"} a document (${networkClass(request as { ip: string; headers: Record<string, unknown> }) === "internet" ? "outside" : "home network"}).`,
+      ipAddress: request.ip
+    });
+
+    if (row.encrypted_library !== null) {
+      let file;
+      try {
+        file = openSealedDocument(row.library_id, row.source_path, id);
+      } catch (err) {
+        if (err instanceof DocumentsLockedError) return reply.code(err.statusCode).send({ error: err.message, code: err.code });
+        // Missing, or not as it was written: neither is told apart to the asker.
+        if (err instanceof SealedFileError || (err as NodeJS.ErrnoException).code === "ENOENT") return reply.code(404).send({ error: "Document not found" });
+        throw err;
+      }
+      return sendSealedDocument(request, reply, { file, format, fileName, download, onStart });
+    }
+
     const filePath = path.join(row.source_path, ...row.relative_path.split("/"));
-    if (!format || !pathIsInside(filePath, row.source_path) || !fs.existsSync(filePath)) {
+    if (!pathIsInside(filePath, row.source_path) || !fs.existsSync(filePath)) {
       return reply.code(404).send({ error: "Document not found" });
     }
 
     sendDocument(request, reply, {
       filePath,
       format,
-      fileName: row.relative_path.split("/").pop() ?? "document",
+      fileName,
       download,
-      // Every open is recorded (R7) — once per transfer, and with no title in it.
       onStart: () => logActivity({
         event: download ? "library.document.downloaded" : "library.document.viewed",
         actorUserId: user.id,

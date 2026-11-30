@@ -28,6 +28,9 @@ export interface ManagedLibrary extends Omit<AudiobookLibrary, "type" | "fileCou
    *  Someone else's comes to an admin as whose it is and its size, nothing more. */
   /** Where the library answers from: "home" = the home network only. */
   networkRule?: "anywhere" | "home";
+  /** A document library the app keeps encrypted; `locked` while documents wait for the passphrase. */
+  encrypted?: boolean;
+  locked?: boolean;
   personal?: { ownerId: string; ownerName: string; orphaned: boolean; orphanedAt: string | null; adoptedAt: string | null } | null;
 }
 

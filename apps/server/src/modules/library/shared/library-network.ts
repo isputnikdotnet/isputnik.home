@@ -54,6 +54,14 @@ function documentLibraryIds(): Set<string> {
   ));
 }
 
+// A media type's own reason to hide a library from every request (an encrypted
+// document library while documents are locked). Registered by that type's
+// module, so this shared layer names no media type's internals.
+const hiders: ((libraryId: string) => boolean)[] = [];
+export function registerLibraryHider(hider: (libraryId: string) => boolean): void {
+  hiders.push(hider);
+}
+
 /** Whether this library is hidden from the request being answered: a
  *  home-network-only library asked for from outside, or a document library asked
  *  for by a linked display. The document routes refuse a display themselves; this
@@ -61,6 +69,9 @@ function documentLibraryIds(): Set<string> {
  *  document's tag or first page. */
 export function libraryHiddenHere(libraryId: string | null | undefined): boolean {
   if (!libraryId) return false;
+  // Only requests: a job with no request is the server itself, and asks the
+  // media type's own check where it matters.
+  if (currentRequest() && hiders.some((hider) => hider(libraryId))) return true;
   if (fromLinkedDisplay() && documentLibraryIds().has(libraryId)) return true;
   return fromOutside() && homeOnlyLibraryIds().has(libraryId);
 }

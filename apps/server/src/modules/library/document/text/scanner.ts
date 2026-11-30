@@ -31,6 +31,7 @@ import {
 } from "./engine-client.js";
 import { forgetDocumentText, storeDocumentPages } from "./search.js";
 import { heicToJpeg } from "../heic.js";
+import { DocumentsLockedError, isEncryptedLibrary, libraryIsLocked, openSealedDocument, storeSealedCover } from "../sealed/library.js";
 
 export const DOCUMENT_TEXT_JOB = "SCAN_DOCUMENT_TEXT";
 
@@ -151,6 +152,11 @@ async function scanLibraryText(libraryId: string, onProgress?: (processed: numbe
     .get(libraryId) as Pick<LibraryRow, "id" | "source_path"> | undefined;
   if (!library) return { documents: 0, read: 0, skipped: true };
 
+  // An encrypted library is read only while documents are unlocked. Nothing is
+  // marked failed: the next run after an unlock picks up where this one left off.
+  const sealed = isEncryptedLibrary(libraryId);
+  if (sealed && libraryIsLocked(libraryId)) return { documents: 0, read: 0, skipped: true, reason: "Documents are locked." };
+
   // Text of documents that no longer exist anywhere: the index has no foreign key.
   forgetDocumentText();
 
@@ -199,9 +205,26 @@ async function scanLibraryText(libraryId: string, onProgress?: (processed: numbe
     const type = heic ? "image/jpeg" : TYPES[document.format];
     if (!type) { fail(document, `${document.format} files are not read`, true); continue; }
 
+    let bytes: Buffer;
+    if (sealed) {
+      // Converting a HEIC needs a plain file on disk, which this library never has.
+      if (heic) { fail(document, "HEIC photos in an encrypted library are not read", true); continue; }
+      let file: ReturnType<typeof openSealedDocument> | null = null;
+      try {
+        file = openSealedDocument(libraryId, library.source_path, document.id);
+        if (file.size > MAX_DOCUMENT_BYTES) { fail(document, `it is larger than ${Math.round(MAX_DOCUMENT_BYTES / 1024 / 1024)} MB`, true); continue; }
+        bytes = file.readAll();
+      } catch (err) {
+        // Locked while the job ran: stop here, with what was read kept.
+        if (err instanceof DocumentsLockedError) { engineLost = "documents were locked"; stoppedAt = idx; break; }
+        fail(document, "its file could not be read from the library folder");
+        continue;
+      } finally {
+        file?.close();
+      }
+    } else {
     const filePath = path.join(library.source_path, ...document.relative_path.split("/"));
     if (!pathIsInside(filePath, library.source_path)) { fail(document, "its path leaves the library", true); continue; }
-    let bytes: Buffer;
     try {
       const stat = await fs.promises.stat(filePath);
       if (stat.size > MAX_DOCUMENT_BYTES) { fail(document, `it is larger than ${Math.round(MAX_DOCUMENT_BYTES / 1024 / 1024)} MB`, true); continue; }
@@ -216,6 +239,7 @@ async function scanLibraryText(libraryId: string, onProgress?: (processed: numbe
     } catch {
       fail(document, "its file could not be read from the library folder");
       continue;
+    }
     }
 
     const pages: ReadPage[] = [];
@@ -241,11 +265,18 @@ async function scanLibraryText(libraryId: string, onProgress?: (processed: numbe
       }
     }
     if (unreadable) { fail(document, "the engine could not open it"); continue; }
+    // Locked while the engine was reading: what came back is dropped, not kept.
+    if (sealed && libraryIsLocked(libraryId)) { engineLost = "documents were locked"; stoppedAt = idx; break; }
 
     // The picture of the first page goes to the thumbnail store like any cover,
     // under the library's bucket, where only that library's readers reach it.
     let coverKey: string | null = null;
-    if (thumbnail && thumbnail.length > 0) {
+    if (sealed) {
+      // Sealed into the library's own folder; never the thumbnail store.
+      if (thumbnail && thumbnail.length > 0) {
+        try { storeSealedCover(libraryId, library.source_path, document.id, thumbnail); } catch { /* a document without a picture */ }
+      }
+    } else if (thumbnail && thumbnail.length > 0) {
       try {
         coverKey = thumbnailStorageKey(libraryId, document.id, `${document.id}-cover.jpg`);
         const coverPath = thumbnailAbsolutePath(coverKey);

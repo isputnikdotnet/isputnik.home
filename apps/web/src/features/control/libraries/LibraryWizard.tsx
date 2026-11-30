@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type FormEvent, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { useTranslation } from "react-i18next";
 import {
   ArrowLeft,
@@ -18,9 +18,13 @@ import {
   Tv,
   X,
   FileText,
+  FolderSearch,
+  ShieldCheck,
   type LucideIcon
 } from "lucide-react";
 import { api } from "../../../api";
+import { controlHref } from "../../../router";
+import { sectionTitle } from "../nav";
 import { Modal } from "../../../shared/Modal";
 import { Button } from "../../../shared/Button";
 import { Field } from "../../../shared/Field";
@@ -41,6 +45,7 @@ import { ModeSelect, OwnerSelect, PublicRoleSelect, publicRoleLabel } from "./ac
 type WizardLibraryType = "audiobook" | "ebook" | "gallery" | "video" | "document";
 type VideoKind = "shows" | "movies";
 type StepKey = "type" | "basics" | "layout" | "review";
+type DocumentKind = "encrypted" | "standard";
 type AdvancedTab = "access" | "upload" | "scanning";
 
 // Roving-tabindex keyboard support for a radiogroup of cards (Arrow keys move and
@@ -188,6 +193,25 @@ export function LibraryWizard({
   const [draftTagEncoding, setDraftTagEncoding] = useState("");
   // A video library: what it holds, and its folder on the video app.
   const [videoKind, setVideoKind] = useState<VideoKind>("shows");
+  // A document library is kept encrypted by the app, or is a folder of files
+  // scanned where they are (docs/documents-plan.md, 2.3). Encrypted needs
+  // document encryption set up and unlocked, so the wizard asks how it stands.
+  const [documentKind, setDocumentKind] = useState<DocumentKind>("standard");
+  const [encryption, setEncryption] = useState<"off" | "locked" | "unlocked" | null>(null);
+  useEffect(() => {
+    if (libraryType !== "document") return;
+    let live = true;
+    api<{ state: "off" | "locked" | "unlocked" }>("/api/library/manage/document-encryption")
+      .then((answer) => {
+        if (!live) return;
+        setEncryption(answer.state);
+        // Encrypted is the kind to prefer wherever it can be made.
+        if (answer.state === "unlocked") setDocumentKind("encrypted");
+      })
+      .catch(() => { if (live) setEncryption("off"); });
+    return () => { live = false; };
+  }, [libraryType]);
+  const encryptedDocuments = libraryType === "document" && documentKind === "encrypted";
   const [videoFolder, setVideoFolder] = useState("");
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState("");
@@ -233,6 +257,7 @@ export function LibraryWizard({
   const typeRoving = useRovingRadio<WizardLibraryType>(TYPE_OPTIONS.map((option) => option.type), libraryType, pickType);
   const visibilityRoving = useRovingRadio<"public" | "private">(["public", "private"], visibility, setVisibility);
   const kindRoving = useRovingRadio<VideoKind>(["shows", "movies"], videoKind, setVideoKind);
+  const documentKindRoving = useRovingRadio<DocumentKind>(["encrypted", "standard"], documentKind, setDocumentKind);
 
   const openAdvanced = () => {
     setDraftPublicRole(publicRole);
@@ -294,6 +319,7 @@ export function LibraryWizard({
   const reviewRows: { label: string; value: string }[] = isVideo ? videoReviewRows : [
     { label: t("control:libraries.fieldType"), value: typeLabel },
     { label: t("control:libraries.fieldName"), value: name.trim() || "—" },
+    ...(isDocument ? [{ label: t("control:libraries.wizard.documentKindLabel"), value: t(`control:libraries.wizard.documentKind.${documentKind}`) }] : []),
     { label: t("control:libraries.folderLabel"), value: storageBrowse?.selectedPath || "—" },
     {
       label: t("control:libraries.visibilityLabel"),
@@ -388,6 +414,7 @@ export function LibraryWizard({
           maxUploadMB: Number.isFinite(maxUpload) && maxUpload > 0 ? maxUpload : null,
           tagEncoding: libraryType === "audiobook" && tagEncoding ? tagEncoding : null,
           ...(libraryType === "gallery" ? { backSides } : {}),
+          ...(encryptedDocuments ? { encrypted: true } : {}),
           ...(libraryType !== "gallery" && libraryType !== "document" && layoutChoice ? { defaultLayouts: [layoutChoice] } : {})
         })
       });
@@ -539,6 +566,41 @@ export function LibraryWizard({
               <VideoFolderPicker value={videoFolder} onChange={setVideoFolder} onError={setError} />
             </>
           ) : (
+            <>
+            {isDocument && (
+              <div className="field library-visibility-field">
+                <span>{t("control:libraries.wizard.documentKindLabel")}</span>
+                <div className="library-visibility-grid" role="radiogroup" aria-label={t("control:libraries.wizard.documentKindLabel")}>
+                  {(["encrypted", "standard"] as const).map((kind) => (
+                    <Button
+                      variant="text"
+                      type="button"
+                      key={kind}
+                      role="radio"
+                      aria-checked={documentKind === kind}
+                      disabled={kind === "encrypted" && encryption !== "unlocked"}
+                      className={`library-visibility-card${documentKind === kind ? " selected" : ""}`}
+                      {...documentKindRoving(kind)}
+                      onClick={() => setDocumentKind(kind)}
+                    >
+                      <span className="library-visibility-radio" aria-hidden="true" />
+                      {kind === "encrypted" ? <ShieldCheck size={22} aria-hidden="true" /> : <FolderSearch size={22} aria-hidden="true" />}
+                      <span className="library-visibility-copy">
+                        <strong>{t(`control:libraries.wizard.documentKind.${kind}`)}</strong>
+                        <small>{t(`control:libraries.wizard.documentKindHint.${kind}`)}</small>
+                      </span>
+                    </Button>
+                  ))}
+                </div>
+                {encryption !== null && encryption !== "unlocked" && (
+                  <small className="muted">
+                    {t(`control:libraries.wizard.documentEncryptionNeeded.${encryption}`)}{" "}
+                    <a href={controlHref("documentSettings")}>{sectionTitle("documentSettings")}</a>
+                  </small>
+                )}
+                {encryptedDocuments && <small className="muted">{t("control:libraries.wizard.documentEmptyFolder")}</small>}
+              </div>
+            )}
             <SourceFolderPicker
               storageRoots={storageRoots}
               selectedRootId={selectedRootId}
@@ -546,6 +608,7 @@ export function LibraryWizard({
               onBrowse={browse}
               onError={setError}
             />
+            </>
           )}
 
           <label className="field library-owner-field">

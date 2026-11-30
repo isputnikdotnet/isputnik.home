@@ -24,26 +24,37 @@ export function randomKey(): Buffer {
   return crypto.randomBytes(KEY_BYTES);
 }
 
-export function wrapKey(wrappingKey: Buffer, key: Buffer, purpose: string): Wrapped {
+/** A wrapped key as bytes: nonce | ciphertext | tag. */
+export const WRAPPED_BYTES = NONCE_BYTES + KEY_BYTES + TAG_BYTES;
+
+/** Wrap a key, as bytes, bound to whatever `bound` is (a purpose, a file's id). */
+export function wrapKeyBytes(wrappingKey: Buffer, key: Buffer, bound: Buffer): Buffer {
   const nonce = crypto.randomBytes(NONCE_BYTES);
-  const cipher = crypto.createCipheriv("aes-256-gcm", wrappingKey, nonce).setAAD(Buffer.from(purpose));
-  return Buffer.concat([nonce, cipher.update(key), cipher.final(), cipher.getAuthTag()]).toString("base64");
+  const cipher = crypto.createCipheriv("aes-256-gcm", wrappingKey, nonce).setAAD(bound);
+  return Buffer.concat([nonce, cipher.update(key), cipher.final(), cipher.getAuthTag()]);
+}
+
+export function unwrapKeyBytes(wrappingKey: Buffer, bytes: Buffer, bound: Buffer): Buffer | null {
+  if (bytes.length !== WRAPPED_BYTES) return null;
+  try {
+    const decipher = crypto.createDecipheriv("aes-256-gcm", wrappingKey, bytes.subarray(0, NONCE_BYTES))
+      .setAAD(bound)
+      .setAuthTag(bytes.subarray(bytes.length - TAG_BYTES));
+    return Buffer.concat([decipher.update(bytes.subarray(NONCE_BYTES, bytes.length - TAG_BYTES)), decipher.final()]);
+  } catch {
+    return null;
+  }
+}
+
+export function wrapKey(wrappingKey: Buffer, key: Buffer, purpose: string): Wrapped {
+  return wrapKeyBytes(wrappingKey, key, Buffer.from(purpose)).toString("base64");
 }
 
 /** The key inside, or null when the wrapping key is the wrong one or anything
  *  about the wrapped value was altered. Never throws for a wrong key: a wrong
  *  passphrase is an ordinary answer, not an error. */
 export function unwrapKey(wrappingKey: Buffer, wrapped: Wrapped, purpose: string): Buffer | null {
-  const bytes = Buffer.from(wrapped, "base64");
-  if (bytes.length !== NONCE_BYTES + KEY_BYTES + TAG_BYTES) return null;
-  try {
-    const decipher = crypto.createDecipheriv("aes-256-gcm", wrappingKey, bytes.subarray(0, NONCE_BYTES))
-      .setAAD(Buffer.from(purpose))
-      .setAuthTag(bytes.subarray(bytes.length - TAG_BYTES));
-    return Buffer.concat([decipher.update(bytes.subarray(NONCE_BYTES, bytes.length - TAG_BYTES)), decipher.final()]);
-  } catch {
-    return null;
-  }
+  return unwrapKeyBytes(wrappingKey, Buffer.from(wrapped, "base64"), Buffer.from(purpose));
 }
 
 // ── A passphrase ─────────────────────────────────────────────────────────────

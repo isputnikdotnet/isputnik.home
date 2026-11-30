@@ -105,6 +105,12 @@ export function DocumentView({ id, closeHref, onChanged }: { id: string; closeHr
               <dd>{formatLabel} · {formatBytes(doc.sizeBytes)}{doc.pageCount ? ` · ${t("documents.pages", { count: doc.pageCount })}` : ""}</dd>
               <dt>{t("documents.field.added")}</dt>
               <dd>{formatDate(doc.addedAt, "long")}</dd>
+              {doc.encrypted && (
+                <>
+                  <dt>{t("documents.field.kept")}</dt>
+                  <dd>{t("documents.keptEncrypted")}</dd>
+                </>
+              )}
             </dl>
             {doc.tags.length > 0 && (
               <div className="document-view-tags">

@@ -65,6 +65,29 @@ function read(): Stored | null {
   }
 }
 
+const changeListeners = new Set<() => void>();
+
+/** Run after the passphrase or the recovery key changes: what is kept wrapped
+ *  elsewhere (each encrypted library's key file) is written again. */
+export function onDocumentsKeysChanged(listener: () => void): () => void {
+  changeListeners.add(listener);
+  return () => changeListeners.delete(listener);
+}
+
+function keysChanged(): void {
+  for (const listener of changeListeners) {
+    try { listener(); } catch { /* a copy that could not be written is written at the next change */ }
+  }
+}
+
+/** The documents key as it is stored: wrapped by the passphrase and by the
+ *  recovery key. For the copy kept in each encrypted library's folder. Never the
+ *  remembered-unlock wrap: that one opens with a file on this server. */
+export function wrappedDocumentsKeys(): { passphrase: Stored["passphrase"]; recovery: Stored["recovery"] } | null {
+  const stored = read();
+  return stored ? { passphrase: stored.passphrase, recovery: stored.recovery } : null;
+}
+
 function write(value: Stored, userId: string | null): void {
   db.prepare(`
     INSERT INTO app_settings (key, value, updated_by, updated_at)
@@ -250,6 +273,7 @@ export async function changePassphrase(proof: Secret, next: string, userId: stri
   write({ ...fresh, passphrase: { cost, wrapped: wrapKey(wrapping, documents!, PURPOSE.passphrase), changedAt: new Date().toISOString() } }, userId);
   wipe(wrapping);
   if (key) wipe(documents); else open(documents!);
+  keysChanged();
   return true;
 }
 
@@ -263,6 +287,7 @@ export function replaceRecoveryKey(userId: string | null): { recoveryKey: string
   const wrapping = recoveryWrappingKey(recoveryKey)!;
   write({ ...stored, recovery: { wrapped: wrapKey(wrapping, key, PURPOSE.recovery), madeAt: new Date().toISOString() } }, userId);
   wipe(wrapping);
+  keysChanged();
   return { recoveryKey };
 }
 

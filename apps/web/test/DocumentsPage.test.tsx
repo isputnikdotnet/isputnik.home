@@ -196,6 +196,21 @@ describe("uploading from the Documents page", () => {
   });
 });
 
+describe("encrypted libraries", () => {
+  it("says when encrypted documents are locked, and still lists the rest", async () => {
+    catalog = { ...catalog, locked: true };
+    render(<DocumentsPage />);
+    expect(await screen.findByText("Encrypted documents are locked")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Passport/ })).toBeInTheDocument();
+  });
+
+  it("says of a document that it is kept encrypted", async () => {
+    detail = { ...detail, encrypted: true };
+    render(<DocumentsPage openId="d1" />);
+    expect(await screen.findByText("Encrypted on this server")).toBeInTheDocument();
+  });
+});
+
 describe("the documents routes", () => {
   it("has a list and one address per paper", () => {
     window.history.replaceState({}, "", "/documents");

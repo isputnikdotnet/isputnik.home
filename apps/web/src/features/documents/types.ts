@@ -29,6 +29,8 @@ export interface DocumentItem {
   pageCount: number | null;
   /** The date on the paper (YYYY-MM-DD), when someone has entered it. */
   documentDate: string | null;
+  /** Kept encrypted on disk, in a library the app stores itself. */
+  encrypted?: boolean;
   /** What kind of paper it is, from the managed list; null for none. */
   category: DocumentCategory | null;
   /** Its free-form tags, alphabetical. */
@@ -59,6 +61,8 @@ export interface DocumentDetail extends DocumentItem {
 export interface DocumentCatalog {
   documents: DocumentItem[];
   total: number;
+  /** Encrypted libraries are waiting for the passphrase and are not in this list. */
+  locked?: boolean;
   facets: {
     libraries: { id: string; name: string; count: number }[];
     formats: { id: string; count: number }[];
