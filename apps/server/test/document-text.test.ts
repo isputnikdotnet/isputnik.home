@@ -8,7 +8,8 @@ import Database from "better-sqlite3";
 import type { FastifyInstance } from "fastify";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { db } from "../src/db.js";
-import { scrubBackupCopy } from "../src/modules/backups/run.js";
+import { scrubBackupCopy, scrubDocumentsCopy } from "../src/modules/backups/run.js";
+import { snapshotDocumentsDatabase } from "../src/db/documents-database.js";
 import { documentPlugin } from "../src/modules/library/document/index.js";
 import { enqueueDocumentScan, processDocumentScanQueue } from "../src/modules/library/document/scanner.js";
 import {
@@ -78,7 +79,7 @@ async function scanAndRead(libraryId = "papers") {
 }
 
 const idOf = (relativePath: string) =>
-  (db.prepare("SELECT id FROM library_items WHERE folder_path = ? AND deleted_at IS NULL").get(relativePath) as { id: string } | undefined)?.id;
+  (db.prepare("SELECT library_items.id FROM library_items JOIN document_items ON document_items.item_id = library_items.id WHERE document_items.relative_path = ? AND library_items.deleted_at IS NULL").get(relativePath) as { id: string } | undefined)?.id;
 
 async function search(who: string, q: string, remoteAddress = HOME) {
   const res = await app.inject({ method: "POST", url: "/api/library/documents/catalog", remoteAddress, headers: { cookie: await booted.signIn(who) }, payload: { q } });
@@ -307,17 +308,29 @@ describe("a backup and personal documents", () => {
 
     const said = () => (db.prepare(`SELECT COUNT(*) AS n FROM document_text WHERE document_text MATCH '"аренд"*'`).get() as { n: number }).n;
     expect(said()).toBe(4);
+    // A backup copies two files: the main database, and the documents database
+    // where the text is (db/documents-database.ts).
     const copyPath = path.join(dir, "backup-copy.sqlite");
     await db.backup(copyPath);
-    expect(scrubBackupCopy(copyPath)).toEqual(["the text of personal documents"]);
+    scrubBackupCopy(copyPath);
+    const documentsPath = path.join(dir, "backup-documents.sqlite");
+    expect(snapshotDocumentsDatabase(db, documentsPath)).toBe("plain");
+    expect(scrubDocumentsCopy(documentsPath)).toEqual(["the text of personal documents"]);
 
-    const copy = new Database(copyPath, { readonly: true });
+    const main = new Database(copyPath, { readonly: true });
+    try {
+      // Not "read" in the copy, so a restore reads the file again.
+      expect(main.prepare("SELECT COUNT(*) AS n FROM item_model_scans WHERE item_id = ?").get(personal)).toEqual({ n: 0 });
+      expect(main.prepare("SELECT cover_storage_key FROM item_metadata WHERE item_id = ?").get(personal)).toEqual({ cover_storage_key: null });
+      // And the main database has no table of document text at all.
+      expect(main.prepare("SELECT COUNT(*) AS n FROM sqlite_master WHERE name LIKE 'document_text%' OR name = 'document_items'").get()).toEqual({ n: 0 });
+    } finally {
+      main.close();
+    }
+    const copy = new Database(documentsPath, { readonly: true });
     try {
       expect(copy.prepare("SELECT COUNT(*) AS n FROM document_text WHERE item_id = ?").get(personal)).toEqual({ n: 0 });
       expect(copy.prepare("SELECT COUNT(*) AS n FROM document_pages WHERE item_id = ?").get(personal)).toEqual({ n: 0 });
-      // Not "read" in the copy, so a restore reads the file again.
-      expect(copy.prepare("SELECT COUNT(*) AS n FROM item_model_scans WHERE item_id = ?").get(personal)).toEqual({ n: 0 });
-      expect(copy.prepare("SELECT cover_storage_key FROM item_metadata WHERE item_id = ?").get(personal)).toEqual({ cover_storage_key: null });
       // The shared library's text is what a backup is for.
       expect((copy.prepare("SELECT COUNT(*) AS n FROM document_text WHERE item_id = ?").get(idOf("Lease.pdf")) as { n: number }).n).toBe(2);
       // And the words themselves are gone from the file, not merely unlisted.

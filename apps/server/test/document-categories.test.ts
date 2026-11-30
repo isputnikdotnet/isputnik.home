@@ -32,7 +32,7 @@ interface Catalog {
 }
 
 const idOf = (relativePath: string) =>
-  (db.prepare("SELECT id FROM library_items WHERE folder_path = ? AND deleted_at IS NULL").get(relativePath) as { id: string }).id;
+  (db.prepare("SELECT library_items.id FROM library_items JOIN document_items ON document_items.item_id = library_items.id WHERE document_items.relative_path = ? AND library_items.deleted_at IS NULL").get(relativePath) as { id: string }).id;
 const categoryId = (name: string) => listDocumentCategories().find((category) => category.name === name)!.id;
 
 async function as(who: string, method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE", url: string, payload?: unknown, opts: { remoteAddress?: string; kind?: "device" } = {}) {
@@ -209,9 +209,20 @@ describe("documents on the shared Tags pages", () => {
   it("are not there from outside, and never for a linked display", async () => {
     for (const opts of [{ remoteAddress: OUTSIDE }, { kind: "device" as const }]) {
       expect(((await as("mum", "GET", "/api/library/tags", undefined, opts)).json() as TagList).tags).toEqual([]);
-      const detail = (await as("mum", "GET", "/api/library/tags/Travel/books", undefined, opts)).json() as { tag: { documents: unknown[] } };
-      expect(detail.tag.documents).toEqual([]);
+      // A tag only documents wear does not exist for someone who can open none of
+      // them: not an empty page, no page.
+      expect((await as("mum", "GET", "/api/library/tags/Travel/books", undefined, opts)).statusCode).toBe(404);
     }
+  });
+});
+
+describe("where a document's tags are kept", () => {
+  it("keeps them out of the shared tag tables in the main database", async () => {
+    const id = idOf("Passport.pdf");
+    expect((await as("mum", "PATCH", `/api/library/documents/${id}`, { tags: ["Identity papers", "Abroad"] })).statusCode).toBe(200);
+    expect(db.prepare("SELECT COUNT(*) AS n FROM main.tags WHERE key IN ('identity papers', 'abroad')").get()).toEqual({ n: 0 });
+    expect(db.prepare("SELECT COUNT(*) AS n FROM main.taggables WHERE entity_id = ?").get(id)).toEqual({ n: 0 });
+    expect(db.prepare("SELECT name FROM docs.document_tags WHERE item_id = ? ORDER BY name").all(id)).toEqual([{ name: "Abroad" }, { name: "Identity papers" }]);
   });
 });
 

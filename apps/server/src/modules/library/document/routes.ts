@@ -29,7 +29,8 @@ import { publicLibrary } from "../shared/library-serializer.js";
 import { setLibraryNetworkRule } from "../shared/library-network.js";
 import { validateLibrarySource, LibrarySourceError } from "../shared/library-source.js";
 import { sendDocument, sendDocumentPicture, sendSealedDocument } from "./send.js";
-import { documentsKey } from "./keys/lock.js";
+import { documentsKey, documentsLocked } from "./keys/lock.js";
+import { forgetDocuments } from "../../../db/documents-database.js";
 import {
   DocumentsLockedError, anyLibraryLocked, discardIncoming, encryptedFolderProblem, encryptedLibraryIds, isEncryptedLibrary, makeLibraryEncrypted,
   openSealedDocument, placeIncoming, readSealedCover, uniqueCatalogName
@@ -42,10 +43,10 @@ import {
   CategoryError, createDocumentCategory, deleteDocumentCategory, listDocumentCategories,
   listDocumentCategoriesWithCounts, orderDocumentCategories, renameDocumentCategory, setDocumentCategory
 } from "./categories.js";
-import { entityTagsByIds, normalizeText, setEntityTags } from "../shared/tagging.js";
+import { normalizeText } from "../shared/tagging.js";
+import { documentTagCounts, documentTags, documentTagsByIds, setDocumentTags } from "./tags.js";
 import { normaliseRelativePath, pathIsInside } from "../shared/storage-roots.js";
 import { removeThumbnailsForLibrary } from "../shared/thumbnail.js";
-import { applyItemAlphaIndex } from "../shared/alphabet-index.js";
 import { DOCUMENT_SCAN_JOB, enqueueDocumentScan, ingestDocumentFile, processDocumentScanQueue } from "./scanner.js";
 import { DOCUMENT_EXTENSIONS, formatById, verifiedFormat } from "./formats.js";
 import { documentEngine } from "./text/engine-client.js";
@@ -73,7 +74,7 @@ const LIBRARY_LIST_SQL = `
 type DocumentRow = Pick<LibraryItemRow, "id" | "library_id" | "discovered_at">
   & Pick<DocumentItemRow, "relative_path" | "format" | "size" | "page_count" | "document_date" | "source">
   & {
-    title: ItemMetadataRow["title"]; cover_storage_key: ItemMetadataRow["cover_storage_key"] | null;
+    title: DocumentItemRow["title"]; cover_storage_key: ItemMetadataRow["cover_storage_key"] | null;
     updated_at: LibraryItemRow["updated_at"]; library_name: LibraryRow["name"];
     category_id: string | null; category_name: string | null;
     /** Set when the document is in an encrypted library. */
@@ -92,7 +93,7 @@ const DOCUMENT_COLUMNS = `
   document_items.page_count,
   document_items.document_date,
   document_items.source,
-  item_metadata.title,
+  document_items.title,
   item_metadata.cover_storage_key,
   library_items.updated_at,
   libraries.name AS library_name,
@@ -179,7 +180,7 @@ const likePattern = (text: string) => `%${text.replace(/[\\%_]/g, (ch) => `\\${c
 
 const SORTS = {
   recent: "library_items.discovered_at DESC, library_items.id",
-  title: "COALESCE(item_metadata.sort_key, item_metadata.sort_title, document_items.relative_path) COLLATE NOCASE, library_items.id",
+  title: "COALESCE(document_items.sort_title, document_items.relative_path) COLLATE NOCASE, library_items.id",
   // Papers with a date first, newest first; the undated ones after, newest added first.
   date: "document_items.document_date IS NULL, document_items.document_date DESC, library_items.discovered_at DESC",
   size: "document_items.size DESC, library_items.id"
@@ -318,13 +319,14 @@ export async function documentRoutesPlugin(app: FastifyInstance) {
       ? rows.filter((row) => !row.personal_user_id || canUserAccessLibrary(row, user.id, user.role))
       : rows.filter((row) => canUserAccessLibrary(row, user.id, user.role));
     const sealed = encryptedLibraryIds();
-    const locked = documentsKey() === null;
+    const locked = documentsLocked();
     return {
       libraries: visible.map((row) => ({
         ...publicLibrary(row, user.role === "admin", libraryCapabilities(row, user.id, user.role)),
         /** Kept encrypted on disk; `locked` while documents wait for the passphrase. */
         encrypted: sealed.has(row.id),
-        locked: locked && sealed.has(row.id)
+        // Locked closes every document library, encrypted or not.
+        locked
       }))
     };
   });
@@ -376,8 +378,13 @@ export async function documentRoutesPlugin(app: FastifyInstance) {
     if (!library) {
       return reply.code(404).send({ error: "Document library not found" });
     }
+    // Locked, the catalogue cannot be reached to be removed with the library;
+    // what would be left behind is rows nobody can see or tidy by hand.
+    if (documentsLocked()) return reply.code(423).send({ error: "Unlock documents before deleting a document library.", code: "documents.locked" });
+    const itemIds = (db.prepare("SELECT id FROM library_items WHERE library_id = ?").all(id) as Pick<LibraryItemRow, "id">[]).map((row) => row.id);
     db.transaction(() => {
-      db.prepare("DELETE FROM taggables WHERE entity_type = 'library_item' AND entity_id IN (SELECT id FROM library_items WHERE library_id = ?)").run(id);
+      // No foreign key reaches the documents database: its rows go by hand.
+      forgetDocuments(db, itemIds);
       // The text index has no foreign key to cascade through.
       forgetDocumentText(id);
       deleteLibraryAccess(id);
@@ -624,15 +631,7 @@ export async function documentRoutesPlugin(app: FastifyInstance) {
           `).get(...allowed) as { count: number }).count
         }] : [])
       ],
-      tags: db.prepare(`
-        SELECT tags.display_name AS name, COUNT(*) AS count
-        FROM taggables
-        JOIN tags ON tags.id = taggables.tag_id
-        JOIN library_items ON library_items.id = taggables.entity_id AND taggables.entity_type = 'library_item' AND library_items.deleted_at IS NULL
-        JOIN document_items ON document_items.item_id = library_items.id AND document_items.status = 'available'
-        WHERE library_items.type = 'document' AND library_items.library_id IN (${inAllowed})
-        GROUP BY tags.id ORDER BY count DESC, tags.display_name COLLATE NOCASE
-      `).all(...allowed) as { name: string; count: number }[],
+      tags: documentTagCounts(allowed).map((tag) => ({ name: tag.name, count: tag.count })),
       libraries: db.prepare(`
         SELECT libraries.id, libraries.name, COUNT(*) AS count ${DOCUMENT_FROM}
         WHERE library_items.deleted_at IS NULL AND library_items.library_id IN (${inAllowed})
@@ -665,7 +664,7 @@ export async function documentRoutesPlugin(app: FastifyInstance) {
     const inText = query.q ? searchDocumentText(query.q, wanted) : new Map<string, TextMatch>();
     if (query.q) {
       const ids = [...inText.keys()];
-      where.push(`(item_metadata.title LIKE ? ESCAPE '\\' OR document_items.relative_path LIKE ? ESCAPE '\\'${ids.length > 0 ? ` OR library_items.id IN (${ids.map(() => "?").join(", ")})` : ""})`);
+      where.push(`(document_items.title LIKE ? ESCAPE '\\' OR document_items.relative_path LIKE ? ESCAPE '\\'${ids.length > 0 ? ` OR library_items.id IN (${ids.map(() => "?").join(", ")})` : ""})`);
       params.push(likePattern(query.q), likePattern(query.q), ...ids);
     }
     const formats = (filters.formats ?? []).filter((id) => formatById(id));
@@ -696,8 +695,7 @@ export async function documentRoutesPlugin(app: FastifyInstance) {
       where.push(`(${parts.join(" OR ")})`);
     }
     for (const key of wantedTags) {
-      where.push(`EXISTS (SELECT 1 FROM taggables JOIN tags ON tags.id = taggables.tag_id
-        WHERE taggables.entity_type = 'library_item' AND taggables.entity_id = library_items.id AND tags.key = ?)`);
+      where.push("EXISTS (SELECT 1 FROM document_tags WHERE document_tags.item_id = library_items.id AND document_tags.key = ?)");
       params.push(key);
     }
 
@@ -710,7 +708,7 @@ export async function documentRoutesPlugin(app: FastifyInstance) {
       LIMIT ? OFFSET ?
     `).all(...params, query.limit ?? 60, query.offset ?? 0) as DocumentRow[];
 
-    const tagsOf = entityTagsByIds("library_item", rows.map((row) => row.id));
+    const tagsOf = documentTagsByIds(rows.map((row) => row.id));
     return reply.send({
       documents: rows.map((row) => publicDocument(row, inText.get(row.id), tagsOf.get(row.id) ?? [])),
       total,
@@ -737,7 +735,7 @@ export async function documentRoutesPlugin(app: FastifyInstance) {
     if (!row) return reply.code(404).send({ error: "Document not found" });
     const user = request.user!;
     const caps = libraryCapabilities({ id: row.library_id }, user.id, user.role);
-    return reply.send({ document: { ...publicDocument(row, undefined, entityTagsByIds("library_item", [row.id]).get(row.id) ?? []), canEdit: caps.canEdit, canDownload: caps.canDownload, canMove: caps.canDelete } });
+    return reply.send({ document: { ...publicDocument(row, undefined, documentTags(row.id)), canEdit: caps.canEdit, canDownload: caps.canDownload, canMove: caps.canDelete } });
   });
 
   // Move documents to another library: into an encrypted one to protect a paper
@@ -813,19 +811,14 @@ export async function documentRoutesPlugin(app: FastifyInstance) {
 
     db.transaction(() => {
       if (title !== undefined) {
-        // 'manual' keeps the next scan from putting the file name back.
-        db.prepare(`
-          INSERT INTO item_metadata (item_id, source, title, sort_title) VALUES (?, 'manual', ?, ?)
-          ON CONFLICT(item_id) DO UPDATE SET source = 'manual', title = excluded.title, sort_title = excluded.sort_title,
-            updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now')
-        `).run(id, title, title.toLowerCase());
-        applyItemAlphaIndex(id);
+        // title_manual keeps the next scan from putting the file name back.
+        db.prepare("UPDATE document_items SET title = ?, sort_title = ?, title_manual = 1 WHERE item_id = ?").run(title, title.toLowerCase(), id);
       }
       if (documentDate !== undefined) {
         db.prepare("UPDATE document_items SET document_date = ? WHERE item_id = ?").run(documentDate, id);
       }
       if (categoryId !== undefined) setDocumentCategory(id, categoryId);
-      if (tags !== undefined) setEntityTags("library_item", id, tags);
+      if (tags !== undefined) setDocumentTags(id, tags);
       db.prepare("UPDATE library_items SET updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = ?").run(id);
     })();
 
@@ -840,7 +833,7 @@ export async function documentRoutesPlugin(app: FastifyInstance) {
     });
     const fresh = readableDocument(request, id)!;
     const caps = libraryCapabilities({ id: fresh.library_id }, user.id, user.role);
-    return reply.send({ document: { ...publicDocument(fresh, undefined, entityTagsByIds("library_item", [fresh.id]).get(fresh.id) ?? []), canEdit: caps.canEdit, canDownload: caps.canDownload } });
+    return reply.send({ document: { ...publicDocument(fresh, undefined, documentTags(fresh.id)), canEdit: caps.canEdit, canDownload: caps.canDownload } });
   });
 
   // A HEIC photo as a JPEG, for the page: browsers cannot show HEIC. Made each

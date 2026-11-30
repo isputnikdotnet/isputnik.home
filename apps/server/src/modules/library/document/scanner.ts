@@ -18,11 +18,11 @@ import { validateLibrarySource, LibrarySourceError } from "../shared/library-sou
 import { libraryJobRunning } from "../shared/scan-lock.js";
 import { requeueInterruptedJobs, releaseAbandonedScanLibraries } from "../shared/job-recovery.js";
 import { jobProgressWriter } from "../shared/job-progress.js";
-import { applyItemAlphaIndex } from "../shared/alphabet-index.js";
 import { DOCUMENT_EXTENSIONS, verifiedFormat, type DocumentFormat } from "./formats.js";
 import { isEncryptedLibrary, sealedDocumentExists } from "./sealed/library.js";
+import { documentsLocked } from "./keys/lock.js";
 import { enqueueDocumentTextScans, forgetDocumentRead } from "./text/scanner.js";
-import type { DocumentItemRow, ItemMetadataRow, JobRow, LibraryItemRow, LibraryRow } from "../../../db/rows.js";
+import type { DocumentItemRow, JobRow, LibraryItemRow, LibraryRow } from "../../../db/rows.js";
 
 export const DOCUMENT_SCAN_JOB = "SCAN_DOCUMENT_LIBRARY";
 
@@ -105,8 +105,13 @@ export function ingestDocumentFile(
   format: DocumentFormat,
   source: DocumentItemRow["source"] = "scan"
 ): string {
-  const existing = stmt("SELECT id, deleted_at FROM library_items WHERE library_id = ? AND folder_path = ?")
-    .get(libraryId, file.relativePath) as ExistingItem | undefined;
+  // A document is found again by its path, which the documents database holds:
+  // the main database's row says only that a document exists (folder_path is its id).
+  const existing = stmt(`
+    SELECT library_items.id, library_items.deleted_at FROM library_items
+    JOIN document_items ON document_items.item_id = library_items.id
+    WHERE library_items.library_id = ? AND document_items.relative_path = ?
+  `).get(libraryId, file.relativePath) as ExistingItem | undefined;
   const itemId = existing?.id ?? nanoid(16);
   // A file that changed on disk says something else now: read it again.
   const before = existing
@@ -121,32 +126,25 @@ export function ingestDocumentFile(
         .run(itemId);
     } else {
       stmt("INSERT INTO library_items (id, library_id, type, folder_path, status) VALUES (?, ?, 'document', ?, 'ready')")
-        .run(itemId, libraryId, file.relativePath);
+        .run(itemId, libraryId, itemId);
     }
 
-    // The title is the scan's until a person edits it (source 'manual'); after
-    // that a rescan leaves it alone.
-    const meta = stmt("SELECT source FROM item_metadata WHERE item_id = ?").get(itemId) as Pick<ItemMetadataRow, "source"> | undefined;
-    if (meta?.source !== "manual") {
-      const title = titleFromFileName(file.fileName);
-      stmt(`
-        INSERT INTO item_metadata (item_id, source, title, sort_title)
-        VALUES (?, 'scan', ?, ?)
-        ON CONFLICT(item_id) DO UPDATE SET
-          title = excluded.title,
-          sort_title = excluded.sort_title,
-          updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now')
-      `).run(itemId, title, title.toLowerCase());
-      applyItemAlphaIndex(itemId);
-    }
+    // The main database keeps a row for the picture of the first page and
+    // nothing else: no title, no name.
+    stmt("INSERT OR IGNORE INTO item_metadata (item_id, source) VALUES (?, 'scan')").run(itemId);
+    const title = titleFromFileName(file.fileName);
 
     // A file that changed on disk (size or time) may have a different page count:
     // forget the old one so the engine reads it again.
     stmt(`
-      INSERT INTO document_items (item_id, relative_path, format, size, mtime_ms, source, status)
-      VALUES (?, ?, ?, ?, ?, ?, 'available')
+      INSERT INTO document_items (item_id, relative_path, title, sort_title, format, size, mtime_ms, source, status)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'available')
       ON CONFLICT(item_id) DO UPDATE SET
         relative_path = excluded.relative_path,
+        -- The title is the scan's until a person names the document; after that
+        -- a rescan leaves it alone.
+        title = CASE WHEN document_items.title_manual = 1 THEN document_items.title ELSE excluded.title END,
+        sort_title = CASE WHEN document_items.title_manual = 1 THEN document_items.sort_title ELSE excluded.sort_title END,
         format = excluded.format,
         page_count = CASE
           WHEN document_items.size = excluded.size AND document_items.mtime_ms IS excluded.mtime_ms THEN document_items.page_count
@@ -155,7 +153,7 @@ export function ingestDocumentFile(
         size = excluded.size,
         mtime_ms = excluded.mtime_ms,
         status = 'available'
-    `).run(itemId, file.relativePath, format.id, file.size, file.mtimeMs, source);
+    `).run(itemId, file.relativePath, title, title.toLowerCase(), format.id, file.size, file.mtimeMs, source);
   })();
 
   return itemId;
@@ -178,6 +176,10 @@ async function scanDocumentLibrary(
   const library = stmt("SELECT id, source_path FROM libraries WHERE id = ? AND type = 'document'")
     .get(libraryId) as Pick<LibraryRow, "id" | "source_path"> | undefined;
   if (!library) throw new Error("Document library not found.");
+
+  // Locked: the catalogue is closed, so there is nothing to compare the folder
+  // with. Scanning now would take every file for a new document.
+  if (documentsLocked()) return { documents: 0, skipped: 0, removed: 0 };
 
   const rootPath = validateLibrarySource(library.source_path);
 
@@ -234,12 +236,15 @@ async function scanDocumentLibrary(
 
   // Whatever the catalogue knows that is no longer on disk leaves the catalogue
   // (soft: the row and its tags come back if the file does).
-  const known = stmt("SELECT id, folder_path FROM library_items WHERE library_id = ? AND deleted_at IS NULL")
-    .all(libraryId) as Pick<LibraryItemRow, "id" | "folder_path">[];
+  const known = stmt(`
+    SELECT library_items.id, document_items.relative_path FROM library_items
+    JOIN document_items ON document_items.item_id = library_items.id
+    WHERE library_items.library_id = ? AND library_items.deleted_at IS NULL
+  `).all(libraryId) as (Pick<LibraryItemRow, "id"> & Pick<DocumentItemRow, "relative_path">)[];
   let removed = 0;
   db.transaction(() => {
     for (const item of known) {
-      if (present.has(item.folder_path)) continue;
+      if (present.has(item.relative_path)) continue;
       stmt("UPDATE library_items SET deleted_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = ?").run(item.id);
       stmt("UPDATE document_items SET status = 'missing' WHERE item_id = ?").run(item.id);
       removed += 1;

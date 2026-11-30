@@ -2718,53 +2718,12 @@ CREATE TABLE IF NOT EXISTS diagnostic_reports (
 CREATE INDEX IF NOT EXISTS idx_diagnostic_reports_created ON diagnostic_reports(created_at);
 
 -- ── Documents (docs/documents-plan.md) ────────────────────────────────────────
--- A document library holds papers: PDFs and scanned page images. One FILE is one
--- document — a library_items row of type 'document' whose folder_path is the
--- file's path in the library — and this is its file. Deliberately NOT a row in
--- document_files: that is the book file table, and every route that serves from
--- it filters on the book types, so nothing here can be reached through a reader,
--- OPDS or send-to-e-reader route even by mistake (R1).
-CREATE TABLE IF NOT EXISTS document_items (
-  item_id       TEXT PRIMARY KEY REFERENCES library_items(id) ON DELETE CASCADE,
-  relative_path TEXT NOT NULL,            -- within the library source_path
-  format        TEXT NOT NULL CHECK (format IN ('pdf', 'jpeg', 'png', 'tiff', 'heic')),
-  size          INTEGER NOT NULL DEFAULT 0,
-  mtime_ms      INTEGER,
-  -- Pages in the file; NULL until the engine has read it (phase D2).
-  page_count    INTEGER,
-  -- The date ON the paper (YYYY-MM-DD), as a person entered it or, later, as it
-  -- was read from the text. NULL = not known. Never the file's own date.
-  document_date TEXT,
-  -- How the file arrived: found by a scan, uploaded, or filed from the scanner's
-  -- folder (phase D3).
-  source        TEXT NOT NULL DEFAULT 'scan' CHECK (source IN ('scan', 'upload', 'drop')),
-  status        TEXT NOT NULL DEFAULT 'available' CHECK (status IN ('available', 'missing'))
-);
-CREATE INDEX IF NOT EXISTS idx_document_items_date ON document_items(document_date);
-
--- What a document SAYS (docs/documents-plan.md, phase D2), page by page.
--- document_pages is the record of what was read and how; the text itself lives
--- only in the full-text index below, so it is stored once.
-CREATE TABLE IF NOT EXISTS document_pages (
-  item_id TEXT NOT NULL REFERENCES library_items(id) ON DELETE CASCADE,
-  page    INTEGER NOT NULL,                 -- 1-based
-  -- Where the text came from: the file's own text layer, or read off the picture.
-  source  TEXT NOT NULL CHECK (source IN ('layer', 'ocr')),
-  chars   INTEGER NOT NULL DEFAULT 0,
-  PRIMARY KEY (item_id, page)
-);
-
--- The first full-text index in the app. One row per page. A virtual table takes
--- no foreign key, so rows are removed by hand: when a document is read again,
--- when its library is deleted, and by the sweep at the start of each text pass.
--- unicode61 folds case for Latin and Cyrillic alike; it has no stemmer, so the
--- search turns a word into a prefix (document/text/search.ts).
-CREATE VIRTUAL TABLE IF NOT EXISTS document_text USING fts5(
-  body,
-  item_id UNINDEXED,
-  page UNINDEXED,
-  tokenize = "unicode61 remove_diacritics 2"
-);
+-- A document library holds papers: PDFs and scanned page images. What the app
+-- knows about what is IN one — file names, titles, dates, the text of every
+-- page, which category and tags a document has — is NOT in this database: it
+-- lives in the documents database, a file of its own that can be encrypted
+-- (db/documents-database.ts has the tables). Here a document is an opaque
+-- library_items row, and what follows is the little that is not secret.
 
 -- Document categories (docs/documents-plan.md): what kind of paper a document is —
 -- Taxes, Medical, Insurance. One per document, from a list an administrator
@@ -2779,14 +2738,6 @@ CREATE TABLE IF NOT EXISTS document_categories (
   created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
 );
 
--- Which category a document is in. A table rather than a column on
--- document_items, which already exists on installed previews.
-CREATE TABLE IF NOT EXISTS document_item_category (
-  item_id     TEXT PRIMARY KEY REFERENCES library_items(id) ON DELETE CASCADE,
-  category_id TEXT NOT NULL REFERENCES document_categories(id) ON DELETE CASCADE
-);
-CREATE INDEX IF NOT EXISTS idx_document_item_category ON document_item_category(category_id);
-
 -- An ENCRYPTED document library (docs/documents-plan.md, 2.3, phase E2): a row
 -- here is what makes a library one. Its key, wrapped by the documents key
 -- (app_settings, documents.encryption); useless without that key unlocked.
@@ -2796,18 +2747,5 @@ CREATE TABLE IF NOT EXISTS document_library_keys (
   created_at  TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
 );
 
--- Which sealed file is which document's. The file's own id (in its
--- authenticated header) is recorded when it is filed, and checked on every
--- open: a sealed file of the same library put in another document's place is
--- refused, though the library's key opens it.
-CREATE TABLE IF NOT EXISTS document_sealed_files (
-  item_id TEXT PRIMARY KEY REFERENCES library_items(id) ON DELETE CASCADE,
-  file_id TEXT NOT NULL
-);
 
--- Documents of an encrypted library that have a picture of their first page.
--- The picture is a sealed file in the library's own folder, not in the
--- thumbnail store, so item_metadata.cover_storage_key stays empty for them.
-CREATE TABLE IF NOT EXISTS document_sealed_covers (
-  item_id TEXT PRIMARY KEY REFERENCES library_items(id) ON DELETE CASCADE
-);
+

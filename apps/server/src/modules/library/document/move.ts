@@ -184,8 +184,8 @@ export function moveDocument(itemId: string, target: Target): { encrypted: boole
     if (plainTarget) fs.renameSync(plainTarget.part, plainTarget.path);
     db.transaction(() => {
       const mtimeMs = plainTarget ? Math.floor(fs.statSync(plainTarget.path).mtimeMs) : Date.now();
-      db.prepare("UPDATE library_items SET library_id = ?, folder_path = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = ?")
-        .run(target.id, catalogName, source.id);
+      db.prepare("UPDATE library_items SET library_id = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = ?")
+        .run(target.id, source.id);
       // Same size and time as the file now has, so a scan does not take the
       // moved document for a changed one and read it again.
       db.prepare("UPDATE document_items SET relative_path = ?, size = ?, mtime_ms = ? WHERE item_id = ?")

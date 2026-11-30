@@ -19,6 +19,7 @@ import { STORY_ENTITY_TYPE } from "../stories/stories.js";
 import { listAlbums } from "./gallery/albums.js";
 import { listSlideshows } from "./gallery/slideshows.js";
 import type { LibraryRow, TagRow, TaggableRow } from "../../db/rows.js";
+import { documentTagCounts, documentTagName, documentsWithTag } from "./document/tags.js";
 
 const placeholders = (n: number) => Array(n).fill("?").join(", ");
 
@@ -111,6 +112,19 @@ export function registerTagRoutes(app: FastifyInstance) {
       // document library is not among libIds from outside or on a linked display.
       else if (row.type === "document") tag.documentCount += row.count;
     }
+    // Documents keep their tags in the documents database (document/tags.ts),
+    // matched to everything else's by the normalised name. Counted only over the
+    // libraries this person may open from here, and none while documents are
+    // locked: the stand-in database has no tags in it.
+    const documentRows = documentTagCounts([...accessibleLibraryIds(user.id, user.role, "document")]);
+    if (documentRows.length > 0) {
+      const idByKey = new Map((db.prepare("SELECT id, key FROM tags").all() as Pick<TagRow, "id" | "key">[]).map((row) => [row.key, row.id]));
+      for (const row of documentRows) {
+        const tag = entry(idByKey.get(row.key) ?? `document:${row.key}`, row.name);
+        tag.count += row.count;
+        tag.documentCount += row.count;
+      }
+    }
     for (const row of familyRows) {
       const tag = entry(row.id, row.name);
       tag.count += row.count;
@@ -141,8 +155,13 @@ export function registerTagRoutes(app: FastifyInstance) {
   app.get("/api/library/tags/:name/books", { preHandler: app.authenticate }, async (request, reply) => {
     const name = decodeURIComponent((request.params as { name: string }).name);
     const user = request.user!;
-    const tag = db.prepare("SELECT id, display_name FROM tags WHERE key = ?")
-      .get(normalizeText(name)) as Pick<TagRow, "id" | "display_name"> | undefined;
+    const key = normalizeText(name);
+    const documentIds = [...accessibleLibraryIds(user.id, user.role, "document")];
+    const documents = documentsWithTag(key, documentIds);
+    // A tag only documents wear has no row in the shared table: it is a tag all
+    // the same, to whoever may open one of those documents.
+    const tag = db.prepare("SELECT id, display_name FROM tags WHERE key = ?").get(key) as Pick<TagRow, "id" | "display_name"> | undefined
+      ?? (documents.length > 0 ? { id: `document:${key}`, display_name: documentTagName(key) ?? name } : undefined);
     if (!tag) {
       return reply.code(404).send({ error: "Tag not found" });
     }
@@ -169,19 +188,6 @@ export function registerTagRoutes(app: FastifyInstance) {
       SELECT entity_id FROM taggables
       WHERE tag_id = ? AND entity_type IN ('gallery_album', 'gallery_slideshow')
     `).all(tag.id) as Pick<TaggableRow, "entity_id">[]).map((row) => row.entity_id));
-
-    const documentIds = [...accessibleLibraryIds(user.id, user.role, "document")];
-    const documents = documentIds.length === 0 ? [] : db.prepare(`
-      SELECT library_items.id AS id, COALESCE(item_metadata.title, document_items.relative_path) AS title,
-             document_items.document_date AS documentDate, libraries.name AS libraryName
-      FROM library_items
-      JOIN document_items ON document_items.item_id = library_items.id AND document_items.status = 'available'
-      JOIN libraries ON libraries.id = library_items.library_id
-      LEFT JOIN item_metadata ON item_metadata.item_id = library_items.id
-      JOIN taggables ON taggables.entity_id = library_items.id AND taggables.entity_type = 'library_item' AND taggables.tag_id = ?
-      WHERE library_items.deleted_at IS NULL AND library_items.library_id IN (${placeholders(documentIds.length)})
-      ORDER BY COALESCE(item_metadata.sort_title, item_metadata.title) COLLATE NOCASE
-    `).all(tag.id, ...documentIds) as { id: string; title: string; documentDate: string | null; libraryName: string }[];
 
     return reply.send({
       tag: {

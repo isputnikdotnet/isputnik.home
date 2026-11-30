@@ -47,7 +47,7 @@ async function scan(libraryId = "papers") {
 }
 
 const idOf = (relativePath: string) =>
-  (db.prepare("SELECT id FROM library_items WHERE folder_path = ? AND deleted_at IS NULL").get(relativePath) as { id: string } | undefined)?.id;
+  (db.prepare("SELECT library_items.id FROM library_items JOIN document_items ON document_items.item_id = library_items.id WHERE document_items.relative_path = ? AND library_items.deleted_at IS NULL").get(relativePath) as { id: string } | undefined)?.id;
 
 async function catalog(cookie: string, remoteAddress: string, body: Record<string, unknown> = {}) {
   return app.inject({ method: "POST", url: "/api/library/documents/catalog", remoteAddress, headers: { cookie }, payload: body });
@@ -119,10 +119,9 @@ describe("a document library scan", () => {
     expect(run.result).toEqual({ documents: 4, skipped: 1, removed: 0 });
 
     const rows = db.prepare(`
-      SELECT library_items.folder_path, library_items.type, document_items.format, item_metadata.title
+      SELECT document_items.relative_path AS folder_path, library_items.type, document_items.format, document_items.title
       FROM library_items JOIN document_items ON document_items.item_id = library_items.id
-      JOIN item_metadata ON item_metadata.item_id = library_items.id
-      ORDER BY library_items.folder_path
+      ORDER BY document_items.relative_path
     `).all();
     expect(rows).toEqual([
       { folder_path: "Passport.pdf", type: "document", format: "pdf", title: "Passport" },
@@ -157,7 +156,10 @@ describe("a document library scan", () => {
     });
     expect(res.statusCode).toBe(200);
     await scan();
-    expect(db.prepare("SELECT title FROM item_metadata WHERE item_id = ?").get(id)).toEqual({ title: "Mum's passport" });
+    expect(db.prepare("SELECT title FROM document_items WHERE item_id = ?").get(id)).toEqual({ title: "Mum's passport" });
+    // The main database says nothing of it: no title, and a path that is only its id.
+    expect(db.prepare("SELECT title FROM item_metadata WHERE item_id = ?").get(id)).toEqual({ title: null });
+    expect(db.prepare("SELECT folder_path FROM library_items WHERE id = ?").get(id)).toEqual({ folder_path: id });
     expect(db.prepare("SELECT document_date FROM document_items WHERE item_id = ?").get(id)).toEqual({ document_date: "2019-06-03" });
   });
 });

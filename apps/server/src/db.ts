@@ -4,6 +4,7 @@ import Database from "better-sqlite3";
 import { nanoid } from "nanoid";
 import { config, mfaKeyFilePath } from "./config.js";
 import { migrate } from "./db/migrate.js";
+import { documentsDatabasePath } from "./db/documents-database.js";
 import { recordBootedVersion, stagePreUpgradeCopy } from "./db/pre-upgrade.js";
 import { log } from "./core/logger.js";
 import { seed } from "./db/seed.js";
@@ -102,6 +103,22 @@ const restoredThisBoot = (function applyPendingRestore(): boolean {
     // breath — after the swap succeeded, never before. The outgoing key is kept as
     // mfa.key.previous: the safety snapshot taken above is the OLD database, and
     // restoring that later needs the OLD key to read its TOTP secrets.
+    // The documents database belongs to the database just restored — its wrapped
+    // keys are in it — so it lands with it. The outgoing one is kept as
+    // documents.sqlite.previous, beside the pre-restore copy of the main database.
+    const stagedDocuments = `${documentsDatabasePath()}.restore`;
+    if (fs.existsSync(stagedDocuments)) {
+      try {
+        const documentsPath = documentsDatabasePath();
+        for (const ext of ["-wal", "-shm"]) fs.rmSync(`${documentsPath}${ext}`, { force: true });
+        if (fs.existsSync(documentsPath)) fs.renameSync(documentsPath, `${documentsPath}.previous`);
+        fs.renameSync(stagedDocuments, documentsPath);
+      } catch (err) {
+        try { fs.rmSync(stagedDocuments, { force: true }); } catch { /* ignore */ }
+        log.error({ err }, "Restored database, but could not put its documents database in place.");
+      }
+    }
+
     const stagedKey = `${mfaKeyFilePath()}.restore`;
     if (fs.existsSync(stagedKey)) {
       const keyPath = mfaKeyFilePath();

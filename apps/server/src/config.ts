@@ -111,5 +111,15 @@ export function mfaKeyFilePath(): string {
 // database, like mfa.key — and unlike mfa.key it is NEVER put in a backup: a
 // backup must hold wrapped keys only. Nothing in modules/backups may name it.
 export function documentsKeyFilePath(): string {
-  return path.join(path.dirname(config.dbPath), "documents.key");
+  return besideDatabase("documents.key");
+}
+
+// A file that lives beside the main database. With the database in memory (the
+// test suite) there is no "beside": such a file goes in the working directory
+// under a name of this process's own, since test files run side by side there.
+const IN_MEMORY_TAG = `${process.pid}-${Math.random().toString(36).slice(2, 8)}`;
+export function besideDatabase(name: string): string {
+  return config.dbPath === ":memory:"
+    ? path.join(process.cwd(), `${IN_MEMORY_TAG}-${name}`)
+    : path.join(path.dirname(config.dbPath), name);
 }

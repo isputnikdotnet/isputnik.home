@@ -12,6 +12,7 @@ import { snapshotApps, snapshotNote, type AppSnapshot } from "../apps/backup.js"
 import { clearPreUpgradeStaging, preUpgradeStagingPath, readPreUpgradeMeta } from "../../db/pre-upgrade.js";
 import { log } from "../../core/logger.js";
 import type { AppSettingRow } from "../../db/rows.js";
+import { snapshotDocumentsDatabase } from "../../db/documents-database.js";
 
 // What a backup is, how it is named, and how one is taken. The routes live in
 // index.ts; this half is here on its own so the scheduled jobs (modules/maintenance)
@@ -239,6 +240,28 @@ export function scrubBackupCopy(file: string): string[] {
   return removed;
 }
 
+/** The same, for the backup's copy of the documents database. Only called for a
+ *  copy that is not encrypted. */
+export function scrubDocumentsCopy(file: string): string[] {
+  const removed: string[] = [];
+  if (!backupExclusions().some((exclusion) => exclusion.scrubDocuments)) return removed;
+  const copy = new Database(file);
+  try {
+    for (const exclusion of backupExclusions()) {
+      if (!exclusion.scrubDocuments) continue;
+      try {
+        if (exclusion.scrubDocuments(copy) > 0) removed.push(exclusion.what);
+      } catch (err) {
+        throw new Error(`Could not leave ${exclusion.what} out of the backup: ${err instanceof Error ? err.message : String(err)}`, { cause: err });
+      }
+    }
+    if (removed.length > 0) copy.exec("VACUUM");
+  } finally {
+    copy.close();
+  }
+  return removed;
+}
+
 interface ZipContents {
   /** Files taken from the thumbnail store; -1 = the store was added whole, so
    *  they were never counted one by one. */
@@ -247,7 +270,7 @@ interface ZipContents {
   note: string;
 }
 
-async function writeZip(destination: string, tmpDb: string, kind: BackupKind, scope: ArtScope, apps: AppSnapshot[] = []): Promise<ZipContents> {
+async function writeZip(destination: string, tmpDb: string, kind: BackupKind, scope: ArtScope, apps: AppSnapshot[] = [], tmpDocuments: string | null = null): Promise<ZipContents> {
   const contents: ZipContents = { artFiles: 0, note: "" };
   // Where the covers actually are, which is not necessarily THUMBNAIL_PATH: the
   // store is an admin setting that overrides the environment (see
@@ -274,6 +297,12 @@ async function writeZip(destination: string, tmpDb: string, kind: BackupKind, sc
     archive.on("error", reject);
     archive.pipe(output);
     archive.file(tmpDb, { name: "database.sqlite" });
+    // The documents database (db/documents-database.ts): what document libraries
+    // hold, in a file of its own. Encrypted when document encryption is set up,
+    // and then it goes in as it is: a backup carries ciphertext, and the wrapped
+    // keys are in the main database above. The key that lets a server unlock by
+    // itself (documents.key) is never added to a backup.
+    if (tmpDocuments) archive.file(tmpDocuments, { name: "documents.sqlite" });
     // Only when the install actually keeps one: with MFA_ENCRYPTION_KEY set there
     // is no file, and the env key is expected to be configured on the host that
     // restores. Absent is therefore normal, not a fault.
@@ -334,17 +363,26 @@ async function runBackup(actorUserId: string | null, trigger: "manual" | "schedu
   // snapshot older than theirs by much.
   const apps = kind === "database" ? [] : await snapshotApps(backupDir(), actorUserId);
   await db.backup(tmpDb);
+  // A zip carries the documents database too. The bare database copy does not:
+  // it is one file by definition, and says so on the Backup page.
+  const tmpDocuments = kind === "database" ? null : path.join(backupDir(), `.tmp-${Date.now()}-documents.sqlite`);
   let leftOut: string[] = [];
+  let documentsCopy: "plain" | "encrypted" | null = null;
   try {
     leftOut = scrubBackupCopy(tmpDb);
+    if (tmpDocuments) {
+      documentsCopy = snapshotDocumentsDatabase(db, tmpDocuments);
+      if (documentsCopy === "plain") leftOut = [...new Set([...leftOut, ...scrubDocumentsCopy(tmpDocuments)])];
+    }
     if (kind === "database") {
       // The snapshot IS the backup: rename it into place rather than copy it.
       fs.renameSync(tmpDb, destination);
     } else {
-      artNote = (await writeZip(destination, tmpDb, kind, kind === "full" ? "all" : "irreplaceable", apps)).note + snapshotNote(apps);
+      artNote = (await writeZip(destination, tmpDb, kind, kind === "full" ? "all" : "irreplaceable", apps, documentsCopy ? tmpDocuments : null)).note + snapshotNote(apps);
     }
   } finally {
     fs.rmSync(tmpDb, { force: true });
+    if (tmpDocuments) for (const ext of ["", "-wal", "-shm"]) fs.rmSync(`${tmpDocuments}${ext}`, { force: true });
     for (const snapshot of apps) if (snapshot.included) fs.rmSync(snapshot.file, { force: true });
   }
 

@@ -156,11 +156,11 @@
   },
   "documentEncryption": {
     "title": "Encryption",
-    "note": "One passphrase stands over every encrypted document library. While documents are locked nothing in those libraries can be opened or read by the server. A library is made encrypted when it is added, under Libraries & Scanning.",
+    "note": "One passphrase stands over all of Documents. What the libraries hold (titles, file names, tags, the text read from each page and the search index) is kept in one encrypted database, and an encrypted library keeps its files encrypted too. While documents are locked no document library can be opened, searched, scanned or read.",
     "awayNote": "Document encryption is managed from the home network only. From here you can see how it stands and lock documents.",
     "loadFailedTitle": "Unable to load encryption status",
     "loadFailed": "The encryption status could not be loaded.",
-    "statusLabel": "Encrypted documents",
+    "statusLabel": "Documents",
     "state": {
       "off": "Not set up",
       "locked": "Locked",
@@ -169,13 +169,13 @@
     "offSub": "No passphrase has been chosen yet.",
     "unlockedSince": "Unlocked since {{when}}",
     "lockedTitle": "Documents are locked",
-    "lockedBody": "The server was restarted. Encrypted libraries stay closed, and their documents are not read or searched, until an administrator unlocks them.",
+    "lockedBody": "The server was restarted. Every document library stays closed, and nothing is scanned, read or searched, until an administrator unlocks.",
     "unavailableTitle": "This server cannot protect a passphrase",
     "unavailableBody": "Its Node is older than 24.7. Update isputnik.home to set up document encryption.",
     "setUp": "Set up encryption",
     "setUpSub": "Choose a passphrase and receive a recovery key.",
     "setUpTitle": "Set up document encryption",
-    "setUpIntro": "Choose a passphrase. It is asked for after each restart of the server, and it is the only thing, with the recovery key you are shown next, that opens encrypted documents. It is not stored: if both are lost, so are the documents.",
+    "setUpIntro": "Choose a passphrase. It is asked for after each restart of the server, and it is the only thing, with the recovery key you are shown next, that opens documents. It is not stored: if both are lost, so is everything encrypted with them. Setting it up encrypts the catalogue of every document library at once.",
     "setUpFailed": "Unable to set up encryption",
     "settingUp": "Setting up…",
     "passphrase": "Passphrase",
@@ -194,9 +194,9 @@
     "useRecoveryKey": "Use the recovery key",
     "usePassphrase": "Use the passphrase",
     "lockNow": "Lock now",
-    "lockNowSub": "Close every encrypted library until the passphrase is entered again.",
+    "lockNowSub": "Close every document library until the passphrase is entered again.",
     "lockTitle": "Lock documents now?",
-    "lockBody": "Encrypted libraries close at once for everyone, and reading and search stop, until an administrator enters the passphrase again. A file already downloaded, or a page already open in someone's browser, is not taken back.",
+    "lockBody": "Every document library closes at once for everyone, and scanning, reading and search stop, until an administrator enters the passphrase again. A file already downloaded, or a page already open in someone's browser, is not taken back.",
     "lockVerb": "Lock documents",
     "locking": "Locking…",
     "modeLabel": "After a restart",
@@ -234,7 +234,15 @@
     "recoveryShownWhere": "Print it or write it down, and keep it away from this server and from its backups. It is not stored anywhere and cannot be shown again.",
     "copy": "Copy",
     "copied": "Copied",
-    "savedIt": "I have saved it"
+    "savedIt": "I have saved it",
+    "residueTitle": "Unencrypted traces of documents remain",
+    "residueBody": "An earlier version kept document titles and text in the main database. They have been moved out, but the database file still holds them in space it has not reused. Cleaning up rewrites the file without them.",
+    "residueBackups_one": "{{count}} backup made before then still holds them; delete it on the Backup page: {{names}}.",
+    "residueBackups_other": "{{count}} backups made before then still hold them; delete them on the Backup page: {{names}}.",
+    "cleanUp": "Clean up",
+    "cleaningUp": "Cleaning up…",
+    "cleanUpTitle": "Clean up the main database?",
+    "cleanUpBody": "The main database file is rewritten without the space that held document titles and text. The app pauses for the few seconds this takes. Nothing in use is removed. It does not scrub the disk under the file, and it does not touch old backups: delete those yourself."
   },
   "documentSettings": {
     "headDescription": "Encryption, the scanner's folder, and who files what arrives in it.",
@@ -1015,7 +1023,8 @@
       "videoValue": "{{folder}} · titles looked up in {{language}}",
       "uploadValue": "{{mode}} · takes {{extensions}} · upload limit {{limit}}",
       "backSidesBody": "Which files are the back of a scanned print, so the two sides stay one photo.",
-      "scanningSectionTitle": "Scanning"
+      "scanningSectionTitle": "Scanning",
+      "lockedTitle": "Locked"
     },
     "rescanModalTitle": "Rescan \"{{name}}\"",
     "rescanIntro": "Re-index this library from disk. Your files are never modified, and manually edited metadata is kept.",
@@ -1206,7 +1215,10 @@
       "reviewPublicValue": "Public · {{role}}",
       "reviewCompanions": "Companion files",
       "documentKindLabel": "How documents are kept",
-      "documentKind": { "encrypted": "Encrypted", "standard": "A folder as it is" },
+      "documentKind": {
+        "encrypted": "Encrypted",
+        "standard": "A folder as it is"
+      },
       "documentKindHint": {
         "encrypted": "The app stores the files itself, encrypted. Recommended. Documents are added by upload or from the scanner's folder, and are readable only through the app.",
         "standard": "The files stay where they are, readable over the network share, and are not encrypted. For a folder you already have."

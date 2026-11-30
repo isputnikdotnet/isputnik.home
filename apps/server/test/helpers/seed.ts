@@ -3,6 +3,7 @@
 // real tables the access-control code reads.
 import { db } from "../../src/db.js";
 import { config } from "../../src/config.js";
+import { resetDocumentsDatabaseForTest } from "../../src/db/documents-database.js";
 
 type ObjectRole = "viewer" | "member" | "contributor" | "manager" | "deny";
 
@@ -59,6 +60,9 @@ export function resetDb(): void {
     db.prepare(`DELETE FROM ${table}`).run();
   }
   db.pragma("foreign_keys = ON");
+  // The document tables live in a database of their own (db/documents-database.ts):
+  // back to an empty one, unencrypted, with no file left on disk.
+  resetDocumentsDatabaseForTest(db);
 }
 
 export function makeUser(id: string, role: "admin" | "member" = "member"): string {

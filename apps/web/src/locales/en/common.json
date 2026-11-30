@@ -1539,8 +1539,8 @@
       "empty": "No text was found in this document."
     },
     "loadFailedTitle": "Unable to load documents",
-    "lockedTitle": "Encrypted documents are locked",
-    "lockedBody": "The server was restarted, and encrypted libraries stay closed until an administrator enters the passphrase on Control panel › Applications › Documents › Settings. Documents in other libraries are shown as usual.",
+    "lockedTitle": "Documents are locked",
+    "lockedBody": "The server was restarted, and document libraries stay closed until an administrator enters the passphrase on Control panel › Applications › Documents › Settings.",
     "keptEncrypted": "Encrypted on this server",
     "select": "Select",
     "move": {

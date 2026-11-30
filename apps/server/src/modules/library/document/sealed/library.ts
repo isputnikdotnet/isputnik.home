@@ -25,7 +25,7 @@ import path from "node:path";
 import { nanoid } from "nanoid";
 import { db } from "../../../../db.js";
 import { unwrapKey, wipe, wrapKey, randomKey } from "../keys/envelope.js";
-import { documentsKey, onDocumentsKeysChanged, onDocumentsLock, wrappedDocumentsKeys } from "../keys/lock.js";
+import { documentsKey, documentsLocked, onDocumentsKeysChanged, onDocumentsLock, wrappedDocumentsKeys } from "../keys/lock.js";
 import { registerLibraryHider } from "../../shared/library-network.js";
 import { SealWriter, SealedFileError, openSealed, sealBuffer, sealFile, type SealedFile, type SealedMeta } from "./format.js";
 import type { LibraryRow } from "../../../../db/rows.js";
@@ -55,14 +55,9 @@ export function isEncryptedLibrary(libraryId: string): boolean {
   return db.prepare("SELECT 1 FROM document_library_keys WHERE library_id = ?").get(libraryId) != null;
 }
 
-/** Whether this library cannot be read right now: encrypted, and documents locked. */
-export function libraryIsLocked(libraryId: string): boolean {
-  return documentsKey() === null && isEncryptedLibrary(libraryId);
-}
-
-/** Whether any library is locked right now. */
+/** Whether there is a document library to be locked out of right now. */
 export function anyLibraryLocked(): boolean {
-  return documentsKey() === null && db.prepare("SELECT 1 FROM document_library_keys LIMIT 1").get() != null;
+  return documentsLocked() && db.prepare("SELECT 1 FROM libraries WHERE type = 'document' LIMIT 1").get() != null;
 }
 
 const keys = new Map<string, Buffer>();
@@ -209,7 +204,10 @@ export function discardIncoming(incoming: Pick<IncomingDocument, "path">): void 
 export function uniqueCatalogName(libraryId: string, filename: string): string {
   const ext = path.extname(filename);
   const stem = path.basename(filename, ext).replace(/\s+/g, " ").trim().slice(0, 150) || "document";
-  const taken = db.prepare("SELECT 1 FROM library_items WHERE library_id = ? AND folder_path = ? COLLATE NOCASE");
+  const taken = db.prepare(`
+    SELECT 1 FROM library_items JOIN document_items ON document_items.item_id = library_items.id
+    WHERE library_items.library_id = ? AND document_items.relative_path = ? COLLATE NOCASE
+  `);
   let candidate = `${stem}${ext.toLowerCase()}`;
   for (let counter = 2; taken.get(libraryId, candidate); counter += 1) candidate = `${stem} (${counter})${ext.toLowerCase()}`;
   return candidate;
@@ -271,5 +269,8 @@ export function readSealedCover(libraryId: string, root: string, itemId: string)
   }
 }
 
-// A locked library is hidden from every request, like one asked for from outside.
-registerLibraryHider((libraryId) => libraryIsLocked(libraryId));
+// While documents are locked EVERY document library is hidden from every
+// request, like a home-only one asked for from outside: what each holds is in
+// the one documents database, and that is closed.
+registerLibraryHider((libraryId) =>
+  documentsLocked() && db.prepare("SELECT 1 FROM libraries WHERE id = ? AND type = 'document'").get(libraryId) != null);

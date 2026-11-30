@@ -9,12 +9,36 @@ import { registerBackupExclusion } from "../../backups/exclusions.js";
 import { OCR_PASS } from "./text/model-id.js";
 import { seedDocumentCategories } from "./categories.js";
 import { documentEncryptionRoutesPlugin } from "./keys/routes.js";
-import { lockDocuments, unlockAtStart } from "./keys/lock.js";
+import { lockDocuments, onDocumentsUnlock } from "./keys/lock.js";
+import { startDocumentsDatabase } from "./keys/database.js";
+import { documentsDatabaseState } from "../../../db/documents-database.js";
+import { enqueueDocumentScan, processDocumentScanQueue } from "./scanner.js";
+import { enqueueDocumentTextScans, processDocumentTextQueue } from "./text/scanner.js";
 
 // Documents: papers, as a media type under library/ (docs/documents-plan.md).
 export async function documentPlugin(app: FastifyInstance) {
   registerDocumentMediaType();
   seedDocumentCategories();
+
+  // The documents database: opened as it is when encryption is not set up, with
+  // the remembered key when the server was told to remember, and otherwise left
+  // closed until an administrator unlocks.
+  const atStart = startDocumentsDatabase();
+  if (atStart === "unlocked") app.log.info("Documents: unlocked with the key remembered on this server.");
+  else if (atStart === "locked") app.log.info("Documents: locked until an administrator enters the passphrase.");
+  else if (atStart === "remembered-key-missing") app.log.warn("Documents: set to unlock by themselves, but the remembered key is missing; locked until an administrator enters the passphrase.");
+  else if (atStart === "unreadable") app.log.error("Documents: the documents database could not be opened. Document libraries are unavailable.");
+
+  // After an unlock: catch up on what waited. A library made or changed while
+  // locked is scanned, and what was not read is read.
+  const stopCatchingUp = onDocumentsUnlock(() => {
+    setImmediate(() => {
+      const libraries = db.prepare("SELECT id, last_scanned_at FROM libraries WHERE type = 'document'").all() as { id: string; last_scanned_at: string | null }[];
+      for (const library of libraries) if (!library.last_scanned_at) enqueueDocumentScan(library.id);
+      enqueueDocumentTextScans(libraries.map((library) => library.id));
+      void processDocumentScanQueue().then(() => processDocumentTextQueue());
+    });
+  });
 
   // A member's personal documents are theirs alone, and so is what was read out
   // of them: neither the text nor the page pictures go into a backup an
@@ -26,15 +50,29 @@ export async function documentPlugin(app: FastifyInstance) {
   `;
   registerBackupExclusion({
     what: "the text of personal documents",
+    // The main database's copy: forget that these were read, so a restore reads
+    // the files again. Only when the documents copy is being scrubbed too (below)
+    // — an encrypted one keeps its text, and then nothing needs reading again.
     scrubDatabase(copy) {
-      // A copy from before documents existed has none of these tables.
+      if (documentsDatabaseState(db) !== "plain") return 0;
       const has = (name: string) => copy.prepare("SELECT 1 FROM sqlite_master WHERE name = ?").get(name) != null;
-      if (!has("document_text") || !has("document_pages")) return 0;
-      const text = copy.prepare(`DELETE FROM document_text WHERE item_id IN (${PERSONAL_ITEMS})`).run().changes;
-      copy.prepare(`DELETE FROM document_pages WHERE item_id IN (${PERSONAL_ITEMS})`).run();
-      // Not "read" any more: a restore reads them again from the files.
+      if (!has("item_model_scans")) return 0;
       copy.prepare(`DELETE FROM item_model_scans WHERE pass = '${OCR_PASS}' AND item_id IN (${PERSONAL_ITEMS})`).run();
       copy.prepare(`UPDATE item_metadata SET cover_storage_key = NULL WHERE item_id IN (${PERSONAL_ITEMS})`).run();
+      return 0; // what was left out is counted where the text is, below
+    },
+    // The documents database's copy, when it is not encrypted: the text itself.
+    // Which documents are personal is asked of the live main database; the ids
+    // are the same in the copy.
+    scrubDocuments(copy) {
+      const ids = (db.prepare(PERSONAL_ITEMS).all() as { id: string }[]).map((row) => row.id);
+      let text = 0;
+      for (let start = 0; start < ids.length; start += 500) {
+        const batch = ids.slice(start, start + 500);
+        const marks = batch.map(() => "?").join(", ");
+        text += copy.prepare(`DELETE FROM document_text WHERE item_id IN (${marks})`).run(...batch).changes;
+        copy.prepare(`DELETE FROM document_pages WHERE item_id IN (${marks})`).run(...batch);
+      }
       // The index keeps removed words in its own segments until it is rebuilt.
       if (text > 0) copy.prepare("INSERT INTO document_text(document_text) VALUES ('optimize')").run();
       return text;
@@ -47,17 +85,13 @@ export async function documentPlugin(app: FastifyInstance) {
   await app.register(documentTrayRoutesPlugin);
   await app.register(documentEncryptionRoutesPlugin);
 
-  // Encrypted documents start locked; a server set to remember unlocks itself.
-  const atStart = unlockAtStart();
-  if (atStart === "unlocked") app.log.info("Documents: unlocked with the key remembered on this server.");
-  else if (atStart === "locked") app.log.info("Documents: locked until an administrator enters the passphrase.");
-  else if (atStart === "remembered-key-missing") app.log.warn("Documents: set to unlock by themselves, but the remembered key is missing; locked until an administrator enters the passphrase.");
 
   const stopWorker = startDocumentScanWorker();
   const stopTextWorker = startDocumentTextWorker();
   app.addHook("onClose", async () => {
     stopWorker();
     stopTextWorker();
+    stopCatchingUp();
     lockDocuments();
   });
 }

@@ -22,11 +22,14 @@ export interface EncryptionStatus {
   here: boolean;
   /** Whether the server can protect a passphrase at all. */
   available: boolean;
+  /** Unencrypted traces of documents left in the main database's file by an
+   *  earlier version, and the backups made before they were moved out. */
+  residue?: { since: string; backups: string[] } | null;
   passphraseMin: number;
 }
 
 const URL = "/api/library/manage/document-encryption";
-type Dialog = "setup" | "unlock" | "lock" | "passphrase" | "recovery" | "mode" | null;
+type Dialog = "setup" | "unlock" | "lock" | "passphrase" | "recovery" | "mode" | "cleanup" | null;
 
 // Documents › Settings › Encryption (docs/documents-plan.md, phase E1): the key
 // that stands over every encrypted library, and the lock. Set it up with a
@@ -92,6 +95,16 @@ export function DocumentEncryptionCard() {
       {error && <MessageBox tone="error" title={t("control:documentEncryption.loadFailedTitle")}>{error}</MessageBox>}
       {status?.state === "locked" && (
         <MessageBox tone="warning" title={t("control:documentEncryption.lockedTitle")}>{t("control:documentEncryption.lockedBody")}</MessageBox>
+      )}
+      {status?.residue && (
+        <MessageBox
+          tone="warning"
+          title={t("control:documentEncryption.residueTitle")}
+          action={<Button variant="secondary" compact disabled={away} onClick={() => open("cleanup")}>{t("control:documentEncryption.cleanUp")}</Button>}
+        >
+          {t("control:documentEncryption.residueBody")}
+          {status.residue.backups.length > 0 && ` ${t("control:documentEncryption.residueBackups", { count: status.residue.backups.length, names: status.residue.backups.join(", ") })}`}
+        </MessageBox>
       )}
       {status && !status.available && (
         <MessageBox tone="warning" title={t("control:documentEncryption.unavailableTitle")}>{t("control:documentEncryption.unavailableBody")}</MessageBox>
@@ -230,6 +243,20 @@ export function DocumentEncryptionCard() {
           onCancel={close}
         >
           {t("control:documentEncryption.newRecoveryBody")}
+        </ConfirmDialog>
+      )}
+
+      {dialog === "cleanup" && (
+        <ConfirmDialog
+          title={t("control:documentEncryption.cleanUpTitle")}
+          confirmLabel={t("control:documentEncryption.cleanUp")}
+          busyLabel={t("control:documentEncryption.cleaningUp")}
+          busy={busy}
+          error={dialogError}
+          onConfirm={() => void run(() => post("/cleanup"))}
+          onCancel={close}
+        >
+          {t("control:documentEncryption.cleanUpBody")}
         </ConfirmDialog>
       )}
 

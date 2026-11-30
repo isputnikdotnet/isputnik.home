@@ -18,6 +18,10 @@ export interface BackupExclusion {
    *  Returns how many rows went; the copy is compacted afterwards when any did,
    *  so nothing lingers in its free pages. */
   scrubDatabase?(copy: Database.Database): number;
+  /** Remove rows from the backup's copy of the DOCUMENTS database, when that
+   *  copy is not encrypted (an encrypted one is ciphertext and is left whole).
+   *  Returns how many rows went. */
+  scrubDocuments?(copy: Database.Database): number;
   /** Top-level folders of the thumbnail store a full backup must not take. */
   thumbnailBuckets?(): string[];
 }

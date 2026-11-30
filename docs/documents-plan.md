@@ -1,7 +1,7 @@
 # Documents library and OCR — plan
 
 Status, 2026-11-30: D0–D3 and categories and tags are built and on the preview
-branch. Encryption (section 2.3) is planned: its trials (E0), its keys and lock (E1) and the encrypted library (E2) are built, E3 and E4 are not started, and
+branch. Encryption (section 2.3) is planned: its trials (E0), its keys and lock (E1), the encrypted library (E2) and the encrypted database (E3) are built; E4 (recovery tool, key rotation, guide) is not started, and
 Documents is not released until it is built.
 
 A Paperless-like library for the family's papers: passports, tax returns, contracts,
@@ -372,7 +372,7 @@ Members, not in the workspace.
 | **D5 Filing** | Correspondent, document type, document date read from the text, suggestions. Paperless's auto-matching, only if D1–D3 show the need. | D2 |
 | **D6 Outside** | Per-library outside switch, step-up window, view-only outside (which only removes the Download button: a browser that is shown a page can keep it, and the switch says so), access log page. Last on purpose: the feature is proven on the home network first. | D0–D3 |
 
-### Encryption phases (planned 2026-11-30; E0–E2 done, E3 and E4 not started)
+### Encryption phases (planned 2026-11-30; E0–E3 done, E4 not started)
 
 These come before D5 and D6, and before any release of Documents.
 
@@ -612,12 +612,102 @@ by the whole library) — built the same day, `document/move.ts`:
 Moving a whole library in one action was the other way considered; it can be
 built on the same function if wanted.
 
-Known, and waiting for E3: a document's title, file name, text, category and
-tags are still unencrypted in the main database. E2 protects the files.
+What E2 left unencrypted (titles, file names, text, categories, tags) was moved
+into the encrypted documents database in E3.
 
 Also still to do: deleting a document from the app (there is no such action for
 any document library yet; for an encrypted one it must also remove the sealed
 files), and whether an administrator can grant themselves a private library.
+
+### E3 — built 2026-11-30
+
+The documents database: what document libraries hold, in a file of its own that
+is encrypted once document encryption is set up.
+
+**Two decisions changed from the plan as written.**
+
+- *All of Documents locks* (owner, 2026-11-30). One database holds the
+  catalogue of every document library, ordinary ones included, so while
+  documents are locked none of them can be opened, searched, scanned or read.
+  The alternative, keeping ordinary libraries open, meant two parallel sets of
+  tables and merged search, and left their titles and text unencrypted in the
+  database and in backups. An ordinary library's FILES are still plain on disk;
+  what is now protected for it too is everything the app derived from them.
+- *One driver for the whole app, not a second connection.* The E0 note chose a
+  connection of its own for the documents database. Trying it showed the better
+  arrangement: the whole server runs on the encrypting build
+  (`better-sqlite3-multiple-ciphers`, installed under the name `better-sqlite3`,
+  so no import changed), the main database stays an ordinary unencrypted file,
+  and the documents database is ATTACHED to the one connection as `docs`. SQLite
+  finds an unqualified table name in attached databases, so every existing query
+  runs as written and joins across the two files. The whole server suite passed
+  on the new driver before anything else was changed.
+
+**What is where** (`apps/server/src/db/documents-database.ts`):
+
+- `documents.sqlite`, beside the main database, holds: each document's file
+  name and path, its title, the date on the paper, page count, the text of
+  every page and the search index, which category it is in, its tags, and the
+  bookkeeping of sealed files.
+- The main database keeps one opaque row per document (`library_items`, whose
+  `folder_path` is now just the row's id), the picture bookkeeping, the list of
+  category NAMES, the wrapped keys, and the reading status by id. It holds no
+  title, name, word, category assignment or tag of a document.
+- Tags of documents are no longer in the shared tag tables: they are in
+  `document_tags` (`document/tags.ts`). The shared Tags pages add them in by
+  name, so a tag on a photo and on a document is still one tag there; a tag only
+  documents wear does not exist for someone who can open none of them.
+- No foreign key crosses database files, so deleting a library removes its
+  documents' rows by hand, and a sweep at open removes rows whose document is gone.
+
+**Three states of the attached database** (`document/keys/database.ts`):
+
+- *Encryption not set up*: the file is attached as it is.
+- *Unlocked*: attached with its key (SQLCipher 4 page encryption; the key is
+  made from the documents key for this purpose alone and given raw).
+- *Locked*: an empty in-memory stand-in with the same tables is attached
+  instead. Every query still runs and finds nothing; the fence hides every
+  document library; scanning and reading are skipped, so nothing is catalogued
+  twice. An administrator still sees the libraries, marked locked.
+- Setting encryption up copies the plain database into a new encrypted file,
+  which takes its place; the plain file is deleted. Unlocking with a key from
+  another set-up is refused and documents stay locked.
+
+**Backups**: a zip backup now carries `documents.sqlite` beside the main
+database, and a restore puts both in place together. With encryption on it is
+copied as it is, ciphertext; the wrapped keys are in the main database, and the
+key that lets a server unlock by itself is never added. Without encryption the
+copy is an ordinary database and the rule that leaves personal libraries' text
+out still applies to it. The bare database copy (the single `.sqlite` kind) does
+not carry documents.
+
+**Coming from the preview** (the owner's Unraid, the dev machine): at the first
+open the old document tables are moved out of the main database and dropped
+there, titles and tags are moved and blanked, and the settings page then says
+that unencrypted traces remain, names the backups made before, and offers
+*Clean up*, which rewrites the main database's file without the old pages.
+Tried on the dev database: before the clean-up the main file still held
+document names in unused space; after it, no database file held any.
+
+**Tests**: `apps/server/test/document-database.test.ts`. With encryption on, no
+file of either database, and no backup copy, contains a known title, file name
+or word; locked closes ordinary libraries too; nothing is scanned twice across a
+lock; a restart needs the passphrase; a foreign key file is refused; old tables
+are adopted.
+
+Not done, or to know:
+
+- **The Docker image with the new driver has not been built before this push.**
+  The first preview build is the test. If the driver has no ready-made binary
+  for the image it compiles there (the build tools are present).
+- Between an upgrade and the first unlock on a preview install, the old tables
+  are still in the main database. The fence hides Documents throughout; the
+  move happens at that first unlock.
+- Renaming or merging a tag from an admin screen does not reach documents'
+  tags; a document's tags are edited on the document.
+- Library keys of encrypted libraries stay in the main database, wrapped.
+- Still to do from the review: whether an administrator can grant themselves a
+  private library; deleting a document from the app.
 
 ### D0 — built 2026-11-28
 

@@ -11,7 +11,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { documentsKeyFilePath } from "../src/config.js";
 import { db } from "../src/db.js";
 import { documentPlugin } from "../src/modules/library/document/index.js";
-import { forgetForRestart, lockDocuments, setUpEncryption } from "../src/modules/library/document/keys/lock.js";
+import { forgetForRestart, lockDocuments, setUpEncryption, unlockDocuments } from "../src/modules/library/document/keys/lock.js";
 import { enqueueDocumentScan, processDocumentScanQueue } from "../src/modules/library/document/scanner.js";
 import { setDocumentEngine, type DocumentEngine } from "../src/modules/library/document/text/engine-client.js";
 import { processDocumentTextQueue } from "../src/modules/library/document/text/scanner.js";
@@ -177,6 +177,9 @@ describe("who may move, and when", () => {
     lockDocuments();
     expect((await move("admin", [deed.id], vaultId)).status).toBe(404);
     expect(fs.readFileSync(path.join(papers(), "House deed.pdf")).equals(PDF)).toBe(true);
+    // Locked, nothing of Documents is listed; unlocked again, it is where it was.
+    expect(await catalog()).toEqual([]);
+    expect(await unlockDocuments({ passphrase: "four unrelated plain words" })).toBe(true);
     expect((await catalog()).find((doc) => doc.id === deed.id)).toMatchObject({ libraryId: "papers", encrypted: false });
     expect(everyFile(vault()).map(({ file }) => path.basename(file))).toEqual(["isputnik-keys.json"]);
   });

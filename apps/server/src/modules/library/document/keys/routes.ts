@@ -12,6 +12,8 @@ import { logActivity } from "../../../../db.js";
 import { isHomeRequest, networkClass } from "../../../../core/security.js";
 import { parseBody } from "../../../../core/shared.js";
 import { passphraseHashingAvailable } from "./envelope.js";
+import { cleanUpPlainResidue, plainResidueSince } from "./database.js";
+import { listBackupFiles } from "../../../backups/run.js";
 import {
   EncryptionError, PASSPHRASE_MAX, PASSPHRASE_MIN, changePassphrase, encryptionStatus, lockDocuments, replaceRecoveryKey,
   setRemembered, setUpEncryption, unlockDocuments, type Secret
@@ -34,8 +36,18 @@ const changeSchema = z.object({
 const modeSchema = z.object({ mode: z.enum(["passphrase", "remembered"]) });
 
 export async function documentEncryptionRoutesPlugin(app: FastifyInstance) {
+  // Backups made before the catalogue left the main database still carry its
+  // titles and text; they are named so they can be deleted on the Backup page.
+  const residue = () => {
+    const since = plainResidueSince();
+    if (!since) return null;
+    return { since, backups: listBackupFiles().filter((file) => file.createdAt < since).map((file) => file.name) };
+  };
+
   const view = (request: FastifyRequest) => ({
     ...encryptionStatus(),
+    /** Set while unencrypted traces of documents remain in the main database's file. */
+    residue: residue(),
     /** Whether this request may change anything: it comes from the home network. */
     here: isHomeRequest(request),
     /** Whether this server can protect a passphrase at all. */
@@ -132,6 +144,17 @@ export async function documentEncryptionRoutesPlugin(app: FastifyInstance) {
     } catch (err) {
       return fail(reply, err);
     }
+  });
+
+  // Rewrite the main database's file without the pages that held document
+  // titles and text before they moved to the documents database.
+  app.post(`${URL}/cleanup`, { preHandler: app.requireAdmin }, async (request, reply) => {
+    if (refuseOutside(request, reply)) return reply;
+    if (plainResidueSince()) {
+      cleanUpPlainResidue();
+      log(request, "documents.encryption.cleaned_up", "Rewrote the main database without the old document catalogue");
+    }
+    return reply.send(view(request));
   });
 
   app.put(`${URL}/mode`, { preHandler: app.requireAdmin }, async (request, reply) => {

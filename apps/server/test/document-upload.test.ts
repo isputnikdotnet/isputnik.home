@@ -72,7 +72,7 @@ describe("uploading documents", () => {
     expect(res.json()).toMatchObject({ uploaded: 2 });
     expect(filesOnDisk()).toEqual(["Deed.pdf", "Passport.pdf", "card.png"]);
     expect(db.prepare(`
-      SELECT library_items.folder_path, document_items.format, document_items.source
+      SELECT document_items.relative_path AS folder_path, document_items.format, document_items.source
       FROM library_items JOIN document_items ON document_items.item_id = library_items.id ORDER BY 1
     `).all()).toEqual([
       { folder_path: "Deed.pdf", format: "pdf", source: "upload" },

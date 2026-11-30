@@ -189,13 +189,17 @@ const propName = (name) => (/^[A-Za-z_$][A-Za-z0-9_$]*$/.test(name) ? name : JSO
 
 /** The text of rows.ts for the schema in `db` (a better-sqlite3 Database). */
 export function generateRowTypes(db) {
-  const tables = db
-    .prepare(
-      `SELECT name, sql FROM sqlite_master
-        WHERE type = 'table' AND name NOT LIKE 'sqlite\\_%' ESCAPE '\\'
-        ORDER BY name`
-    )
-    .all();
+  // The document tables are in a database of their own, attached as `docs`
+  // (apps/server/src/db/documents-database.ts): one list, across both.
+  const schemas = db.pragma("database_list").map((entry) => entry.name).filter((name) => name === "main" || name === "docs");
+  const tables = schemas
+    .flatMap((schema) => db
+      .prepare(
+        `SELECT name, sql, '${schema}' AS schema FROM ${schema}.sqlite_master
+          WHERE type = 'table' AND name NOT LIKE 'sqlite\\_%' ESCAPE '\\'`
+      )
+      .all())
+    .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
   const lines = [
     "// generated — run npm run db:rows",
     "//",
@@ -215,14 +219,14 @@ export function generateRowTypes(db) {
     ""
   ];
   const names = [];
-  for (const { name, sql } of tables) {
+  for (const { name, sql, schema } of tables) {
     const typeName = rowTypeName(name);
     if (names.some((n) => n.typeName === typeName)) {
       throw new Error(`Two tables map to ${typeName}; add an entry to SINGULAR in scripts/gen-db-rows.mjs.`);
     }
     names.push({ name, typeName });
     const enums = enumChecks(sql ?? "");
-    const columns = db.prepare(`PRAGMA table_xinfo(${quoteIdent(name)})`).all();
+    const columns = db.prepare(`PRAGMA ${schema}.table_xinfo(${quoteIdent(name)})`).all();
     lines.push(`/** \`${name}\` */`);
     lines.push(`export interface ${typeName} {`);
     for (const col of columns) {

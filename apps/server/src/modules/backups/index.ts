@@ -11,7 +11,7 @@ import { receiveUpload, UploadError } from "../uploads/index.js";
 import { configuredThumbnailPathValue } from "../library/shared/thumbnail.js";
 import { configureScheduledJob } from "../maintenance/scheduler.js";
 import { registerAppBackupRoutes } from "./app-backups.js";
-import { extractFromZip, isBackupDatabaseEntry, isBackupManifestEntry, isBackupMfaKeyEntry, readZipEntryText, zipHasEntry } from "./zip-read.js";
+import { extractFromZip, isBackupDatabaseEntry, isBackupManifestEntry, isBackupDocumentsEntry, isBackupMfaKeyEntry, readZipEntryText, zipHasEntry } from "./zip-read.js";
 import {
   BACKUP_KINDS,
   NAME_PATTERN,
@@ -33,6 +33,7 @@ import {
 } from "./run.js";
 import { log } from "../../core/logger.js";
 import type { AppSettingRow } from "../../db/rows.js";
+import { documentsDatabasePath } from "../../db/documents-database.js";
 
 // Database backups. What a backup holds, and how one is taken, is in run.ts (three
 // kinds: full, minimal, a quick database copy). This file is the admin API over
@@ -378,6 +379,13 @@ export async function backupsPlugin(app: FastifyInstance) {
         mfaKeyStaged = await extractFromZip(filePath, (entry) =>
           isBackupMfaKeyEntry(entry) ? `${mfaKeyFilePath()}.restore` : null
         ) > 0;
+
+        // The documents database is staged the same way and for the same reason:
+        // it belongs to the main database in this zip, wrapped keys and all, and
+        // db.ts swaps the two together at the next start.
+        await extractFromZip(filePath, (entry) =>
+          isBackupDocumentsEntry(entry) ? `${documentsDatabasePath()}.restore` : null
+        );
 
         // Restore covers live into the thumbnail cache — the configured one, so they
         // land where the app will look for them rather than where the environment

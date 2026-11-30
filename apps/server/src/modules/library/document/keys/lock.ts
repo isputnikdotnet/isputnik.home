@@ -94,6 +94,7 @@ function write(value: Stored, userId: string | null): void {
     VALUES (?, ?, ?, strftime('%Y-%m-%dT%H:%M:%fZ','now'))
     ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_by = excluded.updated_by, updated_at = excluded.updated_at
   `).run(SETTINGS_KEY, JSON.stringify(value), userId);
+  configured = true;
 }
 
 // ── What is in memory ────────────────────────────────────────────────────────
@@ -101,6 +102,27 @@ function write(value: Stored, userId: string | null): void {
 let key: Buffer | null = null;
 let unlockedAt: string | null = null;
 const lockListeners = new Set<() => void>();
+const unlockListeners = new Set<(key: Buffer) => void>();
+
+/** Run when documents unlock, with the documents key: open what the key opens
+ *  (the documents database). A listener that throws fails the unlock: the key
+ *  is dropped again and the caller is told. */
+export function onDocumentsUnlock(listener: (key: Buffer) => void): () => void {
+  unlockListeners.add(listener);
+  return () => unlockListeners.delete(listener);
+}
+
+// Whether encryption is set up, remembered so that asking "are documents
+// locked" (the fence asks for every library of every request) reads nothing.
+let configured: boolean | null = null;
+
+/** Whether documents are locked: encryption is set up and nobody has unlocked.
+ *  All of Documents is then closed, ordinary libraries included. */
+export function documentsLocked(): boolean {
+  if (key) return false;
+  configured ??= read() !== null;
+  return configured;
+}
 
 /** The documents key while documents are unlocked, else null. For the code that
  *  encrypts and decrypts (E2, E3) and for nothing else: never log it, never
@@ -119,8 +141,22 @@ export function onDocumentsLock(listener: () => void): () => void {
 }
 
 function open(next: Buffer): void {
-  wipe(key);
+  const before = key;
   key = next;
+  try {
+    for (const listener of unlockListeners) listener(next);
+  } catch (err) {
+    // What the key should have opened did not open: documents stay locked.
+    key = null;
+    unlockedAt = null;
+    wipe(next);
+    wipe(before);
+    for (const listener of lockListeners) {
+      try { listener(); } catch { /* as in a lock */ }
+    }
+    throw new EncryptionError(err instanceof Error ? err.message : "Documents could not be opened.", 500);
+  }
+  if (before !== next) wipe(before);
   unlockedAt = new Date().toISOString();
 }
 
@@ -205,16 +241,19 @@ export async function setUpEncryption(passphrase: string, userId: string | null)
   const recoveryKey = newRecoveryKey();
   const fromRecovery = recoveryWrappingKey(recoveryKey)!;
   const now = new Date().toISOString();
-  write({
+  const stored: Stored = {
     version: 1,
     setUpAt: now,
     passphrase: { cost, wrapped: wrapKey(fromPassphrase, documents, PURPOSE.passphrase), changedAt: now },
     recovery: { wrapped: wrapKey(fromRecovery, documents, PURPOSE.recovery), madeAt: now },
     remembered: null
-  }, userId);
+  };
   wipe(fromPassphrase);
   wipe(fromRecovery);
+  // Open first: this is where the documents database becomes an encrypted
+  // file. A set-up that cannot do that leaves nothing stored.
   open(documents);
+  write(stored, userId);
   return { recoveryKey };
 }
 
@@ -336,12 +375,16 @@ export function unlockAtStart(): "off" | "locked" | "unlocked" | "remembered-key
   return "unlocked";
 }
 
-/** Tests only: what a restart does to this module — the key is gone and the
- *  count of wrong tries starts over. Nothing stored changes, and unlike a lock
- *  no listener is told: a process that ends closes nothing politely. */
+/** Tests only: what a restart does to this module — the key is gone, whatever
+ *  it had open is closed (a new process starts with nothing open), and the
+ *  count of wrong tries starts over. Nothing stored changes. */
 export function forgetForRestart(): void {
+  for (const listener of lockListeners) {
+    try { listener(); } catch { /* as in a lock */ }
+  }
   wipe(key);
   key = null;
   unlockedAt = null;
   failures = [];
+  configured = null;
 }

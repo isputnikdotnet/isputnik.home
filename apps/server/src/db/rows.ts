@@ -252,6 +252,9 @@ export interface DocumentItemCategoryRow {
 export interface DocumentItemRow {
   item_id: string;
   relative_path: string;
+  title: string | null;
+  sort_title: string | null;
+  title_manual: number;
   format: "pdf" | "jpeg" | "png" | "tiff" | "heic";
   size: number;
   mtime_ms: number | null;
@@ -285,6 +288,13 @@ export interface DocumentSealedCoverRow {
 export interface DocumentSealedFileRow {
   item_id: string;
   file_id: string;
+}
+
+/** `document_tags` */
+export interface DocumentTagRow {
+  item_id: string;
+  key: string;
+  name: string;
 }
 
 /** `document_text` */
@@ -1778,6 +1788,7 @@ export interface TableRows {
   document_pages: DocumentPageRow;
   document_sealed_covers: DocumentSealedCoverRow;
   document_sealed_files: DocumentSealedFileRow;
+  document_tags: DocumentTagRow;
   document_text: DocumentTextRow;
   document_text_config: DocumentTextConfigRow;
   document_text_content: DocumentTextContentRow;

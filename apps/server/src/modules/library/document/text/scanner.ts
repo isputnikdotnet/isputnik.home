@@ -31,7 +31,8 @@ import {
 } from "./engine-client.js";
 import { forgetDocumentText, storeDocumentPages } from "./search.js";
 import { heicToJpeg } from "../heic.js";
-import { DocumentsLockedError, isEncryptedLibrary, libraryIsLocked, openSealedDocument, storeSealedCover } from "../sealed/library.js";
+import { DocumentsLockedError, isEncryptedLibrary, openSealedDocument, storeSealedCover } from "../sealed/library.js";
+import { documentsLocked } from "../keys/lock.js";
 
 export const DOCUMENT_TEXT_JOB = "SCAN_DOCUMENT_TEXT";
 
@@ -152,10 +153,10 @@ async function scanLibraryText(libraryId: string, onProgress?: (processed: numbe
     .get(libraryId) as Pick<LibraryRow, "id" | "source_path"> | undefined;
   if (!library) return { documents: 0, read: 0, skipped: true };
 
-  // An encrypted library is read only while documents are unlocked. Nothing is
-  // marked failed: the next run after an unlock picks up where this one left off.
+  // Nothing is read while documents are locked: there is nowhere to keep what
+  // was read. Nothing is marked failed; the run after an unlock picks it up.
+  if (documentsLocked()) return { documents: 0, read: 0, skipped: true, reason: "Documents are locked." };
   const sealed = isEncryptedLibrary(libraryId);
-  if (sealed && libraryIsLocked(libraryId)) return { documents: 0, read: 0, skipped: true, reason: "Documents are locked." };
 
   // Text of documents that no longer exist anywhere: the index has no foreign key.
   forgetDocumentText();
@@ -266,7 +267,7 @@ async function scanLibraryText(libraryId: string, onProgress?: (processed: numbe
     }
     if (unreadable) { fail(document, "the engine could not open it"); continue; }
     // Locked while the engine was reading: what came back is dropped, not kept.
-    if (sealed && libraryIsLocked(libraryId)) { engineLost = "documents were locked"; stoppedAt = idx; break; }
+    if (documentsLocked()) { engineLost = "documents were locked"; stoppedAt = idx; break; }
 
     // The picture of the first page goes to the thumbnail store like any cover,
     // under the library's bucket, where only that library's readers reach it.

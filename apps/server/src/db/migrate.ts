@@ -3,6 +3,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import type Database from "better-sqlite3";
 import { migrations, type Migration } from "./migrations/index.js";
+import { ensureDocumentsDatabase } from "./documents-database.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
@@ -85,6 +86,10 @@ export function migrate(db: Database.Database): void {
   for (const m of ordered) {
     if (userVersion(db) < m.version) apply(db, m);
   }
+
+  // The document tables live in a database of their own, attached as `docs`;
+  // until one is opened, an empty stand-in holds their place.
+  ensureDocumentsDatabase(db);
 }
 
 // Test hook: apply every migration above `fromVersion` to a database that was NOT

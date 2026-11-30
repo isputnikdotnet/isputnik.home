@@ -12,7 +12,6 @@ import { can, parsePolicy } from "../../../core/permissions.js";
 import { parseBody } from "../../../core/shared.js";
 import { accessibleLibraryIds } from "../shared/library-access.js";
 import { validateLibrarySource } from "../shared/library-source.js";
-import { applyItemAlphaIndex } from "../shared/alphabet-index.js";
 import { normaliseRelativePath } from "../shared/storage-roots.js";
 import { formatById, verifiedFormat } from "./formats.js";
 import { uniqueDocumentFileName } from "./routes.js";
@@ -143,9 +142,8 @@ export async function documentTrayRoutesPlugin(app: FastifyInstance) {
     }
     if (parsed.data.title) {
       // A name a person gave: the next scan leaves it alone.
-      db.prepare("UPDATE item_metadata SET source = 'manual', title = ?, sort_title = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE item_id = ?")
+      db.prepare("UPDATE document_items SET title = ?, sort_title = ?, title_manual = 1 WHERE item_id = ?")
         .run(parsed.data.title, parsed.data.title.toLowerCase(), id);
-      applyItemAlphaIndex(id);
     }
     if (parsed.data.categoryId) {
       // A category removed while the dialog was open files the paper without one.

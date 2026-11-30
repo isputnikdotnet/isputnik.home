@@ -177,10 +177,9 @@ describe("a paper in the tray", () => {
     expect(fs.existsSync(path.join(drop(), "scan0001.pdf"))).toBe(false);
     expect(fs.readFileSync(path.join(papers(), "scan0001.pdf")).equals(PDF)).toBe(true);
     expect(db.prepare(`
-      SELECT library_items.library_id, document_items.source, document_items.format, item_metadata.title, item_metadata.source AS title_source
-      FROM library_items JOIN document_items ON document_items.item_id = library_items.id
-      JOIN item_metadata ON item_metadata.item_id = library_items.id WHERE library_items.id = ?
-    `).get(itemId)).toEqual({ library_id: "papers", source: "drop", format: "pdf", title: "Boiler warranty", title_source: "manual" });
+      SELECT library_items.library_id, document_items.source, document_items.format, document_items.title, document_items.title_manual
+      FROM library_items JOIN document_items ON document_items.item_id = library_items.id WHERE library_items.id = ?
+    `).get(itemId)).toEqual({ library_id: "papers", source: "drop", format: "pdf", title: "Boiler warranty", title_manual: 1 });
     expect((await tray("mum")).items.map((item) => item.fileName).sort()).toEqual(["card.png", "fake.pdf"]);
     // The log says a paper was filed, not what it was called.
     const logged = db.prepare("SELECT detail FROM activity_logs WHERE event = 'library.document.filed'").all() as { detail: string }[];

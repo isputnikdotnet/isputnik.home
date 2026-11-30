@@ -200,7 +200,7 @@ describe("encrypted libraries", () => {
   it("says when encrypted documents are locked, and still lists the rest", async () => {
     catalog = { ...catalog, locked: true };
     render(<DocumentsPage />);
-    expect(await screen.findByText("Encrypted documents are locked")).toBeInTheDocument();
+    expect(await screen.findByText("Documents are locked")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Passport/ })).toBeInTheDocument();
   });
 

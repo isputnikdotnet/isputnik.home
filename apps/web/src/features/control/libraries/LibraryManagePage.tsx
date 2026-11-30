@@ -125,9 +125,10 @@ export function LibraryManagePage({
       title: t("control:libraries.manage.homeOnlyTitle"),
       body: t("control:libraries.manage.homeOnlyBody")
     }] : []),
-    ...(library.encrypted ? [{
+    ...(library.encrypted || library.locked ? [{
       key: "encrypted",
-      title: library.locked ? t("control:libraries.manage.encryptedLockedTitle") : t("control:libraries.manage.encryptedTitle"),
+      title: !library.encrypted ? t("control:libraries.manage.lockedTitle")
+        : library.locked ? t("control:libraries.manage.encryptedLockedTitle") : t("control:libraries.manage.encryptedTitle"),
       body: library.locked ? t("control:libraries.manage.encryptedLockedBody") : t("control:libraries.manage.encryptedBody"),
       action: <a href={controlHref("documentSettings")}>{sectionTitle("documentSettings")}</a>
     }] : []),
