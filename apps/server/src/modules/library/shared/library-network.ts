@@ -43,10 +43,26 @@ function homeOnlyLibraryIds(): Set<string> {
   ));
 }
 
-/** Whether this library is hidden from the request being answered. */
+/** Whether the request being answered comes from a linked display (a TV). */
+function fromLinkedDisplay(): boolean {
+  return currentRequest()?.sessionKind === "device";
+}
+
+function documentLibraryIds(): Set<string> {
+  return viewerMemo("library.network:documents", () => new Set(
+    (db.prepare("SELECT id FROM libraries WHERE type = 'document'").all() as Pick<LibraryRow, "id">[]).map((row) => row.id)
+  ));
+}
+
+/** Whether this library is hidden from the request being answered: a
+ *  home-network-only library asked for from outside, or a document library asked
+ *  for by a linked display. The document routes refuse a display themselves; this
+ *  is what keeps the shared routes (tags, covers, bookmarks) from showing one a
+ *  document's tag or first page. */
 export function libraryHiddenHere(libraryId: string | null | undefined): boolean {
-  if (!libraryId || !fromOutside()) return false;
-  return homeOnlyLibraryIds().has(libraryId);
+  if (!libraryId) return false;
+  if (fromLinkedDisplay() && documentLibraryIds().has(libraryId)) return true;
+  return fromOutside() && homeOnlyLibraryIds().has(libraryId);
 }
 
 export function libraryNetworkRule(libraryId: string): LibraryNetworkRule {

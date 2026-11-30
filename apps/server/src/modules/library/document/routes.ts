@@ -30,6 +30,11 @@ import { setLibraryNetworkRule } from "../shared/library-network.js";
 import { validateLibrarySource, LibrarySourceError } from "../shared/library-source.js";
 import { sendDocument, sendDocumentPicture } from "./send.js";
 import { heicToJpeg } from "./heic.js";
+import {
+  CategoryError, createDocumentCategory, deleteDocumentCategory, listDocumentCategories,
+  listDocumentCategoriesWithCounts, orderDocumentCategories, renameDocumentCategory, setDocumentCategory
+} from "./categories.js";
+import { entityTagsByIds, normalizeText, setEntityTags } from "../shared/tagging.js";
 import { normaliseRelativePath, pathIsInside } from "../shared/storage-roots.js";
 import { removeThumbnailsForLibrary } from "../shared/thumbnail.js";
 import { applyItemAlphaIndex } from "../shared/alphabet-index.js";
@@ -59,7 +64,11 @@ const LIBRARY_LIST_SQL = `
 
 type DocumentRow = Pick<LibraryItemRow, "id" | "library_id" | "discovered_at">
   & Pick<DocumentItemRow, "relative_path" | "format" | "size" | "page_count" | "document_date" | "source">
-  & { title: ItemMetadataRow["title"]; cover_storage_key: ItemMetadataRow["cover_storage_key"] | null; updated_at: LibraryItemRow["updated_at"]; library_name: LibraryRow["name"] };
+  & {
+    title: ItemMetadataRow["title"]; cover_storage_key: ItemMetadataRow["cover_storage_key"] | null;
+    updated_at: LibraryItemRow["updated_at"]; library_name: LibraryRow["name"];
+    category_id: string | null; category_name: string | null;
+  };
 
 const DOCUMENT_COLUMNS = `
   library_items.id,
@@ -74,7 +83,9 @@ const DOCUMENT_COLUMNS = `
   item_metadata.title,
   item_metadata.cover_storage_key,
   library_items.updated_at,
-  libraries.name AS library_name
+  libraries.name AS library_name,
+  document_categories.id AS category_id,
+  document_categories.name AS category_name
 `;
 
 const DOCUMENT_FROM = `
@@ -82,9 +93,11 @@ const DOCUMENT_FROM = `
   JOIN document_items ON document_items.item_id = library_items.id AND document_items.status = 'available'
   JOIN libraries ON libraries.id = library_items.library_id AND libraries.type = 'document'
   LEFT JOIN item_metadata ON item_metadata.item_id = library_items.id
+  LEFT JOIN document_item_category ON document_item_category.item_id = library_items.id
+  LEFT JOIN document_categories ON document_categories.id = document_item_category.category_id
 `;
 
-function publicDocument(row: DocumentRow, match?: TextMatch) {
+function publicDocument(row: DocumentRow, match?: TextMatch, tags: string[] = []) {
   const fileName = row.relative_path.split("/").pop() ?? row.relative_path;
   const folder = row.relative_path.includes("/") ? row.relative_path.slice(0, row.relative_path.lastIndexOf("/")) : "";
   return {
@@ -99,6 +112,9 @@ function publicDocument(row: DocumentRow, match?: TextMatch) {
     sizeBytes: row.size,
     pageCount: row.page_count,
     documentDate: row.document_date,
+    // What kind of paper it is (one, from the managed list) and its free-form tags.
+    category: row.category_id && row.category_name ? { id: row.category_id, name: row.category_name } : null,
+    tags,
     source: row.source,
     addedAt: row.discovered_at,
     fileUrl: `/api/library/documents/${row.id}/file`,
@@ -155,15 +171,26 @@ const catalogSchema = z.object({
   filters: z.object({
     libraries: z.array(z.string()).max(100).default([]),
     formats: z.array(z.string()).max(10).default([]),
-    years: z.array(z.string().regex(/^\d{4}$|^none$/)).max(60).default([])
-  }).default({ libraries: [], formats: [], years: [] })
+    years: z.array(z.string().regex(/^\d{4}$|^none$/)).max(60).default([]),
+    // Category ids, or "none" for documents in no category.
+    categories: z.array(z.string().max(64)).max(100).default([]),
+    // Tag names; a document must wear every one of them.
+    tags: z.array(z.string().trim().min(1).max(100)).max(20).default([])
+  }).default({ libraries: [], formats: [], years: [], categories: [], tags: [] })
 });
 
 const editSchema = z.object({
   title: z.string().trim().min(1).max(300).optional(),
   // The date on the paper; null clears it.
-  documentDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional()
+  documentDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
+  // One of the managed categories; null takes it out of any.
+  categoryId: z.string().trim().min(1).max(64).nullable().optional(),
+  // The whole set of tags it should wear.
+  tags: z.array(z.string().trim().min(1).max(100)).max(50).optional()
 });
+
+const categoryNameSchema = z.object({ name: z.string().trim().min(1).max(80) });
+const categoryOrderSchema = z.object({ ids: z.array(z.string().trim().min(1).max(64)).max(500) });
 
 const isRealDate = (value: string) => {
   const date = new Date(`${value}T00:00:00Z`);
@@ -394,6 +421,63 @@ export async function documentRoutesPlugin(app: FastifyInstance) {
     }
   });
 
+  // ── Categories ─────────────────────────────────────────────────────────────
+
+  // The list, for whoever files or edits a document. Names only: how many
+  // documents are in each comes with the catalogue, counted over what the asker
+  // may open.
+  app.get("/api/library/document-categories", { preHandler: guarded, config: { previewSafe: true } }, async () => ({
+    categories: listDocumentCategories()
+  }));
+
+  // Managing the list is an administrator's.
+  const categoryFailure = (err: unknown, reply: FastifyReply) => {
+    if (err instanceof CategoryError) return reply.code(err.statusCode).send({ error: err.message });
+    throw err;
+  };
+  const managed = () => ({ categories: listDocumentCategoriesWithCounts() });
+
+  app.get("/api/library/manage/document-categories", { preHandler: app.requireAdmin }, async () => managed());
+
+  app.post("/api/library/manage/document-categories", { preHandler: app.requireAdmin }, async (request, reply) => {
+    const parsed = parseBody(categoryNameSchema, request.body);
+    if (parsed.error) return reply.code(400).send({ error: "Invalid category", details: parsed.error });
+    try {
+      createDocumentCategory(parsed.data.name);
+    } catch (err) {
+      return categoryFailure(err, reply);
+    }
+    return reply.code(201).send(managed());
+  });
+
+  app.patch("/api/library/manage/document-categories/:id", { preHandler: app.requireAdmin }, async (request, reply) => {
+    const parsed = parseBody(categoryNameSchema, request.body);
+    if (parsed.error) return reply.code(400).send({ error: "Invalid category", details: parsed.error });
+    try {
+      renameDocumentCategory((request.params as { id: string }).id, parsed.data.name);
+    } catch (err) {
+      return categoryFailure(err, reply);
+    }
+    return reply.send(managed());
+  });
+
+  app.put("/api/library/manage/document-categories/order", { preHandler: app.requireAdmin }, async (request, reply) => {
+    const parsed = parseBody(categoryOrderSchema, request.body);
+    if (parsed.error) return reply.code(400).send({ error: "Invalid order", details: parsed.error });
+    orderDocumentCategories(parsed.data.ids);
+    return reply.send(managed());
+  });
+
+  // untrustedAllow: taking a label off a list destroys no document.
+  app.delete("/api/library/manage/document-categories/:id", { preHandler: app.requireAdmin, config: { untrustedAllow: true } }, async (request, reply) => {
+    try {
+      deleteDocumentCategory((request.params as { id: string }).id);
+    } catch (err) {
+      return categoryFailure(err, reply);
+    }
+    return reply.send(managed());
+  });
+
   // ── The list ───────────────────────────────────────────────────────────────
 
   app.post("/api/library/documents/catalog", { preHandler: guarded, config: { previewSafe: true } }, async (request, reply) => {
@@ -403,12 +487,43 @@ export async function documentRoutesPlugin(app: FastifyInstance) {
     }
     const user = request.user!;
     const query = parsed.data;
-    const filters = query.filters ?? { libraries: [], formats: [], years: [] };
+    const filters = query.filters ?? { libraries: [], formats: [], years: [], categories: [], tags: [] };
     const allowed = [...accessibleLibraryIds(user.id, user.role, "document")];
 
     // Facets describe everything the person can open, whatever is filtered now.
     const inAllowed = allowed.map(() => "?").join(", ");
-    const facets = allowed.length === 0 ? { libraries: [], formats: [], years: [] } : {
+    const facets = allowed.length === 0 ? { libraries: [], formats: [], years: [], categories: [], tags: [] } : {
+      // Every category there is, in the list's order, with how many of this
+      // person's documents are in each; "none" last when any are in none.
+      categories: [
+        ...(db.prepare(`
+          SELECT document_categories.id AS id, document_categories.name AS name,
+            (SELECT COUNT(*) FROM document_item_category
+              JOIN library_items ON library_items.id = document_item_category.item_id AND library_items.deleted_at IS NULL
+              JOIN document_items ON document_items.item_id = library_items.id AND document_items.status = 'available'
+              WHERE document_item_category.category_id = document_categories.id AND library_items.library_id IN (${inAllowed})) AS count
+          FROM document_categories ORDER BY document_categories.sort_order, document_categories.name COLLATE NOCASE
+        `).all(...allowed) as { id: string; name: string; count: number }[]),
+        ...((db.prepare(`
+          SELECT COUNT(*) AS count ${DOCUMENT_FROM}
+          WHERE library_items.deleted_at IS NULL AND library_items.library_id IN (${inAllowed}) AND document_item_category.item_id IS NULL
+        `).get(...allowed) as { count: number }).count > 0 ? [{
+          id: "none", name: "",
+          count: (db.prepare(`
+            SELECT COUNT(*) AS count ${DOCUMENT_FROM}
+            WHERE library_items.deleted_at IS NULL AND library_items.library_id IN (${inAllowed}) AND document_item_category.item_id IS NULL
+          `).get(...allowed) as { count: number }).count
+        }] : [])
+      ],
+      tags: db.prepare(`
+        SELECT tags.display_name AS name, COUNT(*) AS count
+        FROM taggables
+        JOIN tags ON tags.id = taggables.tag_id
+        JOIN library_items ON library_items.id = taggables.entity_id AND taggables.entity_type = 'library_item' AND library_items.deleted_at IS NULL
+        JOIN document_items ON document_items.item_id = library_items.id AND document_items.status = 'available'
+        WHERE library_items.type = 'document' AND library_items.library_id IN (${inAllowed})
+        GROUP BY tags.id ORDER BY count DESC, tags.display_name COLLATE NOCASE
+      `).all(...allowed) as { name: string; count: number }[],
       libraries: db.prepare(`
         SELECT libraries.id, libraries.name, COUNT(*) AS count ${DOCUMENT_FROM}
         WHERE library_items.deleted_at IS NULL AND library_items.library_id IN (${inAllowed})
@@ -431,6 +546,8 @@ export async function documentRoutesPlugin(app: FastifyInstance) {
     if (wanted.length === 0) {
       return reply.send({ documents: [], total: 0, facets });
     }
+    const wantedCategories = filters.categories ?? [];
+    const wantedTags = [...new Set((filters.tags ?? []).map(normalizeText).filter(Boolean))];
 
     const where = [`library_items.deleted_at IS NULL`, `library_items.library_id IN (${wanted.map(() => "?").join(", ")})`];
     const params: unknown[] = [...wanted];
@@ -459,6 +576,22 @@ export async function documentRoutesPlugin(app: FastifyInstance) {
       where.push(`(${parts.join(" OR ")})`);
     }
 
+    if (wantedCategories.length > 0) {
+      const ids = wantedCategories.filter((id) => id !== "none");
+      const parts: string[] = [];
+      if (ids.length > 0) {
+        parts.push(`document_item_category.category_id IN (${ids.map(() => "?").join(", ")})`);
+        params.push(...ids);
+      }
+      if (wantedCategories.includes("none")) parts.push("document_item_category.item_id IS NULL");
+      where.push(`(${parts.join(" OR ")})`);
+    }
+    for (const key of wantedTags) {
+      where.push(`EXISTS (SELECT 1 FROM taggables JOIN tags ON tags.id = taggables.tag_id
+        WHERE taggables.entity_type = 'library_item' AND taggables.entity_id = library_items.id AND tags.key = ?)`);
+      params.push(key);
+    }
+
     const whereSql = where.join(" AND ");
     const total = (db.prepare(`SELECT COUNT(*) AS n ${DOCUMENT_FROM} WHERE ${whereSql}`).get(...params) as { n: number }).n;
     const rows = db.prepare(`
@@ -468,7 +601,8 @@ export async function documentRoutesPlugin(app: FastifyInstance) {
       LIMIT ? OFFSET ?
     `).all(...params, query.limit ?? 60, query.offset ?? 0) as DocumentRow[];
 
-    return reply.send({ documents: rows.map((row) => publicDocument(row, inText.get(row.id))), total, facets });
+    const tagsOf = entityTagsByIds("library_item", rows.map((row) => row.id));
+    return reply.send({ documents: rows.map((row) => publicDocument(row, inText.get(row.id), tagsOf.get(row.id) ?? [])), total, facets });
   });
 
   // ── One document ───────────────────────────────────────────────────────────
@@ -489,7 +623,7 @@ export async function documentRoutesPlugin(app: FastifyInstance) {
     if (!row) return reply.code(404).send({ error: "Document not found" });
     const user = request.user!;
     const caps = libraryCapabilities({ id: row.library_id }, user.id, user.role);
-    return reply.send({ document: { ...publicDocument(row), canEdit: caps.canEdit, canDownload: caps.canDownload } });
+    return reply.send({ document: { ...publicDocument(row, undefined, entityTagsByIds("library_item", [row.id]).get(row.id) ?? []), canEdit: caps.canEdit, canDownload: caps.canDownload } });
   });
 
   app.patch("/api/library/documents/:id", { preHandler: guarded }, async (request, reply) => {
@@ -504,9 +638,12 @@ export async function documentRoutesPlugin(app: FastifyInstance) {
     if (parsed.error) {
       return reply.code(400).send({ error: "Invalid document details", details: parsed.error });
     }
-    const { title, documentDate } = parsed.data;
+    const { title, documentDate, categoryId, tags } = parsed.data;
     if (documentDate != null && !isRealDate(documentDate)) {
       return reply.code(400).send({ error: "That date does not exist." });
+    }
+    if (categoryId != null && !listDocumentCategories().some((category) => category.id === categoryId)) {
+      return reply.code(400).send({ error: "That category no longer exists." });
     }
 
     db.transaction(() => {
@@ -522,6 +659,8 @@ export async function documentRoutesPlugin(app: FastifyInstance) {
       if (documentDate !== undefined) {
         db.prepare("UPDATE document_items SET document_date = ? WHERE item_id = ?").run(documentDate, id);
       }
+      if (categoryId !== undefined) setDocumentCategory(id, categoryId);
+      if (tags !== undefined) setEntityTags("library_item", id, tags);
       db.prepare("UPDATE library_items SET updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = ?").run(id);
     })();
 
@@ -536,7 +675,7 @@ export async function documentRoutesPlugin(app: FastifyInstance) {
     });
     const fresh = readableDocument(request, id)!;
     const caps = libraryCapabilities({ id: fresh.library_id }, user.id, user.role);
-    return reply.send({ document: { ...publicDocument(fresh), canEdit: caps.canEdit, canDownload: caps.canDownload } });
+    return reply.send({ document: { ...publicDocument(fresh, undefined, entityTagsByIds("library_item", [fresh.id]).get(fresh.id) ?? []), canEdit: caps.canEdit, canDownload: caps.canDownload } });
   });
 
   // A HEIC photo as a JPEG, for the page: browsers cannot show HEIC. Made each

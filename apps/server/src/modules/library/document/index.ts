@@ -7,10 +7,12 @@ import { startDocumentTextWorker } from "./text/scanner.js";
 import { registerDocumentMediaType } from "./media-type.js";
 import { registerBackupExclusion } from "../../backups/exclusions.js";
 import { OCR_PASS } from "./text/model-id.js";
+import { seedDocumentCategories } from "./categories.js";
 
 // Documents: papers, as a media type under library/ (docs/documents-plan.md).
 export async function documentPlugin(app: FastifyInstance) {
   registerDocumentMediaType();
+  seedDocumentCategories();
 
   // A member's personal documents are theirs alone, and so is what was read out
   // of them: neither the text nor the page pictures go into a backup an

@@ -218,6 +218,15 @@ export interface DiagnosticReportRow {
   text: string;
 }
 
+/** `document_categories` */
+export interface DocumentCategoryRow {
+  id: string;
+  key: string;
+  name: string;
+  sort_order: number;
+  created_at: string;
+}
+
 /** `document_files` */
 export interface DocumentFileRow {
   id: string;
@@ -231,6 +240,12 @@ export interface DocumentFileRow {
   discovered_at: string;
   updated_at: string;
   deleted_at: string | null;
+}
+
+/** `document_item_category` */
+export interface DocumentItemCategoryRow {
+  item_id: string;
+  category_id: string;
 }
 
 /** `document_items` */
@@ -1737,7 +1752,9 @@ export interface TableRows {
   device_link_requests: DeviceLinkRequestRow;
   device_link_windows: DeviceLinkWindowRow;
   diagnostic_reports: DiagnosticReportRow;
+  document_categories: DocumentCategoryRow;
   document_files: DocumentFileRow;
+  document_item_category: DocumentItemCategoryRow;
   document_items: DocumentItemRow;
   document_pages: DocumentPageRow;
   document_text: DocumentTextRow;

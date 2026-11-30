@@ -2765,3 +2765,24 @@ CREATE VIRTUAL TABLE IF NOT EXISTS document_text USING fts5(
   page UNINDEXED,
   tokenize = "unicode61 remove_diacritics 2"
 );
+
+-- Document categories (docs/documents-plan.md): what kind of paper a document is —
+-- Taxes, Medical, Insurance. One per document, from a list an administrator
+-- keeps, like a book's primary category; free-form tags sit on top (taggables).
+-- A list of its own, apart from the book categories: those are genres, with
+-- pictures and scanner keywords, and neither list makes sense in the other.
+CREATE TABLE IF NOT EXISTS document_categories (
+  id         TEXT PRIMARY KEY,
+  key        TEXT NOT NULL UNIQUE,          -- the name, normalised: one "Taxes"
+  name       TEXT NOT NULL,
+  sort_order INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+);
+
+-- Which category a document is in. A table rather than a column on
+-- document_items, which already exists on installed previews.
+CREATE TABLE IF NOT EXISTS document_item_category (
+  item_id     TEXT PRIMARY KEY REFERENCES library_items(id) ON DELETE CASCADE,
+  category_id TEXT NOT NULL REFERENCES document_categories(id) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS idx_document_item_category ON document_item_category(category_id);

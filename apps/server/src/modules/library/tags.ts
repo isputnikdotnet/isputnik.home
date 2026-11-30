@@ -93,11 +93,11 @@ export function registerTagRoutes(app: FastifyInstance) {
     const byTag = new Map<string, {
       name: string; count: number;
       audiobookCount: number; ebookCount: number; galleryCount: number;
-      familyCount: number; storyCount: number;
+      familyCount: number; storyCount: number; documentCount: number;
     }>();
     const entry = (id: string, name: string) => {
       const found = byTag.get(id)
-        ?? { name, count: 0, audiobookCount: 0, ebookCount: 0, galleryCount: 0, familyCount: 0, storyCount: 0 };
+        ?? { name, count: 0, audiobookCount: 0, ebookCount: 0, galleryCount: 0, familyCount: 0, storyCount: 0, documentCount: 0 };
       byTag.set(id, found);
       return found;
     };
@@ -107,6 +107,9 @@ export function registerTagRoutes(app: FastifyInstance) {
       if (row.type === "audiobook") tag.audiobookCount += row.count;
       else if (row.type === "ebook") tag.ebookCount += row.count;
       else if (row.type === "gallery") tag.galleryCount += row.count;
+      // Only ever counted for someone who may open the library from here: a
+      // document library is not among libIds from outside or on a linked display.
+      else if (row.type === "document") tag.documentCount += row.count;
     }
     for (const row of familyRows) {
       const tag = entry(row.id, row.name);
@@ -167,11 +170,25 @@ export function registerTagRoutes(app: FastifyInstance) {
       WHERE tag_id = ? AND entity_type IN ('gallery_album', 'gallery_slideshow')
     `).all(tag.id) as Pick<TaggableRow, "entity_id">[]).map((row) => row.entity_id));
 
+    const documentIds = [...accessibleLibraryIds(user.id, user.role, "document")];
+    const documents = documentIds.length === 0 ? [] : db.prepare(`
+      SELECT library_items.id AS id, COALESCE(item_metadata.title, document_items.relative_path) AS title,
+             document_items.document_date AS documentDate, libraries.name AS libraryName
+      FROM library_items
+      JOIN document_items ON document_items.item_id = library_items.id AND document_items.status = 'available'
+      JOIN libraries ON libraries.id = library_items.library_id
+      LEFT JOIN item_metadata ON item_metadata.item_id = library_items.id
+      JOIN taggables ON taggables.entity_id = library_items.id AND taggables.entity_type = 'library_item' AND taggables.tag_id = ?
+      WHERE library_items.deleted_at IS NULL AND library_items.library_id IN (${placeholders(documentIds.length)})
+      ORDER BY COALESCE(item_metadata.sort_title, item_metadata.title) COLLATE NOCASE
+    `).all(tag.id, ...documentIds) as { id: string; title: string; documentDate: string | null; libraryName: string }[];
+
     return reply.send({
       tag: {
         name: tag.display_name,
         books,
         photos,
+        documents,
         people: listFamilyPersonsByTag(tag.id),
         stories: listStories(user, galleryIds, tag.id),
         // Reachability comes from the list functions; this only narrows to the

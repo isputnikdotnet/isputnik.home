@@ -17,6 +17,7 @@ import { normaliseRelativePath } from "../shared/storage-roots.js";
 import { formatById, verifiedFormat } from "./formats.js";
 import { uniqueDocumentFileName } from "./routes.js";
 import { ingestDocumentFile } from "./scanner.js";
+import { setDocumentCategory } from "./categories.js";
 import { sendDocument } from "./send.js";
 import { enqueueDocumentTextScans, processDocumentTextQueue } from "./text/scanner.js";
 import {
@@ -28,7 +29,9 @@ import type { LibraryRow } from "../../../db/rows.js";
 const fileIntoSchema = z.object({
   libraryId: z.string().trim().min(1).max(64),
   /** What to call it; the file's own name when left out. */
-  title: z.string().trim().min(1).max(300).optional()
+  title: z.string().trim().min(1).max(300).optional(),
+  /** What kind of paper it is, from the managed list. */
+  categoryId: z.string().trim().min(1).max(64).optional()
 });
 
 const settingsSchema = z.object({
@@ -120,6 +123,10 @@ export async function documentTrayRoutesPlugin(app: FastifyInstance) {
       db.prepare("UPDATE item_metadata SET source = 'manual', title = ?, sort_title = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE item_id = ?")
         .run(parsed.data.title, parsed.data.title.toLowerCase(), id);
       applyItemAlphaIndex(id);
+    }
+    if (parsed.data.categoryId) {
+      // A category removed while the dialog was open files the paper without one.
+      try { setDocumentCategory(id, parsed.data.categoryId); } catch { /* left in none */ }
     }
     if (enqueueDocumentTextScans([library.id]).length > 0) void processDocumentTextQueue();
 
