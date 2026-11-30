@@ -1,6 +1,8 @@
 # Documents library and OCR — plan
 
-Status: draft for review, 2026-11-28. Nothing is built.
+Status, 2026-11-30: D0–D3 and categories and tags are built and on the preview
+branch. Encryption (section 2.3, phases E0–E4) is planned and not started, and
+Documents is not released until it is built.
 
 A Paperless-like library for the family's papers: passports, tax returns, contracts,
 receipts, letters. Files are PDFs and scanned images; the app reads the text out of
@@ -23,6 +25,9 @@ is checked against them.
 | Outside switch | A property of the library only. Who may open it stays with the library's grants. |
 | Drop folder | One for the household, feeding a "To file" tray; whoever files the paper picks the library. |
 | OCR models | Start with the small models (30–60 MB); go larger only if the benchmark shows misreads. Models hosted on GitHub releases, the scene model moved there too. |
+| Encryption (2026-11-30) | A core requirement, not an extra. Three kinds of library: Standard (a folder scanned in place), Encrypted (app-managed, the default for a new library), Vault (future). Section 2.3. |
+| Unlocking (2026-11-30) | The admin chooses in the app: a passphrase after each restart (default), or remembered on this server. No container setting. |
+| Release (2026-11-30) | Documents is not released before phases E1–E4. |
 | Order | D0 now, on `preview/scene-search`. Outside access is built **last**, after everything works on the home network; VPN is the way in until then. |
 
 ## 2. Security rules
@@ -36,9 +41,13 @@ is checked against them.
 4. A hostile file: a crafted PDF or image that attacks whatever parses it.
 5. Leaks through copies: thumbnails, extracted text, backups, logs, diagnostics.
 6. A misconfigured reverse proxy that makes outside requests look local.
+7. A copy of the data in the wrong hands: a drive taken from the server, a copied
+   appdata or library folder, a stolen backup. Encrypted libraries answer this
+   (section 2.3); for a Standard library the answer is disk encryption on the server.
 
-Not defended by the app: someone with a shell on the server or access to the appdata
-share. Disk encryption on the server is the answer there and the guide will say so.
+Not defended by the app: someone with a shell on the server while documents are
+unlocked. A running, unlocked server is trusted, and so is whoever administers the
+host.
 
 ### 2.2 The rules
 
@@ -96,6 +105,8 @@ HEIC. No office formats in version one.
   per-library check (covered by R2).
 - Extracted text lives in the database. It is therefore in backups. Backups are
   admin-only downloads today; D0 adds "backup download from the home network only".
+  For an Encrypted library the text, the index and the thumbnails are encrypted
+  like the original, and a backup holds ciphertext only (section 2.3).
 - File names, titles and text of documents never go to the log, the diagnostics
   report (even with "include names" on), security alerts or the engine's admin log.
 - Document responses are sent `no-store`, `nosniff`, with a sandboxing CSP, so nothing
@@ -112,27 +123,156 @@ documents fails this test.
 
 ### 2.3 Encryption
 
-Three different things go by this name; only the first two are in the plan.
+Rewritten 2026-11-30 from the owner's security proposal. Encryption is a core
+requirement of Documents, not an extra: Documents is not released until phases
+E1–E4 below are built.
 
-- **In transit.** Browser to home is TLS at the reverse proxy, as today. Home to the
-  engine is plain HTTP on the Docker network of one host, which is fine there; if the
-  engine ever runs on another machine, that link must be TLS or a tunnel, and the
-  pairing page will say so for document libraries.
-- **The disk.** What protects the files and the database from someone who takes the
-  server or a drive is disk encryption on the server (an encrypted Unraid array or
-  pool). The guide recommends it for anyone keeping documents. The app cannot do
-  this job: a key stored next to the data protects nothing.
-- **A vault library (not planned).** A library encrypted with a passphrase only its
-  owner knows would protect even against an admin or a stolen running server. The
-  price is that nothing can read it while it is locked: no overnight OCR, no search,
-  no thumbnails, and a forgotten passphrase loses the documents for good. It also
-  only works for files the app writes itself, not for a folder scanned in place.
-  Left out; if wanted later it is its own library kind, not a switch on this one.
+#### What it protects against, and what it does not
 
-Backups get one decision of their own: a backup holds the database (and with it the
-text of shared document libraries), the MFA key and thumbnails, so D0 keeps its
-download to the home network. Encrypting a backup with a passphrase at creation is a
-reasonable later addition and is independent of documents.
+- **Protects:** a drive taken out of the server, a copied appdata or library folder,
+  a leaked or stolen backup. Each shows ciphertext only.
+- **Does not protect:** a running, unlocked server. Whoever has a shell on the host
+  while documents are unlocked can read them; the host administrator is trusted.
+  The app says this where the library is created, in the same words.
+- **Still visible in ciphertext:** how many documents there are, roughly how large
+  each is, and when each was written. Not their names: files on disk are named by
+  opaque id.
+
+#### Three kinds of library
+
+| Kind | What protects it | What works | For |
+| --- | --- | --- | --- |
+| **Standard** | Rules R1–R8. The files stay where they are, readable over the share. Disk encryption on the server is recommended. | Everything. | A folder scanned in place: an existing Paperless folder, a scanner archive. |
+| **Encrypted** | R1–R8, and every file and everything derived from it is encrypted by the app. | Everything, while documents are unlocked. Nothing while locked. | The default for a new library. The app stores the files itself. |
+| **Vault** (future) | Encrypted in the browser with a key the server never has. | No server OCR, no server search, previews made on the device. | A personal library that even the host must not read. Not planned for the first release; see the end of this section. |
+
+The kind is chosen when the library is made and is shown on its card and its Manage
+page. A Standard library becomes Encrypted by moving its documents into a new
+Encrypted library (copied, verified, then the originals are left for the owner to
+delete); it is never converted in place.
+
+#### Keys
+
+Envelope encryption, three levels, all from Node's own `crypto` (no cryptography of
+our own beyond putting the pieces together):
+
+1. **The documents key**: 256 random bits, made once. It is never stored as it is.
+   It is stored wrapped, once per way of unlocking:
+   - by a **passphrase** an administrator chooses (Argon2id; scrypt if the trial in
+     E0 finds Argon2id is not in the Node we ship);
+   - by a **recovery key**: random, shown once when encryption is set up, to be
+     printed and kept away from the server and from its backups;
+   - optionally by a **key kept on this server** (see Unlocking).
+2. **A library key** per encrypted library, wrapped by the documents key.
+3. **A file key** per file, random, wrapped by its library key and kept in the
+   file's own header.
+
+Changing the passphrase rewraps one key. Rotating a library key rewraps file
+headers; no document is encrypted again. A copy of the wrapped keys is written
+into each encrypted library's folder, so the folder and the passphrase (or the
+recovery key) are enough to recover it without the database.
+
+#### Files
+
+AES-256-GCM in 64 KiB chunks, each with its own nonce (the chunk number) and tag,
+the last chunk marked so a file cannot be cut short unnoticed. The header carries a
+format version. Chunks make two things possible: a file larger than memory, and
+answering a browser's range request for the middle of a PDF by decrypting only the
+chunks it covers. The format is written down in `docs/` and is what the recovery
+tool reads.
+
+Encrypted to the same standard: the original, the first-page picture and any other
+thumbnail, and a HEIC photo's JPEG copy. Nothing of an encrypted library is ever
+written unencrypted to disk: files are decrypted into a stream or into memory, sent
+to the engine over the Docker network, and dropped. E2 audits every temporary file
+(upload spooling, the HEIC conversion) against this.
+
+The scanner's drop folder is the one exception by its nature: a scanner writes
+plain files there over the share, and they stay plain until someone files them.
+The To file page says so, and the tray stays short-lived.
+
+#### The database
+
+Encrypting text column by column would not do: full-text search cannot look inside
+ciphertext, and an index left in the clear gives the words away. So everything the
+app knows about what is in an encrypted library lives in **its own encrypted
+database file**, opened only while documents are unlocked:
+
+- titles and original file names, the date on the paper, page counts;
+- the text of every page and the full-text index;
+- which category and which tags a document has;
+- the wrapped file keys' bookkeeping.
+
+The main database keeps one opaque row per document (its id and its library), so
+access rules, the activity log and the scan bookkeeping work as they do now and
+hold nothing that describes a document. This departs from the proposal, which
+asked for no second database: there is no separate Documents database today, only
+home's one file, and encrypting that whole file would mean the app could not start
+or sign anyone in before it had the key.
+
+How the file is encrypted is the first thing E0 settles: an SQLite build with
+page-level encryption (SQLCipher-compatible) if one works with our stack on Windows
+and in the image; otherwise the file is kept encrypted as a whole with the file
+format above and loaded into memory on unlock, which a household's papers allow.
+Standard libraries' rows move to the same shape (a plain documents database) so
+there is one code path.
+
+#### Unlocking
+
+After the server or container starts, encrypted libraries are **locked**: they are
+listed as locked, nothing in them can be listed, searched, opened or added to, and
+the reading job skips them without marking anything failed.
+
+The administrator chooses, in the app (Applications › Documents › Settings), one of:
+
+- **Passphrase after each restart** (the default). An administrator, on the home
+  network and with a fresh second factor, types the passphrase; the documents key
+  lives in memory until the next restart or until someone presses Lock now.
+- **Remember on this server.** The documents key is also wrapped by a key kept in
+  system data, so documents unlock by themselves. The setting says what this gives
+  up: a copy of the whole server then holds the key with the data, and only a
+  single drive or a backup is still protected. That key is never put in a backup.
+
+No container setting, variable or mount is involved either way.
+
+#### Backups
+
+- A backup carries the encrypted documents database and the wrapped keys, never the
+  documents key, never the remembered-unlock key. A stolen backup is ciphertext.
+  This also closes the gap where pre-upgrade and pre-restore copies held personal
+  text.
+- The rule that leaves personal libraries' text out of backups stays for Standard
+  libraries, where it is still the only protection.
+- Home does not back up any library's files, of any type. An encrypted library's
+  folder can be copied by whatever backs up the server, and what it copies is
+  ciphertext plus the wrapped keys.
+- The proposal's backup engine (Restic or Kopia, incremental, S3, immutable copies,
+  scheduled test restores, per-document restore) is a project of its own for all of
+  home, not a part of Documents. It gets its own plan after E4.
+
+#### Recovery without the app
+
+A standalone tool, one file with no dependency on home, that takes an encrypted
+library's folder and the passphrase or the recovery key and writes the documents
+out as ordinary files with their original names. It is documented, shipped in the
+repository, and run against a real library as part of E4 before anything is
+released. The user guide tells people to print the recovery key and to try the tool
+once.
+
+#### The vault, later
+
+Kept as a future kind, after an outside security review. Two things to weigh then:
+reading text in the browser means Tesseract, which in our benchmark misread a phone
+photo forty times more often than the engine and wrote Russian in Latin look-alike
+letters; and a vault in a web page trusts the server to send honest JavaScript, so
+its promise is weaker than it sounds unless there is a separately distributed
+client.
+
+#### From the proposal, not in the first release
+
+Document versions; permissions on a single document; the backup engine; the vault.
+One point needs a decision before E1 (section 8): the proposal says application
+administrators should not get access to documents automatically.
 
 ## 3. What the survey found (code as of `preview/scene-search`)
 
@@ -191,10 +331,37 @@ Members, not in the workspace.
 | **D2 Text** | Engine benchmark and endpoints, OCR pass, FTS5 search, Recognition-style status page. | D1, scene search released |
 | **D3 Intake** | Upload with content check, phone camera capture, scanner drop folder (path set in the app, not the container), a "To file" tray where new arrivals wait for a title and library. | D1 |
 | ~~D4 Email~~ | Dropped by the owner, 2026-11-28. Nothing was built. The number is left unused so D5 and D6 keep theirs. | — |
+| **E0–E4 Encryption** | See "Encryption phases" below. Before D5, D6 and any release. | D0–D3 |
 | **D5 Filing** | Correspondent, document type, document date read from the text, suggestions. Paperless's auto-matching, only if D1–D3 show the need. | D2 |
 | **D6 Outside** | Per-library outside switch, step-up window, view-only outside, access log page. Last on purpose: the feature is proven on the home network first. | D0–D3 |
 
-### D0 — built 2026-11-28 (uncommitted)
+### Encryption phases (planned 2026-11-30, nothing built)
+
+These come before D5 and D6, and before any release of Documents.
+
+| Phase | What | Done when |
+| --- | --- | --- |
+| **E0 Trial** | Three short experiments, no product code: an encrypted SQLite build with our stack (Windows dev, the Docker image, FTS5, the test suite's in-memory databases); range requests over the chunked file format with a real PDF in a browser; Argon2id in the Node we ship. | Each has a yes or a named fallback, written here. |
+| **E1 Keys and the lock** | The key hierarchy, setting encryption up (passphrase, recovery key shown once), locked and unlocked states, Unlock and Lock now, the two unlock modes, changing the passphrase. Settings and status in the Documents workspace. | A test walks: set up, restart, locked, unlock by passphrase, unlock by recovery key, wrong passphrase, remembered unlock. |
+| **E2 Encrypted library** | The Encrypted kind in the Add library wizard, the app-managed file store, upload and filing from the tray into it, the viewer and download reading through decryption, encrypted thumbnails, the audit of temporary files. Moving a Standard library's documents into an Encrypted one. | No plain byte of an encrypted library is on disk: a test greps the library folder and the thumbnail store for known content. |
+| **E3 Encrypted database** | Titles, names, dates, text, the search index, categories and tags of documents move out of the main database into the documents database. Search, filters, the Tags pages and the reading job work from it; all of them answer "locked" cleanly. | The main database and a backup contain no title, word, category or tag of a document: a test searches both. The R8 matrix gains the locked state. |
+| **E4 Recovery and backups** | The standalone recovery tool and the written file format, backups carrying only ciphertext and wrapped keys, library key rotation, the user guide with the recovery drill. | A library is recovered by the tool from a folder copy and a printed key, on a machine without home. |
+| **E5 Backup engine** | Its own plan, for all of home. | — |
+
+What this changes for what is already built:
+
+- The `document_*` tables were added in `schema.sql` only and have never been
+  released, so they can move without a migration. A preview install loses its
+  catalogue and text at E3 and rebuilds them by scanning and reading again; the
+  files are untouched.
+- Categories and tags (built 2026-11-30) keep their screens. The list of category
+  names stays in the main database, since names like Taxes are not secret; which
+  document has which category or tag moves in E3.
+- The branch also carries scene search. Holding Documents back until E4 holds
+  nothing else back only if scene search is released from a branch without the
+  document type switched on; decided at release time.
+
+### D0 — built 2026-11-28
 
 - `mediaKind()` returns null for a type outside `MEDIA_MODULES`; `getShareableBook`
   refuses it, so nothing of an unlisted type can be shared.
@@ -352,14 +519,22 @@ TV app, machine-learned auto-classification, handwriting.
 
 ## 8. Open questions for the owner
 
-None open. The four asked on 2026-11-28 are answered in section 1.
+One, before E1: the security proposal says application administrators should not
+get access to documents automatically. That already holds for reading: a document
+library is made private, and the resolver gives an administrator no role on a
+private library they were not granted (`resolveObjectRole`, `core/permissions.ts`),
+as it gives none on someone's personal library. What is open is the step around it:
+whether an administrator can grant themselves a private document library from the
+access screens (to check in E1, and to log as a security event if so), and who may
+unlock encrypted libraries: any administrator, or named people as with the tray.
 
 ## Categories and tags (built 2026-11-30)
 
-Asked for after the first Unraid test, modelled on what ebooks have. Encryption was raised in the same breath and set aside for now.
+Asked for after the first Unraid test, modelled on what ebooks have. Encryption was raised in the same breath, set aside that day, and then made a core requirement (section 2.3).
 
 - **Category**: one per document, from a managed list (`document_categories`, `document_item_category`). Twelve starters are seeded once (Identity, Taxes, Banking, Insurance, Medical, House, Car, Work, Education, Legal, Receipts and warranties, Other). Admins add, rename, reorder and delete them on Control panel › Applications › Documents › Document categories; deleting one leaves its documents with none.
 - **Tags**: the shared tag system, free-form, set in Edit details by anyone who can edit the document. The Tags pages gain a Documents scope and list a tag's documents.
 - **Where they show**: on each card, in the viewer's details, as Category and Tags facets in the Filter (with "No category"), and as a category choice when filing from the To file tray.
 - **Security**: tag and category lookups go through the same library fence, so a home-only library's documents, counts and tags are not there from outside, and never on a linked display. Category names are household-wide and are not secret.
+- **With encryption (E3)**: which document has which category or tag moves into the encrypted documents database; the list of category names stays where it is.
 - **Not built**: choosing a category at upload; bulk filing of several documents at once; suggesting a category from the text.
