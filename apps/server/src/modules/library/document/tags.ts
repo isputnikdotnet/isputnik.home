@@ -75,6 +75,12 @@ export function documentsWithTag(key: string, libraryIds: string[]): { id: strin
   `).all(key, ...libraryIds) as { id: string; title: string; documentDate: string | null; libraryName: string }[];
 }
 
+/** Every tag key some document wears. Only while documents are open: locked,
+ *  the stand-in database has no tags and this is empty. */
+export function documentTagKeys(): Set<string> {
+  return new Set((db.prepare("SELECT DISTINCT key FROM document_tags").all() as { key: string }[]).map((row) => row.key));
+}
+
 /** The name a tag is written with on documents, or null when none wears it. */
 export function documentTagName(key: string): string | null {
   return (db.prepare("SELECT name FROM document_tags WHERE key = ? LIMIT 1").get(key) as { name: string } | undefined)?.name ?? null;

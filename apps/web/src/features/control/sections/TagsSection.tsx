@@ -97,8 +97,11 @@ export function TagsSection() {
     setError("");
     setNotice("");
     try {
-      const payload = await api<{ pruned: number }>("/api/library/manage/tags/prune", { method: "POST", body: "{}" });
-      setNotice(payload.pruned > 0 ? t("controlAdmin:tags.prunedNotice", { count: payload.pruned }) : t("controlAdmin:tags.nonePruned"));
+      const payload = await api<{ pruned: number; kept?: number }>("/api/library/manage/tags/prune", { method: "POST", body: "{}" });
+      const done = payload.pruned > 0 ? t("controlAdmin:tags.prunedNotice", { count: payload.pruned }) : t("controlAdmin:tags.nonePruned");
+      // Kept: in use somewhere these counts leave out (documents). Said as a
+      // number only; the server never says which.
+      setNotice(payload.kept ? `${done} ${t("controlAdmin:tags.keptInUse", { count: payload.kept })}` : done);
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : t("controlAdmin:tags.pruneFailed"));

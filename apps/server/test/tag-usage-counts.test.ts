@@ -72,7 +72,7 @@ describe("tag usage counts", () => {
       method: "POST", url: "/api/library/manage/tags/prune", payload: {}, headers: { cookie: await signIn("admin") }
     });
     expect(response.statusCode).toBe(200);
-    expect(response.json()).toEqual({ pruned: 2 });
+    expect(response.json()).toEqual({ pruned: 2, kept: 0 });
     expect(Object.keys(await listTags()).sort()).toEqual(["on-book", "on-person", "on-photo", "on-story"]);
   });
 

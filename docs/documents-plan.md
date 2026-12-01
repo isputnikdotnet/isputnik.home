@@ -737,10 +737,16 @@ Not done, or to know:
   would show every administrator the tag names of libraries they may not open;
   it is renamed on the documents. Deleting a shared tag there takes it off
   documents the same way (`deleteDocumentTag`; locked, `{ deleted: key }` joins
-  the same waiting list, applied in order with the renames). Pruning unused
-  tags does not touch documents: the admin page does not count documents' use,
-  so a tag only documents wear can lose its shared row to a prune and stays on
-  the documents as a documents-only tag.
+  the same waiting list, applied in order with the renames). Removing unused
+  tags (prune) keeps a tag a document wears (fixed 2026-12-01): the admin
+  page's counts still leave documents out, on purpose, but prune asks the
+  documents database itself, and the reply says how many it kept, never which
+  or where ("in use where this page doesn't count"). What an administrator can
+  still work out is that a tag name the page already shows them is in use
+  somewhere it does not count. While documents are locked prune is refused
+  (423, `documents.locked_prune`) rather than guessing. Before this, prune
+  removed such a tag's shared row and left it on the documents, out of the
+  admin page's reach.
 - Library keys of encrypted libraries stay in the main database, wrapped.
 - Still to do from the review: whether an administrator can grant themselves a
   private library; deleting a document from the app.

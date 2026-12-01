@@ -2237,6 +2237,8 @@
     "prunedNotice_one": "Removed {{count}} unused tag.",
     "prunedNotice_other": "Removed {{count}} unused tags.",
     "nonePruned": "No unused tags to remove.",
+    "keptInUse_one": "Kept {{count}} tag that is in use where this page doesn't count.",
+    "keptInUse_other": "Kept {{count}} tags that are in use where this page doesn't count.",
     "createdNotice": "Created tag \"{{name}}\".",
     "searchPlaceholder": "Search tags",
     "tagCount_one": "{{count}} tag",

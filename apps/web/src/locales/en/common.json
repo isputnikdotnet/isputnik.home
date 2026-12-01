@@ -79,6 +79,9 @@
         "tmdb_no_key": "The video container has no TMDB key yet. An admin adds one on Control panel → Applications → Videos → Settings.",
         "tmdb_refused": "TMDB refused this key. Check it was copied whole.",
         "tmdb_unreachable": "TMDB did not answer the video container. Check it can reach the internet, then try again."
+      },
+      "documents": {
+        "locked_prune": "Unlock documents before removing unused tags: tags on documents can't be checked while documents are locked."
       }
     },
     "requestFailed": "Request failed"

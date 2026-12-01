@@ -11,7 +11,8 @@ import { thumbnailAbsolutePath, thumbnailStorageKey } from "../shared/thumbnail.
 import { normalizeText, rematchAllCategories } from "../shared/tagging.js";
 import { deleteAssignmentsForObject } from "../../../core/permissions.js";
 import { FAMILY_TAG_OBJECT_TYPE } from "../../familytree/access.js";
-import { deleteDocumentTag, renameDocumentTag } from "../document/tags.js";
+import { deleteDocumentTag, documentTagKeys, renameDocumentTag } from "../document/tags.js";
+import { anyLibraryLocked } from "../document/sealed/library.js";
 import { trimChars } from "../../../core/trim.js";
 import type { AppSettingRow, CategoryAliasRow, CategoryRow, TagRow } from "../../../db/rows.js";
 
@@ -544,8 +545,24 @@ export async function categoriesAdminPlugin(app: FastifyInstance) {
   // else (a family-tree-only tag is in use, not unused).
   // destructive: prune deletes tag rows — refused from untrusted networks under
   // the deletions-only policy, like DELETE /api/library/manage/tags/:id.
-  app.post("/api/library/manage/tags/prune", { preHandler: app.requireAdmin, config: { destructive: true } }, async (request) => {
-    const unused = listTags().filter((tag) => tag.libraryItemCount === 0 && tag.otherCount === 0);
+  //
+  // Documents keep their tags in the documents database, matched to these by
+  // key, and the counts above leave them out on purpose: this page would
+  // otherwise tell every administrator which tag names are on papers in
+  // libraries they cannot open. So prune asks the documents database itself and
+  // KEEPS a tag a document wears; removing its row here would leave it on the
+  // documents where this page can no longer rename or delete it. The reply
+  // says how many were kept, never which or where. Locked, that cannot be
+  // asked, so prune waits for an unlock.
+  app.post("/api/library/manage/tags/prune", { preHandler: app.requireAdmin, config: { destructive: true } }, async (request, reply) => {
+    if (anyLibraryLocked()) {
+      return reply.code(423).send({ error: "Unlock documents before removing unused tags: tags on documents cannot be checked while documents are locked.", code: "documents.locked_prune" });
+    }
+    const onDocuments = documentTagKeys();
+    const keyOf = db.prepare("SELECT key FROM tags WHERE id = ?");
+    const zero = listTags().filter((tag) => tag.libraryItemCount === 0 && tag.otherCount === 0);
+    const unused = zero.filter((tag) => !onDocuments.has((keyOf.get(tag.id) as Pick<TagRow, "key"> | undefined)?.key ?? ""));
+    const kept = zero.length - unused.length;
     db.transaction(() => {
       for (const tag of unused) {
         db.prepare("DELETE FROM taggables WHERE tag_id = ?").run(tag.id);
@@ -563,6 +580,6 @@ export async function categoriesAdminPlugin(app: FastifyInstance) {
       });
     }
 
-    return { pruned: unused.length };
+    return { pruned: unused.length, kept };
   });
 }

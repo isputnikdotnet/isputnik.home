@@ -175,6 +175,54 @@ describe("a tag deleted on the admin page", () => {
   });
 });
 
+async function prune() {
+  const session = await booted.session("admin");
+  return app.inject({ method: "POST", url: "/api/library/manage/tags/prune", remoteAddress: HOME, headers: session.headers, payload: {} });
+}
+
+describe("removing unused tags on the admin page", () => {
+  it("keeps a tag a document wears, says how many it kept, and removes the rest", async () => {
+    sharedTag("t1", "tax", "Tax");
+    sharedTag("t2", "spare", "Spare");
+    setDocumentTags("doc1", ["Tax"]);
+
+    const response = await prune();
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toEqual({ pruned: 1, kept: 1 });
+
+    expect(sharedKeys()).toEqual(["tax"]);
+    expect(documentTags("doc1")).toEqual(["Tax"]);
+  });
+
+  it("says nothing in its reply about which tag was kept, or where", async () => {
+    sharedTag("t1", "tax", "Tax");
+    setDocumentTags("doc1", ["Tax"]);
+
+    const body = (await prune()).body;
+    expect(body).not.toContain("tax");
+    expect(body).not.toContain("Tax");
+    expect(body).not.toContain("doc1");
+    expect(body).not.toContain("papers");
+  });
+
+  it("waits for an unlock while documents are locked, and removes nothing", async () => {
+    sharedTag("t1", "tax", "Tax");
+    sharedTag("t2", "spare", "Spare");
+    setDocumentTags("doc1", ["Tax"]);
+    await setUpEncryption(PASSPHRASE, "admin");
+
+    lockDocuments();
+    const response = await prune();
+    expect(response.statusCode).toBe(423);
+    expect(response.json()).toMatchObject({ code: "documents.locked_prune" });
+    expect(sharedKeys()).toEqual(["spare", "tax"]);
+
+    await unlockDocuments({ passphrase: PASSPHRASE });
+    expect((await prune()).json()).toEqual({ pruned: 1, kept: 1 });
+    expect(sharedKeys()).toEqual(["tax"]);
+  });
+});
+
 describe("renamed while documents are locked", () => {
   it("waits, and reaches the documents at the next unlock", async () => {
     sharedTag("t1", "tax", "Tax");
