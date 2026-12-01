@@ -151,6 +151,28 @@ export function documentsDatabasePath(): string {
  *  until encryption asks for a file. */
 const onDisk = () => config.dbPath !== ":memory:";
 
+/** The documents database a restore replaced, renamed aside by db.ts. Nothing
+ *  reads it again: the safety copy of the main database is filed without it. */
+export function previousDocumentsDatabasePath(): string {
+  return `${documentsDatabasePath()}.previous`;
+}
+
+/** Once encryption is on, a PLAIN documents database left aside by a restore is
+ *  the one copy of every document's title and text still readable on disk: a
+ *  copy of the server would carry it although the live file is ciphertext. It
+ *  is deleted. An encrypted one is ciphertext and is left. Never throws; says
+ *  whether one went. */
+export function dropPlainPreviousDocumentsDatabase(): boolean {
+  const previous = previousDocumentsDatabasePath();
+  try {
+    if (!fs.existsSync(previous) || !isPlainFile(previous)) return false;
+    for (const ext of ["-wal", "-shm", ""]) fs.rmSync(`${previous}${ext}`, { force: true });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 function isPlainFile(file: string): boolean {
   let fd: number | null = null;
   try {

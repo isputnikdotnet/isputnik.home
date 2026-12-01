@@ -14,8 +14,9 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { documentsKeyFilePath } from "../src/config.js";
 import { db } from "../src/db.js";
 import {
-  adoptLegacyDocumentTables, documentsDatabasePath, documentsDatabaseState, snapshotDocumentsDatabase
+  adoptLegacyDocumentTables, documentsDatabasePath, documentsDatabaseState, previousDocumentsDatabasePath, snapshotDocumentsDatabase
 } from "../src/db/documents-database.js";
+import { startDocumentsDatabase } from "../src/modules/library/document/keys/database.js";
 import { homePlugin } from "../src/modules/home/index.js";
 import { documentPlugin } from "../src/modules/library/document/index.js";
 import { forgetForRestart, lockDocuments, setUpEncryption, unlockAtStart, unlockDocuments } from "../src/modules/library/document/keys/lock.js";
@@ -87,6 +88,7 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
+  fs.rmSync(previousDocumentsDatabasePath(), { force: true });
   setDocumentEngine(null);
   await app.close();
   forgetForRestart();
@@ -258,6 +260,24 @@ describe("a backup of the documents database", () => {
     }
   });
 
+  // The pre-upgrade copy (db/pre-upgrade.ts) is VACUUM INTO of the main
+  // database, and the pre-restore copy is the main database's file: neither is
+  // scrubbed the way a backup is. They need not be, because no title, file name
+  // or word of a document is in the main database at all — personal library or
+  // not, encryption or not. This is what holds that.
+  it("leaves the main database without a word of a personal document, encryption or not", async () => {
+    db.prepare("UPDATE libraries SET personal_user_id = 'admin' WHERE id = 'papers'").run();
+    expect(await catalog("zebrafinch")).toMatchObject({ total: 1 });
+
+    const preUpgrade = path.join(root, "pre-upgrade-copy.sqlite");
+    db.prepare("VACUUM main INTO ?").run(preUpgrade);
+    expect(holds([preUpgrade], "Linden", "zebrafinch", "covenant")).toEqual([]);
+    // And the check can see them: they are where they belong.
+    const documents = path.join(root, "documents-copy.sqlite");
+    db.prepare("VACUUM docs INTO ?").run(documents);
+    expect(holds([documents], "zebrafinch")).toEqual(["documents-copy.sqlite"]);
+  });
+
   it("is an ordinary database when encryption is not set up", async () => {
     const copyPath = path.join(root, "plain-copy.sqlite");
     expect(snapshotDocumentsDatabase(db, copyPath)).toBe("plain");
@@ -267,5 +287,51 @@ describe("a backup of the documents database", () => {
     } finally {
       copy.close();
     }
+  });
+});
+
+// A restore renames the documents database it replaces to documents.sqlite.previous
+// (db.ts). Nothing reads it again. Plain, it is every title and word of every
+// document, personal ones included; once encryption is on it would be the last
+// readable copy on disk, so it goes.
+describe("the documents database a restore left aside", () => {
+  /** A plain copy of the documents database where a restore would leave it. */
+  const leavePlainPrevious = () => {
+    db.prepare("VACUUM docs INTO ?").run(previousDocumentsDatabasePath());
+    expect(holds([previousDocumentsDatabasePath()], "zebrafinch")).toHaveLength(1);
+  };
+
+  it("is deleted when encryption is set up, if it is plain", async () => {
+    leavePlainPrevious();
+    await setUpEncryption(PASSPHRASE, "admin");
+    expect(fs.existsSync(previousDocumentsDatabasePath())).toBe(false);
+  });
+
+  it("is deleted at a start with encryption on, locked", async () => {
+    await setUpEncryption(PASSPHRASE, "admin");
+    lockDocuments();
+    // Plain, as a restore of an older backup with encryption off would leave it.
+    const plain = new Database(previousDocumentsDatabasePath());
+    plain.exec("CREATE TABLE t (body TEXT); INSERT INTO t VALUES ('zebrafinch');");
+    plain.close();
+    forgetForRestart();
+    expect(startDocumentsDatabase()).toBe("locked");
+    expect(fs.existsSync(previousDocumentsDatabasePath())).toBe(false);
+  });
+
+  it("is kept when it is encrypted: ciphertext gives nothing away", async () => {
+    await setUpEncryption(PASSPHRASE, "admin");
+    lockDocuments();
+    fs.copyFileSync(documentsDatabasePath(), previousDocumentsDatabasePath());
+    await unlockDocuments({ passphrase: PASSPHRASE });
+    forgetForRestart();
+    startDocumentsDatabase();
+    expect(fs.existsSync(previousDocumentsDatabasePath())).toBe(true);
+  });
+
+  it("is kept while encryption is off: the live file is plain too", () => {
+    leavePlainPrevious();
+    expect(startDocumentsDatabase()).toBe("plain");
+    expect(fs.existsSync(previousDocumentsDatabasePath())).toBe(true);
   });
 });

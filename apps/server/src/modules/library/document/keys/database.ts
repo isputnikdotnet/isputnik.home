@@ -14,8 +14,8 @@ import crypto from "node:crypto";
 import { db } from "../../../../db.js";
 import { log } from "../../../../core/logger.js";
 import {
-  adoptLegacyDocumentTables, closeDocumentsDatabase, documentsDatabaseState, openEncryptedDocumentsDatabase, openPlainDocumentsDatabase,
-  rekeyDocumentsDatabase, sweepOrphanDocuments
+  adoptLegacyDocumentTables, closeDocumentsDatabase, documentsDatabaseState, dropPlainPreviousDocumentsDatabase, openEncryptedDocumentsDatabase,
+  openPlainDocumentsDatabase, rekeyDocumentsDatabase, sweepOrphanDocuments
 } from "../../../../db/documents-database.js";
 import { wipe } from "./envelope.js";
 import { encryptionStatus, onDocumentsKeyRotation, onDocumentsLock, onDocumentsUnlock, unlockAtStart } from "./lock.js";
@@ -117,7 +117,16 @@ export function cleanUpPlainResidue(): void {
 onDocumentsUnlock((documentsKey) => {
   openEncryptedDocumentsDatabase(db, databaseKey(documentsKey));
   settle();
+  dropPlainPrevious();
 });
+
+// Encryption on (set up just now, or at any unlock or start since): a plain
+// documents database a restore left aside goes (documents-database.ts).
+function dropPlainPrevious(): void {
+  if (dropPlainPreviousDocumentsDatabase()) {
+    log.info("Documents: deleted the unencrypted documents database a restore had left aside; with encryption on it was the last readable copy of document text on disk.");
+  }
+}
 
 // A new documents key: the database file goes under the key made from it.
 onDocumentsKeyRotation((from, to) => {
@@ -151,6 +160,7 @@ export function startDocumentsDatabase(): "plain" | "unlocked" | "locked" | "rem
       return "unreadable";
     }
   }
+  dropPlainPrevious();
   try {
     const result = unlockAtStart();
     return result === "off" ? "plain" : result;

@@ -1011,8 +1011,23 @@ Limits, known and accepted for now:
   document is decoded outside the engine. Not tried on a real iPhone file yet;
   a HEIC waiting in the To file tray has no preview until it is filed.
 - Files over 64 MB are not read. Only the first 400 pages of a PDF.
-- The pre-upgrade and pre-restore safety copies of the database are whole: the
-  personal-text exclusion covers backups made on request and on schedule.
+- ~~The pre-upgrade and pre-restore safety copies of the database are whole: the
+  personal-text exclusion covers backups made on request and on schedule.~~
+  Overtaken by E3 (checked 2026-12-01): both copies take the main database only,
+  and since E3 no title, file name or word of a document is in it, personal or
+  not, encrypted or not. `test/document-database.test.ts` holds that, the
+  pre-upgrade copy's own way (`VACUUM main INTO`). The pre-restore copy is the
+  main file as it is, so on a server that ran a preview from before E3 it can
+  still carry old pages until the Encryption card's clean-up is pressed; no
+  released version had documents.
+- Found on that check, fixed the same day: a restore renames the documents
+  database it replaces to `documents.sqlite.previous`, which nothing reads
+  again. Plain, it is every document's text, personal ones included, and once
+  encryption was on it stayed the last readable copy on disk. A PLAIN one is now
+  deleted when encryption is set up, at each unlock, and at each start with
+  encryption on (`dropPlainPreviousDocumentsDatabase`); an encrypted one is
+  ciphertext and is kept, and with encryption off it is left, the live file
+  being plain too.
 - The models are fetched from Hugging Face at image build, pinned by revision and
   checksum; moving them (and the scene model) to GitHub releases is still to do.
 - Speed was measured on the dev PC only (1.4–3.5 s per scanned page); the Unraid
