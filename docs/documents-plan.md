@@ -305,6 +305,29 @@ letters; and a vault in a web page trusts the server to send honest JavaScript, 
 its promise is weaker than it sounds unless there is a separately distributed
 client.
 
+**A vault is a third kind of library, not a second implementation of the same
+encryption** (decided 2026-12-01, after an outside review proposed putting the
+present code behind an interchangeable "encryption provider" so that a vault
+could be swapped in). The two do different work in different places. In an
+Encrypted library the server seals and opens files, reads their text, indexes
+it and makes the page pictures. In a vault the server does none of that: it
+stores what the browser sends and gives it back, and sealing, opening, reading
+and searching all happen on the device. An interface with "seal" and "open" on
+it would have nothing to do on the server for a vault, so no such layer is
+built, and the present code is not rearranged to make room for one.
+
+What a vault will need instead:
+
+- its own value of the library's kind, beside Standard and Encrypted, which is
+  where the code already branches (`isEncryptedLibrary()`);
+- its own way in and out: the server takes and returns sealed bytes it cannot
+  open, with no reading job, no server search and no cover made for it;
+- its own key handling in the browser. The server may hold wrapped keys but
+  never anything that unwraps them.
+
+It can reuse the `.isdoc` file format and the recovery tool, since both are
+described without reference to where the sealing is done.
+
 #### From the proposal, not in the first release
 
 Document versions; permissions on a single document; the backup engine; the vault.
