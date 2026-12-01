@@ -82,6 +82,47 @@ export default tseslint.config(
     files: ["apps/server/**/*.ts", "scripts/**/*.{js,mjs}", "apps/*/scripts/**/*.{js,mjs}", "*.{js,mjs}", "apps/*/*.config.ts"],
     languageOptions: { globals: globals.node }
   },
+  // The documents key (docs/documents-plan.md, 2.3) can be read from two folders:
+  // document/keys/, which holds it, and document/sealed/, which encrypts with it.
+  // Everything else asks sealed/library.ts ("are documents locked", "tell me when
+  // they lock") and never sees a key. A route that imports the key module is how
+  // a key ends up in a log line or a response, so that is an error, not a habit.
+  {
+    files: ["apps/server/src/**/*.ts"],
+    ignores: [
+      "apps/server/src/modules/library/document/keys/**",
+      "apps/server/src/modules/library/document/sealed/**",
+      "apps/server/src/modules/library/document/index.ts"
+    ],
+    rules: {
+      "no-restricted-imports": ["error", {
+        patterns: [{
+          group: ["**/keys/lock.js", "**/keys/envelope.js"],
+          message: "Only document/keys/ and document/sealed/ touch the documents key. Ask sealed/library.ts instead (documentsLocked, onDocumentsLock, encryptionOpen)."
+        }]
+      }]
+    }
+  },
+  // document/index.ts starts and stops Documents, so it locks at shutdown and
+  // listens for an unlock. It has no use for the key itself.
+  {
+    files: ["apps/server/src/modules/library/document/index.ts"],
+    rules: {
+      "no-restricted-imports": ["error", {
+        patterns: [
+          {
+            group: ["**/keys/lock.js"],
+            importNames: ["documentsKey", "wrappedDocumentsKeys"],
+            message: "document/index.ts wires Documents up; it does not read the documents key."
+          },
+          {
+            group: ["**/keys/envelope.js"],
+            message: "document/index.ts wires Documents up; it does not wrap or unwrap keys."
+          }
+        ]
+      }]
+    }
+  },
   {
     files: ["apps/web/src/**/*.{ts,tsx}", "apps/web/test/**/*.{ts,tsx}"],
     plugins: { "react-hooks": reactHooks },
