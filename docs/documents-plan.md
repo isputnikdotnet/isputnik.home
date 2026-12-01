@@ -735,8 +735,12 @@ Not done, or to know:
   applied at the next unlock. Test: `test/document-tag-rename.test.ts`. Still
   so: a tag that ONLY documents wear is not listed on the admin page, which
   would show every administrator the tag names of libraries they may not open;
-  it is renamed on the documents. And deleting a shared tag there does not
-  take it off documents.
+  it is renamed on the documents. Deleting a shared tag there takes it off
+  documents the same way (`deleteDocumentTag`; locked, `{ deleted: key }` joins
+  the same waiting list, applied in order with the renames). Pruning unused
+  tags does not touch documents: the admin page does not count documents' use,
+  so a tag only documents wear can lose its shared row to a prune and stays on
+  the documents as a documents-only tag.
 - Library keys of encrypted libraries stay in the main database, wrapped.
 - Still to do from the review: whether an administrator can grant themselves a
   private library; deleting a document from the app.

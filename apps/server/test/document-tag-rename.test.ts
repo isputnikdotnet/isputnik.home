@@ -127,6 +127,54 @@ describe("a tag merged into another on the admin page", () => {
   });
 });
 
+async function remove(id: string) {
+  const session = await booted.session("admin");
+  return app.inject({ method: "DELETE", url: `/api/library/manage/tags/${id}`, remoteAddress: HOME, headers: session.headers });
+}
+
+describe("a tag deleted on the admin page", () => {
+  it("is taken off the documents that wear it, and only that tag", async () => {
+    sharedTag("t1", "tax", "Tax");
+    setDocumentTags("doc1", ["Tax", "House"]);
+    setDocumentTags("doc2", ["tax"]);
+
+    expect((await remove("t1")).statusCode).toBe(200);
+
+    expect(sharedKeys()).toEqual([]);
+    expect(documentTags("doc1")).toEqual(["House"]);
+    expect(documentTags("doc2")).toEqual([]);
+    expect(pending()).toBeUndefined();
+  });
+
+  it("deleted while locked, is taken off at the next unlock", async () => {
+    sharedTag("t1", "tax", "Tax");
+    setDocumentTags("doc1", ["Tax", "House"]);
+    await setUpEncryption(PASSPHRASE, "admin");
+
+    lockDocuments();
+    expect((await remove("t1")).statusCode).toBe(200);
+    expect(JSON.parse(pending()!.value)).toEqual([{ deleted: "tax" }]);
+
+    await unlockDocuments({ passphrase: PASSPHRASE });
+    expect(documentTags("doc1")).toEqual(["House"]);
+    expect(pending()).toBeUndefined();
+  });
+
+  it("locked, a rename then a delete are applied in that order", async () => {
+    sharedTag("t1", "tax", "Tax");
+    setDocumentTags("doc1", ["Tax", "House"]);
+    await setUpEncryption(PASSPHRASE, "admin");
+
+    lockDocuments();
+    await rename("t1", "Taxes");
+    await remove("t1");
+    expect(JSON.parse(pending()!.value)).toEqual([{ from: "tax", to: "taxes", name: "Taxes" }, { deleted: "taxes" }]);
+
+    await unlockDocuments({ passphrase: PASSPHRASE });
+    expect(documentTags("doc1")).toEqual(["House"]);
+  });
+});
+
 describe("renamed while documents are locked", () => {
   it("waits, and reaches the documents at the next unlock", async () => {
     sharedTag("t1", "tax", "Tax");

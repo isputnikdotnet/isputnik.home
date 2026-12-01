@@ -11,7 +11,7 @@ import { thumbnailAbsolutePath, thumbnailStorageKey } from "../shared/thumbnail.
 import { normalizeText, rematchAllCategories } from "../shared/tagging.js";
 import { deleteAssignmentsForObject } from "../../../core/permissions.js";
 import { FAMILY_TAG_OBJECT_TYPE } from "../../familytree/access.js";
-import { renameDocumentTag } from "../document/tags.js";
+import { deleteDocumentTag, renameDocumentTag } from "../document/tags.js";
 import { trimChars } from "../../../core/trim.js";
 import type { AppSettingRow, CategoryAliasRow, CategoryRow, TagRow } from "../../../db/rows.js";
 
@@ -514,8 +514,8 @@ export async function categoriesAdminPlugin(app: FastifyInstance) {
 
   app.delete("/api/library/manage/tags/:id", { preHandler: app.requireAdmin }, async (request, reply) => {
     const id = (request.params as { id: string }).id;
-    const existing = db.prepare("SELECT id, display_name FROM tags WHERE id = ?")
-      .get(id) as Pick<TagRow, "id" | "display_name"> | undefined;
+    const existing = db.prepare("SELECT id, key, display_name FROM tags WHERE id = ?")
+      .get(id) as Pick<TagRow, "id" | "key" | "display_name"> | undefined;
     if (!existing) {
       return reply.code(404).send({ error: "Tag not found" });
     }
@@ -524,6 +524,8 @@ export async function categoriesAdminPlugin(app: FastifyInstance) {
       db.prepare("DELETE FROM taggables WHERE tag_id = ?").run(id);
       deleteAssignmentsForObject(FAMILY_TAG_OBJECT_TYPE, id);
       db.prepare("DELETE FROM tags WHERE id = ?").run(id);
+      // Documents wear it apart, in the documents database (document/tags.ts).
+      deleteDocumentTag(existing.key);
     })();
 
     logActivity({
