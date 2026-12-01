@@ -31,8 +31,7 @@ import {
 } from "./engine-client.js";
 import { forgetDocumentText, storeDocumentPages } from "./search.js";
 import { heicToJpeg } from "../heic.js";
-import { DocumentsLockedError, isEncryptedLibrary, openSealedDocument, storeSealedCover } from "../sealed/library.js";
-import { documentsLocked } from "../keys/lock.js";
+import { DocumentsLockedError, documentsLocked, isEncryptedLibrary, openSealedDocument, storeSealedCover } from "../sealed/library.js";
 
 export const DOCUMENT_TEXT_JOB = "SCAN_DOCUMENT_TEXT";
 

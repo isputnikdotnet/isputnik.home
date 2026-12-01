@@ -29,10 +29,10 @@ import { publicLibrary } from "../shared/library-serializer.js";
 import { setLibraryNetworkRule } from "../shared/library-network.js";
 import { validateLibrarySource, LibrarySourceError } from "../shared/library-source.js";
 import { sendDocument, sendDocumentPicture, sendSealedDocument } from "./send.js";
-import { documentsKey, documentsLocked } from "./keys/lock.js";
 import { forgetDocuments } from "../../../db/documents-database.js";
 import {
-  DocumentsLockedError, anyLibraryLocked, discardIncoming, encryptedFolderProblem, encryptedLibraryIds, isEncryptedLibrary, makeLibraryEncrypted,
+  DocumentsLockedError, anyLibraryLocked, discardIncoming, documentsLocked, encryptedFolderProblem, encryptedLibraryIds, encryptionOpen, isEncryptedLibrary,
+  makeLibraryEncrypted,
   openSealedDocument, placeIncoming, readSealedCover, uniqueCatalogName
 } from "./sealed/library.js";
 import { SealedFileError } from "./sealed/format.js";
@@ -251,7 +251,7 @@ export async function documentRoutesPlugin(app: FastifyInstance) {
     // and the folder must start empty.
     const encrypted = (request.body as { encrypted?: unknown } | null)?.encrypted === true;
     if (encrypted) {
-      if (!documentsKey()) {
+      if (!encryptionOpen()) {
         return reply.code(409).send({ error: "Set up document encryption, or unlock documents, before making an encrypted library: Control panel › Applications › Documents › Settings.", code: "documents.locked" });
       }
       let folder: string;

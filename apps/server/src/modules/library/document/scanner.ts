@@ -19,8 +19,7 @@ import { libraryJobRunning } from "../shared/scan-lock.js";
 import { requeueInterruptedJobs, releaseAbandonedScanLibraries } from "../shared/job-recovery.js";
 import { jobProgressWriter } from "../shared/job-progress.js";
 import { DOCUMENT_EXTENSIONS, verifiedFormat, type DocumentFormat } from "./formats.js";
-import { isEncryptedLibrary, sealedDocumentExists } from "./sealed/library.js";
-import { documentsLocked } from "./keys/lock.js";
+import { documentsLocked, isEncryptedLibrary, sealedDocumentExists } from "./sealed/library.js";
 import { enqueueDocumentTextScans, forgetDocumentRead } from "./text/scanner.js";
 import type { DocumentItemRow, JobRow, LibraryItemRow, LibraryRow } from "../../../db/rows.js";
 

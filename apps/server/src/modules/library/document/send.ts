@@ -6,7 +6,7 @@ import fs from "node:fs";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { negotiateFileRequest, pipeFileToReply } from "../shared/document-stream.js";
 import type { DocumentFormat } from "./formats.js";
-import { onDocumentsLock } from "./keys/lock.js";
+import { onDocumentsLock } from "./sealed/library.js";
 import type { SealedFile } from "./sealed/format.js";
 
 export interface SendOptions {

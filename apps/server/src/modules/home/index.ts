@@ -14,7 +14,7 @@ import { editionRepresentativeSql } from "../library/shared/catalog-core.js";
 import { accessibleLibraryIds } from "../library/shared/library-access.js";
 import { loadForYouRows } from "../social/for-you.js";
 import { registerWhatsNewRoutes } from "./whats-new.js";
-import { documentsLocked } from "../library/document/keys/lock.js";
+import { documentsLocked } from "../library/document/sealed/library.js";
 import { ignoringLibraryHiders } from "../library/shared/library-network.js";
 
 /** How many waiting rows the front page shows before "See all". */

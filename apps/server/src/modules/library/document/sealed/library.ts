@@ -44,6 +44,22 @@ export class DocumentsLockedError extends Error {
   }
 }
 
+// ── The lock, as the rest of Documents sees it ───────────────────────────────
+
+// The pages, the scanners and the sender ask HERE whether documents are locked
+// and to be told when they lock. Only this folder and keys/ touch the key
+// module itself, so the documents key has two places it can be read from and
+// no route among them. (document/index.ts starts and stops the whole thing and
+// mounts the settings routes; that wiring is the one other caller of keys/.)
+export { documentsLocked, onDocumentsLock } from "../keys/lock.js";
+
+/** Whether an encrypted library can be made right now: encryption is set up
+ *  AND documents are unlocked. Not the opposite of documentsLocked(), which is
+ *  also false on a server where encryption was never set up. */
+export function encryptionOpen(): boolean {
+  return documentsKey() !== null;
+}
+
 // ── Which libraries, and their keys ──────────────────────────────────────────
 
 /** The ids of every encrypted library. A handful at most; asked often. */
