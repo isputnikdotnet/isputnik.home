@@ -1052,14 +1052,28 @@ TV app, machine-learned auto-classification, handwriting.
 
 ## 8. Open questions for the owner
 
-Who may unlock is answered (2026-11-30: any administrator). One point from the
-security proposal stays open: it says application administrators should not
-get access to documents automatically. That already holds for reading: a document
-library is made private, and the resolver gives an administrator no role on a
-private library they were not granted (`resolveObjectRole`, `core/permissions.ts`),
-as it gives none on someone's personal library. What is open is the step around it:
-whether an administrator can grant themselves a private document library from the
-access screens (to check in E2, and to log as a security event if so).
+None open. Both questions from the security proposal are answered:
+
+- **Who may unlock** (2026-11-30): any administrator.
+- **Administrators do not get access to documents automatically** (answered
+  2026-11-30, closed 2026-12-01). For reading this held from the start: a
+  document library is made private, and the resolver gives an administrator no
+  role on a private library they were not granted (`resolveObjectRole`,
+  `core/permissions.ts`), as it gives none on someone's personal library. The
+  step around it was checked in the leftovers ("An administrator and a library
+  that is not theirs"): with no role an administrator cannot open the library's
+  member list, so cannot add themselves there. They can still change its owner
+  or make it public on its settings; that stays allowed, so a library whose
+  owner has left is not stranded, and it is always recorded as
+  `library.document.access_taken`, shown under Documents activity. On
+  2026-12-01 a gap in that record was found and closed: while documents were
+  locked the check saw no role before or after the change and wrote nothing
+  down. It now asks past the lock's fence (`ignoringLibraryHiders()`); test in
+  `test/document-move.test.ts`.
+
+What an administrator still CAN do is take access openly. Stopping that
+altogether would need a second person to approve it, which a household
+server does not have; recording it is the protection.
 
 ## Categories and tags (built 2026-11-30)
 

@@ -62,11 +62,14 @@ export function registerLibraryHider(hider: (libraryId: string) => boolean): voi
   hiders.push(hider);
 }
 
-// For ONE question only: "would this person have a library here, if it were
-// not hidden by its media type?" — so the menu can say "Documents are locked"
-// to someone who has documents, instead of showing them nothing at all. The
-// network rule and the linked-display rule still apply inside it. Never wrap
-// anything that reads or returns a library's content in this.
+// For ONE kind of question only: "would this person have a role on a library
+// here, if it were not hidden by its media type?" Two places ask it: the menu,
+// so it can say "Documents are locked" to someone who has documents instead of
+// showing them nothing at all; and a change to a document library's settings,
+// so an administrator who gives themselves a way in while documents are locked
+// is recorded as one (document/routes.ts). The network rule and the
+// linked-display rule still apply inside it. Never wrap anything that reads or
+// returns a library's content in this.
 let hidersOff = 0;
 export function ignoringLibraryHiders<T>(question: () => T): T {
   hidersOff += 1;

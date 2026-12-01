@@ -299,4 +299,23 @@ describe("an administrator and a library that is not theirs", () => {
     expect((await as("admin", "PATCH", "/api/library/document-libraries/papers", { name: "Family papers" })).statusCode).toBe(200);
     expect(db.prepare("SELECT COUNT(*) AS n FROM activity_logs WHERE event = 'library.document.access_taken'").get()).toEqual({ n: 1 });
   });
+
+  it("is written down when they open it that way while documents are locked", async () => {
+    makeUser("dad");
+    fs.mkdirSync(path.join(root, "dads"));
+    makeLibrary("dads", { createdBy: "dad", type: "document" });
+    db.prepare("UPDATE libraries SET source_path = ?, network_rule = 'home', owner_id = 'dad', owner_type = 'user' WHERE id = 'dads'").run(path.join(root, "dads"));
+    db.prepare("DELETE FROM assignments WHERE object_type = 'library' AND object_id = 'dads'").run();
+    grant("user", "dad", "dads", "manager");
+
+    // Locked, nobody has a role on a document library; the check that decides
+    // whether to write it down must not be fooled by that.
+    lockDocuments();
+    expect((await as("admin", "PATCH", "/api/library/document-libraries/dads", { name: "Dads papers", visibility: "public" })).statusCode).toBe(200);
+    expect(db.prepare("SELECT actor_user_id, target_id FROM activity_logs WHERE event = 'library.document.access_taken'").all())
+      .toEqual([{ actor_user_id: "admin", target_id: "dads" }]);
+    // A change to a library they could already open is not that event, locked or not.
+    expect((await as("admin", "PATCH", "/api/library/document-libraries/papers", { name: "Family papers" })).statusCode).toBe(200);
+    expect(db.prepare("SELECT COUNT(*) AS n FROM activity_logs WHERE event = 'library.document.access_taken'").get()).toEqual({ n: 1 });
+  });
 });

@@ -26,7 +26,7 @@ import {
 } from "../shared/library-access.js";
 import { coreLibraryCreateSchema, coreLibraryUpdateSchema, createLibraryRecord, resolveUploadMaxBytes, updateLibraryRecord } from "../shared/library-crud.js";
 import { publicLibrary } from "../shared/library-serializer.js";
-import { setLibraryNetworkRule } from "../shared/library-network.js";
+import { ignoringLibraryHiders, setLibraryNetworkRule } from "../shared/library-network.js";
 import { validateLibrarySource, LibrarySourceError } from "../shared/library-source.js";
 import { sendDocument, sendDocumentPicture, sendSealedDocument } from "./send.js";
 import { forgetDocuments } from "../../../db/documents-database.js";
@@ -344,13 +344,17 @@ export async function documentRoutesPlugin(app: FastifyInstance) {
     // to them, but may change who it belongs to and who may open it — themselves
     // included. That is allowed (a library whose owner has left must not be
     // stranded) and never silent: it is written down as what it is.
+    // Asked past the lock's fence: while documents are locked NOBODY has a role
+    // on a document library, so asked through it, before and after would both
+    // say "no" and a change made while locked would go unrecorded.
     const admin = request.user!;
-    const couldOpen = libraryCapabilities({ id }, admin.id, admin.role).role !== null;
+    const hasRole = () => ignoringLibraryHiders(() => libraryCapabilities({ id }, admin.id, admin.role).role !== null);
+    const couldOpen = hasRole();
     const result = updateLibraryRecord({ type: "document", id, data: parsed.data, userId: admin.id, ip: request.ip });
     if ("error" in result) {
       return reply.code(result.status).send({ error: result.error });
     }
-    if (!couldOpen && !documentsLocked() && libraryCapabilities({ id }, admin.id, admin.role).role !== null) {
+    if (!couldOpen && hasRole()) {
       logActivity({
         event: "library.document.access_taken",
         actorUserId: admin.id,
