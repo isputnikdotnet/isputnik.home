@@ -1,0 +1,172 @@
+// A tag renamed or merged on Control panel › Tags is a tag of the shared table;
+// documents keep theirs apart, in the documents database, matched by key
+// (document/tags.ts). The rename must reach them too — at once while documents
+// are open, and at the next unlock when it was made while they were locked.
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import type { FastifyInstance } from "fastify";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { documentsKeyFilePath } from "../src/config.js";
+import { db } from "../src/db.js";
+import { categoriesAdminPlugin } from "../src/modules/library/audiobook/categories-routes.js";
+import { documentPlugin } from "../src/modules/library/document/index.js";
+import { forgetForRestart, lockDocuments, setUpEncryption, unlockDocuments } from "../src/modules/library/document/keys/lock.js";
+import { documentTags, setDocumentTags } from "../src/modules/library/document/tags.js";
+import { bootApp, type BootedApp } from "./helpers/boot.js";
+import { makeLibrary, makeUser, resetDb } from "./helpers/seed.js";
+
+const HOME = "192.168.1.20";
+const PASSPHRASE = "four unrelated plain words";
+const PENDING = "documents.tag_renames_pending";
+
+let root: string;
+let booted: BootedApp;
+let app: FastifyInstance;
+
+function sharedTag(id: string, key: string, name: string): void {
+  db.prepare("INSERT INTO tags (id, key, display_name) VALUES (?, ?, ?)").run(id, key, name);
+}
+async function rename(id: string, displayName: string) {
+  const session = await booted.session("admin");
+  return app.inject({ method: "PATCH", url: `/api/library/manage/tags/${id}`, remoteAddress: HOME, headers: session.headers, payload: { displayName } });
+}
+const pending = () => db.prepare("SELECT value FROM app_settings WHERE key = ?").get(PENDING) as { value: string } | undefined;
+const sharedKeys = () => (db.prepare("SELECT key FROM tags ORDER BY key").all() as { key: string }[]).map((row) => row.key);
+
+beforeEach(async () => {
+  delete process.env.TRUST_PROXY;
+  delete process.env.TRUST_PROXY_HOPS;
+  root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "documents-tags-")));
+  forgetForRestart();
+  resetDb();
+  for (const table of ["document_library_keys", "taggables", "tags"]) db.prepare(`DELETE FROM ${table}`).run();
+  db.prepare("DELETE FROM app_settings WHERE key IN ('documents.encryption', ?)").run(PENDING);
+  fs.rmSync(documentsKeyFilePath(), { force: true });
+  forgetForRestart();
+  makeUser("admin", "admin");
+  // Real documents, as far as the main database knows them: a tag on a
+  // document that does not exist is swept away when the database is opened.
+  makeLibrary("papers", { createdBy: "admin", type: "document" });
+  for (const id of ["doc1", "doc2", "both", "old", "new"]) {
+    db.prepare("INSERT INTO library_items (id, library_id, type, folder_path) VALUES (?, 'papers', 'document', ?)").run(id, id);
+  }
+  booted = await bootApp({ plugins: [documentPlugin, categoriesAdminPlugin] });
+  app = booted.app;
+});
+
+afterEach(async () => {
+  await app.close();
+  forgetForRestart();
+  resetDb();
+  fs.rmSync(root, { recursive: true, force: true });
+});
+
+describe("a tag renamed on the admin page", () => {
+  it("is renamed on the documents that wear it", async () => {
+    sharedTag("t1", "tax", "Tax");
+    setDocumentTags("doc1", ["Tax", "House"]);
+    setDocumentTags("doc2", ["tax"]);
+
+    const response = await rename("t1", "Taxes");
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toMatchObject({ merged: false });
+
+    expect(documentTags("doc1")).toEqual(["House", "Taxes"]);
+    expect(documentTags("doc2")).toEqual(["Taxes"]);
+    expect(db.prepare("SELECT COUNT(*) AS n FROM document_tags WHERE key = 'tax'").get()).toEqual({ n: 0 });
+    expect(pending()).toBeUndefined();
+  });
+
+  it("gives documents the new spelling when only the spelling changed", async () => {
+    sharedTag("t1", "tax", "tax");
+    setDocumentTags("doc1", ["tax"]);
+
+    await rename("t1", "TAX");
+
+    expect(documentTags("doc1")).toEqual(["TAX"]);
+    expect(db.prepare("SELECT key FROM document_tags WHERE item_id = 'doc1'").get()).toEqual({ key: "tax" });
+  });
+
+  it("leaves other tags on documents alone", async () => {
+    sharedTag("t1", "tax", "Tax");
+    setDocumentTags("doc1", ["Passport"]);
+
+    await rename("t1", "Taxes");
+
+    expect(documentTags("doc1")).toEqual(["Passport"]);
+  });
+});
+
+describe("a tag merged into another on the admin page", () => {
+  it("merges on documents too, and a document that wore both wears one", async () => {
+    sharedTag("t1", "tax", "Tax");
+    sharedTag("t2", "taxes", "taxes");
+    setDocumentTags("both", ["Tax", "taxes"]);
+    setDocumentTags("old", ["Tax"]);
+    setDocumentTags("new", ["taxes"]);
+
+    const response = await rename("t1", "Taxes");
+    expect(response.json()).toMatchObject({ merged: true });
+
+    expect(sharedKeys()).toEqual(["taxes"]);
+    for (const id of ["both", "old", "new"]) expect(documentTags(id)).toEqual(["Taxes"]);
+    expect(db.prepare("SELECT COUNT(*) AS n FROM document_tags").get()).toEqual({ n: 3 });
+  });
+
+  it("takes in a tag only documents wore under the new name", async () => {
+    // No shared row for "taxes": until now it was a documents-only tag.
+    sharedTag("t1", "tax", "Tax");
+    setDocumentTags("old", ["Tax"]);
+    setDocumentTags("new", ["taxes"]);
+
+    await rename("t1", "Taxes");
+
+    expect(documentTags("old")).toEqual(["Taxes"]);
+    expect(documentTags("new")).toEqual(["Taxes"]);
+  });
+});
+
+describe("renamed while documents are locked", () => {
+  it("waits, and reaches the documents at the next unlock", async () => {
+    sharedTag("t1", "tax", "Tax");
+    setDocumentTags("doc1", ["Tax"]);
+    await setUpEncryption(PASSPHRASE, "admin");
+    expect(documentTags("doc1")).toEqual(["Tax"]);
+
+    lockDocuments();
+    expect((await rename("t1", "Taxes")).statusCode).toBe(200);
+    expect(sharedKeys()).toEqual(["taxes"]);
+    expect(JSON.parse(pending()!.value)).toEqual([{ from: "tax", to: "taxes", name: "Taxes" }]);
+
+    expect(await unlockDocuments({ passphrase: PASSPHRASE })).toBe(true);
+    expect(documentTags("doc1")).toEqual(["Taxes"]);
+    expect(pending()).toBeUndefined();
+  });
+
+  it("applies several in the order they were made", async () => {
+    sharedTag("t1", "tax", "Tax");
+    setDocumentTags("doc1", ["Tax"]);
+    await setUpEncryption(PASSPHRASE, "admin");
+
+    lockDocuments();
+    await rename("t1", "Taxes");
+    await rename("t1", "Tax returns");
+    expect(JSON.parse(pending()!.value)).toHaveLength(2);
+
+    await unlockDocuments({ passphrase: PASSPHRASE });
+    expect(documentTags("doc1")).toEqual(["Tax returns"]);
+  });
+
+  it("writes down nothing about documents: only the shared tag's own names", async () => {
+    sharedTag("t1", "tax", "Tax");
+    setDocumentTags("doc1", ["Tax", "Passport of Anna"]);
+    await setUpEncryption(PASSPHRASE, "admin");
+
+    lockDocuments();
+    await rename("t1", "Taxes");
+
+    expect(pending()!.value).not.toContain("Passport");
+    expect(pending()!.value).not.toContain("doc1");
+  });
+});

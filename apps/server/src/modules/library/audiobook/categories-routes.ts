@@ -11,6 +11,7 @@ import { thumbnailAbsolutePath, thumbnailStorageKey } from "../shared/thumbnail.
 import { normalizeText, rematchAllCategories } from "../shared/tagging.js";
 import { deleteAssignmentsForObject } from "../../../core/permissions.js";
 import { FAMILY_TAG_OBJECT_TYPE } from "../../familytree/access.js";
+import { renameDocumentTag } from "../document/tags.js";
 import { trimChars } from "../../../core/trim.js";
 import type { AppSettingRow, CategoryAliasRow, CategoryRow, TagRow } from "../../../db/rows.js";
 
@@ -450,8 +451,8 @@ export async function categoriesAdminPlugin(app: FastifyInstance) {
 
   app.patch("/api/library/manage/tags/:id", { preHandler: app.requireAdmin }, async (request, reply) => {
     const id = (request.params as { id: string }).id;
-    const existing = db.prepare("SELECT id, display_name FROM tags WHERE id = ?")
-      .get(id) as Pick<TagRow, "id" | "display_name"> | undefined;
+    const existing = db.prepare("SELECT id, key, display_name FROM tags WHERE id = ?")
+      .get(id) as Pick<TagRow, "id" | "key" | "display_name"> | undefined;
     if (!existing) {
       return reply.code(404).send({ error: "Tag not found" });
     }
@@ -492,6 +493,9 @@ export async function categoriesAdminPlugin(app: FastifyInstance) {
       } else {
         db.prepare("UPDATE tags SET display_name = ?, key = ? WHERE id = ?").run(displayName, newKey, id);
       }
+      // Documents keep their tags apart, in the documents database, matched to
+      // these by key: the same rename or merge there (document/tags.ts).
+      renameDocumentTag(existing.key, newKey, displayName);
     })();
 
     logActivity({

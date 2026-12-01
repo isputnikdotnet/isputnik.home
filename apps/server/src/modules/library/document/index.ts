@@ -12,6 +12,7 @@ import { documentEncryptionRoutesPlugin } from "./keys/routes.js";
 import { lockDocuments, onDocumentsUnlock } from "./keys/lock.js";
 import { startDocumentsDatabase } from "./keys/database.js";
 import { writeKeyFiles } from "./sealed/library.js";
+import { applyPendingDocumentTagRenames } from "./tags.js";
 import { documentsDatabaseState } from "../../../db/documents-database.js";
 import { enqueueDocumentScan, processDocumentScanQueue } from "./scanner.js";
 import { enqueueDocumentTextScans, processDocumentTextQueue } from "./text/scanner.js";
@@ -33,6 +34,15 @@ export async function documentPlugin(app: FastifyInstance) {
   // that a crash or an unreachable folder left behind catches up here.
   const behind = writeKeyFiles();
   if (behind.length > 0) app.log.warn(`Documents: the key file of ${behind.length} encrypted ${behind.length === 1 ? "library" : "libraries"} could not be written; the folder's own copy of the keys is out of date.`);
+
+  // A tag renamed on the admin page while documents were locked reaches them
+  // now. Registered after the database's own listener, so the real tables are
+  // there; never allowed to fail an unlock.
+  const catchUpOnTags = () => {
+    try { applyPendingDocumentTagRenames(); } catch (err) { app.log.warn({ err }, "Documents: tag renames that waited for an unlock could not be applied; they stay waiting."); }
+  };
+  catchUpOnTags();
+  const stopCatchingUpOnTags = onDocumentsUnlock(catchUpOnTags);
 
   // After an unlock: catch up on what waited. A library made or changed while
   // locked is scanned, and what was not read is read.
@@ -124,6 +134,7 @@ export async function documentPlugin(app: FastifyInstance) {
     stopWorker();
     stopTextWorker();
     stopCatchingUp();
+    stopCatchingUpOnTags();
     lockDocuments();
   });
 }

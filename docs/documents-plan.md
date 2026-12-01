@@ -726,8 +726,17 @@ Not done, or to know:
 - Between an upgrade and the first unlock on a preview install, the old tables
   are still in the main database. The fence hides Documents throughout; the
   move happens at that first unlock.
-- Renaming or merging a tag from an admin screen does not reach documents'
-  tags; a document's tags are edited on the document.
+- ~~Renaming or merging a tag from an admin screen does not reach documents'
+  tags.~~ Fixed 2026-12-01: a rename or merge on Control panel › Tags is done
+  on documents' tags too (`renameDocumentTag`, `document/tags.ts`), in the same
+  transaction. Made while documents are locked, it is written down in
+  `app_settings` (`documents.tag_renames_pending`: the shared tag's old key, new
+  key and new name, which the main database holds in the clear already) and
+  applied at the next unlock. Test: `test/document-tag-rename.test.ts`. Still
+  so: a tag that ONLY documents wear is not listed on the admin page, which
+  would show every administrator the tag names of libraries they may not open;
+  it is renamed on the documents. And deleting a shared tag there does not
+  take it off documents.
 - Library keys of encrypted libraries stay in the main database, wrapped.
 - Still to do from the review: whether an administrator can grant themselves a
   private library; deleting a document from the app.
