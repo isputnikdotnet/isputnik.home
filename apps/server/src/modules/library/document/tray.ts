@@ -247,10 +247,16 @@ export function listTray(): WaitingFile[] | null {
   return walkTray(folder);
 }
 
-export function publicTrayItem(item: WaitingFile): TrayItem & { fileUrl: string } {
+export function publicTrayItem(item: WaitingFile): TrayItem & { fileUrl: string; previewUrl: string | null } {
   const { absolutePath: _path, extension: _extension, ...rest } = item;
   void _path; void _extension;
-  return { ...rest, fileUrl: `/api/library/document-tray/${item.id}/file` };
+  return {
+    ...rest,
+    fileUrl: `/api/library/document-tray/${item.id}/file`,
+    // A kind a browser cannot show is shown as a picture made from it, as in a
+    // library (document/heic.ts).
+    previewUrl: item.format === "heic" ? `/api/library/document-tray/${item.id}/preview` : null
+  };
 }
 
 /** One waiting paper by its id, re-read from the folder each time. */

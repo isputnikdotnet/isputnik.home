@@ -14,7 +14,7 @@ const mockApi = vi.mocked(api);
 
 const paper = (over: Partial<TrayItem>): TrayItem => ({
   id: "a".repeat(24), fileName: "scan0001.pdf", folder: "", sizeBytes: 4096, arrivedAt: "2026-11-28T09:30:00.000Z",
-  format: "pdf", image: false, fileUrl: `/api/library/document-tray/${"a".repeat(24)}/file`, ...over
+  format: "pdf", image: false, fileUrl: `/api/library/document-tray/${"a".repeat(24)}/file`, previewUrl: null, ...over
 });
 
 let tray: DocumentTray;
@@ -95,6 +95,17 @@ describe("the To file page", () => {
     await userEvent.click(within(confirm).getByRole("button", { name: "Discard paper" }));
     expect(await screen.findByText("Discarded.")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /fake\.pdf/ })).toBeNull();
+  });
+
+  it("shows a phone's HEIC photo as the picture made from it", async () => {
+    const id = "c".repeat(24);
+    tray = { ...tray, items: [paper({ id, fileName: "IMG_0042.HEIC", format: "heic", image: true,
+      fileUrl: `/api/library/document-tray/${id}/file`, previewUrl: `/api/library/document-tray/${id}/preview` })] };
+    render(<ToFilePage />);
+    await userEvent.click(await screen.findByRole("button", { name: /IMG_0042\.HEIC/ }));
+    const dialog = await screen.findByRole("dialog", { name: "IMG_0042.HEIC" });
+    expect(within(dialog).getByRole("img", { name: "IMG_0042.HEIC" })).toHaveAttribute("src", `/api/library/document-tray/${id}/preview`);
+    expect(within(dialog).queryByText(/No preview/)).toBeNull();
   });
 
   it("has an address of its own that is not taken for a document's", () => {

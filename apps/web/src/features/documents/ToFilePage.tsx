@@ -161,8 +161,8 @@ function TrayPaper({ item, libraries, onClose, onDone }: {
         <div className="document-view-page">
           {item.format === "pdf" ? (
             <iframe src={item.fileUrl} title={item.fileName} />
-          ) : item.format && canPreview(item.format as DocumentItem["format"]) ? (
-            <img src={item.fileUrl} alt={item.fileName} />
+          ) : item.previewUrl || (item.format && canPreview(item.format as DocumentItem["format"])) ? (
+            <img src={item.previewUrl ?? item.fileUrl} alt={item.fileName} />
           ) : (
             <div className="empty-state library-empty">
               <FileWarning size={48} aria-hidden="true" />
