@@ -18,6 +18,7 @@ import { fileURLToPath } from "node:url";
 import sharp, { type OverlayOptions } from "sharp";
 import opentype, { type Font, type Glyph } from "opentype.js";
 import { log } from "../../../core/logger.js";
+import { decodePhotoToJpeg } from "./media.js";
 
 export const CARD_WIDTH = 1920;
 export const CARD_HEIGHT = 1080;
@@ -328,10 +329,20 @@ export const COLLAGE_MAX = 12;
 // then the user's own rotation — the same order media.ts uses for thumbnails, so the
 // card shows a photo the way the gallery does.
 async function coverBuffer(photo: TitlePhoto, width: number, height: number, blur = false): Promise<Buffer> {
-  const image = sharp(photo.file, { failOn: "none" }).rotate();
-  const rotated = photo.rotation ? image.rotate(photo.rotation) : image;
-  const fitted = rotated.resize(width, height, { fit: "cover", position: "attention" });
-  return (blur ? fitted.blur(BLUR_SIGMA) : fitted).toFormat("png").toBuffer();
+  const cover = (input: string | Buffer) => {
+    const image = sharp(input, { failOn: "none" }).rotate();
+    const rotated = photo.rotation ? image.rotate(photo.rotation) : image;
+    const fitted = rotated.resize(width, height, { fit: "cover", position: "attention" });
+    return (blur ? fitted.blur(BLUR_SIGMA) : fitted).toFormat("png").toBuffer();
+  };
+  try {
+    return await cover(photo.file);
+  } catch (err) {
+    // A photo sharp can't read (a HEIC): decode it as the thumbnails do.
+    const converted = await decodePhotoToJpeg(photo.file);
+    if (!converted) throw err;
+    return cover(converted);
+  }
 }
 
 // The 1920x1080 picture the text is drawn over, or null for a plain black card (and

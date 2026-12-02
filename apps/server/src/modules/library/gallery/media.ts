@@ -10,6 +10,7 @@ import sharp from "sharp";
 import exifr from "exifr";
 import ffmpegStatic from "ffmpeg-static";
 import ffprobeStatic from "ffprobe-static";
+import { heicToJpeg, looksLikeHeic } from "../shared/heic.js";
 import { renderInTurn, thumbnailAbsolutePath, thumbnailStorageKey } from "../shared/thumbnail.js";
 
 // Prefer the bundled static binaries — they ship in node_modules, so video probing
@@ -222,11 +223,39 @@ async function videoPosterBuffer(absolutePath: string): Promise<Buffer | null> {
   return retry.ok && retry.stdout.length > 0 ? retry.stdout : null;
 }
 
-// Decode a photo sharp has no loader for (BMP is the common case — libvips'
-// prebuilt binaries can't read it) into a JPEG buffer via the bundled ffmpeg.
-// Near-lossless (-q:v 2) so thumbnails and face detection can work from it.
-// Null when ffmpeg is missing or can't decode the file either.
+const HEIF_EXTENSIONS = new Set([".heic", ".heif"]);
+
+/** Whether a photo is a HEIC, by its name or (a HEIC saved as .jpg) its first bytes. */
+async function isHeicFile(absolutePath: string): Promise<boolean> {
+  if (HEIF_EXTENSIONS.has(path.extname(absolutePath).toLowerCase())) return true;
+  let handle: fs.promises.FileHandle | null = null;
+  try {
+    handle = await fs.promises.open(absolutePath, "r");
+    const head = Buffer.alloc(64);
+    const { bytesRead } = await handle.read(head, 0, head.length, 0);
+    return looksLikeHeic(head.subarray(0, bytesRead));
+  } catch {
+    return false;
+  } finally {
+    await handle?.close().catch(() => undefined);
+  }
+}
+
+// Decode a photo sharp has no loader for into a JPEG buffer, for thumbnails, face
+// detection and share copies to work from. Null when it can't be decoded.
+//  - HEIC/HEIF (every iPhone photo): sharp reads its header but has no HEVC
+//    decoder, and the bundled ffmpeg can't open a HEIF still at all ("moov atom
+//    not found"), so it goes to libheif (shared/heic.ts), from bytes, in its
+//    worker, one picture at a time.
+//  - Anything else (BMP is the common case — libvips' prebuilt binaries can't
+//    read it): the bundled ffmpeg, near-lossless (-q:v 2). Null when ffmpeg is
+//    missing or can't decode the file either.
 export async function decodePhotoToJpeg(absolutePath: string): Promise<Buffer | null> {
+  if (await isHeicFile(absolutePath)) {
+    let bytes: Buffer;
+    try { bytes = await fs.promises.readFile(absolutePath); } catch { return null; }
+    return heicToJpeg(bytes);
+  }
   const result = await run(FFMPEG_BIN, [
     "-v", "quiet", "-i", absolutePath,
     "-frames:v", "1", "-f", "image2", "-vcodec", "mjpeg", "-q:v", "2", "pipe:1"
@@ -317,7 +346,7 @@ export async function generateBackPreview(
 // extraction pulls it out; a plain voice memo yields nothing and the asset renders
 // with the audio placeholder tile). `rotation` is a user-applied clockwise angle
 // (0/90/180/270) baked in on top of the EXIF orientation. Returns null when no image
-// could be produced (e.g. an undecodable HEIC or a video with ffmpeg missing) — the
+// could be produced (e.g. a damaged photo or a video with ffmpeg missing) — the
 // asset is still indexed, just without artwork.
 export async function generateGalleryThumbnails(
   libraryId: string,
@@ -357,8 +386,8 @@ export async function generateGalleryThumbnails(
   try {
     return await render(source);
   } catch {
-    // A photo sharp can't read (BMP et al): re-decode via ffmpeg and retry. The
-    // file is known to be there by now, so this is about format, not absence.
+    // A photo sharp can't read (HEIC, BMP et al): decode it to a JPEG and retry.
+    // The file is known to be there by now, so this is about format, not absence.
     if (kind === "photo") {
       const converted = await decodePhotoToJpeg(absolutePath);
       if (converted) {

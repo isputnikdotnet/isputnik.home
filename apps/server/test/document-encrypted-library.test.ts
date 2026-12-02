@@ -15,7 +15,7 @@ import { db } from "../src/db.js";
 import { documentPlugin } from "../src/modules/library/document/index.js";
 import { changePassphrase, forgetForRestart, lockDocuments, setUpEncryption, unlockDocuments } from "../src/modules/library/document/keys/lock.js";
 import { enqueueDocumentScan, processDocumentScanQueue } from "../src/modules/library/document/scanner.js";
-import { setHeicConverter } from "../src/modules/library/document/heic.js";
+import { setHeicConverter } from "../src/modules/library/shared/heic.js";
 import { KEY_FILE } from "../src/modules/library/document/sealed/library.js";
 import { sealedTransfersOpen } from "../src/modules/library/document/send.js";
 import { setDocumentEngine, type DocumentEngine } from "../src/modules/library/document/text/engine-client.js";

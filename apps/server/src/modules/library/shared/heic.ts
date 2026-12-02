@@ -1,15 +1,16 @@
-// A phone's photo of a paper is often HEIC (the iPhone camera's default), which
-// neither a browser nor the engine's image library can open. Wherever a document
-// library needs to LOOK at one — to read its text, to show it in the viewer — it
-// becomes a JPEG first. The file on disk is never changed, and the JPEG is never
-// kept.
+// A phone's photo is often HEIC (the iPhone camera's default), which neither a
+// browser nor the engine's image library can open. Wherever the server needs to
+// LOOK at one — a Gallery thumbnail or face scan, a document's text or viewer —
+// it becomes a JPEG first. The file on disk is never changed.
 //
-// From BYTES, never from a path: an encrypted library has no plain file to point
-// a decoder at, and must not get one (docs/documents-plan.md, 2.3 "Files"). The
-// decoder is libheif compiled to WebAssembly (`heic-decode`), which reads a
-// buffer, tiled iPhone grids included. ffmpeg cannot stand in: the bundled 6.1
-// reads HEIF as a video container and finds no "moov" in a still photo, from a
-// path or a pipe alike (tried 2026-12-01 on libheif's own example).
+// From BYTES, never from a path: an encrypted document library has no plain file
+// to point a decoder at, and must not get one (docs/documents-plan.md, 2.3
+// "Files"). The decoder is libheif compiled to WebAssembly (`heic-decode`), which
+// reads a buffer, tiled iPhone grids included. ffmpeg cannot stand in: the
+// bundled 6.1 reads HEIF as a video container and finds no "moov" in a still
+// photo, from a path or a pipe alike (tried 2026-12-01 on libheif's own example).
+// sharp's prebuilt libvips reads a HEIC's header (size, EXIF) but has no HEVC
+// decoder for its pixels.
 //
 // libheif decodes on the thread that calls it, about 80 ms a megapixel, so a
 // 12-megapixel phone photo would stop the whole server for a second. It runs
@@ -17,8 +18,9 @@
 // let go after a minute with nothing to do. sharp makes the JPEG on the main
 // thread, as it does everywhere, off the event loop on its own threads.
 //
-// This is the one place a document's bytes are decoded in this server rather than
-// in the engine. PDFs still never open here (docs/documents-plan.md, R5).
+// Documents and Gallery share it (library/shared): one worker and one queue, so
+// a gallery scan and a document upload never hold two whole pictures at once.
+// PDFs still never open here (docs/documents-plan.md, R5).
 import { createRequire } from "node:module";
 import { pathToFileURL } from "node:url";
 import { Worker } from "node:worker_threads";
@@ -30,6 +32,23 @@ import { log } from "../../../core/logger.js";
 export const MAX_HEIC_PIXELS = 50_000_000;
 
 export type HeicConverter = (bytes: Buffer) => Promise<Buffer | null>;
+
+// The brands of an HEVC-coded HEIF (ISO/IEC 23008-12 Annex B). AVIF is HEIF
+// too, but sharp reads it, so it is not this decoder's business.
+const HEVC_BRANDS = new Set(["heic", "heix", "heim", "heis", "hevc", "hevx", "hevm", "hevs"]);
+
+/** Whether these bytes open like a HEIC: an `ftyp` box first, naming an HEVC
+ *  brand as its major or a compatible brand. Needs only the first 64 bytes. */
+export function looksLikeHeic(head: Buffer): boolean {
+  if (head.length < 16 || head.toString("latin1", 4, 8) !== "ftyp") return false;
+  const boxEnd = Math.min(head.readUInt32BE(0), head.length);
+  // major brand at 8, minor version at 12, compatible brands from 16
+  if (HEVC_BRANDS.has(head.toString("latin1", 8, 12))) return true;
+  for (let at = 16; at + 4 <= boxEnd; at += 4) {
+    if (HEVC_BRANDS.has(head.toString("latin1", at, at + 4))) return true;
+  }
+  return false;
+}
 
 // The worker's code, with no file of its own to find. Node runs it as an ES
 // module in the built server (this package is "type": "module") and as
@@ -120,7 +139,7 @@ function decodeInWorker(bytes: Buffer): Promise<Answer> {
 const decodeHeic: HeicConverter = async (bytes) => {
   const answer = await decodeInWorker(bytes);
   if (answer.error || !answer.pixels || !answer.width || !answer.height) {
-    log.warn(`document HEIC: could not decode a photo: ${answer.error ?? "no picture came back"}`);
+    log.warn(`HEIC: could not decode a photo: ${answer.error ?? "no picture came back"}`);
     return null;
   }
   try {
@@ -128,7 +147,7 @@ const decodeHeic: HeicConverter = async (bytes) => {
       .jpeg({ quality: 90 })
       .toBuffer();
   } catch (err) {
-    log.warn({ err }, "document HEIC: could not make a JPEG of a decoded photo");
+    log.warn({ err }, "HEIC: could not make a JPEG of a decoded photo");
     return null;
   }
 };

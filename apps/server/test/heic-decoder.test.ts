@@ -1,17 +1,17 @@
-// The real HEIC decoder (heic.ts): libheif in WebAssembly, in a worker thread
-// of its own, from bytes. Other tests put a stand-in in its place; this one
-// runs the real thing.
+// The real HEIC decoder (library/shared/heic.ts): libheif in WebAssembly, in a
+// worker thread of its own, from bytes. Other tests put a stand-in in its
+// place; this one runs the real thing.
 //
 // There is no HEIC fixture in the repository: nothing here can write one (no
 // HEVC encoder in sharp's libvips, none in libheif-js), and a photo whose
 // licence is unclear does not go into a public repo. So a full decode runs
 // only when HEIC_SAMPLE names a real file — libheif's examples/example.heic
 // was used on 2026-12-01:
-//   HEIC_SAMPLE=/path/to/example.heic npm run test:server -- document-heic-decoder
+//   HEIC_SAMPLE=/path/to/example.heic npm run test:server -- heic-decoder
 import fs from "node:fs";
 import sharp from "sharp";
 import { afterAll, describe, expect, it } from "vitest";
-import { MAX_HEIC_PIXELS, heicToJpeg, stopHeicDecoder } from "../src/modules/library/document/heic.js";
+import { MAX_HEIC_PIXELS, heicToJpeg, stopHeicDecoder } from "../src/modules/library/shared/heic.js";
 
 const sample = process.env.HEIC_SAMPLE && fs.existsSync(process.env.HEIC_SAMPLE) ? process.env.HEIC_SAMPLE : null;
 

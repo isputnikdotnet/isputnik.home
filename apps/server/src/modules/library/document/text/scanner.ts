@@ -30,7 +30,7 @@ import {
   DocumentEngineError, MAX_DOCUMENT_BYTES, NoDocumentEngineError, documentEngine, type ReadPage
 } from "./engine-client.js";
 import { forgetDocumentText, storeDocumentPages } from "./search.js";
-import { heicToJpeg } from "../heic.js";
+import { heicToJpeg } from "../../shared/heic.js";
 import { DocumentsLockedError, documentsLocked, isEncryptedLibrary, openSealedDocument, storeSealedCover } from "../sealed/library.js";
 
 export const DOCUMENT_TEXT_JOB = "SCAN_DOCUMENT_TEXT";

@@ -284,8 +284,8 @@ export async function decodeUpright(absolutePath: string): Promise<DecodedImage>
   try {
     return await decodeRaw(absolutePath);
   } catch (err) {
-    // A photo sharp has no loader for (BMP is the common case): re-decode via the
-    // bundled ffmpeg — same fallback the thumbnailer uses — so it gets faces too.
+    // A photo sharp has no loader for (HEIC, BMP): decode it to a JPEG — the same
+    // fallback the thumbnailer uses — so it gets faces too.
     const converted = await decodePhotoToJpeg(absolutePath);
     if (!converted) throw err;
     return decodeRaw(converted);

@@ -19,7 +19,7 @@ import {
 import { OCR_MODEL } from "../src/modules/library/document/text/model-id.js";
 import { documentTextTotals, enqueueDocumentTextScans, processDocumentTextQueue } from "../src/modules/library/document/text/scanner.js";
 import { ftsQuery, stem } from "../src/modules/library/document/text/search.js";
-import { setHeicConverter } from "../src/modules/library/document/heic.js";
+import { setHeicConverter } from "../src/modules/library/shared/heic.js";
 import { bootApp, type BootedApp } from "./helpers/boot.js";
 import { grant, makeLibrary, makeUser, resetDb } from "./helpers/seed.js";
 
