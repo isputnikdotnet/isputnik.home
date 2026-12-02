@@ -7,7 +7,7 @@ import type { FastifyInstance } from "fastify";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { db } from "../src/db.js";
 import { documentPlugin } from "../src/modules/library/document/index.js";
-import { setHeicConverter } from "../src/modules/library/document/heic.js";
+import { setHeicConverter } from "../src/modules/library/shared/heic.js";
 import { setDocumentEngine } from "../src/modules/library/document/text/engine-client.js";
 import { bootApp, type BootedApp } from "./helpers/boot.js";
 import { addToGroup, grant, makeGroup, makeLibrary, makeUser, resetDb } from "./helpers/seed.js";

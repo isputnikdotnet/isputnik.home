@@ -254,7 +254,7 @@ export function publicTrayItem(item: WaitingFile): TrayItem & { fileUrl: string;
     ...rest,
     fileUrl: `/api/library/document-tray/${item.id}/file`,
     // A kind a browser cannot show is shown as a picture made from it, as in a
-    // library (document/heic.ts).
+    // library (shared/heic.ts).
     previewUrl: item.format === "heic" ? `/api/library/document-tray/${item.id}/preview` : null
   };
 }

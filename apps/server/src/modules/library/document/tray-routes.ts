@@ -18,7 +18,7 @@ import { uniqueDocumentFileName } from "./routes.js";
 import { ingestDocumentFile } from "./scanner.js";
 import { setDocumentCategory } from "./categories.js";
 import { sendDocument, sendDocumentPicture } from "./send.js";
-import { heicToJpeg } from "./heic.js";
+import { heicToJpeg } from "../shared/heic.js";
 import { MAX_DOCUMENT_BYTES } from "./text/engine-client.js";
 import { DocumentsLockedError, discardIncoming, isEncryptedLibrary, placeIncoming, sealIncomingFile, uniqueCatalogName } from "./sealed/library.js";
 import { enqueueDocumentTextScans, processDocumentTextQueue } from "./text/scanner.js";
