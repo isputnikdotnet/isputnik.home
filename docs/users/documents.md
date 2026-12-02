@@ -14,6 +14,10 @@ from the other libraries:
 - Documents cannot be shared by link, and never appear on a linked TV.
 - Every time a document is opened or downloaded, it is recorded: who, when, and
   from where. The record does not include what the document is called.
+- An administrator cannot add themselves to a private document library. They can
+  still make it public or change its owner (so a library whose owner has left is
+  not stranded), and when that gives them a way in it is recorded as such under
+  Documents activity, whether or not Documents was locked at the time.
 
 ## Two kinds of library
 
@@ -72,12 +76,23 @@ server while Documents is unlocked.
   scanner at it. What arrives waits on Documents › **To file**, where you look at
   each paper, name it, pick a library and a category, and file it. Files in that
   folder are not encrypted until they are filed.
+- **Phone photos** in HEIC (the iPhone camera's usual format) are shown as a
+  picture and read like any other page, in the To file tray and in every
+  library, encrypted ones included. The picture is made in memory each time;
+  no unencrypted copy is written anywhere.
 - **Search** looks at titles and at what documents say. A word finds its other
   forms, in English and Russian.
 - **Filter** by category, tag, library, year and file kind.
 - **Edit details** on a document sets its title, the date on the paper, its
   category and its tags. Administrators manage the list of categories under
   Applications › Documents › Document categories.
+- **Tags** are the same tags the rest of the app uses, kept with the documents'
+  other details in their own database. Renaming, merging or deleting a tag on
+  Control panel › Tags changes it on documents too; if Documents is locked at
+  the time, the change is made at the next unlock. **Remove unused** keeps a tag
+  a document wears, and while Documents is locked it asks you to unlock first.
+  The Tags page does not count documents, so it never shows which tag names are
+  on papers in libraries you cannot open.
 
 ![A document open: the page on the left; on the right its category, date, library, folder and file, its tags, and Edit details, Move to library, Show text, Download and Delete](images/135-document-view.png)
 
@@ -107,6 +122,15 @@ backup. Restoring a backup restores the documents database with it.
 The pictures of first pages are never put in a backup. After a restore, documents
 in an ordinary library are read again, which draws them.
 
+A restore keeps the documents database it replaced beside the new one, as
+`documents.sqlite.previous`. Once encryption is set up, an unencrypted one left
+there is deleted (at set-up, at each unlock and at each start), so no readable
+copy of your documents' text lingers on the server.
+
+The copies the app takes of its main database before an upgrade or a restore
+hold no title, name or word of any document: those live only in the documents
+database.
+
 The app does not back up any library's files. Back up an encrypted library's folder
 with whatever backs up your server: what it copies is encrypted, and the folder
 holds a small file (`isputnik-keys.json`) with the keys it needs, themselves locked
@@ -130,6 +154,12 @@ are in the app's database, not in the folder, so they are not recovered this way
 **Try it once now**, on another computer, with a copy of the folder and the
 recovery key you printed. A recovery you have rehearsed is one you can rely on.
 
+The documents database (titles, dates, categories, tags, the text) can be opened
+without iSputnik too. Add `--database-key` and the tool prints its key; any
+SQLCipher 4 tool, such as the `sqlcipher` command on Linux, then opens a copy of
+`documents.sqlite` with `PRAGMA key = "x'…'";`. This is checked on every
+release.
+
 ## If a key may have leaked
 
 The settings page shows how long checking the passphrase takes on your server
@@ -149,6 +179,5 @@ costs someone trying passphrases against a stolen copy.
 ## What is not there yet
 
 - Opening a document library from outside the home network.
-- A preview for HEIC photos in an encrypted library (they can be downloaded).
 - Moving a whole library in one step. Select, then All, moves or deletes
   everything listed.

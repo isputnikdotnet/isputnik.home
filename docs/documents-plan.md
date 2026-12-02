@@ -884,7 +884,9 @@ Not done, and why:
   refused. The CI test job installs Ubuntu's `sqlcipher` and sets
   `REQUIRE_SQLCIPHER=1`, so there it cannot skip; on Windows it does. The test
   job runs on `main`, on pull requests and before every release image, not on
-  preview pushes, so it has NOT run yet: the first run is the result.
+  preview pushes; it was started by hand on `preview/scene-search` at
+  0af4ba68 (run 46776603435) and PASSED: Ubuntu's `sqlcipher` opens a copy
+  with the printed key, reads it and searches it, and refuses a wrong key.
 - **Moving a whole library in one step.** The owner chose moving by document;
   Select, then All, covers everything listed.
 - **Outside review of the format**, which only someone outside can do.

@@ -169,7 +169,7 @@
     "offSub": "No passphrase has been chosen yet.",
     "unlockedSince": "Unlocked since {{when}}",
     "lockedTitle": "Documents are locked",
-    "lockedBody": "The server was restarted. Every document library stays closed, and nothing is scanned, read or searched, until an administrator unlocks.",
+    "lockedBody": "Every document library is closed, and nothing is scanned, read or searched, until an administrator unlocks. This happens after every restart, and after Lock now.",
     "unavailableTitle": "This server cannot protect a passphrase",
     "unavailableBody": "Its Node is older than 24.7. Update isputnik.home to set up document encryption.",
     "setUp": "Set up encryption",
