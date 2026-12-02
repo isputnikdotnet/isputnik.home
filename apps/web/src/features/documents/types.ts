@@ -101,6 +101,8 @@ export interface TrayItem {
   format: string | null;
   image: boolean;
   fileUrl: string;
+  /** A picture made from a kind a browser cannot show (HEIC); null otherwise. */
+  previewUrl: string | null;
 }
 
 export interface DocumentTray {

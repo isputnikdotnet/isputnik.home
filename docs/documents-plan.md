@@ -1024,7 +1024,10 @@ Limits, known and accepted for now:
   shown (document/heic.ts): the one place a document is decoded outside the
   engine. Built on ffmpeg here, which turned out never to open a HEIC; since
   2026-12-01 it is libheif, from bytes (see "After E4 — the leftovers"). A HEIC
-  waiting in the To file tray has no preview until it is filed.
+  waiting in the To file tray is shown the same way since 2026-12-01: tray
+  items carry a `previewUrl`, and `/api/library/document-tray/:id/preview`
+  converts the file's bytes in memory behind the same door as the file
+  (`test/document-tray.test.ts`, `apps/web/test/DocumentsToFile.test.tsx`).
 - Files over 64 MB are not read. Only the first 400 pages of a PDF.
 - ~~The pre-upgrade and pre-restore safety copies of the database are whole: the
   personal-text exclusion covers backups made on request and on schedule.~~

@@ -17,7 +17,9 @@ import { formatById, verifiedFormat } from "./formats.js";
 import { uniqueDocumentFileName } from "./routes.js";
 import { ingestDocumentFile } from "./scanner.js";
 import { setDocumentCategory } from "./categories.js";
-import { sendDocument } from "./send.js";
+import { sendDocument, sendDocumentPicture } from "./send.js";
+import { heicToJpeg } from "./heic.js";
+import { MAX_DOCUMENT_BYTES } from "./text/engine-client.js";
 import { DocumentsLockedError, discardIncoming, isEncryptedLibrary, placeIncoming, sealIncomingFile, uniqueCatalogName } from "./sealed/library.js";
 import { enqueueDocumentTextScans, processDocumentTextQueue } from "./text/scanner.js";
 import {
@@ -74,6 +76,26 @@ export async function documentTrayRoutesPlugin(app: FastifyInstance) {
     // A file that is not what its name says is never sent to a browser.
     if (!item || !format) return reply.code(404).send({ error: "Not found" });
     sendDocument(request, reply, { filePath: item.absolutePath, format, fileName: item.fileName, download: false });
+  });
+
+  // A HEIC waiting in the tray as a JPEG, for the page: browsers cannot show
+  // HEIC. Made from the file's bytes each time, in memory, and never kept, as
+  // a library's preview is. The same door as the file itself.
+  app.get("/api/library/document-tray/:id/preview", { preHandler: app.authenticate, config: { previewSafe: true } }, async (request, reply) => {
+    const item = trayOpenTo(request) ? trayItem((request.params as { id: string }).id) : null;
+    if (!item || item.format !== "heic") return reply.code(404).send({ error: "Not found" });
+    if (item.sizeBytes > MAX_DOCUMENT_BYTES) {
+      return reply.code(422).send({ error: "This photo is too large to be converted for showing. File it, or download it instead." });
+    }
+    let bytes: Buffer;
+    try {
+      bytes = await fs.promises.readFile(item.absolutePath);
+    } catch {
+      return reply.code(404).send({ error: "Not found" });
+    }
+    const jpeg = await heicToJpeg(bytes);
+    if (!jpeg) return reply.code(422).send({ error: "This photo could not be converted for showing." });
+    sendDocumentPicture(reply, jpeg);
   });
 
   // File one paper: move it into a document library and catalogue it there.

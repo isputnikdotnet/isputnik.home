@@ -7,6 +7,7 @@ import type { FastifyInstance } from "fastify";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { db } from "../src/db.js";
 import { documentPlugin } from "../src/modules/library/document/index.js";
+import { setHeicConverter } from "../src/modules/library/document/heic.js";
 import { setDocumentEngine } from "../src/modules/library/document/text/engine-client.js";
 import { bootApp, type BootedApp } from "./helpers/boot.js";
 import { addToGroup, grant, makeGroup, makeLibrary, makeUser, resetDb } from "./helpers/seed.js";
@@ -26,7 +27,7 @@ const papers = () => path.join(root, "papers");
 
 interface Tray {
   available: boolean;
-  items: { id: string; fileName: string; folder: string; format: string | null; fileUrl: string }[];
+  items: { id: string; fileName: string; folder: string; format: string | null; fileUrl: string; previewUrl: string | null }[];
   libraries: { id: string; name: string }[];
 }
 
@@ -84,6 +85,7 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
+  setHeicConverter(null);
   setDocumentEngine(null);
   await app.close();
   fs.rmSync(root, { recursive: true, force: true });
@@ -167,6 +169,40 @@ describe("a paper in the tray", () => {
     // One that is not what its name says is never sent to a browser.
     const fake = await app.inject({ method: "GET", url: `/api/library/document-tray/${await idOf("fake.pdf")}/file`, remoteAddress: HOME, headers: { cookie: await booted.signIn("mum") } });
     expect(fake.statusCode).toBe(404);
+  });
+
+  it("shows a phone's HEIC photo as a picture made from it, to a filer only", async () => {
+    const HEIC = Buffer.concat([Buffer.from("   ftypheic    mif1heic", "latin1"), Buffer.alloc(64, 6)]);
+    const AS_JPEG = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.from("made from the photo")]);
+    fs.writeFileSync(path.join(drop(), "IMG_0042.HEIC"), HEIC);
+    const handed: Buffer[] = [];
+    setHeicConverter(async (bytes) => { handed.push(bytes); return AS_JPEG; });
+
+    const items = (await tray("mum")).items;
+    const photo = items.find((item) => item.fileName === "IMG_0042.HEIC")!;
+    expect(photo.format).toBe("heic");
+    expect(photo.previewUrl).toBe(`/api/library/document-tray/${photo.id}/preview`);
+    // Only a kind a browser cannot show has one.
+    expect(items.filter((item) => item.previewUrl !== null).map((item) => item.fileName)).toEqual(["IMG_0042.HEIC"]);
+
+    const get = async (who: string, address = HOME, url = photo.previewUrl!) =>
+      app.inject({ method: "GET", url, remoteAddress: address, headers: { cookie: await booted.signIn(who) } });
+    const shown = await get("mum");
+    expect(shown.statusCode).toBe(200);
+    expect(shown.rawPayload.equals(AS_JPEG)).toBe(true);
+    expect(shown.headers["content-type"]).toBe("image/jpeg");
+    expect(shown.headers["cache-control"]).toBe("private, no-store");
+    expect(handed.map((bytes) => bytes.equals(HEIC))).toEqual([true]);
+    // The photo is left as it was, and nothing is written beside it.
+    expect(fs.readFileSync(path.join(drop(), "IMG_0042.HEIC")).equals(HEIC)).toBe(true);
+    expect(fs.readdirSync(drop()).filter((name) => /jpe?g$/i.test(name))).toEqual([]);
+
+    for (const [who, address] of [["dad", HOME], ["guest", HOME], ["mum", OUTSIDE]] as const) {
+      expect((await get(who, address)).statusCode).toBe(404);
+    }
+    expect((await get("mum", HOME, `/api/library/document-tray/${await idOf("scan0001.pdf")}/preview`)).statusCode).toBe(404);
+    setHeicConverter(async () => null);
+    expect((await get("mum")).statusCode).toBe(422);
   });
 
   it("is filed into a library: moved there, catalogued, named, and gone from the tray", async () => {
