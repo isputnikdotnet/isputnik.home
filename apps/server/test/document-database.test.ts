@@ -131,6 +131,22 @@ describe("where document tables live", () => {
 });
 
 describe("with encryption set up", () => {
+  it("waits while locked to archive what expired, and does it at the unlock", async () => {
+    const { runDocumentLifecycle } = await import("../src/modules/library/document/lifecycle.js");
+    const [doc] = (await catalog()).documents;
+    await as("admin", "PATCH", `/api/library/documents/${doc.id}`, { expiresOn: "2001-01-01", autoArchive: true });
+    await setUpEncryption(PASSPHRASE, "admin");
+    lockDocuments();
+    expect(runDocumentLifecycle()).toEqual({ archived: 0, locked: true });
+    // Nothing about it was written to the main database while it waited.
+    expect(db.prepare("SELECT COUNT(*) AS n FROM main.activity_logs WHERE event = 'library.document.archived'").get()).toEqual({ n: 0 });
+
+    expect(await unlockDocuments({ passphrase: PASSPHRASE })).toBe(true);
+    // The unlock's catch-up runs on the next turn of the event loop.
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(db.prepare("SELECT archived_at IS NOT NULL AS archived FROM docs.document_lifecycle WHERE item_id = ?").get(doc.id)).toEqual({ archived: 1 });
+  });
+
   it("encrypts what was there, and leaves no title, name or word readable on disk", async () => {
     expect(documentsDatabaseState(db)).toBe("plain");
     await setUpEncryption(PASSPHRASE, "admin");

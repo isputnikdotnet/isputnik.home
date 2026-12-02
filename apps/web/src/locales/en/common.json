@@ -1651,7 +1651,9 @@
       "noDate": "No date",
       "categories": "Category",
       "tags": "Tags",
-      "noCategory": "No category"
+      "noCategory": "No category",
+      "correspondents": "Correspondent",
+      "status": "Status"
     },
     "noCategory": "No category",
     "notSetNeutral": "None",
@@ -1673,7 +1675,11 @@
       "added": "Added",
       "kept": "Kept",
       "category": "Category",
-      "tags": "Tags"
+      "tags": "Tags",
+      "correspondent": "Correspondent",
+      "note": "Note",
+      "source": "How it came",
+      "validUntil": "Valid until"
     },
     "delete": {
       "button": "Delete",
@@ -1696,6 +1702,86 @@
       "someFailed_other": "{{count}} could not be deleted and are as they were."
     },
     "unlock": "Unlock",
-    "lockedBodyAdmin": "Document libraries are closed until the passphrase is entered on Documents › Settings, as they are after every restart."
+    "lockedBodyAdmin": "Document libraries are closed until the passphrase is entered on Documents › Settings, as they are after every restart.",
+    "panel": {
+      "title": "Document details",
+      "correspondentPlaceholder": "Who it is from or to — a bank, a clinic",
+      "notePlaceholder": "Anything worth remembering about this paper",
+      "saved": "Saved",
+      "unsaved": "Unsaved changes",
+      "moveShort": "Move",
+      "history": "History",
+      "security": "Security & access",
+      "encrypted": "Encrypted",
+      "standard": "Not encrypted",
+      "encryptedBody": "The file is kept encrypted on the server, in a library the app stores itself.",
+      "standardBody": "The file is kept as it is in the library's folder. Move it to an encrypted library to protect it.",
+      "whoOpens": "Whoever may open the library “{{library}}” may open this document.",
+      "fileInfo": "File information",
+      "source": {
+        "scan": "Found in the library's folder",
+        "upload": "Uploaded",
+        "drop": "Filed from the scanner"
+      },
+      "text": "Extracted text (OCR)",
+      "textState": {
+        "read": "Available",
+        "waiting": "Waiting",
+        "failed": "Could not be read"
+      },
+      "readAgain": "Read again",
+      "readingAgain": "Queuing…",
+      "readAgainQueued": "It will be read again in the background.",
+      "readAgainFailed": "Unable to read it again"
+    },
+    "history": {
+      "title": "History",
+      "loading": "Loading the history…",
+      "loadFailed": "Unable to load the history",
+      "empty": "Nothing has been recorded for this document yet.",
+      "more_one": "Only the latest {{count}} event is shown.",
+      "more_other": "Only the latest {{count}} events are shown.",
+      "outside": "from outside the home network",
+      "someone": "A member who is no longer here",
+      "event": {
+        "viewed": "Opened",
+        "downloaded": "Downloaded",
+        "edited": "Edited the details",
+        "moved": "Moved to another library",
+        "read_again": "Sent to be read again",
+        "other": "Changed",
+        "archived": "Archived",
+        "unarchived": "Restored from the archive"
+      },
+      "automatic": "Automatically, when it expired"
+    },
+    "status": {
+      "active": "Active",
+      "expiring": "Expiring soon",
+      "expired": "Expired",
+      "archived": "Archived"
+    },
+    "lifecycle": {
+      "autoArchive": "Archive it by itself when it expires",
+      "archive": "Archive",
+      "restore": "Restore",
+      "archiving": "Archiving…",
+      "restoring": "Restoring…",
+      "archivedTitle": "Archived",
+      "archivedBy": "Archived on {{date}} by {{name}}.",
+      "archivedAuto": "Archived automatically on {{date}}, when it expired.",
+      "archivedSomeone": "Archived on {{date}}.",
+      "archivedBody": "It stays in its library with the same access, but leaves the list, search and counts until it is restored.",
+      "archiveFailed": "Unable to archive",
+      "restoreFailed": "Unable to restore",
+      "expired": "Expired",
+      "expires": "Expires {{date}}",
+      "dueTitle": "Papers that need attention",
+      "dueExpiring_one": "{{count}} expires within 60 days",
+      "dueExpiring_other": "{{count}} expire within 60 days",
+      "dueExpired_one": "{{count}} has expired",
+      "dueExpired_other": "{{count}} have expired",
+      "dueShow": "Show them"
+    }
   }
 }

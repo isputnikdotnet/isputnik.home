@@ -17,7 +17,8 @@ const mockApi = vi.mocked(api);
 const paper = (over: Partial<DocumentItem>): DocumentItem => ({
   id: "d1", libraryId: "lib", libraryName: "Family papers", title: "Passport", fileName: "Passport.pdf", folder: "",
   format: "pdf", image: false, sizeBytes: 2048, pageCount: null, documentDate: null, source: "scan",
-  addedAt: "2026-11-20T10:00:00.000Z", fileUrl: "/api/library/documents/d1/file", previewUrl: null, coverUrl: null, match: null, category: null, tags: [], ...over
+  addedAt: "2026-11-20T10:00:00.000Z", fileUrl: "/api/library/documents/d1/file", previewUrl: null, coverUrl: null, match: null, category: null, tags: [], correspondent: null,
+  expiresOn: null, autoArchive: false, archivedAt: null, archivedBy: null, ...over
 });
 
 let catalog: DocumentCatalog;
@@ -34,10 +35,11 @@ beforeEach(() => {
     total: 2,
     facets: { libraries: [{ id: "lib", name: "Family papers", count: 2 }], formats: [{ id: "pdf", count: 2 }], years: [{ id: "2025", count: 1 }, { id: "none", count: 1 }],
       categories: [{ id: "c-tax", name: "Taxes", count: 1 }, { id: "c-med", name: "Medical", count: 0 }, { id: "none", name: "", count: 1 }],
-      tags: [{ name: "2024", count: 1 }]
+      tags: [{ name: "2024", count: 1 }], correspondents: [{ name: "Passport Office", count: 1 }],
+      status: [{ id: "active", count: 2 }, { id: "expiring", count: 0 }, { id: "expired", count: 0 }, { id: "archived", count: 0 }]
     }
   };
-  detail = { ...paper({}), canEdit: true, canDownload: true };
+  detail = { ...paper({}), note: "", textState: "read", canEdit: true, canDownload: true };
   lastQuery = null;
   text = { state: "read", pages: [{ page: 1, source: "ocr", text: "Passport of the bearer" }, { page: 2, source: "ocr", text: "Visas and stamps" }] };
   libraries = [{ id: "lib", name: "Family papers", canUpload: true, uploadExtensions: ["pdf", "png"], maxUploadMB: null }];
@@ -48,10 +50,17 @@ beforeEach(() => {
       return catalog;
     }
     if (path === "/api/library/documents/d1" && options?.method === "PATCH") {
-      const body = JSON.parse(String(options.body)) as { title: string; documentDate: string | null; categoryId: string | null; tags: string[] };
+      const body = JSON.parse(String(options.body)) as { title?: string; documentDate?: string | null; categoryId?: string | null; tags?: string[]; correspondent?: string | null; note?: string | null; expiresOn?: string | null; autoArchive?: boolean };
       detail = {
-        ...detail, title: body.title, documentDate: body.documentDate, tags: body.tags,
-        category: body.categoryId ? { id: body.categoryId, name: "Taxes" } : null
+        ...detail,
+        ...(body.title !== undefined ? { title: body.title } : {}),
+        ...(body.documentDate !== undefined ? { documentDate: body.documentDate } : {}),
+        ...(body.tags !== undefined ? { tags: body.tags } : {}),
+        ...(body.categoryId !== undefined ? { category: body.categoryId ? { id: body.categoryId, name: "Taxes" } : null } : {}),
+        ...(body.correspondent !== undefined ? { correspondent: body.correspondent } : {}),
+        ...(body.note !== undefined ? { note: body.note ?? "" } : {}),
+        ...(body.expiresOn !== undefined ? { expiresOn: body.expiresOn } : {}),
+        ...(body.autoArchive !== undefined ? { autoArchive: body.autoArchive } : {})
       };
       return { document: detail };
     }
@@ -60,6 +69,21 @@ beforeEach(() => {
     if (path === "/api/library/document-categories") return { categories: [{ id: "c-tax", name: "Taxes", sortOrder: 0 }, { id: "c-med", name: "Medical", sortOrder: 1 }] };
     if (path === "/api/library/tags") return { tags: [] };
     if (path === "/api/library/documents/d1/text") return text;
+    if (path === "/api/library/documents/d1/archive") {
+      const archived = (JSON.parse(String(options?.body)) as { archived: boolean }).archived;
+      detail = { ...detail, archivedAt: archived ? "2026-12-02T10:00:00.000Z" : null, archivedBy: archived ? "Mum" : null };
+      return { document: detail };
+    }
+    if (path === "/api/library/documents/d1/read-text") { detail = { ...detail, textState: "waiting" }; return { document: detail }; }
+    if (path === "/api/library/documents/d1/history") {
+      return {
+        events: [
+          { event: "downloaded", at: "2026-11-30T09:00:00.000Z", who: "Mum", outside: true },
+          { event: "viewed", at: "2026-11-29T09:00:00.000Z", who: null, outside: false }
+        ],
+        more: false, addedAt: "2026-11-20T10:00:00.000Z", source: "upload"
+      };
+    }
     throw new Error(`unexpected ${path}`);
   });
 });
@@ -82,14 +106,14 @@ describe("the Documents page", () => {
   });
 
   it("says so when there is nothing, and differently when a search found nothing", async () => {
-    catalog = { documents: [], total: 0, facets: { libraries: [], formats: [], years: [], categories: [], tags: [] } };
+    catalog = { documents: [], total: 0, facets: { libraries: [], formats: [], years: [], categories: [], tags: [], correspondents: [], status: [] } };
     render(<DocumentsPage />);
     expect(await screen.findByText("No documents yet")).toBeInTheDocument();
     await userEvent.type(screen.getByRole("searchbox"), "zzz");
     expect(await screen.findByText("Nothing matches")).toBeInTheDocument();
   });
 
-  it("opens a paper in a frame of its own address, with what is known beside it", async () => {
+  it("opens a paper in a frame of its own address, with its details beside it", async () => {
     render(<DocumentPage id="d1" />);
     await screen.findByRole("heading", { name: "Passport" });
     expect(document.querySelector(".document-view-page iframe")).toHaveAttribute("src", "/api/library/documents/d1/file");
@@ -97,11 +121,13 @@ describe("the Documents page", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(screen.getByRole("link", { name: "Documents" })).toHaveAttribute("href", "/documents");
     expect(screen.getByRole("link", { name: "Download" })).toHaveAttribute("href", "/api/library/documents/d1/file?download=1");
-    expect(screen.getByText("Not set")).toBeInTheDocument();
+    // Edited in place: the details are fields, not a dialog behind a button.
+    expect(screen.getByLabelText("Title")).toHaveValue("Passport");
+    expect(screen.queryByRole("button", { name: "Edit details" })).toBeNull();
   });
 
   it("shows a HEIC photo through the picture the server makes of it", async () => {
-    detail = { ...paper({ format: "heic", image: true, previewUrl: "/api/library/documents/d1/preview" }), canEdit: false, canDownload: true };
+    detail = { ...paper({ format: "heic", image: true, previewUrl: "/api/library/documents/d1/preview" }), note: "", textState: "read", canEdit: false, canDownload: true };
     render(<DocumentPage id="d1" />);
     await screen.findByRole("heading", { name: "Passport" });
     expect(document.querySelector(".document-view-page img")).toHaveAttribute("src", "/api/library/documents/d1/preview");
@@ -111,24 +137,29 @@ describe("the Documents page", () => {
   });
 
   it("offers a download instead of a preview for a kind a browser cannot show", async () => {
-    detail = { ...paper({ format: "tiff", image: true }), canEdit: false, canDownload: true };
+    detail = { ...paper({ format: "tiff", image: true }), note: "", textState: "read", canEdit: false, canDownload: true };
     render(<DocumentPage id="d1" />);
     expect(await screen.findByText("No preview in the browser")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Edit details" })).toBeNull();
+    // Someone who may only read sees the details as text, and nothing to save.
+    expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
+    expect(screen.queryByLabelText("Title")).toBeNull();
   });
 
-  it("saves a title and the date on the paper", async () => {
+  it("saves a title and the date on the paper, sending only what changed", async () => {
     render(<DocumentPage id="d1" />);
-    await userEvent.click(await screen.findByRole("button", { name: "Edit details" }));
-    const title = screen.getByLabelText("Title");
+    const title = await screen.findByLabelText("Title");
+    // Nothing changed yet: nothing to save.
+    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
     await userEvent.clear(title);
     await userEvent.type(title, "Mum's passport");
     await userEvent.type(screen.getByLabelText("Date on the paper"), "2019-06-03");
     await userEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(mockApi).toHaveBeenCalledWith("/api/library/documents/d1", {
-      method: "PATCH", body: JSON.stringify({ title: "Mum's passport", documentDate: "2019-06-03", categoryId: null, tags: [] })
+      method: "PATCH", body: JSON.stringify({ title: "Mum's passport", documentDate: "2019-06-03" })
     }));
     expect(await screen.findByRole("heading", { name: "Mum's passport" })).toBeInTheDocument();
+    expect(screen.getByText("Saved")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
   });
 });
 
@@ -142,16 +173,16 @@ describe("categories and tags on documents", () => {
     expect(container.querySelectorAll(".document-card-labels")).toHaveLength(1);
   });
 
-  it("files a paper under a category from Edit details", async () => {
+  it("files a paper under a category from its details", async () => {
     render(<DocumentPage id="d1" />);
-    await userEvent.click(await screen.findByRole("button", { name: "Edit details" }));
     await screen.findByRole("option", { name: "Medical" });
     await userEvent.selectOptions(screen.getByLabelText("Category"), "c-tax");
     await userEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(mockApi).toHaveBeenCalledWith("/api/library/documents/d1", {
-      method: "PATCH", body: JSON.stringify({ title: "Passport", documentDate: null, categoryId: "c-tax", tags: [] })
+      method: "PATCH", body: JSON.stringify({ categoryId: "c-tax" })
     }));
-    await waitFor(() => expect(document.querySelector(".document-view-details dd")).toHaveTextContent("Taxes"));
+    expect(await screen.findByText("Saved")).toBeInTheDocument();
+    expect(screen.getByLabelText("Category")).toHaveValue("c-tax");
   });
 });
 
@@ -214,7 +245,7 @@ describe("encrypted libraries", () => {
   it("says of a document that it is kept encrypted", async () => {
     detail = { ...detail, encrypted: true };
     render(<DocumentPage id="d1" />);
-    expect(await screen.findByText("Encrypted on this server")).toBeInTheDocument();
+    expect(await screen.findByText("Encrypted")).toBeInTheDocument();
   });
 });
 
@@ -258,13 +289,13 @@ describe("moving documents to another library", () => {
   it("offers Move in the viewer only to someone who may take the document out", async () => {
     render(<DocumentPage id="d1" />);
     await screen.findByRole("heading", { name: "Passport" });
-    expect(screen.queryByRole("button", { name: "Move to library…" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Move" })).toBeNull();
   });
 
   it("moves the open document from the viewer", async () => {
     detail = { ...detail, canMove: true };
     render(<DocumentPage id="d1" />);
-    await userEvent.click(await screen.findByRole("button", { name: "Move to library…" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Move" }));
     await screen.findByRole("dialog", { name: "Move this document" });
     await userEvent.click(screen.getByRole("button", { name: "Move document" }));
     expect(await screen.findByText("1 document moved to Vault.")).toBeInTheDocument();
@@ -354,5 +385,114 @@ describe("the documents routes", () => {
   it("goes with the section's switch", () => {
     expect(routeAllowed("documents", ALL_SECTIONS_ON)).toBe(true);
     expect(routeAllowed("document", { ...ALL_SECTIONS_ON, documents: false })).toBe(false);
+  });
+});
+
+describe("a document's correspondent, note, history and text", () => {
+  it("saves who it is from, offering names already in use, and a note", async () => {
+    render(<DocumentPage id="d1" />);
+    const from = await screen.findByLabelText("Correspondent");
+    await userEvent.type(from, "Pass");
+    await userEvent.click(await screen.findByRole("button", { name: "Passport Office" }));
+    await userEvent.type(screen.getByLabelText("Note"), "Renew in 2030");
+    expect(screen.getByText("Unsaved changes")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(mockApi).toHaveBeenCalledWith("/api/library/documents/d1", {
+      method: "PATCH", body: JSON.stringify({ correspondent: "Passport Office", note: "Renew in 2030" })
+    }));
+    expect(await screen.findByText("Saved")).toBeInTheDocument();
+  });
+
+  it("shows the correspondent and note as text to someone who may only read", async () => {
+    detail = { ...detail, canEdit: false, correspondent: "Tax Office", note: "Paid" };
+    render(<DocumentPage id="d1" />);
+    expect(await screen.findByText("Tax Office")).toBeInTheDocument();
+    expect(screen.getByText("Paid")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Read again" })).toBeNull();
+  });
+
+  it("offers History to an administrator only", async () => {
+    render(<DocumentPage id="d1" />);
+    await screen.findByRole("heading", { name: "Passport" });
+    expect(screen.queryByRole("button", { name: "History" })).toBeNull();
+  });
+
+  it("opens the history: newest first, from outside said, and how it came in last", async () => {
+    detail = { ...detail, canSeeHistory: true };
+    render(<DocumentPage id="d1" />);
+    await userEvent.click(await screen.findByRole("button", { name: "History" }));
+    const dialog = await screen.findByRole("dialog", { name: "History" });
+    await waitFor(() => expect(dialog.querySelectorAll(".document-history li")).toHaveLength(3));
+    expect([...dialog.querySelectorAll(".document-history strong")].map((row) => row.textContent)).toEqual(["Downloaded", "Opened", "Uploaded"]);
+    expect(dialog).toHaveTextContent("from outside the home network");
+    expect(dialog).toHaveTextContent("A member who is no longer here");
+  });
+
+  it("sends it to be read again and says so", async () => {
+    render(<DocumentPage id="d1" />);
+    await userEvent.click(await screen.findByRole("button", { name: "Read again" }));
+    expect(mockApi).toHaveBeenCalledWith("/api/library/documents/d1/read-text", { method: "POST" });
+    expect(await screen.findByText("It will be read again in the background.")).toBeInTheDocument();
+    expect(screen.getByText("Waiting")).toBeInTheDocument();
+  });
+});
+
+describe("expiry and archiving (lifecycle L1)", () => {
+  const ymd = (offset: number) => {
+    const now = new Date();
+    const date = new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset);
+    return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+  };
+
+  it("saves a valid-until date, and offers to archive by itself only once there is one", async () => {
+    render(<DocumentPage id="d1" />);
+    await screen.findByLabelText("Valid until");
+    expect(screen.queryByLabelText("Archive it by itself when it expires")).toBeNull();
+    await userEvent.type(screen.getByLabelText("Valid until"), "2030-05-01");
+    await userEvent.click(screen.getByLabelText("Archive it by itself when it expires"));
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(mockApi).toHaveBeenCalledWith("/api/library/documents/d1", {
+      method: "PATCH", body: JSON.stringify({ expiresOn: "2030-05-01", autoArchive: true })
+    }));
+  });
+
+  it("archives the open document and says so, and restores it", async () => {
+    render(<DocumentPage id="d1" />);
+    await userEvent.click(await screen.findByRole("button", { name: "Archive" }));
+    expect(mockApi).toHaveBeenCalledWith("/api/library/documents/d1/archive", { method: "POST", body: JSON.stringify({ archived: true }) });
+    expect(await screen.findByText(/Archived on .* by Mum\./)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Restore" }));
+    await waitFor(() => expect(screen.queryByText(/Archived on/)).toBeNull());
+  });
+
+  it("does not offer Archive to someone who may only read", async () => {
+    detail = { ...detail, canEdit: false, expiresOn: "2031-01-02" };
+    render(<DocumentPage id="d1" />);
+    await screen.findByRole("heading", { name: "Passport" });
+    expect(screen.queryByRole("button", { name: "Archive" })).toBeNull();
+    expect(screen.getByText("Valid until")).toBeInTheDocument();
+  });
+
+  it("marks cards that have expired, expire soon, or are archived", async () => {
+    catalog.documents = [
+      paper({ id: "a", title: "Old passport", expiresOn: ymd(-1) }),
+      paper({ id: "b", title: "Insurance", expiresOn: ymd(10) }),
+      paper({ id: "c", title: "Lease", expiresOn: ymd(400) }),
+      paper({ id: "d", title: "Receipt", archivedAt: "2026-12-01T00:00:00.000Z" })
+    ];
+    const { container } = render(<DocumentsPage />);
+    await screen.findByRole("link", { name: /Old passport/ });
+    expect([...container.querySelectorAll(".document-card-life")].map((badge) => badge.className.replace("document-card-life ", "")))
+      .toEqual(["is-expired", "is-expiring", "is-archived"]);
+  });
+
+  it("says when papers need attention and shows them on one click", async () => {
+    catalog = { ...catalog, due: { expiring: 2, expired: 1 } };
+    render(<DocumentsPage />);
+    expect(await screen.findByText("2 expire within 60 days · 1 has expired")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Show them" }));
+    await waitFor(() => expect(lastQuery).toMatchObject({ filters: { status: ["expiring", "expired"] } }));
+    // Once those are what is shown, the note has said its piece.
+    await waitFor(() => expect(screen.queryByText("Papers that need attention")).toBeNull());
   });
 });

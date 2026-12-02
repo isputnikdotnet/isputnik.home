@@ -377,3 +377,373 @@ button.document-card {
   border-color: var(--accent);
   background: var(--active);
 }
+
+/* ── One document's own page: the details panel on the left, the page on the right ── */
+
+.document-page .document-view {
+  grid-template-columns: minmax(330px, 400px) minmax(0, 1fr);
+}
+
+.document-panel {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  min-width: 0;
+  min-height: 0;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface-raised);
+  overflow: hidden;
+}
+
+/* The actions: a row of small tiles, an icon over a word. */
+.document-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 10px;
+  border-bottom: 1px solid var(--line);
+}
+
+.document-action {
+  display: inline-grid;
+  justify-items: center;
+  align-content: center;
+  /* Grow to share the row, never shrink below the word: a row that is too
+     narrow wraps a whole tile, not a word. */
+  flex: 1 0 auto;
+  gap: 3px;
+  min-width: 50px;
+  white-space: nowrap;
+  min-height: 56px;
+  padding: 6px 4px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  color: var(--ink);
+  background: var(--surface);
+  font-size: 0.74rem;
+  font-weight: 650;
+  line-height: 1.1;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.document-action:hover:not(:disabled) {
+  border-color: var(--mint);
+  background: var(--active);
+}
+
+.document-action:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.document-action.is-primary {
+  border-color: transparent;
+  color: #031116;
+  background: var(--gold);
+}
+
+:root[data-theme="orbit"] .document-action.is-primary,
+:root[data-theme="thanksgiving"] .document-action.is-primary {
+  color: #04121c;
+  background: var(--mint);
+}
+
+.document-action.is-primary:hover:not(:disabled) {
+  filter: brightness(1.06);
+}
+
+.document-action.is-danger {
+  color: var(--rose);
+}
+
+.document-action.is-danger:hover:not(:disabled) {
+  border-color: var(--rose);
+}
+
+.document-panel-body {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  min-height: 0;
+  padding: 12px 14px 16px;
+  overflow: auto;
+}
+
+.document-panel-details {
+  display: grid;
+  gap: 10px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+.document-panel-head {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+
+.document-panel-head h2 {
+  margin: 0;
+  font-size: 1.02rem;
+}
+
+.document-panel-state {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.document-panel-state.is-dirty {
+  color: var(--gold);
+}
+
+/* A field: its icon in a column of its own, lined up with the control. */
+.document-panel-row {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr);
+  gap: 10px;
+  align-items: start;
+}
+
+.document-panel-row > .document-panel-icon {
+  padding-top: 30px;
+}
+
+.document-panel-icon {
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+}
+
+.document-panel-control {
+  min-width: 0;
+}
+
+.document-panel .field {
+  gap: 5px;
+  font-size: 0.86rem;
+}
+
+.document-panel .field input,
+.document-panel .field select,
+.document-panel .field textarea {
+  min-height: 38px;
+  padding: 7px 10px;
+  font-size: 0.92rem;
+}
+
+.document-panel .field textarea {
+  font: inherit;
+  min-height: 76px;
+  line-height: 1.4;
+  resize: vertical;
+}
+
+.document-panel .suggest-input input {
+  min-height: 38px;
+}
+
+.document-panel-facts {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 8px 14px;
+  margin: 0;
+  font-size: 0.9rem;
+}
+
+.document-panel-facts dt {
+  color: var(--muted);
+}
+
+.document-panel-facts dd {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.document-panel-note {
+  white-space: pre-wrap;
+}
+
+/* The folded parts under the details: a name, what it comes to, and a chevron. */
+.document-panel-section {
+  border-bottom: 1px solid var(--line);
+}
+
+.document-panel-section summary {
+  display: grid;
+  grid-template-columns: 22px auto minmax(0, 1fr) 16px;
+  gap: 10px;
+  align-items: center;
+  padding: 12px 0;
+  cursor: pointer;
+  list-style: none;
+}
+
+.document-panel-section summary::-webkit-details-marker {
+  display: none;
+}
+
+.document-panel-section summary:focus-visible {
+  outline: 2px solid var(--mint);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+.document-panel-section-title {
+  font-weight: 700;
+}
+
+.document-panel-section-value {
+  display: inline-flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 0.84rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.document-panel-chevron {
+  color: var(--muted);
+  transition: transform 0.15s ease;
+}
+
+.document-panel-section[open] .document-panel-chevron {
+  transform: rotate(180deg);
+}
+
+.document-panel-section-body {
+  display: grid;
+  gap: 10px;
+  padding: 0 0 14px 32px;
+  font-size: 0.9rem;
+}
+
+.document-panel-section-body p {
+  margin: 0;
+}
+
+.document-panel-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* A document's history: one line per event, the time on the right. */
+.document-history {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.document-history li {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+  padding: 9px 4px;
+  border-bottom: 1px solid var(--line);
+}
+
+.document-history li:last-child {
+  border-bottom: 0;
+}
+
+.document-history-icon {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  color: var(--muted);
+  background: var(--active);
+}
+
+.document-history-what {
+  display: grid;
+  min-width: 0;
+  font-size: 0.9rem;
+}
+
+.document-history-what .muted {
+  font-size: 0.82rem;
+}
+
+.document-history time {
+  color: var(--muted);
+  font-size: 0.82rem;
+  white-space: nowrap;
+}
+
+@media (max-width: 900px) {
+  .document-page .document-view {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* On a narrow screen the page comes first; the details follow it. */
+  .document-page .document-view-page {
+    order: -1;
+  }
+
+  .document-panel {
+    overflow: visible;
+  }
+
+  .document-panel-body {
+    overflow: visible;
+  }
+}
+
+.document-history-body {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+}
+
+.document-history-modal {
+  width: min(620px, calc(100vw - 32px));
+  height: auto;
+  min-height: 0;
+  max-height: min(80vh, 760px);
+  grid-template-rows: auto minmax(0, 1fr);
+}
+
+/* Lifecycle (L1): the valid-until checkbox under its date, and a word on the card. */
+.document-panel-check {
+  margin-top: 8px;
+  font-size: 0.86rem;
+}
+
+.document-card-life {
+  justify-self: start;
+  padding: 0 7px;
+  border-radius: 999px;
+  font-weight: 650;
+}
+
+.document-card-life.is-expiring {
+  color: var(--gold);
+  background: color-mix(in srgb, var(--gold) 14%, transparent);
+}
+
+.document-card-life.is-expired {
+  color: var(--rose);
+  background: color-mix(in srgb, var(--rose) 14%, transparent);
+}
+
+.document-card-life.is-archived {
+  color: var(--muted);
+  background: var(--active);
+}

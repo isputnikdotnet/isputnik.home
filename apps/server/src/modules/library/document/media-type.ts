@@ -7,6 +7,7 @@ import { registerMediaType } from "../shared/media-types.js";
 import { enqueueLibraryScans } from "../shared/scan-lock.js";
 import { enqueueDocumentScan, processDocumentScanQueue } from "./scanner.js";
 import { enqueueDocumentTextScans } from "./text/scanner.js";
+import { runDocumentLifecycle } from "./lifecycle.js";
 
 export function registerDocumentMediaType(): void {
   registerMediaType({
@@ -38,6 +39,23 @@ export function registerDocumentMediaType(): void {
         run: () => {
           const queued = enqueueDocumentTextScans().length;
           return queued > 0 ? `Queued reading for ${queued} librar${queued === 1 ? "y" : "ies"}.` : "Every document has been read.";
+        }
+      },
+      {
+        // docs/documents-plan.md, "Document lifecycle". In L1 it only archives what
+        // has expired and was set to archive by itself; it never deletes. Locked,
+        // it does nothing, and runs again at the next unlock (index.ts).
+        key: "document_lifecycle",
+        label: "Document lifecycle",
+        description: "Archive documents that have expired and were set to be archived when they do. Nothing is ever deleted. Waits while documents are locked.",
+        category: "documents",
+        defaultEnabled: true,
+        defaultFrequency: "daily",
+        defaultTime: "00:30",
+        run: () => {
+          const result = runDocumentLifecycle();
+          if (result.locked) return "Documents are locked; this runs again when they are unlocked.";
+          return result.archived > 0 ? `Archived ${result.archived} expired document${result.archived === 1 ? "" : "s"}.` : "Nothing to archive.";
         }
       }
     ]

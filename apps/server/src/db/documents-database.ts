@@ -111,6 +111,45 @@ CREATE TABLE IF NOT EXISTS ${schema}.document_tags (
 );
 CREATE INDEX IF NOT EXISTS ${schema}.idx_document_tags_key ON document_tags(key);
 
+-- Who a document is from (or to): a bank, a clinic, a tax office. One per
+-- document, by name, like a tag — a list of them says as much about a household
+-- as its titles do, so it lives here and is gone while documents are locked.
+-- key = the name, normalised, so "Minnesota DPS" typed twice is one.
+CREATE TABLE IF NOT EXISTS ${schema}.document_item_correspondent (
+  item_id TEXT PRIMARY KEY,
+  key     TEXT NOT NULL,
+  name    TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ${schema}.idx_document_item_correspondent ON document_item_correspondent(key);
+
+-- A person's note on a document, free text.
+CREATE TABLE IF NOT EXISTS ${schema}.document_notes (
+  item_id TEXT PRIMARY KEY,
+  body    TEXT NOT NULL
+);
+
+-- A document's lifecycle (docs/documents-plan.md, "Document lifecycle"): when it
+-- stops being valid, whether it is archived, and — for L2 and L3, created now so
+-- they need no change to an existing file — its deletion protection and its
+-- retention rule. A document with no row has the defaults: no expiry, not
+-- archived, not protected, kept forever. Dates on the paper are YYYY-MM-DD.
+CREATE TABLE IF NOT EXISTS ${schema}.document_lifecycle (
+  item_id          TEXT PRIMARY KEY,
+  expires_on       TEXT,
+  auto_archive     INTEGER NOT NULL DEFAULT 0,
+  archived_at      TEXT,
+  archived_by      TEXT,                    -- users.id; NULL when a rule archived it
+  protected        INTEGER NOT NULL DEFAULT 0,
+  protected_by     TEXT,
+  protected_at     TEXT,
+  retention        TEXT NOT NULL DEFAULT 'keep' CHECK (retention IN ('keep', 'category', 'delete')),
+  retention_from   TEXT CHECK (retention_from IN ('expiry', 'archive', 'paper', 'added', 'date')),
+  retention_months INTEGER,
+  retention_days   INTEGER,
+  dispose_on       TEXT
+);
+CREATE INDEX IF NOT EXISTS ${schema}.idx_document_lifecycle_expires ON document_lifecycle(expires_on);
+
 -- Which sealed file is which document's (an encrypted library): the file's own
 -- id, from its authenticated header, checked on every open.
 CREATE TABLE IF NOT EXISTS ${schema}.document_sealed_files (
@@ -128,7 +167,10 @@ CREATE TABLE IF NOT EXISTS ${schema}.document_sealed_covers (
 
 /** Every table above, for copying one documents database into another. The
  *  full-text index is copied by its columns: its shadow tables are its own. */
-const PLAIN_TABLES = ["document_items", "document_pages", "document_item_category", "document_tags", "document_sealed_files", "document_sealed_covers"] as const;
+const PLAIN_TABLES = [
+  "document_items", "document_pages", "document_item_category", "document_tags",
+  "document_item_correspondent", "document_notes", "document_lifecycle", "document_sealed_files", "document_sealed_covers"
+] as const;
 const copyAll = (from: string, to: string) => [
   ...PLAIN_TABLES.map((table) => `INSERT OR REPLACE INTO ${to}.${table} SELECT * FROM ${from}.${table};`),
   `INSERT INTO ${to}.document_text (body, item_id, page) SELECT body, item_id, page FROM ${from}.document_text;`

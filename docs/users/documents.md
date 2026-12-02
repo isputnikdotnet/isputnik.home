@@ -82,12 +82,25 @@ server while Documents is unlocked.
   picture and read like any other page, in the To file tray and in every
   library, encrypted ones included. The picture is made in memory each time;
   no unencrypted copy is written anywhere.
-- **Search** looks at titles and at what documents say. A word finds its other
-  forms, in English and Russian.
-- **Filter** by category, tag, library, year and file kind.
-- **Edit details** on a document sets its title, the date on the paper, its
-  category and its tags. Administrators manage the list of categories under
-  Applications › Documents › Document categories.
+- **Search** looks at titles, at who a document is from, at notes, and at what
+  documents say. A word in the text finds its other forms, in English and Russian.
+- **Filter** by category, tag, correspondent, library, year and file kind.
+- **Document details**: an open document shows its details on the left, beside
+  the page. Whoever may edit the library changes them in place — title, category,
+  the date on the paper, tags, **correspondent** (who it is from or to: a bank,
+  a clinic; names already used are offered as you type) and a **note** — and
+  presses **Save**, which only lights up once something has changed. Someone who
+  may only read sees the same details as text. Administrators manage the list of
+  categories under Applications › Documents › Document categories.
+- Under the details, **Security & access** says whether the file is encrypted and
+  who may open it, **File information** gives its file name, size, pages and how
+  it came in, and **Extracted text** says whether its text has been read, with
+  **Show text** to see it in place of the page.
+- **Read again** sends one document's text to be read again in the background —
+  after a poor scan was replaced, say.
+- **History** (administrators) lists who opened, downloaded, edited, moved or
+  re-read the document, newest first, says when an open came from outside the
+  home network, and ends with how the document came in.
 - **Tags** are the same tags the rest of the app uses, kept with the documents'
   other details in their own database. Renaming, merging or deleting a tag on
   Control panel › Tags changes it on documents too; if Documents is locked at
@@ -96,16 +109,38 @@ server while Documents is unlocked.
   The Tags page does not count documents, so it never shows which tag names are
   on papers in libraries you cannot open.
 
-![A document open: the page on the left; on the right its category, date, library, folder and file, its tags, and Edit details, Move to library, Show text, Download and Delete](images/135-document-view.png)
+![A document open: on the left the actions (Save, Download, Move, Read again, History, Delete) over its details — title, category, date on the paper, tags, correspondent and note — and Security & access; on the right the page itself](images/135-document-view.png)
+
+## Expiry dates and the archive
+
+- **Valid until**: give a passport, an insurance policy or a warranty the date it
+  stops being valid, under the date on the paper. Nothing happens to a document
+  when that date passes; it is only marked.
+- **Reminders**: when papers you can open expire within 60 days, or already have,
+  the Documents page says how many, with **Show them**, and the Documents card on
+  Home shows the count. Cards say **Expires …**, **Expired** or **Archived**.
+  Nothing is sent or stored for this: it is worked out when you look.
+- **Archive** (in the row of actions) takes a document out of the everyday list,
+  search and counts. It stays in its library, with the same access and the same
+  encryption, and its own page still opens; **Restore** brings it back. Filter ›
+  Status › Archived shows what is archived.
+- **Archive it by itself when it expires**: a box under Valid until. The
+  **Document lifecycle** job (Control panel › Infrastructure › Scheduled jobs,
+  nightly) archives such documents once the date has passed. While documents are
+  locked it waits, and runs at the next unlock.
+- **Status** in the Filter: Active, Expiring soon, Expired, Archived. With none
+  chosen, the list shows everything that is not archived.
+- An archive is never a deletion: no document is ever deleted because it expired
+  or was archived.
 
 ## Moving a document into an encrypted library
 
-Open a document and choose **Move to library…**, or press **Select** on the
+Open a document and choose **Move**, or press **Select** on the
 Documents page, tick several, and move them together.
 
 Moving into an encrypted library encrypts the file, checks the copy against the
 original, and then **deletes the original** from its folder. Its title, date,
-category, tags and text go with it. Deleting a file does not scrub the disk
+category, tags, correspondent, note and text go with it. Deleting a file does not scrub the disk
 underneath; for that the disk itself must be encrypted or erased.
 
 ## Deleting a document

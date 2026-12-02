@@ -6,7 +6,10 @@ export const documentHref = (id: string): string => `/documents/${encodeURICompo
 
 export type DocumentSort = "recent" | "date" | "title" | "size";
 
-export type DocumentFilters = Record<"categories" | "tags" | "libraries" | "years" | "formats", string[]>;
+export type DocumentFilters = Record<"status" | "categories" | "tags" | "correspondents" | "libraries" | "years" | "formats", string[]>;
+
+/** Where a document is in its life (docs/documents-plan.md, "Document lifecycle"). */
+export type DocumentStatus = "active" | "expiring" | "expired" | "archived";
 
 /** A kind of paper a document can be filed under: one per document. */
 export interface DocumentCategory {
@@ -35,6 +38,18 @@ export interface DocumentItem {
   category: DocumentCategory | null;
   /** Its free-form tags, alphabetical. */
   tags: string[];
+  /** Who it is from or to, by name; null when nobody has said. */
+  correspondent: string | null;
+  /** The date it stops being valid (YYYY-MM-DD); null for never. */
+  expiresOn: string | null;
+  /** Archive it by itself once that date has passed. */
+  autoArchive: boolean;
+  /** Archived: out of the everyday views, still in its library. */
+  archivedAt: string | null;
+  /** Who archived it; null when the app did, or the person is gone. */
+  archivedBy: string | null;
+  /** Archived by the app when it expired, not by a person. */
+  archivedAutomatically?: boolean;
   source: "scan" | "upload" | "drop";
   addedAt: string;
   fileUrl: string;
@@ -54,12 +69,27 @@ export interface DocumentText {
 }
 
 export interface DocumentDetail extends DocumentItem {
+  /** A person's free-text note; "" for none. */
+  note: string;
+  /** Whether the text reader has read it (see DocumentText). */
+  textState: DocumentText["state"];
   canEdit: boolean;
   canDownload: boolean;
   /** May take it out of its library, to move it to another. */
   canMove?: boolean;
   /** May delete it, file and all. */
   canDelete?: boolean;
+  /** May see who opened it (administrators). */
+  canSeeHistory?: boolean;
+}
+
+/** What has happened to one document (GET …/history), newest first. */
+export interface DocumentHistory {
+  events: { event: string; at: string; who: string | null; outside: boolean; automatic?: boolean }[];
+  /** More happened than was sent. */
+  more: boolean;
+  addedAt: string;
+  source: DocumentItem["source"];
 }
 
 export interface DocumentCatalog {
@@ -74,7 +104,12 @@ export interface DocumentCatalog {
     /** Every category in the list's order; id "none" last when any document has none. */
     categories: { id: string; name: string; count: number }[];
     tags: { name: string; count: number }[];
+    correspondents: { name: string; count: number }[];
+    /** How many are in each status; archived ones are counted only here. */
+    status: { id: DocumentStatus; count: number }[];
   };
+  /** Of what this person may open: how many expire within 60 days, and have expired. */
+  due?: { expiring: number; expired: number };
 }
 
 /** A document library as the Documents page needs it: can this person add to it. */

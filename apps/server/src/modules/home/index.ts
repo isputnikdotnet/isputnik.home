@@ -15,6 +15,7 @@ import { accessibleLibraryIds } from "../library/shared/library-access.js";
 import { loadForYouRows } from "../social/for-you.js";
 import { registerWhatsNewRoutes } from "./whats-new.js";
 import { documentsLocked } from "../library/document/sealed/library.js";
+import { documentsDue } from "../library/document/lifecycle.js";
 import { ignoringLibraryHiders } from "../library/shared/library-network.js";
 
 /** How many waiting rows the front page shows before "See all". */
@@ -71,7 +72,15 @@ export async function homePlugin(app: FastifyInstance) {
     // have gone. Someone with none still learns nothing.
     const documentsAreLocked = documents === null && getSections().documents && request.sessionKind !== "device" && documentsLocked()
       && ignoringLibraryHiders(() => accessibleLibraryIds(user.id, user.role, "document").size > 0);
-    return { audiobooks: books("audiobook"), ebooks: books("ebook"), photos, documents, ...(documentsAreLocked ? { documentsLocked: true } : {}) };
+    // Papers that expire within the reminder window or already have: a count on the
+    // card, worked out now from what this person may open (never stored).
+    const due = documents === null ? null : documentsDue(documentLibraries);
+    const documentsDueCount = due ? due.expiring + due.expired : 0;
+    return {
+      audiobooks: books("audiobook"), ebooks: books("ebook"), photos, documents,
+      ...(documentsDueCount > 0 ? { documentsDue: documentsDueCount } : {}),
+      ...(documentsAreLocked ? { documentsLocked: true } : {})
+    };
   });
 
   // `date` is the VIEWER'S local calendar date (the server may sit in another

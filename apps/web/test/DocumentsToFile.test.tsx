@@ -122,7 +122,7 @@ describe("Documents › Settings", () => {
     const folder = await screen.findByRole("button", { name: /Scanner folder/ });
     expect(folder).toHaveTextContent("/mnt/user/scans");
     expect(folder).toHaveTextContent("2 waiting");
-    expect(screen.getByRole("button", { name: /Who files/ })).toHaveTextContent("1 named");
+    expect(screen.getByRole("button", { name: /Who sorts new scans/ })).toHaveTextContent("1 added");
   });
 
   it("saves another folder", async () => {

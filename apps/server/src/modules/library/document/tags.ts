@@ -11,6 +11,7 @@
 import { db } from "../../../db.js";
 import { normalizeText } from "../shared/tagging.js";
 import { documentsLocked } from "./sealed/library.js";
+import { NOT_ARCHIVED } from "./lifecycle.js";
 
 /** The tags of each of these documents, by name, in alphabetical order. */
 export function documentTagsByIds(itemIds: string[]): Map<string, string[]> {
@@ -54,7 +55,7 @@ export function documentTagCounts(libraryIds: string[]): { key: string; name: st
     FROM document_tags
     JOIN library_items ON library_items.id = document_tags.item_id AND library_items.deleted_at IS NULL
     JOIN document_items ON document_items.item_id = library_items.id AND document_items.status = 'available'
-    WHERE library_items.library_id IN (${libraryIds.map(() => "?").join(", ")})
+    WHERE library_items.library_id IN (${libraryIds.map(() => "?").join(", ")}) AND ${NOT_ARCHIVED}
     GROUP BY document_tags.key
     ORDER BY count DESC, name COLLATE NOCASE
   `).all(...libraryIds) as { key: string; name: string; count: number }[];
@@ -70,7 +71,7 @@ export function documentsWithTag(key: string, libraryIds: string[]): { id: strin
     JOIN library_items ON library_items.id = document_tags.item_id AND library_items.deleted_at IS NULL
     JOIN document_items ON document_items.item_id = library_items.id AND document_items.status = 'available'
     JOIN libraries ON libraries.id = library_items.library_id
-    WHERE document_tags.key = ? AND library_items.library_id IN (${libraryIds.map(() => "?").join(", ")})
+    WHERE document_tags.key = ? AND library_items.library_id IN (${libraryIds.map(() => "?").join(", ")}) AND ${NOT_ARCHIVED}
     ORDER BY title COLLATE NOCASE
   `).all(key, ...libraryIds) as { id: string; title: string; documentDate: string | null; libraryName: string }[];
 }

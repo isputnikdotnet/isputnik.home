@@ -16,6 +16,7 @@ import { applyPendingDocumentTagChanges } from "./tags.js";
 import { documentsDatabaseState } from "../../../db/documents-database.js";
 import { enqueueDocumentScan, processDocumentScanQueue } from "./scanner.js";
 import { enqueueDocumentTextScans, processDocumentTextQueue } from "./text/scanner.js";
+import { runDocumentLifecycle } from "./lifecycle.js";
 
 // Documents: papers, as a media type under library/ (docs/documents-plan.md).
 export async function documentPlugin(app: FastifyInstance) {
@@ -48,6 +49,8 @@ export async function documentPlugin(app: FastifyInstance) {
   // locked is scanned, and what was not read is read.
   const stopCatchingUp = onDocumentsUnlock(() => {
     setImmediate(() => {
+      // The lifecycle run that a lock made wait (lifecycle.ts).
+      try { runDocumentLifecycle(); } catch (err) { app.log.warn({ err }, "Documents: the lifecycle run after an unlock failed; it runs again tonight."); }
       const libraries = db.prepare("SELECT id, last_scanned_at FROM libraries WHERE type = 'document'").all() as { id: string; last_scanned_at: string | null }[];
       for (const library of libraries) if (!library.last_scanned_at) enqueueDocumentScan(library.id);
       enqueueDocumentTextScans(libraries.map((library) => library.id));

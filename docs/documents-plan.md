@@ -4,6 +4,10 @@ Status, 2026-11-30: D0–D3 and categories and tags are built and on the preview
 branch. Encryption (section 2.3) is planned: its trials (E0), its keys and lock (E1), the encrypted library (E2), the encrypted database (E3) and recovery (E4) are built. The format has not been reviewed by anyone outside the project, and
 Documents is not released until it has been.
 
+2026-12-02: the details panel (correspondent, note, history, read again) is built;
+a lifecycle plan (expiry, archive, recycle bin, retention: L1–L3) is written at the
+end of this file; the owner answered its questions (section 8) and L1 is under way.
+
 A Paperless-like library for the family's papers: passports, tax returns, contracts,
 receipts, letters. Files are PDFs and scanned images; the app reads the text out of
 them (OCR) so a paper can be found by what it says.
@@ -393,6 +397,7 @@ Members, not in the workspace.
 | ~~D4 Email~~ | Dropped by the owner, 2026-11-28. Nothing was built. The number is left unused so D5 and D6 keep theirs. | — |
 | **E0–E4 Encryption** | See "Encryption phases" below. Before D5, D6 and any release. | D0–D3 |
 | **D5 Filing** | Correspondent, document type, document date read from the text, suggestions. Paperless's auto-matching, only if D1–D3 show the need. | D2 |
+| **L1–L3 Lifecycle** | Expiry and archive (L1), recycle bin and deletion protection (L2), retention rules (L3). See "Document lifecycle" at the end. | D1–D3, E3 |
 | **D6 Outside** | Per-library outside switch, step-up window, view-only outside (which only removes the Download button: a browser that is shown a page can keep it, and the switch says so), access log page. Last on purpose: the feature is proven on the home network first. | D0–D3 |
 
 ### Encryption phases (planned 2026-11-30; E0–E4 built)
@@ -817,7 +822,8 @@ above; D5 (filing help) and D6 (outside access) come after.
 Done:
 
 - **Deleting a document** (`document/remove.ts`): from the viewer, or Select and
-  Delete for several. For good, file included: no recycle bin for documents. The
+  Delete for several. For good, file included: no recycle bin for documents (L2 of
+  the lifecycle plan proposes reversing this, 2026-12-02). The
   file goes first, and if it cannot be removed nothing else is. Needs the right
   to delete in the library; the deletion-protection policy applies. Logged without
   a name.
@@ -1100,7 +1106,17 @@ TV app, machine-learned auto-classification, handwriting.
 
 ## 8. Open questions for the owner
 
-None open. Both questions from the security proposal are answered:
+Answered 2026-12-02 (owner: "Yes, start L1"), from the lifecycle plan:
+
+1. **A recycle bin for documents: yes.** L2 reverses the "deleted for good" decision
+   of 2026-11-30. In an ordinary library a binned file stays on disk, plain, in a
+   hidden folder, for the bin's 30 days.
+2. **Expiry reminders: everyone who can open the document**, on the Documents page
+   and the Home card, computed when they look (never stored, so no title reaches the
+   main database). Email off unless turned on, and without titles.
+3. **L1 before the release; L2 and L3 after.**
+
+Answered earlier — both questions from the security proposal:
 
 - **Who may unlock** (2026-11-30): any administrator.
 - **Administrators do not get access to documents automatically** (answered
@@ -1133,3 +1149,238 @@ Asked for after the first Unraid test, modelled on what ebooks have. Encryption 
 - **Security**: tag and category lookups go through the same library fence, so a home-only library's documents, counts and tags are not there from outside, and never on a linked display. Category names are household-wide and are not secret.
 - **With encryption (E3)**: which document has which category or tag moves into the encrypted documents database; the list of category names stays where it is.
 - **Not built**: choosing a category at upload; bulk filing of several documents at once; suggesting a category from the text.
+
+## Document details panel (built 2026-12-01, not yet committed at the time of writing)
+
+The viewer was rebuilt from the owner's mock-up: the details on the left, edited in
+place with one Save, and the page on the right. Two pieces of D5 came with it.
+
+- **Correspondent**: who a paper is from or to, one per document, kept by name like a
+  tag (`document_item_correspondent` in the documents database). A name already in
+  use under the same key keeps its first spelling. Facet in the Filter, found by search.
+- **Note**: free text (`document_notes`), found by search.
+- **History** (administrators): the document's own entries in the activity log —
+  opened, downloaded, edited, moved, read again — newest first, with opens from
+  outside marked, ending with how it came in (`GET …/:id/history`).
+- **Read again** for one document (`POST …/:id/read-text`), for whoever may edit.
+- **History only reaches as far back as the activity log.** The optional "Prune the
+  activity log" job (off by default, 365 days) deletes older entries, and a document's
+  history with them.
+- **Not built**: a page to rename or merge correspondents across documents; custom
+  fields; the viewer's own toolbar (the browser's PDF viewer still draws it).
+
+## Document lifecycle: expiry, archive, bin, retention (planned 2026-12-02)
+
+From the owner's proposal (`isputnik-document-retention-proposal`, Downloads,
+2026-12-02), reviewed against the code the same day. Phases L1–L3 below. Nothing is
+built.
+
+### What the proposal sets, kept as it is
+
+- **Keep forever is the default**, for every existing and new document. Nothing is
+  ever disposed of unless someone chose that for this document or its category, and
+  automatic disposal is switched on for the install.
+- **Expiry never deletes.** An expired paper stays active until someone archives it,
+  or a rule they set does.
+- **Archiving is a flag, not a move.** An archived document stays in its library,
+  with its permissions and encryption; its file is not touched or re-encrypted.
+- **Nothing automatic is permanent.** Retention puts a document in the recycle bin;
+  only the bin's own period, or a person, deletes it for good.
+- **The lock is never bypassed.** While documents are locked the lifecycle job finds
+  nothing (it sees the stand-in database) and does nothing; it runs again at the next
+  unlock (`onDocumentsUnlock`, `keys/lock.ts`).
+
+### Where the review changed it
+
+1. **A recycle bin reverses a decision.** The leftovers (2026-11-30) chose "deleted
+   for good, no bin", because a bin in an ordinary library has to keep the plain
+   file. The proposal needs one. L2 reverses that decision, if the owner agrees (section 8):
+   - **Encrypted library**: the sealed file stays where it is; only the catalogue says
+     it is in the bin.
+   - **Not the app's shared Recycle Bin.** That bin (`trashed_items`,
+     `shared/trash.ts`) keeps each item's title and original path in the main
+     database and shows them on its page, which E3 forbids for a document. Documents
+     get a bin of their own, in the documents database, on the same promise (each item
+     keeps the window it was given) and the same default of 30 days.
+   - **Ordinary library**: the file moves into `<library>/.isputnik-bin/<item id>/`.
+     The scanner skips dot entries (`scanner.ts`), so it is not catalogued again. A
+     flag alone would not do: a scan revives any file it finds (`deleted_at` is
+     cleared when a file reappears).
+2. **Documents have no owner.** Access is per library, so there is nobody to "notify
+   the owner". Reminders and notices go to the people who can open the document (L1).
+3. **No title leaves the documents database.** The inbox, email and the activity
+   log are in the main database, which holds nothing that says what a paper is
+   (section 2.3, E3). So nothing about expiry or disposal is STORED as a message:
+   reminders are computed when someone looks, from the documents database, and
+   shown only while it is unlocked. Email carries no title, only "a document needs
+   your attention" and a link, and only if the owner turns it on.
+4. **"Prevent restored backups from resurrecting purged documents."** Backups never
+   hold library files, so a restore cannot bring a file back. It does bring back a
+   purged document's title, tags and text inside `documents.sqlite`. L2 keeps a list
+   of purged document ids (opaque ids, not secret) in `documents-purged.json` beside
+   the database, OUTSIDE backups, since it is always newer than any backup. After a
+   restore, everything on the list is forgotten again (`forgetDocuments`). If the
+   server itself is lost, the list goes with it; the guide says so.
+5. **New tables, not new columns.** The documents database has no migrations; it
+   gains tables (as correspondents and notes did). Expiry and archive state say what
+   papers a household has ("passport expires in May"), so they live there. Category
+   rules ("Taxes: 7 years") are not secret and live in the main database next to the
+   categories.
+6. **"After the date on the paper" replaces "after upload" as the usual start.**
+   Tax records are kept N years from the date on them, not from when they were
+   scanned. "After it was added" stays, for papers with no date.
+7. **Deletion approval is left out.** It is a workflow of its own (who approves,
+   where a request waits, what happens to one nobody answers). The bin and advance
+   notice cover mistakes.
+8. **Fewer modes.** One choice: Keep forever · Follow category · Delete. Delete then
+   asks "counted from" (expiry, archiving, the date on the paper, when it was added, or
+   a fixed date) and "after" (30 days, 90 days, 6 months, 1, 3, 5, 7 or 10 years, or a
+   number of months).
+9. **The bin is a page, not a filter.** Status (Active, Expiring soon, Expired,
+   Archived, Scheduled for deletion) is a facet on the Documents page; the bin is
+   Documents › Recycle bin, with Restore and Delete now.
+10. **Archive is the seventh tile** in the details panel's row. On a phone the row
+    wraps; that is accepted.
+11. **Expiry reminders come first.** For a family they are worth more than automatic
+    deletion, so they are in L1, not left to the end.
+
+### Storage
+
+Documents database (new tables, created by `documentsSchema()`; a document with no
+row has the defaults):
+
+```sql
+-- One row per document whose lifecycle differs from the defaults.
+CREATE TABLE document_lifecycle (
+  item_id          TEXT PRIMARY KEY,
+  expires_on       TEXT,              -- YYYY-MM-DD, the date on the paper's "valid until"
+  auto_archive     INTEGER NOT NULL DEFAULT 0,  -- archive when it expires
+  archived_at      TEXT,
+  archived_by      TEXT,              -- users.id
+  protected        INTEGER NOT NULL DEFAULT 0,  -- deletion protection (L2)
+  protected_by     TEXT,
+  protected_at     TEXT,
+  retention        TEXT NOT NULL DEFAULT 'keep' CHECK (retention IN ('keep', 'category', 'delete')),
+  retention_from   TEXT CHECK (retention_from IN ('expiry', 'archive', 'paper', 'added', 'date')),
+  retention_months INTEGER,           -- 30/90 days are stored as days below
+  retention_days   INTEGER,
+  dispose_on       TEXT               -- for retention_from = 'date'
+);
+
+-- What is in the recycle bin, and until when (L2).
+CREATE TABLE document_bin (
+  item_id     TEXT PRIMARY KEY,
+  binned_at   TEXT NOT NULL,
+  binned_by   TEXT,                   -- NULL when a retention rule put it there
+  purge_after TEXT NOT NULL,
+  reason      TEXT NOT NULL CHECK (reason IN ('manual', 'retention'))
+);
+```
+
+Main database: `document_category_retention (category_id PK, retention_from,
+retention_months, retention_days)` (L3), and app settings `documents.bin_days`
+(default 30) and `documents.auto_disposal` (default off). The scheduled disposal
+date is never stored; it is worked out each time from the rule and the trigger date,
+so a change to either is reflected at once.
+
+Both new tables join `PLAIN_TABLES` in `db/documents-database.ts`, so moving,
+deleting, the orphan sweep and the copy between plain and encrypted databases carry
+them like the rest.
+
+### L1 — Expiry and archive
+
+- **Valid until**: an optional date in the details panel, below the date on the paper.
+- **Archive / Restore**: a tile in the panel's row, for whoever may edit. Archived
+  documents are left out of the list, search, facets counts, Home and the Tags pages
+  unless the Status filter asks for them; the viewer says "Archived on … by …" with
+  Restore. Events `library.document.archived` / `unarchived` (no title), shown in History.
+- **Status facet**: Active (the default view: not archived, not in the bin), Expiring
+  soon (valid until within the next 60 days), Expired (valid until has passed, not
+  archived), Archived.
+- **Reminders**, computed when someone looks, never stored: a line on the Documents
+  page ("2 documents expire within 60 days, 1 has expired") opening those views, and a
+  count on the Documents card on Home. For anyone who can open those documents, from
+  the home network, while unlocked.
+- **Auto-archive when expired**: a checkbox under Valid until. Done by the daily
+  lifecycle job ("Document lifecycle", in `maintenance/jobs-catalog.ts`), which in L1
+  only archives.
+- **Done when**: tests show an archived document absent from list, search, facets and
+  Tags pages and present under Archived; the Expiring soon boundaries; nothing about
+  expiry in the main database (a test greps it for a known title after the job ran);
+  locked, the job changes nothing and runs at unlock.
+
+### L1 — built 2026-12-02
+
+As planned above, with these details:
+
+- `document_lifecycle` was created with ALL the columns of the storage section
+  (protection and retention included), so L2 and L3 need no change to an existing
+  documents database. It joins `PLAIN_TABLES`. Code: `document/lifecycle.ts`.
+- **Today** is the server's local date (its TZ). Expired: valid until is before
+  today. Expiring soon: from today to 60 days ahead, inclusive.
+- **Archived documents** leave the list (unless Status asks for them), search, every
+  facet count but Status, the tag and correspondent counts and a tag's document list;
+  their own page still opens. `POST …/:id/archive {archived}` for whoever may edit;
+  events `library.document.archived` / `unarchived`.
+- **The lifecycle job** is `document_lifecycle` (documents category, daily 00:30), in
+  the document media type; it also runs after every unlock. An archive it makes has no
+  actor; History shows it as done automatically.
+- **Reminders**: `due {expiring, expired}` in the catalog answer, and
+  `documentsDue` on `/api/home/libraries` as the Documents card's badge. Both are
+  counted per request from what the person may open; nothing is stored.
+- **Not built in L1**: email reminders (off by the owner's answer unless turned on;
+  nothing to turn on yet).
+
+### L2 — Recycle bin and deletion protection
+
+Waits on the owner's answer to section 8, question 1.
+
+- **Delete puts a document in the bin** for `documents.bin_days` (30). The bin page:
+  Restore, and Delete now (confirmed, for good, as today). Binned documents are out of
+  every list, count and search. The purge runs in the lifecycle job and goes through
+  `remove.ts` as today, then adds the id to `documents-purged.json`.
+- **Moving between libraries** is unchanged; a binned document cannot be moved.
+- **Protect from deletion**: a switch in a new **Retention & lifecycle** section of the
+  panel, set and removed by whoever may delete in the library. A protected document
+  cannot be deleted by hand or by a rule; Move still works (the document is the same
+  one). Deleting a document library is refused while any of its documents is
+  protected, saying how many.
+- **After a restore** (the backup restore in `modules/backups/`, when the restored
+  documents database is first opened): forget everything on the purged list.
+- **The guide** says plainly that deleting a document does not delete it from backups
+  made before; each backup goes with its own retention.
+- **Done when**: tests for an ordinary library (file in `.isputnik-bin`, not
+  re-catalogued by a scan, back in place on Restore, gone after the purge) and an
+  encrypted one (sealed file untouched until the purge); protection refuses Delete, the
+  rule and library deletion; a restored backup does not bring back a purged title.
+
+### L3 — Retention rules
+
+- **Per document**, in Retention & lifecycle: Keep forever (default) · Follow category ·
+  Delete (counted from + after, as in point 8). The section shows the result in words:
+  "This document will never be deleted automatically", "Goes to the recycle bin on 3
+  April 2033 (7 years after the date on the paper)", or "Not scheduled: it has no
+  valid-until date".
+- **Per category**, on Document categories (administrators): an optional rule. Only
+  documents set to Follow category use it; an explicit Keep forever wins. Changing a
+  rule first shows how many documents it would schedule, and the earliest date, before
+  it is saved.
+- **Automatic disposal** is off for the install until an administrator turns it on
+  (Documents › Settings). While off, dates are shown but nothing is binned.
+- **The lifecycle job** re-checks each candidate just before acting: its rule, the
+  trigger date, protection, whether it is archived or already binned. It is safe to
+  run twice. It only ever bins.
+- **Notice**: the Scheduled for deletion status (within 30 days), counted on the
+  Documents page like reminders. Optional email without titles.
+- **Restored from the bin after a rule binned it**: its retention becomes Keep forever,
+  and the panel says so, so it is not binned again the next night.
+- **Calendar arithmetic**: months and years add to the calendar date, clamped to the
+  month's last day (31 January + 1 month = 28 or 29 February).
+- **Done when**: tests for each "counted from", the clamping, category inheritance and
+  the explicit override, the switch being off, a protected document skipped, the
+  restored-then-not-rebinned case, and locked → nothing done.
+
+### Not in this plan
+
+Deletion approval; per-person retention; legal-hold workflows; a client-side
+"vault" provider (section 2.3 "The vault, later").

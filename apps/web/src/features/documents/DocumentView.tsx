@@ -1,6 +1,9 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { ArrowLeft, Download, FileText, FolderInput, Pencil, TextSearch, Trash2 } from "lucide-react";
+import {
+  Archive, ArchiveRestore, ArrowLeft, CalendarClock, CalendarDays, ChevronDown, Download, FileText, FolderInput, FolderOpen, History, Info,
+  Lock, NotebookPen, Pencil, Save, ScanText, ShieldCheck, Tag, Trash2, UserRound
+} from "lucide-react";
 import { api } from "../../api";
 import { DashboardShell } from "../../app/DashboardShell";
 import { LibraryPageHeader } from "../../shared/LibraryPageHeader";
@@ -8,31 +11,36 @@ import { followRoute, navigate } from "../../router";
 import { Button } from "../../shared/Button";
 import { Field } from "../../shared/Field";
 import { MessageBox } from "../../shared/MessageBox";
-import { Modal } from "../../shared/Modal";
 import { formatDate } from "../../shared/dates";
 import { formatBytes } from "../../shared/utils";
 import { SelectField } from "../../shared/SelectField";
+import { SuggestInput } from "../../shared/SuggestInput";
 import { TagEditor } from "../../shared/tags/TagEditor";
 import { useTagSuggestions } from "../../shared/tags/useTagSuggestions";
 import { DeleteDocuments } from "./DeleteDocuments";
+import { DocumentHistoryDialog } from "./DocumentHistory";
 import { MoveDocuments, type MoveOutcome } from "./MoveDocuments";
 import { moveSummary } from "./moveSummary";
-import { DOCUMENTS_HREF, canPreview, type DocumentCategory, type DocumentDetail, type DocumentLibrary, type DocumentText } from "./types";
+import {
+  DOCUMENTS_HREF, canPreview, type DocumentCatalog, type DocumentCategory, type DocumentDetail,
+  type DocumentLibrary, type DocumentText
+} from "./types";
 import "../../styles/documents.css";
 
-// One paper, open over the list: the page on the left, what is known about it on
-// the right. The file comes straight from the server each time (it is never
-// cached), in a frame for a PDF and as a picture for a scan; a kind a browser
-// cannot show is offered as a download instead.
+// One paper on a page of its own: what is known about it on the left, edited in
+// place and saved with one Save, and the page itself on the right. The file comes
+// straight from the server each time (it is never cached), in a frame for a PDF
+// and as a picture for a scan; a kind a browser cannot show is offered as a
+// download instead.
 export function DocumentPage({ id }: { id: string }) {
   const { t } = useTranslation();
   const [doc, setDoc] = useState<DocumentDetail | null>(null);
   const [error, setError] = useState("");
-  const [editing, setEditing] = useState(false);
   // Moving it to another library: the libraries are asked for when the dialog opens.
   const [moveTo, setMoveTo] = useState<DocumentLibrary[] | null>(null);
   const [moved, setMoved] = useState<MoveOutcome | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [history, setHistory] = useState(false);
   const [reload, setReload] = useState(0);
   // What the document says, fetched only when someone asks to see it.
   const [showText, setShowText] = useState(false);
@@ -99,8 +107,24 @@ export function DocumentPage({ id }: { id: string }) {
           onMoved={(outcome) => { setMoveTo(null); setMoved(outcome); setReload((n) => n + 1); }}
         />
       )}
+      {doc && history && <DocumentHistoryDialog doc={doc} onClose={() => setHistory(false)} />}
+      {moved && (
+        <MessageBox tone={moved.failed + moved.forbidden > 0 ? "warning" : "success"} title={t("documents.move.doneTitle")}>{moveSummary(t, moved)}</MessageBox>
+      )}
       {doc && (
         <div className="document-view">
+          <DocumentPanel
+            // A fresh form for each document, so one's edits never land on another.
+            key={doc.id}
+            doc={doc}
+            formatLabel={formatLabel}
+            showText={showText}
+            onToggleText={() => setShowText((on) => !on)}
+            onChanged={(next) => { setDoc(next); if (showText) setText(null); }}
+            onMove={openMove}
+            onDelete={() => setDeleting(true)}
+            onHistory={() => setHistory(true)}
+          />
           <div className="document-view-page">
             {showText ? (
               <div className="document-view-text">
@@ -130,153 +154,393 @@ export function DocumentPage({ id }: { id: string }) {
               </div>
             )}
           </div>
-          <aside className="document-view-details">
-            <dl>
-              <dt>{t("documents.field.category")}</dt>
-              <dd>{doc.category?.name ?? t("documents.notSetNeutral")}</dd>
-              <dt>{t("documents.field.date")}</dt>
-              <dd>{doc.documentDate ? formatDate(doc.documentDate, "long", { utc: true }) : t("documents.notSet")}</dd>
-              <dt>{t("documents.field.library")}</dt>
-              <dd>{doc.libraryName}</dd>
-              {doc.folder && (
-                <>
-                  <dt>{t("documents.field.folder")}</dt>
-                  <dd>{doc.folder}</dd>
-                </>
-              )}
-              <dt>{t("documents.field.file")}</dt>
-              <dd>{doc.fileName}</dd>
-              <dt>{t("documents.field.kind")}</dt>
-              <dd>{formatLabel} · {formatBytes(doc.sizeBytes)}{doc.pageCount ? ` · ${t("documents.pages", { count: doc.pageCount })}` : ""}</dd>
-              <dt>{t("documents.field.added")}</dt>
-              <dd>{formatDate(doc.addedAt, "long")}</dd>
-              {doc.encrypted && (
-                <>
-                  <dt>{t("documents.field.kept")}</dt>
-                  <dd>{t("documents.keptEncrypted")}</dd>
-                </>
-              )}
-            </dl>
-            {doc.tags.length > 0 && (
-              <div className="document-view-tags">
-                <TagEditor tags={doc.tags} suggestions={[]} tagHref={(tag) => `/tags/${encodeURIComponent(tag)}`} />
-              </div>
-            )}
-            <div className="document-view-actions">
-              {doc.canEdit && (
-                <Button variant="secondary" onClick={() => setEditing(true)}>
-                  <Pencil size={15} aria-hidden="true" />
-                  <span>{t("documents.editDetails")}</span>
-                </Button>
-              )}
-              {doc.canMove && (
-                <Button variant="secondary" onClick={openMove}>
-                  <FolderInput size={15} aria-hidden="true" />
-                  <span>{t("documents.move.button")}</span>
-                </Button>
-              )}
-              <Button variant="secondary" aria-pressed={showText} onClick={() => setShowText((on) => !on)}>
-                <TextSearch size={15} aria-hidden="true" />
-                <span>{showText ? t("documents.text.showPage") : t("documents.text.show")}</span>
-              </Button>
-              {doc.canDownload && (
-                <a className="secondary-button" href={`${doc.fileUrl}?download=1`} download>
-                  <Download size={15} aria-hidden="true" />
-                  <span>{t("documents.download")}</span>
-                </a>
-              )}
-            </div>
-            {doc.canDelete && (
-              <div className="document-view-actions">
-                <Button variant="text" danger onClick={() => setDeleting(true)}>
-                  <Trash2 size={15} aria-hidden="true" />
-                  <span>{t("documents.delete.button")}</span>
-                </Button>
-              </div>
-            )}
-            {moved && (
-              <MessageBox tone={moved.failed + moved.forbidden > 0 ? "warning" : "success"} title={t("documents.move.doneTitle")}>{moveSummary(t, moved)}</MessageBox>
-            )}
-            <p className="document-view-note">{t("documents.homeOnlyNote")}</p>
-          </aside>
         </div>
-      )}
-      {doc && editing && (
-        <EditDetails
-          doc={doc}
-          onClose={() => setEditing(false)}
-          onSaved={(next) => { setDoc(next); setEditing(false); }}
-        />
       )}
       </section>
     </DashboardShell>
   );
 }
 
-function EditDetails({ doc, onClose, onSaved }: { doc: DocumentDetail; onClose: () => void; onSaved: (doc: DocumentDetail) => void }) {
+interface Draft {
+  title: string;
+  categoryId: string;
+  date: string;
+  expiresOn: string;
+  autoArchive: boolean;
+  tags: string[];
+  correspondent: string;
+  note: string;
+}
+
+const draftOf = (doc: DocumentDetail): Draft => ({
+  title: doc.title,
+  categoryId: doc.category?.id ?? "",
+  date: doc.documentDate ?? "",
+  expiresOn: doc.expiresOn ?? "",
+  autoArchive: doc.autoArchive,
+  tags: doc.tags,
+  correspondent: doc.correspondent ?? "",
+  note: doc.note
+});
+
+/** What changed between what was saved and the form, as the server takes it. */
+function changesOf(saved: Draft, draft: Draft): Record<string, unknown> {
+  const changes: Record<string, unknown> = {};
+  if (draft.title.trim() !== saved.title) changes.title = draft.title.trim();
+  if (draft.categoryId !== saved.categoryId) changes.categoryId = draft.categoryId || null;
+  if (draft.date !== saved.date) changes.documentDate = draft.date || null;
+  if (draft.expiresOn !== saved.expiresOn) changes.expiresOn = draft.expiresOn || null;
+  // Without a date there is nothing to archive on; the server turns it off too.
+  const autoArchive = draft.expiresOn !== "" && draft.autoArchive;
+  if (autoArchive !== saved.autoArchive) changes.autoArchive = autoArchive;
+  if (draft.tags.join("\n") !== saved.tags.join("\n")) changes.tags = draft.tags;
+  if (draft.correspondent.trim() !== saved.correspondent) changes.correspondent = draft.correspondent.trim() || null;
+  if (draft.note.trim() !== saved.note) changes.note = draft.note.trim() || null;
+  return changes;
+}
+
+function DocumentPanel({ doc, formatLabel, showText, onToggleText, onChanged, onMove, onDelete, onHistory }: {
+  doc: DocumentDetail;
+  formatLabel: string;
+  showText: boolean;
+  onToggleText: () => void;
+  onChanged: (doc: DocumentDetail) => void;
+  onMove: () => void;
+  onDelete: () => void;
+  onHistory: () => void;
+}) {
   const { t } = useTranslation();
-  const [title, setTitle] = useState(doc.title);
-  const [date, setDate] = useState(doc.documentDate ?? "");
-  const [categoryId, setCategoryId] = useState(doc.category?.id ?? "");
-  const [tags, setTags] = useState<string[]>(doc.tags);
-  const [categories, setCategories] = useState<DocumentCategory[]>(doc.category ? [doc.category] : []);
-  const suggestions = useTagSuggestions("document");
+  // Keyed by value: a change that is not a detail (the text being queued) must
+  // not reset a form someone is in the middle of.
+  const savedKey = JSON.stringify(draftOf(doc));
+  const saved = useMemo(() => JSON.parse(savedKey) as Draft, [savedKey]);
+  const [draft, setDraft] = useState<Draft>(saved);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [justSaved, setJustSaved] = useState(false);
+  const [reading, setReading] = useState<"idle" | "busy" | "queued">("idle");
+  const [readError, setReadError] = useState("");
+  const [categories, setCategories] = useState<DocumentCategory[]>(doc.category ? [doc.category] : []);
+  const [correspondents, setCorrespondents] = useState<string[]>([]);
+  const tagSuggestions = useTagSuggestions("document");
+
+  // Whatever the server says now is what the form starts from again.
+  useEffect(() => { setDraft(saved); }, [saved]);
 
   useEffect(() => {
+    if (!doc.canEdit) return undefined;
     let live = true;
     api<{ categories: DocumentCategory[] }>("/api/library/document-categories")
       .then((answer) => { if (live) setCategories(answer.categories); })
       // The one it is in stays offered; the rest come when the list can be read.
       .catch(() => undefined);
+    // Names already in use, from the documents this person may open.
+    api<DocumentCatalog>("/api/library/documents/catalog", { method: "POST", body: JSON.stringify({ limit: 1 }) })
+      .then((answer) => { if (live) setCorrespondents((answer.facets.correspondents ?? []).map((one) => one.name)); })
+      .catch(() => undefined);
     return () => { live = false; };
-  }, []);
+  }, [doc.canEdit]);
 
-  const save = async (event: React.FormEvent) => {
-    event.preventDefault();
+  const changes = changesOf(saved, draft);
+  const dirty = Object.keys(changes).length > 0;
+  const set = <K extends keyof Draft>(key: K, value: Draft[K]) => {
+    setDraft((current) => ({ ...current, [key]: value }));
+    setJustSaved(false);
+  };
+
+  const save = async (event?: React.FormEvent) => {
+    event?.preventDefault();
+    if (!dirty || busy || draft.title.trim() === "") return;
     setBusy(true);
     setError("");
     try {
       const answer = await api<{ document: DocumentDetail }>(`/api/library/documents/${encodeURIComponent(doc.id)}`, {
         method: "PATCH",
-        body: JSON.stringify({ title: title.trim(), documentDate: date || null, categoryId: categoryId || null, tags })
+        body: JSON.stringify(changes)
       });
-      onSaved(answer.document);
+      onChanged(answer.document);
+      setJustSaved(true);
     } catch (err) {
       setError(err instanceof Error ? err.message : t("errors.unableToSave"));
+    } finally {
       setBusy(false);
     }
   };
 
+  const [archiving, setArchiving] = useState(false);
+  const [archiveError, setArchiveError] = useState("");
+  const archived = doc.archivedAt !== null;
+  const toggleArchive = async () => {
+    setArchiving(true);
+    setArchiveError("");
+    try {
+      const answer = await api<{ document: DocumentDetail }>(`/api/library/documents/${encodeURIComponent(doc.id)}/archive`, {
+        method: "POST",
+        body: JSON.stringify({ archived: !archived })
+      });
+      // Only the archive state: an edit in progress stays (the form is keyed by value).
+      onChanged({ ...doc, archivedAt: answer.document.archivedAt, archivedBy: answer.document.archivedBy, archivedAutomatically: answer.document.archivedAutomatically });
+    } catch (err) {
+      setArchiveError(err instanceof Error ? err.message : t(archived ? "documents.lifecycle.restoreFailed" : "documents.lifecycle.archiveFailed"));
+    } finally {
+      setArchiving(false);
+    }
+  };
+
+  const readAgain = async () => {
+    setReading("busy");
+    setReadError("");
+    try {
+      const answer = await api<{ document: DocumentDetail }>(`/api/library/documents/${encodeURIComponent(doc.id)}/read-text`, { method: "POST" });
+      // Only what the server knows about reading: an edit in progress stays.
+      onChanged({ ...doc, textState: answer.document.textState });
+      setReading("queued");
+    } catch (err) {
+      setReadError(err instanceof Error ? err.message : t("documents.panel.readAgainFailed"));
+      setReading("idle");
+    }
+  };
+
+  const fileSummary = `${formatLabel} · ${formatBytes(doc.sizeBytes)}${doc.pageCount ? ` · ${t("documents.pages", { count: doc.pageCount })}` : ""}`;
+  const notSet = <span className="muted">{t("documents.notSet")}</span>;
+
   return (
-    <Modal variant="card" title={t("documents.editDetails")} busy={busy} onClose={onClose} onSubmit={(event) => void save(event)}>
-      <Field label={t("documents.field.title")} value={title} onChange={setTitle} />
-      <SelectField
-        label={t("documents.field.category")}
-        value={categoryId}
-        onChange={setCategoryId}
-        disabled={busy}
-        options={[{ value: "", label: t("documents.noCategory") }, ...categories.map((category) => ({ value: category.id, label: category.name }))]}
-      />
-      <Field label={t("documents.field.dateOnPaper")} type="date" value={date} onChange={setDate} required={false} />
-      <div className="field">
-        <span>{t("documents.field.tags")}</span>
-        <TagEditor
-          tags={tags}
-          suggestions={suggestions}
-          alwaysOpen
-          onAdd={(tag) => setTags((current) => [...current, tag])}
-          onRemove={(tag) => setTags((current) => current.filter((other) => other !== tag))}
-        />
+    <form className="document-panel" onSubmit={(event) => void save(event)} aria-label={t("documents.panel.title")}>
+      <div className="document-actions" role="toolbar" aria-label={t("documents.panel.title")}>
+        {doc.canEdit && (
+          <Button variant="bare" type="submit" className="document-action is-primary" disabled={!dirty || busy || draft.title.trim() === ""}>
+            <Save size={19} aria-hidden="true" />
+            <span>{busy ? t("documents.saving") : t("documents.save")}</span>
+          </Button>
+        )}
+        {doc.canDownload && (
+          <a className="document-action" href={`${doc.fileUrl}?download=1`} download>
+            <Download size={19} aria-hidden="true" />
+            <span>{t("documents.download")}</span>
+          </a>
+        )}
+        {doc.canMove && (
+          <Button variant="bare" className="document-action" onClick={onMove}>
+            <FolderInput size={19} aria-hidden="true" />
+            <span>{t("documents.panel.moveShort")}</span>
+          </Button>
+        )}
+        {doc.canEdit && (
+          <Button variant="bare" className="document-action" disabled={reading === "busy"} onClick={() => void readAgain()}>
+            <ScanText size={19} aria-hidden="true" />
+            <span>{reading === "busy" ? t("documents.panel.readingAgain") : t("documents.panel.readAgain")}</span>
+          </Button>
+        )}
+        {doc.canEdit && (
+          <Button variant="bare" className="document-action" disabled={archiving} onClick={() => void toggleArchive()}>
+            {archived ? <ArchiveRestore size={19} aria-hidden="true" /> : <Archive size={19} aria-hidden="true" />}
+            <span>
+              {archiving
+                ? t(archived ? "documents.lifecycle.restoring" : "documents.lifecycle.archiving")
+                : t(archived ? "documents.lifecycle.restore" : "documents.lifecycle.archive")}
+            </span>
+          </Button>
+        )}
+        {doc.canSeeHistory && (
+          <Button variant="bare" className="document-action" onClick={onHistory}>
+            <History size={19} aria-hidden="true" />
+            <span>{t("documents.panel.history")}</span>
+          </Button>
+        )}
+        {doc.canDelete && (
+          <Button variant="bare" className="document-action is-danger" onClick={onDelete}>
+            <Trash2 size={19} aria-hidden="true" />
+            <span>{t("documents.delete.button")}</span>
+          </Button>
+        )}
       </div>
-      {error && <MessageBox tone="error" title={t("errors.unableToSave")}>{error}</MessageBox>}
-      <div className="modal-actions">
-        <Button variant="secondary" disabled={busy} onClick={onClose}>{t("common.cancel")}</Button>
-        <Button variant="primary" type="submit" disabled={busy || title.trim() === ""}>
-          {busy ? t("documents.saving") : t("documents.save")}
-        </Button>
+
+      <div className="document-panel-body">
+        {reading === "queued" && <MessageBox tone="success" title={t("documents.panel.readAgain")}>{t("documents.panel.readAgainQueued")}</MessageBox>}
+        {readError && <MessageBox tone="error" title={t("documents.panel.readAgainFailed")}>{readError}</MessageBox>}
+        {archiveError && <MessageBox tone="error" title={t(archived ? "documents.lifecycle.restoreFailed" : "documents.lifecycle.archiveFailed")}>{archiveError}</MessageBox>}
+        {archived && (
+          <MessageBox tone="info" title={t("documents.lifecycle.archivedTitle")}>
+            {doc.archivedAutomatically
+              ? t("documents.lifecycle.archivedAuto", { date: formatDate(doc.archivedAt!, "long") })
+              : doc.archivedBy
+                ? t("documents.lifecycle.archivedBy", { date: formatDate(doc.archivedAt!, "long"), name: doc.archivedBy })
+                : t("documents.lifecycle.archivedSomeone", { date: formatDate(doc.archivedAt!, "long") })}
+            {" "}
+            {t("documents.lifecycle.archivedBody")}
+          </MessageBox>
+        )}
+        <section className="document-panel-details">
+          <header className="document-panel-head">
+            <FileText size={18} aria-hidden="true" />
+            <h2>{t("documents.panel.title")}</h2>
+            {doc.canEdit && (dirty || justSaved) && (
+              <span className={`document-panel-state${dirty ? " is-dirty" : ""}`} role="status">
+                {dirty ? t("documents.panel.unsaved") : t("documents.panel.saved")}
+              </span>
+            )}
+          </header>
+          {error && <MessageBox tone="error" title={t("errors.unableToSave")}>{error}</MessageBox>}
+
+          {doc.canEdit ? (
+            <>
+              <PanelRow icon={<Pencil size={17} />}>
+                <Field label={t("documents.field.title")} value={draft.title} onChange={(value) => set("title", value)} />
+              </PanelRow>
+              <PanelRow icon={<FolderOpen size={17} />}>
+                <SelectField
+                  label={t("documents.field.category")}
+                  value={draft.categoryId}
+                  onChange={(value) => set("categoryId", value)}
+                  disabled={busy}
+                  options={[{ value: "", label: t("documents.noCategory") }, ...categories.map((category) => ({ value: category.id, label: category.name }))]}
+                />
+              </PanelRow>
+              <PanelRow icon={<CalendarDays size={17} />}>
+                <Field label={t("documents.field.dateOnPaper")} type="date" value={draft.date} onChange={(value) => set("date", value)} required={false} />
+              </PanelRow>
+              <PanelRow icon={<CalendarClock size={17} />}>
+                <Field label={t("documents.field.validUntil")} type="date" value={draft.expiresOn} onChange={(value) => set("expiresOn", value)} required={false} />
+                {draft.expiresOn !== "" && (
+                  <label className="field-checkbox document-panel-check">
+                    <input type="checkbox" checked={draft.autoArchive} onChange={(event) => set("autoArchive", event.target.checked)} />
+                    <span>{t("documents.lifecycle.autoArchive")}</span>
+                  </label>
+                )}
+              </PanelRow>
+              <PanelRow icon={<Tag size={17} />}>
+                <div className="field">
+                  <span>{t("documents.field.tags")}</span>
+                  <TagEditor
+                    tags={draft.tags}
+                    suggestions={tagSuggestions}
+                    onAdd={(tag) => set("tags", [...draft.tags, tag])}
+                    onRemove={(tag) => set("tags", draft.tags.filter((other) => other !== tag))}
+                  />
+                </div>
+              </PanelRow>
+              <PanelRow icon={<UserRound size={17} />}>
+                <div className="field">
+                  <span>{t("documents.field.correspondent")}</span>
+                  <SuggestInput
+                    value={draft.correspondent}
+                    onChange={(value) => set("correspondent", value)}
+                    suggestions={correspondents}
+                    placeholder={t("documents.panel.correspondentPlaceholder")}
+                    ariaLabel={t("documents.field.correspondent")}
+                    maxLength={120}
+                  />
+                </div>
+              </PanelRow>
+              <PanelRow icon={<NotebookPen size={17} />}>
+                <label className="field">
+                  <span>{t("documents.field.note")}</span>
+                  <textarea
+                    value={draft.note}
+                    rows={3}
+                    maxLength={4000}
+                    placeholder={t("documents.panel.notePlaceholder")}
+                    onChange={(event) => set("note", event.target.value)}
+                  />
+                </label>
+              </PanelRow>
+            </>
+          ) : (
+            // Someone who may only read sees the same details, as text.
+            <dl className="document-panel-facts">
+              <dt>{t("documents.field.category")}</dt>
+              <dd>{doc.category?.name ?? notSet}</dd>
+              <dt>{t("documents.field.date")}</dt>
+              <dd>{doc.documentDate ? formatDate(doc.documentDate, "long", { utc: true }) : notSet}</dd>
+              {doc.expiresOn && (
+                <>
+                  <dt>{t("documents.field.validUntil")}</dt>
+                  <dd>{formatDate(doc.expiresOn, "long", { utc: true })}</dd>
+                </>
+              )}
+              <dt>{t("documents.field.correspondent")}</dt>
+              <dd>{doc.correspondent ?? notSet}</dd>
+              <dt>{t("documents.field.tags")}</dt>
+              <dd>{doc.tags.length > 0 ? <TagEditor tags={doc.tags} suggestions={[]} tagHref={(tag) => `/tags/${encodeURIComponent(tag)}`} /> : notSet}</dd>
+              {doc.note && (
+                <>
+                  <dt>{t("documents.field.note")}</dt>
+                  <dd className="document-panel-note">{doc.note}</dd>
+                </>
+              )}
+            </dl>
+          )}
+        </section>
+
+        <PanelSection
+          icon={<ShieldCheck size={18} />}
+          title={t("documents.panel.security")}
+          value={doc.encrypted
+            ? <><Lock size={14} aria-hidden="true" />{t("documents.panel.encrypted")}</>
+            : t("documents.panel.standard")}
+        >
+          <p>{doc.encrypted ? t("documents.panel.encryptedBody") : t("documents.panel.standardBody")}</p>
+          <p>{t("documents.panel.whoOpens", { library: doc.libraryName })}</p>
+          <p className="muted">{t("documents.homeOnlyNote")}</p>
+        </PanelSection>
+
+        <PanelSection icon={<Info size={18} />} title={t("documents.panel.fileInfo")} value={fileSummary}>
+          <dl className="document-panel-facts">
+            <dt>{t("documents.field.file")}</dt>
+            <dd>{doc.fileName}</dd>
+            {doc.folder && (
+              <>
+                <dt>{t("documents.field.folder")}</dt>
+                <dd>{doc.folder}</dd>
+              </>
+            )}
+            <dt>{t("documents.field.library")}</dt>
+            <dd>{doc.libraryName}</dd>
+            <dt>{t("documents.field.kind")}</dt>
+            <dd>{fileSummary}</dd>
+            <dt>{t("documents.field.added")}</dt>
+            <dd>{formatDate(doc.addedAt, "long")}</dd>
+            <dt>{t("documents.field.source")}</dt>
+            <dd>{t(`documents.panel.source.${doc.source}`)}</dd>
+          </dl>
+        </PanelSection>
+
+        <PanelSection icon={<ScanText size={18} />} title={t("documents.panel.text")} value={t(`documents.panel.textState.${doc.textState}`)}>
+          {doc.textState !== "read" && (
+            <p className="muted">{doc.textState === "failed" ? t("documents.text.failed") : t("documents.text.waiting")}</p>
+          )}
+          <div className="document-panel-buttons">
+            <Button variant="secondary" compact aria-pressed={showText} onClick={onToggleText}>
+              {showText ? t("documents.text.showPage") : t("documents.text.show")}
+            </Button>
+          </div>
+        </PanelSection>
       </div>
-    </Modal>
+    </form>
+  );
+}
+
+/** One field of the details, with its icon in a column of its own. */
+function PanelRow({ icon, children }: { icon: ReactNode; children: ReactNode }) {
+  return (
+    <div className="document-panel-row">
+      <span className="document-panel-icon" aria-hidden="true">{icon}</span>
+      <div className="document-panel-control">{children}</div>
+    </div>
+  );
+}
+
+/** A folded part of the panel: its name and what it comes to, opened for the rest. */
+function PanelSection({ icon, title, value, children }: { icon: ReactNode; title: string; value: ReactNode; children: ReactNode }) {
+  return (
+    <details className="document-panel-section">
+      <summary>
+        <span className="document-panel-icon" aria-hidden="true">{icon}</span>
+        <span className="document-panel-section-title">{title}</span>
+        <span className="document-panel-section-value">{value}</span>
+        <ChevronDown size={16} className="document-panel-chevron" aria-hidden="true" />
+      </summary>
+      <div className="document-panel-section-body">{children}</div>
+    </details>
   );
 }

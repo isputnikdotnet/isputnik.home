@@ -22,7 +22,7 @@ import { TO_FILE_HREF, documentHref, type DocumentCatalog, type DocumentFilters,
 import "../../styles/documents.css";
 
 const PAGE = 60;
-const EMPTY: DocumentFilters = { categories: [], tags: [], libraries: [], years: [], formats: [] };
+const EMPTY: DocumentFilters = { status: [], categories: [], tags: [], correspondents: [], libraries: [], years: [], formats: [] };
 const UNLOCK_HREF = `${controlHref("documentSettings")}#document-encryption`;
 const LIST_STATE = "documents.list";
 const SORTS: DocumentSort[] = ["recent", "date", "title", "size"];
@@ -37,7 +37,8 @@ function readListState(): { search: string; sort: DocumentSort; filters: Documen
       search: typeof kept.search === "string" ? kept.search : "",
       sort: SORTS.includes(kept.sort as DocumentSort) ? kept.sort as DocumentSort : "recent",
       filters: {
-        categories: list(kept.filters?.categories), tags: list(kept.filters?.tags), libraries: list(kept.filters?.libraries),
+        status: list(kept.filters?.status), categories: list(kept.filters?.categories), tags: list(kept.filters?.tags), correspondents: list(kept.filters?.correspondents),
+        libraries: list(kept.filters?.libraries),
         years: list(kept.filters?.years), formats: list(kept.filters?.formats)
       }
     };
@@ -122,7 +123,7 @@ export function DocumentsPage() {
     } catch (err) {
       if (mine !== request.current) return;
       setError(err instanceof Error ? err.message : t("documents.loadFailed"));
-      if (offset === 0) setData({ documents: [], total: 0, facets: { libraries: [], formats: [], years: [], categories: [], tags: [] } });
+      if (offset === 0) setData({ documents: [], total: 0, facets: { libraries: [], formats: [], years: [], categories: [], tags: [], correspondents: [], status: [] } });
     }
   }, [query, sort, filters, t]);
 
@@ -131,20 +132,27 @@ export function DocumentsPage() {
   const formatLabel = useCallback((id: string) => t(`documents.format.${id}`, { defaultValue: id.toUpperCase() }), [t]);
   const facets = data?.facets;
   const order: FacetDef<keyof DocumentFilters>[] = useMemo(() => [
+    { key: "status", title: t("documents.filter.status"), searchable: false },
     { key: "categories", title: t("documents.filter.categories"), searchable: false },
     { key: "tags", title: t("documents.filter.tags"), searchable: true },
+    { key: "correspondents", title: t("documents.filter.correspondents"), searchable: true },
     { key: "libraries", title: t("documents.filter.libraries"), searchable: false },
     { key: "years", title: t("documents.filter.years"), searchable: false },
     { key: "formats", title: t("documents.filter.formats"), searchable: false }
   ], [t]);
   const libraryNames = useMemo(() => Object.fromEntries((facets?.libraries ?? []).map((library) => [library.id, library.name])), [facets]);
   const labels = useMemo(() => ({
+    status: Object.fromEntries((["active", "expiring", "expired", "archived"] as const).map((id) => [id, t(`documents.status.${id}`)])),
     categories: Object.fromEntries((facets?.categories ?? []).map((category) => [category.id, category.id === "none" ? t("documents.filter.noCategory") : category.name])),
     libraries: libraryNames,
     years: { none: t("documents.filter.noDate") },
     formats: Object.fromEntries((facets?.formats ?? []).map((format) => [format.id, formatLabel(format.id)]))
   }), [libraryNames, facets, formatLabel, t]);
-  const chipLabels = useMemo(() => ({ ...labels.libraries, ...labels.formats, ...labels.years, ...labels.categories }), [labels]);
+  const chipLabels = useMemo(() => ({ ...labels.libraries, ...labels.formats, ...labels.years, ...labels.categories, ...labels.status }), [labels]);
+  // Papers that expire soon or have expired, of what this person may open:
+  // worked out by the server when asked, never stored. Shown on the everyday view.
+  const due = data?.due;
+  const dueCount = due ? due.expiring + due.expired : 0;
 
   const documents = data?.documents ?? [];
   const filtered = query !== "" || Object.values(filters).some((list) => list.length > 0);
@@ -190,9 +198,12 @@ export function DocumentsPage() {
               <FacetFilterButton
                 order={order}
                 facets={{
+                  // Only the statuses something is in.
+                  status: (facets?.status ?? []).filter((status) => status.count > 0).map((status) => status.id),
                   // Only categories that hold something of this person's.
                   categories: (facets?.categories ?? []).filter((category) => category.count > 0).map((category) => category.id),
                   tags: (facets?.tags ?? []).map((tag) => tag.name),
+                  correspondents: (facets?.correspondents ?? []).map((correspondent) => correspondent.name),
                   libraries: (facets?.libraries ?? []).map((library) => library.id),
                   years: (facets?.years ?? []).map((year) => year.id),
                   formats: (facets?.formats ?? []).map((format) => format.id)
@@ -238,6 +249,22 @@ export function DocumentsPage() {
         <FacetFilterChips<keyof DocumentFilters> value={filters} onChange={setFilters} empty={EMPTY} labels={chipLabels} />
 
         {error && <MessageBox tone="error" title={t("documents.loadFailedTitle")}>{error}</MessageBox>}
+        {dueCount > 0 && filters.status.length === 0 && (
+          <MessageBox
+            tone="warning"
+            title={t("documents.lifecycle.dueTitle")}
+            action={(
+              <Button variant="secondary" compact onClick={() => setFilters({ ...filters, status: ["expiring", "expired"] })}>
+                {t("documents.lifecycle.dueShow")}
+              </Button>
+            )}
+          >
+            {[
+              due!.expiring > 0 ? t("documents.lifecycle.dueExpiring", { count: due!.expiring }) : null,
+              due!.expired > 0 ? t("documents.lifecycle.dueExpired", { count: due!.expired }) : null
+            ].filter(Boolean).join(" · ")}
+          </MessageBox>
+        )}
         {notice && <MessageBox tone="success" title={t("documents.upload.doneTitle")}>{notice}</MessageBox>}
         {moved && (
           <MessageBox tone={moved.failed + moved.forbidden > 0 ? "warning" : "success"} title={t("documents.move.doneTitle")}>{moveSummary(t, moved)}</MessageBox>
@@ -375,6 +402,7 @@ function DocumentCard({ item, formatLabel, selected, onToggle }: {
             {" · "}
             {formatBytes(item.sizeBytes)}
           </small>
+          <LifecycleBadge item={item} />
           {(item.category || item.tags.length > 0) && (
             <small className="document-card-labels">
               {item.category && <span className="document-card-category">{item.category.name}</span>}
@@ -395,4 +423,21 @@ function DocumentCard({ item, formatLabel, selected, onToggle }: {
       </a>
     </li>
   );
+}
+
+/** Archived, expired, or expiring soon: a word on the card, nothing otherwise. */
+function LifecycleBadge({ item }: { item: DocumentItem }) {
+  const { t } = useTranslation();
+  if (item.archivedAt) return <small className="document-card-life is-archived">{t("documents.status.archived")}</small>;
+  if (!item.expiresOn) return null;
+  const now = new Date();
+  const pad = (n: number) => String(n).padStart(2, "0");
+  const ymd = (date: Date) => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+  const today = ymd(now);
+  const soon = ymd(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 60));
+  if (item.expiresOn < today) return <small className="document-card-life is-expired">{t("documents.lifecycle.expired")}</small>;
+  if (item.expiresOn <= soon) {
+    return <small className="document-card-life is-expiring">{t("documents.lifecycle.expires", { date: formatDate(item.expiresOn, "long", { utc: true }) })}</small>;
+  }
+  return null;
 }

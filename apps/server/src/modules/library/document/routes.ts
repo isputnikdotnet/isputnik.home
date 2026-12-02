@@ -46,6 +46,8 @@ import {
 } from "./categories.js";
 import { normalizeText } from "../shared/tagging.js";
 import { documentTagCounts, documentTags, documentTagsByIds, setDocumentTags } from "./tags.js";
+import { MAX_CORRESPONDENT, MAX_NOTE, documentCorrespondentCounts, documentNote, setDocumentCorrespondent, setDocumentNote } from "./details.js";
+import { DOCUMENT_STATUSES, NOT_ARCHIVED, documentsDue, setDocumentArchived, setDocumentExpiry, statusCondition } from "./lifecycle.js";
 import { normaliseRelativePath, pathIsInside } from "../shared/storage-roots.js";
 import { removeThumbnailsForLibrary } from "../shared/thumbnail.js";
 import { DOCUMENT_SCAN_JOB, enqueueDocumentScan, ingestDocumentFile, processDocumentScanQueue } from "./scanner.js";
@@ -78,6 +80,8 @@ type DocumentRow = Pick<LibraryItemRow, "id" | "library_id" | "discovered_at">
     title: DocumentItemRow["title"]; cover_storage_key: ItemMetadataRow["cover_storage_key"] | null;
     updated_at: LibraryItemRow["updated_at"]; library_name: LibraryRow["name"];
     category_id: string | null; category_name: string | null;
+    correspondent_name: string | null;
+    expires_on: string | null; auto_archive: number | null; archived_at: string | null; archived_by: string | null; archived_by_name: string | null;
     /** Set when the document is in an encrypted library. */
     encrypted_library: string | null;
     /** Set when an encrypted document has a picture of its first page. */
@@ -100,6 +104,12 @@ const DOCUMENT_COLUMNS = `
   libraries.name AS library_name,
   document_categories.id AS category_id,
   document_categories.name AS category_name,
+  document_item_correspondent.name AS correspondent_name,
+  document_lifecycle.expires_on,
+  document_lifecycle.auto_archive,
+  document_lifecycle.archived_at,
+  document_lifecycle.archived_by,
+  archiver.display_name AS archived_by_name,
   document_library_keys.library_id AS encrypted_library,
   document_sealed_covers.item_id AS sealed_cover
 `;
@@ -111,6 +121,9 @@ const DOCUMENT_FROM = `
   LEFT JOIN item_metadata ON item_metadata.item_id = library_items.id
   LEFT JOIN document_item_category ON document_item_category.item_id = library_items.id
   LEFT JOIN document_categories ON document_categories.id = document_item_category.category_id
+  LEFT JOIN document_item_correspondent ON document_item_correspondent.item_id = library_items.id
+  LEFT JOIN document_lifecycle ON document_lifecycle.item_id = library_items.id
+  LEFT JOIN users AS archiver ON archiver.id = document_lifecycle.archived_by
   LEFT JOIN document_library_keys ON document_library_keys.library_id = library_items.library_id
   LEFT JOIN document_sealed_covers ON document_sealed_covers.item_id = library_items.id
 `;
@@ -133,6 +146,17 @@ function publicDocument(row: DocumentRow, match?: TextMatch, tags: string[] = []
     // What kind of paper it is (one, from the managed list) and its free-form tags.
     category: row.category_id && row.category_name ? { id: row.category_id, name: row.category_name } : null,
     tags,
+    // Who it is from or to, by name; null when nobody has said.
+    correspondent: row.correspondent_name,
+    // When it stops being valid (YYYY-MM-DD), and whether it is then archived by itself.
+    expiresOn: row.expires_on,
+    autoArchive: row.auto_archive === 1,
+    // Archived: out of the everyday views, still in its library. archivedBy is
+    // null when a rule did it (or the person is gone).
+    archivedAt: row.archived_at,
+    archivedBy: row.archived_at ? row.archived_by_name : null,
+    // Archived by the lifecycle run when it expired, not by a person.
+    archivedAutomatically: row.archived_at !== null && row.archived_by === null,
     source: row.source,
     addedAt: row.discovered_at,
     fileUrl: `/api/library/documents/${row.id}/file`,
@@ -198,8 +222,12 @@ const catalogSchema = z.object({
     // Category ids, or "none" for documents in no category.
     categories: z.array(z.string().max(64)).max(100).default([]),
     // Tag names; a document must wear every one of them.
-    tags: z.array(z.string().trim().min(1).max(100)).max(20).default([])
-  }).default({ libraries: [], formats: [], years: [], categories: [], tags: [] })
+    tags: z.array(z.string().trim().min(1).max(100)).max(20).default([]),
+    // Correspondents by name; a document is from any one of them.
+    correspondents: z.array(z.string().trim().min(1).max(MAX_CORRESPONDENT)).max(50).default([]),
+    // Active, expiring soon, expired, archived; none = the everyday view (not archived).
+    status: z.array(z.enum(["active", "expiring", "expired", "archived"])).max(4).default([])
+  }).default({ libraries: [], formats: [], years: [], categories: [], tags: [], correspondents: [], status: [] })
 });
 
 const editSchema = z.object({
@@ -209,8 +237,21 @@ const editSchema = z.object({
   // One of the managed categories; null takes it out of any.
   categoryId: z.string().trim().min(1).max(64).nullable().optional(),
   // The whole set of tags it should wear.
-  tags: z.array(z.string().trim().min(1).max(100)).max(50).optional()
+  tags: z.array(z.string().trim().min(1).max(100)).max(50).optional(),
+  // Who it is from or to; null or blank says nobody.
+  correspondent: z.string().max(MAX_CORRESPONDENT).nullable().optional(),
+  // A free-text note; null or blank removes it.
+  note: z.string().max(MAX_NOTE).nullable().optional(),
+  // The date it stops being valid; null clears it (and automatic archiving with it).
+  expiresOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
+  // Archive it by itself once that date has passed.
+  autoArchive: z.boolean().optional()
 });
+
+const archiveSchema = z.object({ archived: z.boolean() });
+
+/** How many events a document's history shows. */
+const HISTORY_LIMIT = 200;
 
 const deleteSchema = z.object({ ids: z.array(z.string().trim().min(1).max(64)).min(1).max(200) });
 
@@ -622,7 +663,7 @@ export async function documentRoutesPlugin(app: FastifyInstance) {
     }
     const user = request.user!;
     const query = parsed.data;
-    const filters = query.filters ?? { libraries: [], formats: [], years: [], categories: [], tags: [] };
+    const filters = query.filters ?? { libraries: [], formats: [], years: [], categories: [], tags: [], correspondents: [], status: [] };
     const allowed = [...accessibleLibraryIds(user.id, user.role, "document")];
     // Encrypted libraries wait for the passphrase and are absent from everything
     // below. Said only inside the house, where a document library answers at all.
@@ -630,7 +671,17 @@ export async function documentRoutesPlugin(app: FastifyInstance) {
 
     // Facets describe everything the person can open, whatever is filtered now.
     const inAllowed = allowed.map(() => "?").join(", ");
-    const facets = allowed.length === 0 ? { libraries: [], formats: [], years: [], categories: [], tags: [] } : {
+    const now = new Date();
+    const facets = allowed.length === 0 ? { libraries: [], formats: [], years: [], categories: [], tags: [], correspondents: [], status: [] } : {
+      // How many are in each status, archived included: the one facet that counts them.
+      status: DOCUMENT_STATUSES.map((id) => {
+        const condition = statusCondition(id, now);
+        return {
+          id,
+          count: (db.prepare(`SELECT COUNT(*) AS n ${DOCUMENT_FROM} WHERE library_items.deleted_at IS NULL AND library_items.library_id IN (${inAllowed}) AND ${condition.sql}`)
+            .get(...allowed, ...condition.params) as { n: number }).n
+        };
+      }),
       // Every category there is, in the list's order, with how many of this
       // person's documents are in each; "none" last when any are in none.
       categories: [
@@ -639,34 +690,35 @@ export async function documentRoutesPlugin(app: FastifyInstance) {
             (SELECT COUNT(*) FROM document_item_category
               JOIN library_items ON library_items.id = document_item_category.item_id AND library_items.deleted_at IS NULL
               JOIN document_items ON document_items.item_id = library_items.id AND document_items.status = 'available'
-              WHERE document_item_category.category_id = document_categories.id AND library_items.library_id IN (${inAllowed})) AS count
+              WHERE document_item_category.category_id = document_categories.id AND library_items.library_id IN (${inAllowed}) AND ${NOT_ARCHIVED}) AS count
           FROM document_categories ORDER BY document_categories.sort_order, document_categories.name COLLATE NOCASE
         `).all(...allowed) as { id: string; name: string; count: number }[]),
         ...((db.prepare(`
           SELECT COUNT(*) AS count ${DOCUMENT_FROM}
-          WHERE library_items.deleted_at IS NULL AND library_items.library_id IN (${inAllowed}) AND document_item_category.item_id IS NULL
+          WHERE library_items.deleted_at IS NULL AND library_items.library_id IN (${inAllowed}) AND document_lifecycle.archived_at IS NULL AND document_item_category.item_id IS NULL
         `).get(...allowed) as { count: number }).count > 0 ? [{
           id: "none", name: "",
           count: (db.prepare(`
             SELECT COUNT(*) AS count ${DOCUMENT_FROM}
-            WHERE library_items.deleted_at IS NULL AND library_items.library_id IN (${inAllowed}) AND document_item_category.item_id IS NULL
+            WHERE library_items.deleted_at IS NULL AND library_items.library_id IN (${inAllowed}) AND document_lifecycle.archived_at IS NULL AND document_item_category.item_id IS NULL
           `).get(...allowed) as { count: number }).count
         }] : [])
       ],
       tags: documentTagCounts(allowed).map((tag) => ({ name: tag.name, count: tag.count })),
+      correspondents: documentCorrespondentCounts(allowed).map((correspondent) => ({ name: correspondent.name, count: correspondent.count })),
       libraries: db.prepare(`
         SELECT libraries.id, libraries.name, COUNT(*) AS count ${DOCUMENT_FROM}
-        WHERE library_items.deleted_at IS NULL AND library_items.library_id IN (${inAllowed})
+        WHERE library_items.deleted_at IS NULL AND library_items.library_id IN (${inAllowed}) AND document_lifecycle.archived_at IS NULL
         GROUP BY libraries.id ORDER BY libraries.name COLLATE NOCASE
       `).all(...allowed) as { id: string; name: string; count: number }[],
       formats: db.prepare(`
         SELECT document_items.format AS id, COUNT(*) AS count ${DOCUMENT_FROM}
-        WHERE library_items.deleted_at IS NULL AND library_items.library_id IN (${inAllowed})
+        WHERE library_items.deleted_at IS NULL AND library_items.library_id IN (${inAllowed}) AND document_lifecycle.archived_at IS NULL
         GROUP BY document_items.format ORDER BY count DESC, document_items.format
       `).all(...allowed) as { id: string; count: number }[],
       years: (db.prepare(`
         SELECT COALESCE(substr(document_items.document_date, 1, 4), 'none') AS year, COUNT(*) AS count ${DOCUMENT_FROM}
-        WHERE library_items.deleted_at IS NULL AND library_items.library_id IN (${inAllowed})
+        WHERE library_items.deleted_at IS NULL AND library_items.library_id IN (${inAllowed}) AND document_lifecycle.archived_at IS NULL
         GROUP BY year ORDER BY (year = 'none'), year DESC
       `).all(...allowed) as { year: string; count: number }[]).map((row) => ({ id: row.year, count: row.count }))
     };
@@ -678,6 +730,7 @@ export async function documentRoutesPlugin(app: FastifyInstance) {
     }
     const wantedCategories = filters.categories ?? [];
     const wantedTags = [...new Set((filters.tags ?? []).map(normalizeText).filter(Boolean))];
+    const wantedCorrespondents = [...new Set((filters.correspondents ?? []).map(normalizeText).filter(Boolean))];
 
     const where = [`library_items.deleted_at IS NULL`, `library_items.library_id IN (${wanted.map(() => "?").join(", ")})`];
     const params: unknown[] = [...wanted];
@@ -688,6 +741,11 @@ export async function documentRoutesPlugin(app: FastifyInstance) {
       const ids = [...inText.keys()];
       where.push(`(document_items.title LIKE ? ESCAPE '\\' OR document_items.relative_path LIKE ? ESCAPE '\\'${ids.length > 0 ? ` OR library_items.id IN (${ids.map(() => "?").join(", ")})` : ""})`);
       params.push(likePattern(query.q), likePattern(query.q), ...ids);
+      // …and at who it is from, and at what someone noted on it.
+      const last = where.length - 1;
+      where[last] = `(${where[last]} OR document_item_correspondent.name LIKE ? ESCAPE char(92)
+        OR EXISTS (SELECT 1 FROM document_notes WHERE document_notes.item_id = library_items.id AND document_notes.body LIKE ? ESCAPE char(92)))`;
+      params.push(likePattern(query.q), likePattern(query.q));
     }
     const formats = (filters.formats ?? []).filter((id) => formatById(id));
     if (formats.length > 0) {
@@ -721,6 +779,19 @@ export async function documentRoutesPlugin(app: FastifyInstance) {
       params.push(key);
     }
 
+    const statuses = filters.status ?? [];
+    if (statuses.length === 0) {
+      where.push("document_lifecycle.archived_at IS NULL");
+    } else {
+      const parts = statuses.map((status) => statusCondition(status, now));
+      where.push(`(${parts.map((part) => part.sql).join(" OR ")})`);
+      params.push(...parts.flatMap((part) => part.params));
+    }
+    if (wantedCorrespondents.length > 0) {
+      where.push(`document_item_correspondent.key IN (${wantedCorrespondents.map(() => "?").join(", ")})`);
+      params.push(...wantedCorrespondents);
+    }
+
     const whereSql = where.join(" AND ");
     const total = (db.prepare(`SELECT COUNT(*) AS n ${DOCUMENT_FROM} WHERE ${whereSql}`).get(...params) as { n: number }).n;
     const rows = db.prepare(`
@@ -735,6 +806,8 @@ export async function documentRoutesPlugin(app: FastifyInstance) {
       documents: rows.map((row) => publicDocument(row, inText.get(row.id), tagsOf.get(row.id) ?? [])),
       total,
       facets,
+      // What needs looking at, of what this person may open: worked out now, never stored.
+      due: documentsDue(allowed, now),
       locked
     });
   });
@@ -752,12 +825,89 @@ export async function documentRoutesPlugin(app: FastifyInstance) {
     return getAccessibleLibrary(row.library_id, user.id, user.role, "document") ? row : null;
   }
 
+  /** Whether the text reader has read it: "read", "failed", or "waiting". */
+  const textState = (id: string): "read" | "failed" | "waiting" => {
+    const state = db.prepare(`SELECT status FROM item_model_scans WHERE item_id = ? AND pass = '${OCR_PASS}'`).get(id) as { status: "ok" | "failed" } | undefined;
+    return state?.status === "ok" ? "read" : state?.status === "failed" ? "failed" : "waiting";
+  };
+
+  /** One document as its own page shows it: everything known, and what this
+   *  person may do with it. */
+  function documentDetail(request: FastifyRequest, row: DocumentRow) {
+    const user = request.user!;
+    const caps = libraryCapabilities({ id: row.library_id }, user.id, user.role);
+    return {
+      ...publicDocument(row, undefined, documentTags(row.id)),
+      note: documentNote(row.id),
+      textState: textState(row.id),
+      canEdit: caps.canEdit,
+      canDownload: caps.canDownload,
+      canMove: caps.canDelete,
+      canDelete: caps.canDelete,
+      // Who opened it is the household's record, kept for administrators.
+      canSeeHistory: user.role === "admin"
+    };
+  }
+
   app.get("/api/library/documents/:id", { preHandler: guarded, config: { previewSafe: true } }, async (request, reply) => {
     const row = readableDocument(request, (request.params as { id: string }).id);
     if (!row) return reply.code(404).send({ error: "Document not found" });
+    return reply.send({ document: documentDetail(request, row) });
+  });
+
+  // What has happened to one document: who opened, downloaded, edited, moved it
+  // or had it read again, newest first. Administrators only.
+  app.get("/api/library/documents/:id/history", { preHandler: guarded }, async (request, reply) => {
+    const id = (request.params as { id: string }).id;
+    const row = readableDocument(request, id);
+    if (!row || request.user!.role !== "admin") return reply.code(404).send({ error: "Document not found" });
+    const events = db.prepare(`
+      SELECT activity_logs.event AS event, activity_logs.created_at AS at, activity_logs.detail AS detail,
+        activity_logs.actor_user_id AS actor, users.display_name AS name, users.email AS email
+      FROM activity_logs
+      LEFT JOIN users ON users.id = activity_logs.actor_user_id
+      WHERE activity_logs.target_type = 'document' AND activity_logs.target_id = ?
+      ORDER BY activity_logs.created_at DESC
+      LIMIT ?
+    `).all(id, HISTORY_LIMIT + 1) as { event: string; at: string; detail: string; actor: string | null; name: string | null; email: string | null }[];
+    return reply.header("Cache-Control", "private, no-store").send({
+      events: events.slice(0, HISTORY_LIMIT).map((event) => ({
+        event: event.event.replace(/^library\.document\./, ""),
+        at: event.at,
+        who: event.name ?? event.email ?? null,
+        // An open or download from outside the home network says so in its detail.
+        outside: /\(outside\)/.test(event.detail),
+        // Done by the app itself (the lifecycle run), not by a person.
+        automatic: event.actor === null && event.event === "library.document.archived"
+      })),
+      more: events.length > HISTORY_LIMIT,
+      addedAt: row.discovered_at,
+      source: row.source
+    });
+  });
+
+  // Read this one document again, as if it had never been read: after a poor
+  // scan was replaced, say. For whoever may edit it.
+  app.post("/api/library/documents/:id/read-text", { preHandler: guarded }, async (request, reply) => {
+    const id = (request.params as { id: string }).id;
+    const row = readableDocument(request, id);
+    if (!row) return reply.code(404).send({ error: "Document not found" });
     const user = request.user!;
-    const caps = libraryCapabilities({ id: row.library_id }, user.id, user.role);
-    return reply.send({ document: { ...publicDocument(row, undefined, documentTags(row.id)), canEdit: caps.canEdit, canDownload: caps.canDownload, canMove: caps.canDelete, canDelete: caps.canDelete } });
+    if (!canUserWriteLibrary({ id: row.library_id }, user.id, user.role)) {
+      return reply.code(403).send({ error: "You can't edit documents in this library." });
+    }
+    db.prepare(`DELETE FROM item_model_scans WHERE pass = '${OCR_PASS}' AND item_id = ?`).run(id);
+    enqueueDocumentTextScans([row.library_id]);
+    void processDocumentTextQueue();
+    logActivity({
+      event: "library.document.read_again",
+      actorUserId: user.id,
+      targetType: "document",
+      targetId: id,
+      detail: "Queued reading a document again.",
+      ipAddress: request.ip
+    });
+    return reply.send({ document: documentDetail(request, row) });
   });
 
   // Delete documents for good, files included (remove.ts). Needs the right to
@@ -860,7 +1010,10 @@ export async function documentRoutesPlugin(app: FastifyInstance) {
     if (parsed.error) {
       return reply.code(400).send({ error: "Invalid document details", details: parsed.error });
     }
-    const { title, documentDate, categoryId, tags } = parsed.data;
+    const { title, documentDate, categoryId, tags, correspondent, note, expiresOn, autoArchive } = parsed.data;
+    if (expiresOn != null && !isRealDate(expiresOn)) {
+      return reply.code(400).send({ error: "That date does not exist." });
+    }
     if (documentDate != null && !isRealDate(documentDate)) {
       return reply.code(400).send({ error: "That date does not exist." });
     }
@@ -878,6 +1031,9 @@ export async function documentRoutesPlugin(app: FastifyInstance) {
       }
       if (categoryId !== undefined) setDocumentCategory(id, categoryId);
       if (tags !== undefined) setDocumentTags(id, tags);
+      if (correspondent !== undefined) setDocumentCorrespondent(id, correspondent);
+      if (note !== undefined) setDocumentNote(id, note);
+      if (expiresOn !== undefined || autoArchive !== undefined) setDocumentExpiry(id, expiresOn, autoArchive);
       db.prepare("UPDATE library_items SET updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = ?").run(id);
     })();
 
@@ -890,9 +1046,34 @@ export async function documentRoutesPlugin(app: FastifyInstance) {
       detail: "Edited a document's details.",
       ipAddress: request.ip
     });
-    const fresh = readableDocument(request, id)!;
-    const caps = libraryCapabilities({ id: fresh.library_id }, user.id, user.role);
-    return reply.send({ document: { ...publicDocument(fresh, undefined, documentTags(fresh.id)), canEdit: caps.canEdit, canDownload: caps.canDownload } });
+    return reply.send({ document: documentDetail(request, readableDocument(request, id)!) });
+  });
+
+  // Archive a document, or bring it back: out of the everyday views, still in its
+  // library with its permissions and encryption. For whoever may edit it.
+  app.post("/api/library/documents/:id/archive", { preHandler: guarded }, async (request, reply) => {
+    const id = (request.params as { id: string }).id;
+    const row = readableDocument(request, id);
+    if (!row) return reply.code(404).send({ error: "Document not found" });
+    const user = request.user!;
+    if (!canUserWriteLibrary({ id: row.library_id }, user.id, user.role)) {
+      return reply.code(403).send({ error: "You can't edit documents in this library." });
+    }
+    const parsed = parseBody(archiveSchema, request.body ?? {});
+    if (parsed.error) return reply.code(400).send({ error: "Say whether to archive it.", details: parsed.error });
+    const wasArchived = row.archived_at !== null;
+    if (wasArchived !== parsed.data.archived) {
+      setDocumentArchived(id, parsed.data.archived, user.id);
+      logActivity({
+        event: parsed.data.archived ? "library.document.archived" : "library.document.unarchived",
+        actorUserId: user.id,
+        targetType: "document",
+        targetId: id,
+        detail: parsed.data.archived ? "Archived a document." : "Brought a document back from the archive.",
+        ipAddress: request.ip
+      });
+    }
+    return reply.send({ document: documentDetail(request, readableDocument(request, id)!) });
   });
 
   // A HEIC photo as a JPEG, for the page: browsers cannot show HEIC. Made each

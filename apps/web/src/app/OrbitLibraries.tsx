@@ -34,7 +34,7 @@ interface LibraryCard {
 
 // documents is null when this person has no document library to open from here
 // — or has one and Documents is locked, which documentsLocked then says.
-type Counts = Partial<Record<LibraryKey, number | null>> & { documentsLocked?: boolean };
+type Counts = Partial<Record<LibraryKey, number | null>> & { documentsLocked?: boolean; documentsDue?: number };
 
 /** Ask again next time: Documents was just locked or unlocked, so its card changes. */
 export function forgetLibraryCounts(): void {
@@ -88,7 +88,8 @@ function useLibraryCards(): LibraryCard[] {
     sections.documents && (known.documents != null || known.documentsLocked === true) && {
       key: "documents", label: t("nav.documents"),
       sub: known.documents != null ? t("orbit.documentsCount", { count: known.documents }) : t("orbit.documentsLocked"),
-      href: "/documents", art: documentsArt, icon: FileText, external: false, badge: 0
+      // Papers that expire soon or have expired (lifecycle L1), counted by the server.
+      href: "/documents", art: documentsArt, icon: FileText, external: false, badge: known.documentsDue ?? 0
     },
     gamesAvailable && sections.games && { key: "games", label: t("nav.games"), sub: t("orbit.gamesSub"), href: "/games/", art: gamesArt, icon: Gamepad2, external: true, badge: waiting }
   ];

@@ -248,6 +248,13 @@ export interface DocumentItemCategoryRow {
   category_id: string;
 }
 
+/** `document_item_correspondent` */
+export interface DocumentItemCorrespondentRow {
+  item_id: string;
+  key: string;
+  name: string;
+}
+
 /** `document_items` */
 export interface DocumentItemRow {
   item_id: string;
@@ -269,6 +276,12 @@ export interface DocumentLibraryKeyRow {
   library_id: string;
   wrapped_key: string;
   created_at: string;
+}
+
+/** `document_notes` */
+export interface DocumentNoteRow {
+  item_id: string;
+  body: string;
 }
 
 /** `document_pages` */
@@ -1783,8 +1796,10 @@ export interface TableRows {
   document_categories: DocumentCategoryRow;
   document_files: DocumentFileRow;
   document_item_category: DocumentItemCategoryRow;
+  document_item_correspondent: DocumentItemCorrespondentRow;
   document_items: DocumentItemRow;
   document_library_keys: DocumentLibraryKeyRow;
+  document_notes: DocumentNoteRow;
   document_pages: DocumentPageRow;
   document_sealed_covers: DocumentSealedCoverRow;
   document_sealed_files: DocumentSealedFileRow;
