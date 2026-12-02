@@ -158,6 +158,16 @@ async function fetchApplicationsData(): Promise<ApplicationsData> {
 const FRESH_MS = 60_000;
 let cached: { at: number; promise: Promise<ApplicationsData> } | null = null;
 
+const CHANGED = "isputnik:applications-changed";
+
+/** Something the cached figures depend on just changed (documents were locked
+ *  or unlocked: their libraries' sizes cannot be counted while locked). Drops
+ *  the cache and has every page showing the figures fetch them again. */
+export function applicationsChanged(): void {
+  cached = null;
+  window.dispatchEvent(new Event(CHANGED));
+}
+
 function load(force: boolean): Promise<ApplicationsData> {
   if (!force && cached && Date.now() - cached.at < FRESH_MS) return cached.promise;
   const promise = fetchApplicationsData();
@@ -181,6 +191,11 @@ export function useApplicationsData() {
   }, []);
 
   useEffect(() => { void reload(false); }, [reload]);
+  useEffect(() => {
+    const again = () => { void reload(true); };
+    window.addEventListener(CHANGED, again);
+    return () => window.removeEventListener(CHANGED, again);
+  }, [reload]);
 
   /** Switch an application on or off in the menu — the save Appearance's Sections
    *  card made until v2. Applied at once, so the menu beside the page changes with
