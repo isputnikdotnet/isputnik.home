@@ -199,8 +199,9 @@ describe("a HEIC photo of a paper", () => {
 
   it("is turned into a JPEG for the reader, and its text found like any other", async () => {
     write(dir, "papers/phone.heic", HEIC);
-    const converted: string[] = [];
-    setHeicConverter(async (file) => { converted.push(path.basename(file)); return AS_JPEG; });
+    const converted: boolean[] = [];
+    // Handed the photo's bytes, not a path: nothing is decoded from disk.
+    setHeicConverter(async (bytes) => { converted.push(bytes.equals(HEIC)); return AS_JPEG; });
     const sent: { type: string; bytes: Buffer }[] = [];
     const real = engine();
     setDocumentEngine({ ...real, read: async (bytes, type, options) => {
@@ -209,7 +210,7 @@ describe("a HEIC photo of a paper", () => {
       return real.read(bytes, type, options);
     } });
     await scanAndRead();
-    expect(converted).toEqual(["phone.heic"]);
+    expect(converted).toEqual([true]);
     // The engine was sent the JPEG, never the HEIC bytes.
     expect(sent.some((call) => call.type === "image/jpeg" && call.bytes.equals(AS_JPEG))).toBe(true);
     expect(sent.some((call) => call.bytes.equals(HEIC))).toBe(false);

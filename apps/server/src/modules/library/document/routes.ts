@@ -50,7 +50,7 @@ import { normaliseRelativePath, pathIsInside } from "../shared/storage-roots.js"
 import { removeThumbnailsForLibrary } from "../shared/thumbnail.js";
 import { DOCUMENT_SCAN_JOB, enqueueDocumentScan, ingestDocumentFile, processDocumentScanQueue } from "./scanner.js";
 import { DOCUMENT_EXTENSIONS, formatById, verifiedFormat } from "./formats.js";
-import { documentEngine } from "./text/engine-client.js";
+import { MAX_DOCUMENT_BYTES, documentEngine } from "./text/engine-client.js";
 import { OCR_PASS } from "./text/model-id.js";
 import { documentTextTotals, enqueueDocumentTextScans, processDocumentTextQueue } from "./text/scanner.js";
 import { documentPagesText, forgetDocumentText, searchDocumentText, type TextMatch } from "./text/search.js";
@@ -138,10 +138,9 @@ function publicDocument(row: DocumentRow, match?: TextMatch, tags: string[] = []
     fileUrl: `/api/library/documents/${row.id}/file`,
     /** Kept encrypted on disk, in a library the app stores itself. */
     encrypted: row.encrypted_library !== null,
-    // A kind a browser cannot show is shown as a picture made from it. Not in an
-    // encrypted library: the conversion needs a plain file on disk, which such a
-    // library never has.
-    previewUrl: row.format === "heic" && row.encrypted_library === null ? `/api/library/documents/${row.id}/preview` : null,
+    // A kind a browser cannot show is shown as a picture made from it, in memory
+    // (heic.ts), so an encrypted library's too.
+    previewUrl: row.format === "heic" ? `/api/library/documents/${row.id}/preview` : null,
     // A picture of the first page, once the document has been read. An encrypted
     // library keeps it sealed in its own folder and serves it through its own route.
     coverUrl: row.sealed_cover ? `/api/library/documents/${row.id}/cover?v=${encodeURIComponent(row.updated_at)}`
@@ -897,16 +896,39 @@ export async function documentRoutesPlugin(app: FastifyInstance) {
   });
 
   // A HEIC photo as a JPEG, for the page: browsers cannot show HEIC. Made each
-  // time it is asked for and never kept. Opening it is recorded like the file.
+  // time it is asked for, in memory, and never kept — from an encrypted
+  // library's sealed file too, with no plain copy on disk. Opening it is
+  // recorded like the file.
   app.get("/api/library/documents/:id/preview", { preHandler: guarded, config: { previewSafe: true } }, async (request, reply) => {
     const id = (request.params as { id: string }).id;
     const row = readableDocument(request, id);
-    if (!row || row.format !== "heic" || row.encrypted_library !== null) return reply.code(404).send({ error: "Document not found" });
-    const filePath = path.join(row.source_path, ...row.relative_path.split("/"));
-    if (!pathIsInside(filePath, row.source_path) || !fs.existsSync(filePath)) {
-      return reply.code(404).send({ error: "Document not found" });
+    if (!row || row.format !== "heic") return reply.code(404).send({ error: "Document not found" });
+    const tooLarge = () => reply.code(422).send({ error: "This photo is too large to be converted for showing. Download it instead." });
+    let bytes: Buffer;
+    if (row.encrypted_library !== null) {
+      let file;
+      try {
+        file = openSealedDocument(row.library_id, row.source_path, id);
+      } catch (err) {
+        if (err instanceof DocumentsLockedError) return reply.code(err.statusCode).send({ error: err.message, code: err.code });
+        if (err instanceof SealedFileError || (err as NodeJS.ErrnoException).code === "ENOENT") return reply.code(404).send({ error: "Document not found" });
+        throw err;
+      }
+      try {
+        if (file.size > MAX_DOCUMENT_BYTES) return tooLarge();
+        bytes = file.readAll();
+      } finally {
+        file.close();
+      }
+    } else {
+      const filePath = path.join(row.source_path, ...row.relative_path.split("/"));
+      if (!pathIsInside(filePath, row.source_path) || !fs.existsSync(filePath)) {
+        return reply.code(404).send({ error: "Document not found" });
+      }
+      if (fs.statSync(filePath).size > MAX_DOCUMENT_BYTES) return tooLarge();
+      bytes = await fs.promises.readFile(filePath);
     }
-    const jpeg = await heicToJpeg(filePath);
+    const jpeg = await heicToJpeg(bytes);
     if (!jpeg) return reply.code(422).send({ error: "This photo could not be converted for showing. Download it instead." });
     logActivity({
       event: "library.document.viewed",

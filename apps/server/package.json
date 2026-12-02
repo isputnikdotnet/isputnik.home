@@ -28,6 +28,7 @@
     "fastify": "^5.12.7",
     "ffmpeg-static": "^5.3.0",
     "ffprobe-static": "^3.1.0",
+    "heic-decode": "^2.1.0",
     "maxmind": "^5.0.7",
     "music-metadata": "^12.3.3",
     "nanoid": "^6.0.2",

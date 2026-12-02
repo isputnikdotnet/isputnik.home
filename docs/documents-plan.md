@@ -857,10 +857,24 @@ Done:
 
 Not done, and why:
 
-- **HEIC in an encrypted library.** Converting one needs ffmpeg to read a file,
-  and the dev machine has neither a HEIC sample nor an ffmpeg that decodes one,
-  so a version that pipes the bytes in could not be tried. Building it blind
-  would be worse than the stated limit.
+- ~~**HEIC in an encrypted library.**~~ Built 2026-12-01. Tried first on
+  libheif's own `examples/example.heic`: the bundled ffmpeg 6.1 cannot open a
+  HEIF still at all ("moov atom not found", from a path or a pipe), so the
+  ffmpeg conversion never worked for ANY document library, nor for Gallery's
+  HEIC thumbnails. HEIC is now decoded from bytes by libheif in WebAssembly
+  (`heic-decode`, ISC, over `libheif-js`, LGPL-3.0; owner agreed to the
+  dependency) in a worker thread of its own, since it takes about 80 ms a
+  megapixel on the thread that calls it; sharp makes the JPEG. Over 50 MP is
+  refused before decoding. Both the reading job and the viewer's preview read
+  the bytes first, sealed or plain, so an encrypted library's photo is read and
+  shown with nothing plain on disk. Tests: `document-encrypted-library.test.ts`
+  (with a stand-in decoder) and `document-heic-decoder.test.ts` (the real one;
+  its full decode runs only when `HEIC_SAMPLE` names a file, as there is no
+  HEIC fixture in the repo: nothing here can write one, and the libheif photo's
+  licence is unclear). Checked by hand on the sample through the built server,
+  through tsx and through vitest. Still not tried on a real iPhone photo.
+  Gallery's thumbnails still go through ffmpeg and so still fail on HEIC; they
+  could use the same decoder.
 - **Opening `documents.sqlite` with a standard SQLCipher tool.** No independent
   SQLCipher build installs on Windows; it wants trying on Linux with the
   `sqlcipher` command and the key from `recover-documents.mjs --database-key`.
@@ -1006,10 +1020,11 @@ Limits, known and accepted for now:
 - The alphabet has no pre-1918 Russian letters; handwriting is not read.
 - A two-column page is read row by row across both columns: words are right,
   phrases that cross a column are not.
-- A HEIC photo of a paper is turned into a JPEG by ffmpeg in home before it is
-  read or shown (document/heic.ts, the conversion Gallery uses): the one place a
-  document is decoded outside the engine. Not tried on a real iPhone file yet;
-  a HEIC waiting in the To file tray has no preview until it is filed.
+- A HEIC photo of a paper is turned into a JPEG in home before it is read or
+  shown (document/heic.ts): the one place a document is decoded outside the
+  engine. Built on ffmpeg here, which turned out never to open a HEIC; since
+  2026-12-01 it is libheif, from bytes (see "After E4 — the leftovers"). A HEIC
+  waiting in the To file tray has no preview until it is filed.
 - Files over 64 MB are not read. Only the first 400 pages of a PDF.
 - ~~The pre-upgrade and pre-restore safety copies of the database are whole: the
   personal-text exclusion covers backups made on request and on schedule.~~

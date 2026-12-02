@@ -15,6 +15,7 @@ import { db } from "../src/db.js";
 import { documentPlugin } from "../src/modules/library/document/index.js";
 import { changePassphrase, forgetForRestart, lockDocuments, setUpEncryption, unlockDocuments } from "../src/modules/library/document/keys/lock.js";
 import { enqueueDocumentScan, processDocumentScanQueue } from "../src/modules/library/document/scanner.js";
+import { setHeicConverter } from "../src/modules/library/document/heic.js";
 import { KEY_FILE } from "../src/modules/library/document/sealed/library.js";
 import { sealedTransfersOpen } from "../src/modules/library/document/send.js";
 import { setDocumentEngine, type DocumentEngine } from "../src/modules/library/document/text/engine-client.js";
@@ -118,6 +119,7 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
+  setHeicConverter(null);
   setDocumentEngine(null);
   await app.close();
   forgetForRestart();
@@ -242,6 +244,60 @@ describe("no plain byte on disk", () => {
     expect(plainOnDisk(SECRET, "%PDF", "scan0001")).toEqual([]);
     const file = await as("admin", "GET", `/api/library/documents/${(filed.json() as { id: string }).id}/file`);
     expect(file.rawPayload.equals(PDF)).toBe(true);
+  });
+});
+
+// A phone photo of a paper, in a library that has no plain file to hand a
+// decoder: it is decoded from the sealed bytes, in memory (heic.ts).
+describe("a HEIC photo in an encrypted library", () => {
+  const HEIC = Buffer.concat([Buffer.from("   ftypheic    mif1heic", "latin1"), Buffer.from("a phone photo of the car papers"), Buffer.alloc(3000, 4)]);
+  const AS_JPEG = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.from("the photo made a jpeg"), Buffer.alloc(400, 5)]);
+
+  beforeEach(() => {
+    const real = engine();
+    setDocumentEngine({ ...real, read: async (bytes, type, options) =>
+      bytes.equals(AS_JPEG) ? { pages: 1, results: [{ page: 1, source: "ocr", text: WORDS }], thumbnail: COVER } : real.read(bytes, type, options) });
+  });
+
+  it("is read from the photo itself, and nothing plain of it reaches the disk", async () => {
+    const handed: Buffer[] = [];
+    setHeicConverter(async (bytes) => { handed.push(bytes); return AS_JPEG; });
+    expect((await upload("mum", [{ filename: "car papers.heic", data: HEIC }])).statusCode).toBe(201);
+    await readEverything();
+
+    // The decoder was given the photo, opened from its seal, not ciphertext.
+    expect(handed).toHaveLength(1);
+    expect(handed[0].equals(HEIC)).toBe(true);
+    const [doc] = (await catalog("mum", "registration")).documents;
+    expect(doc).toMatchObject({ title: "car papers", pageCount: 1 });
+    expect(plainOnDisk("a phone photo of the car papers", "the photo made a jpeg", "ftypheic")).toEqual([]);
+  });
+
+  it("is shown as a picture made from it, to whoever may open it", async () => {
+    setHeicConverter(async (bytes) => (bytes.equals(HEIC) ? AS_JPEG : null));
+    await upload("mum", [{ filename: "car papers.heic", data: HEIC }]);
+    const [doc] = (await catalog()).documents;
+
+    const detail = (await as("mum", "GET", `/api/library/documents/${doc.id}`)).json() as { document: { previewUrl: string | null } };
+    expect(detail.document.previewUrl).toBe(`/api/library/documents/${doc.id}/preview`);
+    const shown = await as("mum", "GET", detail.document.previewUrl!);
+    expect(shown.statusCode).toBe(200);
+    expect(shown.headers["content-type"]).toBe("image/jpeg");
+    expect(shown.headers["cache-control"]).toBe("private, no-store");
+    expect(shown.rawPayload.equals(AS_JPEG)).toBe(true);
+    expect(plainOnDisk("the photo made a jpeg", "a phone photo of the car papers")).toEqual([]);
+
+    // No grant, no picture; locked, none either.
+    expect((await as("dad", "GET", detail.document.previewUrl!)).statusCode).toBe(404);
+    lockDocuments();
+    expect((await as("mum", "GET", detail.document.previewUrl!)).statusCode).not.toBe(200);
+  });
+
+  it("says so when the photo cannot be decoded", async () => {
+    setHeicConverter(async () => null);
+    await upload("mum", [{ filename: "car papers.heic", data: HEIC }]);
+    const [doc] = (await catalog()).documents;
+    expect((await as("mum", "GET", `/api/library/documents/${doc.id}/preview`)).statusCode).toBe(422);
   });
 });
 

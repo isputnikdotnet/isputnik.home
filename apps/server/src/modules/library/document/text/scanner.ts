@@ -44,7 +44,7 @@ export const MAX_PAGES_READ = 400;
 
 /** What a document's bytes are called on the wire. HEIC has no entry: the engine's
  *  image library cannot decode it, so a phone's HEIC photo of a paper is turned
- *  into a JPEG here first (heic.ts), the way Gallery does before face detection. */
+ *  into a JPEG here first, in memory (heic.ts). */
 const TYPES: Partial<Record<DocumentItemRow["format"], string>> = {
   pdf: "application/pdf",
   jpeg: "image/jpeg",
@@ -207,8 +207,6 @@ async function scanLibraryText(libraryId: string, onProgress?: (processed: numbe
 
     let bytes: Buffer;
     if (sealed) {
-      // Converting a HEIC needs a plain file on disk, which this library never has.
-      if (heic) { fail(document, "HEIC photos in an encrypted library are not read", true); continue; }
       let file: ReturnType<typeof openSealedDocument> | null = null;
       try {
         file = openSealedDocument(libraryId, library.source_path, document.id);
@@ -228,18 +226,21 @@ async function scanLibraryText(libraryId: string, onProgress?: (processed: numbe
     try {
       const stat = await fs.promises.stat(filePath);
       if (stat.size > MAX_DOCUMENT_BYTES) { fail(document, `it is larger than ${Math.round(MAX_DOCUMENT_BYTES / 1024 / 1024)} MB`, true); continue; }
-      if (heic) {
-        const converted = await heicToJpeg(filePath);
-        // Not final: a missing ffmpeg is the server's fault, not the photo's.
-        if (!converted) { fail(document, "it could not be converted from HEIC"); continue; }
-        bytes = converted;
-      } else {
-        bytes = await fs.promises.readFile(filePath);
-      }
+      bytes = await fs.promises.readFile(filePath);
     } catch {
       fail(document, "its file could not be read from the library folder");
       continue;
     }
+    }
+
+    // A HEIC is read as a JPEG made from it in memory (heic.ts), sealed or not:
+    // the engine cannot open HEIC, and no plain copy is ever written.
+    if (heic) {
+      const converted = await heicToJpeg(bytes);
+      // Not final: a decoder that ran out of memory or was stopped mid-way may
+      // manage next time; a damaged photo uses up its tries like any other.
+      if (!converted) { fail(document, "it could not be converted from HEIC"); continue; }
+      bytes = converted;
     }
 
     const pages: ReadPage[] = [];

@@ -1,26 +1,155 @@
 // A phone's photo of a paper is often HEIC (the iPhone camera's default), which
 // neither a browser nor the engine's image library can open. Wherever a document
 // library needs to LOOK at one — to read its text, to show it in the viewer — it
-// becomes a JPEG first, through the same ffmpeg conversion Gallery uses for its
-// photos. The file on disk is never changed, and the JPEG is never kept.
+// becomes a JPEG first. The file on disk is never changed, and the JPEG is never
+// kept.
+//
+// From BYTES, never from a path: an encrypted library has no plain file to point
+// a decoder at, and must not get one (docs/documents-plan.md, 2.3 "Files"). The
+// decoder is libheif compiled to WebAssembly (`heic-decode`), which reads a
+// buffer, tiled iPhone grids included. ffmpeg cannot stand in: the bundled 6.1
+// reads HEIF as a video container and finds no "moov" in a still photo, from a
+// path or a pipe alike (tried 2026-12-01 on libheif's own example).
+//
+// libheif decodes on the thread that calls it, about 80 ms a megapixel, so a
+// 12-megapixel phone photo would stop the whole server for a second. It runs
+// in a worker thread of its own: started on first use, one picture at a time,
+// let go after a minute with nothing to do. sharp makes the JPEG on the main
+// thread, as it does everywhere, off the event loop on its own threads.
 //
 // This is the one place a document's bytes are decoded in this server rather than
-// in the engine. It is a picture going through the decoder Gallery already hands
-// every phone photo to; PDFs still never open here (docs/documents-plan.md, R5).
-import { decodePhotoToJpeg } from "../gallery/media.js";
+// in the engine. PDFs still never open here (docs/documents-plan.md, R5).
+import { createRequire } from "node:module";
+import { pathToFileURL } from "node:url";
+import { Worker } from "node:worker_threads";
+import sharp from "sharp";
+import { log } from "../../../core/logger.js";
 
-export type HeicConverter = (absolutePath: string) => Promise<Buffer | null>;
+/** Bigger than any phone takes (48 MP is the largest today), and small enough
+ *  that one picture's pixels (4 bytes each) cannot exhaust the server. */
+export const MAX_HEIC_PIXELS = 50_000_000;
 
-let converter: HeicConverter = decodePhotoToJpeg;
+export type HeicConverter = (bytes: Buffer) => Promise<Buffer | null>;
 
-/** The picture as a JPEG, or null when it cannot be converted (no ffmpeg, or a
- *  file ffmpeg cannot decode either). */
-export function heicToJpeg(absolutePath: string): Promise<Buffer | null> {
-  return converter(absolutePath);
+// The worker's code, with no file of its own to find. Node runs it as an ES
+// module in the built server (this package is "type": "module") and as
+// CommonJS under vitest, so it uses only what both have: dynamic import(), and
+// no require, no top-level await. It is handed the decoder as a file URL, so
+// nothing depends on where it resolves from.
+const WORKER_SOURCE = `
+(async () => {
+const { parentPort, workerData } = await import("node:worker_threads");
+const loaded = await import(workerData.decoder);
+const decode = loaded.default ?? loaded;
+parentPort.on("message", async ({ id, bytes, maxPixels }) => {
+  let images = null;
+  try {
+    images = await decode.all({ buffer: new Uint8Array(bytes) });
+    const first = images[0];
+    if (!first) throw new Error("no picture in the file");
+    if (first.width * first.height > maxPixels) throw new Error("the picture is too large: " + first.width + "x" + first.height);
+    const { width, height, data } = await first.decode();
+    const pixels = data.buffer;
+    parentPort.postMessage({ id, width, height, pixels }, [pixels]);
+  } catch (err) {
+    parentPort.postMessage({ id, error: err && err.message ? err.message : String(err) });
+  } finally {
+    if (images) images.dispose();
+  }
+});
+})();
+`;
+
+const IDLE_MS = 60_000;
+
+interface Answer { id: number; width?: number; height?: number; pixels?: ArrayBuffer; error?: string }
+
+let worker: Worker | null = null;
+let idleTimer: NodeJS.Timeout | null = null;
+let nextId = 0;
+const waiting = new Map<number, (answer: Answer) => void>();
+let turn: Promise<unknown> = Promise.resolve();
+
+function stopWorker(): void {
+  if (idleTimer) { clearTimeout(idleTimer); idleTimer = null; }
+  const stopping = worker;
+  worker = null;
+  if (stopping) void stopping.terminate();
 }
 
-/** Tests put a stand-in in place (CI has no ffmpeg with an HEVC decoder); null
- *  restores the real one. */
+function startWorker(): Worker {
+  if (worker) return worker;
+  const decoder = pathToFileURL(createRequire(import.meta.url).resolve("heic-decode")).href;
+  const started = new Worker(WORKER_SOURCE, { eval: true, workerData: { decoder } });
+  // Never what keeps the server, or a test run, from ending.
+  started.unref();
+  started.on("message", (answer: Answer) => {
+    const resolve = waiting.get(answer.id);
+    waiting.delete(answer.id);
+    resolve?.(answer);
+  });
+  const lost = (why: string) => {
+    if (worker === started) worker = null;
+    for (const [id, resolve] of waiting) resolve({ id, error: why });
+    waiting.clear();
+  };
+  started.on("error", (err: unknown) => lost(err instanceof Error ? err.message : String(err)));
+  started.on("exit", (code) => lost(`the HEIC decoder stopped (exit ${code})`));
+  worker = started;
+  return started;
+}
+
+/** Decode in the worker; the RGBA pixels, or why not. */
+function decodeInWorker(bytes: Buffer): Promise<Answer> {
+  if (idleTimer) { clearTimeout(idleTimer); idleTimer = null; }
+  const running = startWorker();
+  const id = nextId++;
+  return new Promise<Answer>((resolve) => {
+    waiting.set(id, resolve);
+    // A copy the worker may own: the caller's buffer stays the caller's.
+    const copy = new Uint8Array(bytes).buffer;
+    running.postMessage({ id, bytes: copy, maxPixels: MAX_HEIC_PIXELS }, [copy]);
+  }).finally(() => {
+    if (waiting.size === 0 && worker) {
+      idleTimer = setTimeout(stopWorker, IDLE_MS);
+      idleTimer.unref();
+    }
+  });
+}
+
+const decodeHeic: HeicConverter = async (bytes) => {
+  const answer = await decodeInWorker(bytes);
+  if (answer.error || !answer.pixels || !answer.width || !answer.height) {
+    log.warn(`document HEIC: could not decode a photo: ${answer.error ?? "no picture came back"}`);
+    return null;
+  }
+  try {
+    return await sharp(Buffer.from(answer.pixels), { raw: { width: answer.width, height: answer.height, channels: 4 } })
+      .jpeg({ quality: 90 })
+      .toBuffer();
+  } catch (err) {
+    log.warn({ err }, "document HEIC: could not make a JPEG of a decoded photo");
+    return null;
+  }
+};
+
+let converter: HeicConverter = decodeHeic;
+
+/** The photo as a JPEG, or null when it cannot be decoded (a damaged file, a
+ *  picture over MAX_HEIC_PIXELS). One at a time: each holds a whole picture's
+ *  pixels in memory. Never throws. */
+export function heicToJpeg(bytes: Buffer): Promise<Buffer | null> {
+  const result = turn.then(() => converter(bytes)).catch(() => null);
+  turn = result;
+  return result;
+}
+
+/** Tests put a stand-in in place; null restores the real one. */
 export function setHeicConverter(next: HeicConverter | null): void {
-  converter = next ?? decodePhotoToJpeg;
+  converter = next ?? decodeHeic;
+}
+
+/** Tests: stop the worker now rather than after it has been idle a minute. */
+export function stopHeicDecoder(): void {
+  stopWorker();
 }
