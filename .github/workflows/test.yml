@@ -70,12 +70,23 @@ jobs:
       - name: Lint
         run: npm run lint
 
+      # The standard SQLCipher command, for one check only: that a copy of the
+      # documents database opens with a SQLCipher 4 tool that shares nothing
+      # with the app's driver, as docs/documents-encryption-format.md promises
+      # (document-recovery-tool.test.ts). Windows has no standard build, so CI
+      # is where that check runs; REQUIRE_SQLCIPHER below makes a missing
+      # command fail it instead of skipping it.
+      - name: Install sqlcipher
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends sqlcipher
+
       # ffmpeg/ffprobe come from ffmpeg-static/ffprobe-static, so npm ci is the
-      # whole setup — no apt packages. The face-detection tests skip themselves
-      # when the ONNX model isn't present, which it isn't here (it is fetched
-      # during the image build, not from the lockfile).
+      # rest of the setup. The face-detection tests skip themselves when the ONNX
+      # model isn't present, which it isn't here (it is fetched during the image
+      # build, not from the lockfile).
       - name: Test
         run: npm test
+        env:
+          REQUIRE_SQLCIPHER: "1"
 
       - name: Check UI conventions
         run: npm run check:ui

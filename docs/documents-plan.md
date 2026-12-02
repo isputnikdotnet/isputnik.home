@@ -878,6 +878,13 @@ Not done, and why:
 - **Opening `documents.sqlite` with a standard SQLCipher tool.** No independent
   SQLCipher build installs on Windows; it wants trying on Linux with the
   `sqlcipher` command and the key from `recover-documents.mjs --database-key`.
+  Made a test 2026-12-01 (`document-recovery-tool.test.ts`): a copy taken as a
+  backup takes it, the key from the tool's `--database-key`, opened with the
+  real `sqlcipher` command, titles read and the text searched, and a wrong key
+  refused. The CI test job installs Ubuntu's `sqlcipher` and sets
+  `REQUIRE_SQLCIPHER=1`, so there it cannot skip; on Windows it does. The test
+  job runs on `main`, on pull requests and before every release image, not on
+  preview pushes, so it has NOT run yet: the first run is the result.
 - **Moving a whole library in one step.** The owner chose moving by document;
   Select, then All, covers everything listed.
 - **Outside review of the format**, which only someone outside can do.

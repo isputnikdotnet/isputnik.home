@@ -154,9 +154,13 @@ the folder alone has no such record and takes each file as it finds it.
 of every page and its full-text index, categories and tags, for every document
 library. Once encryption is set up it is encrypted page by page as SQLCipher 4
 does it, with the database key given as a raw key (no passphrase stretching). A
-SQLCipher 4 tool should open a copy given that raw key (`x'…'`); this has not
-been tried with a tool other than the driver the app uses
-(`better-sqlite3-multiple-ciphers`, cipher `sqlcipher`, `legacy = 4`).
+SQLCipher 4 tool should open a copy given that raw key (`x'…'`). The app's
+driver is `better-sqlite3-multiple-ciphers` (cipher `sqlcipher`, `legacy = 4`).
+The test suite checks the promise with the standard `sqlcipher` command
+(Ubuntu's package, installed in the CI test job, where the check is required):
+it opens a copy with `PRAGMA key = "x'…'";`, reads the titles and searches the
+text (`apps/server/test/document-recovery-tool.test.ts`). On Windows, which has
+no standard build, that check is skipped.
 
 The recovery tool prints the database key with `--database-key`.
 

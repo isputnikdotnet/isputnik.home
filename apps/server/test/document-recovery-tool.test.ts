@@ -12,6 +12,7 @@ import type { FastifyInstance } from "fastify";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { documentsKeyFilePath } from "../src/config.js";
 import { db } from "../src/db.js";
+import { snapshotDocumentsDatabase } from "../src/db/documents-database.js";
 import { documentPlugin } from "../src/modules/library/document/index.js";
 import { changePassphrase, forgetForRestart, setUpEncryption } from "../src/modules/library/document/keys/lock.js";
 import { setDocumentEngine } from "../src/modules/library/document/text/engine-client.js";
@@ -161,5 +162,46 @@ describe("recovering an encrypted library without the app", () => {
     expect(imports.length).toBeGreaterThan(0);
     expect(imports.every((name) => name.startsWith("node:"))).toBe(true);
     expect(execFileSync(process.execPath, [TOOL, "--help"], { encoding: "utf8" })).toContain("Usage:");
+  });
+});
+
+// docs/documents-encryption-format.md promises that a SQLCipher 4 tool opens a
+// copy of documents.sqlite given the raw key the recovery tool prints. This
+// holds it with the real `sqlcipher` command: a reader that shares nothing with
+// the app or its driver (better-sqlite3-multiple-ciphers). Skipped where the
+// command is missing (Windows has no standard build); the CI test job installs
+// Ubuntu's package and sets REQUIRE_SQLCIPHER=1, so there a missing command fails
+// instead of passing quietly.
+const SQLCIPHER = (() => {
+  const probe = spawnSync("sqlcipher", ["-version"], { encoding: "utf8" });
+  return probe.status === 0 ? probe.stdout.trim() : null;
+})();
+
+describe("the documents database, opened with a standard SQLCipher tool", () => {
+  it("is required where REQUIRE_SQLCIPHER is set", () => {
+    if (process.env.REQUIRE_SQLCIPHER === "1") expect(SQLCIPHER, "sqlcipher is not installed").not.toBeNull();
+  });
+
+  it.skipIf(!SQLCIPHER)("opens with the key the recovery tool prints, and with no other", () => {
+    // A copy, as a backup carries it.
+    const copy = path.join(root, "documents-copy.sqlite");
+    expect(snapshotDocumentsDatabase(db, copy)).toBe("encrypted");
+    const printed = recover({ ISPUTNIK_PASSPHRASE: PASSPHRASE }, "--database-key").stdout.match(/x'[0-9a-f]{64}'/);
+    expect(printed).not.toBeNull();
+
+    const ask = (key: string, sql: string) => spawnSync("sqlcipher", [copy], {
+      input: [`PRAGMA key = "${key}";`, sql, ""].join("\n"), encoding: "utf8", cwd: root
+    });
+    const titles = ask(printed![0], "SELECT relative_path FROM document_items ORDER BY relative_path;");
+    expect(titles.stderr).toBe("");
+    expect(titles.stdout).toContain("Deed for Linden street.pdf");
+    expect(titles.stdout).toContain("Справка.png");
+    // The text and its index too, as read by the app.
+    const found = ask(printed![0], "SELECT COUNT(*) FROM document_text WHERE document_text MATCH 'words';");
+    expect(found.stdout.trim().split(/\r?\n/).pop()).toBe("3");
+
+    const wrong = ask(`x'${"0".repeat(64)}'`, "SELECT COUNT(*) FROM document_items;");
+    expect(wrong.stdout).not.toContain("Deed");
+    expect(wrong.stderr).toMatch(/not a database/i);
   });
 });
