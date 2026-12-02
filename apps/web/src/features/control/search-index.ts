@@ -66,7 +66,7 @@ const TAB_KEYWORDS: Partial<Record<ControlSection, string>> = {
     "настройка электронные книги библиотеки включить выключить меню доступ упорядочить категории теги пересопоставить форматы авторы",
   documentCategories: "document categories kinds of paper taxes medical insurance house car add rename reorder delete organize " +
     "категории документов виды бумаг налоги медицина страховка дом машина добавить переименовать порядок удалить",
-  documentSettings: "documents settings scanner drop folder to file tray who files filers consume inbox papers waiting " +
+  documentSettings: "documents settings scanner drop folder to file tray who files filers sort sorts scans consume inbox papers waiting " +
     "документы настройки сканер папка разобрать лоток кто разбирает входящие бумаги",
   documentsSetup: "setup documents papers pdf scans passport tax receipts libraries turn on off menu access home network only private sharing opened log " +
     "настройка документы бумаги сканы паспорт налоги чеки библиотеки включить выключить меню доступ только домашняя сеть журнал открытий",

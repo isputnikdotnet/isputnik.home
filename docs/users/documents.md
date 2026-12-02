@@ -75,7 +75,9 @@ server while Documents is unlocked.
 - **The scanner's folder**: set one folder on Documents › Settings and point your
   scanner at it. What arrives waits on Documents › **To file**, where you look at
   each paper, name it, pick a library and a category, and file it. Files in that
-  folder are not encrypted until they are filed.
+  folder are not encrypted until they are filed. Administrators always sort the
+  tray; **Who sorts new scans** on the same page adds other people. They see
+  every scan that is waiting, and can file only into libraries they may add to.
 - **Phone photos** in HEIC (the iPhone camera's usual format) are shown as a
   picture and read like any other page, in the To file tray and in every
   library, encrypted ones included. The picture is made in memory each time;

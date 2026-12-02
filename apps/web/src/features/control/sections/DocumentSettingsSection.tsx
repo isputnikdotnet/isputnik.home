@@ -84,7 +84,9 @@ export function DocumentSettingsSection() {
           icon={<Users size={17} />}
           label={t("control:documentSettings.filersLabel")}
           sub={t("control:documentSettings.filersSub")}
-          value={data ? t("control:documentSettings.filersValue", { count: data.filers.length }) : "—"}
+          value={!data ? "—"
+            : data.filers.length === 0 ? t("control:documentSettings.filersValueNone")
+            : t("control:documentSettings.filersValue", { count: data.filers.length })}
           disabled={!data}
           onClick={() => { setDialogError(""); setEditing("filers"); }}
         />
@@ -136,6 +138,10 @@ export function DocumentSettingsSection() {
           busy={busy}
           onClose={() => setEditing(null)}
         >
+          {/* Naming someone opens the whole tray to them — say so where they are named. */}
+          <MessageBox tone="warning" title={t("control:documentSettings.filersSeeAllTitle")}>
+            {t("control:documentSettings.filersSeeAll")}
+          </MessageBox>
           <AccessControl
             roles={[]}
             members={data.filers.map((filer) => ({
