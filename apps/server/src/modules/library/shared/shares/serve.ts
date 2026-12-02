@@ -125,9 +125,10 @@ export async function stripImageMetadata(absolutePath: string): Promise<Stripped
     });
   } catch {
     // sharp can't decode it — HEIC/HEIF is the common case (iPhone's default, and
-    // exactly where the home GPS rides): the bundled libheif has no HEVC decoder.
-    // Re-decode via ffmpeg to a clean JPEG, the same rescue the thumbnailer uses,
-    // then strip that through sharp to be certain nothing rode along.
+    // exactly where the home GPS rides): sharp's libvips has no HEVC decoder.
+    // Decode it to a clean JPEG (libheif for HEIC, ffmpeg for the rest), the same
+    // rescue the thumbnailer uses, then strip that through sharp to be certain
+    // nothing rode along.
     const jpeg = await decodePhotoToJpeg(absolutePath);
     if (!jpeg) return null;
     try {
@@ -177,7 +178,7 @@ export async function sendGalleryFile(
   }
   const stripped = await stripImageMetadata(opts.absolutePath);
   if (!stripped) {
-    // Undecodable even via ffmpeg — refuse rather than serve the original with its
+    // Undecodable even by the fallback decoder — refuse rather than serve the original with its
     // EXIF/GPS intact, which is the whole point of stripping.
     return reply.code(415).send({ error: "This photo can't be shared." });
   }

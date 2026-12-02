@@ -157,7 +157,8 @@ export function createFaceDetector(options: DetectorOptions = {}): FaceDetector 
         return local.detect(absolutePath);
       }
       // The original bytes for what sharp opens; anything else (BMP, HEIC) goes
-      // through the same ffmpeg fallback the thumbnailer uses, as a JPEG.
+      // through the same decoder the thumbnailer falls back to (libheif for
+      // HEIC, ffmpeg for the rest), as a JPEG.
       const extension = path.extname(absolutePath).toLowerCase();
       let bytes: Buffer;
       let type = TYPES[extension];

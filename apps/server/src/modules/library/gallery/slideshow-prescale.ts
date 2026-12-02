@@ -1,4 +1,5 @@
 import sharp from "sharp";
+import { decodePhotoToJpeg } from "./media.js";
 import { HEIGHT, WIDTH, type Segment } from "./slideshow-segments.js";
 
 // ── Feeding ffmpeg pictures the size of the movie ────────────────────────────
@@ -20,18 +21,25 @@ import { HEIGHT, WIDTH, type Segment } from "./slideshow-segments.js";
 const SCALED_QUALITY = 90;
 
 async function scalePhotoForRender(source: string, destination: string, rotation: number): Promise<boolean> {
-  try {
-    // rotate() applies the EXIF orientation and a second rotate(angle) adds the
-    // user's own, exactly as the gallery's thumbnails do (media.ts) — so the movie
-    // shows photos the way the gallery does, upright, which ffmpeg never did.
-    const image = sharp(source, { failOn: "none" }).rotate();
+  // rotate() applies the EXIF orientation and a second rotate(angle) adds the
+  // user's own, exactly as the gallery's thumbnails do (media.ts) — so the movie
+  // shows photos the way the gallery does, upright, which ffmpeg never did.
+  const scale = async (input: string | Buffer) => {
+    const image = sharp(input, { failOn: "none" }).rotate();
     await (rotation ? image.rotate(rotation) : image)
       .resize(WIDTH, HEIGHT, { fit: "inside", withoutEnlargement: true })
       .jpeg({ quality: SCALED_QUALITY })
       .toFile(destination);
+  };
+  try {
+    await scale(source);
     return true;
   } catch {
-    return false; // unreadable or an odd format: fall back to the original, as before
+    // A photo sharp can't read: a HEIC above all, which ffmpeg can't open either,
+    // so the original would fail the render. Decode it as the thumbnails do.
+    const converted = await decodePhotoToJpeg(source);
+    if (!converted) return false; // fall back to the original, as before
+    try { await scale(converted); return true; } catch { return false; }
   }
 }
 

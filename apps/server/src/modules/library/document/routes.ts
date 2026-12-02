@@ -39,7 +39,7 @@ import { SealedFileError } from "./sealed/format.js";
 import { receiveSealedBatch } from "./sealed/upload.js";
 import { MoveError, moveDocument } from "./move.js";
 import { RemoveError, deleteDocument } from "./remove.js";
-import { heicToJpeg } from "./heic.js";
+import { heicToJpeg } from "../shared/heic.js";
 import {
   CategoryError, createDocumentCategory, deleteDocumentCategory, listDocumentCategories,
   listDocumentCategoriesWithCounts, orderDocumentCategories, renameDocumentCategory, setDocumentCategory

@@ -868,7 +868,7 @@ Not done, and why:
   refused before decoding. Both the reading job and the viewer's preview read
   the bytes first, sealed or plain, so an encrypted library's photo is read and
   shown with nothing plain on disk. Tests: `document-encrypted-library.test.ts`
-  (with a stand-in decoder) and `document-heic-decoder.test.ts` (the real one;
+  (with a stand-in decoder) and `heic-decoder.test.ts` (the real one;
   its full decode runs only when `HEIC_SAMPLE` names a file, as there is no
   HEIC fixture in the repo: nothing here can write one, and the libheif photo's
   licence is unclear). Checked by hand on the sample through the built server,
@@ -1028,8 +1028,8 @@ Limits, known and accepted for now:
 - A two-column page is read row by row across both columns: words are right,
   phrases that cross a column are not.
 - A HEIC photo of a paper is turned into a JPEG in home before it is read or
-  shown (document/heic.ts): the one place a document is decoded outside the
-  engine. Built on ffmpeg here, which turned out never to open a HEIC; since
+  shown (library/shared/heic.ts, which Gallery shares since 2026-12-01): the
+  one place a document is decoded outside the engine. Built on ffmpeg here, which turned out never to open a HEIC; since
   2026-12-01 it is libheif, from bytes (see "After E4 — the leftovers"). A HEIC
   waiting in the To file tray is shown the same way since 2026-12-01: tray
   items carry a `previewUrl`, and `/api/library/document-tray/:id/preview`
