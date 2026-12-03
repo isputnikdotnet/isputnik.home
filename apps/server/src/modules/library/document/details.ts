@@ -7,10 +7,13 @@
 // are encrypted with the rest and absent while documents are locked.
 import { db } from "../../../db.js";
 import { normalizeText } from "../shared/tagging.js";
+import { wordForm } from "./keywords.js";
 import { NOT_ARCHIVED } from "./lifecycle.js";
 
 export const MAX_CORRESPONDENT = 120;
 export const MAX_NOTE = 4000;
+export const MAX_MATCH_WORD = 80;
+export const MAX_MATCH_WORDS = 20;
 
 /** A correspondent's name as stored: one run of spaces, trimmed. */
 export function cleanCorrespondent(name: string): { name: string; key: string } | null {
@@ -77,13 +80,41 @@ const inLibraries = (libraryIds: string[]) =>
   `item_id IN (SELECT id FROM library_items WHERE deleted_at IS NULL AND library_id IN (${libraryIds.map(() => "?").join(", ")}))`;
 
 /** Every correspondent on documents in these libraries, by name, with how many. */
-export function correspondentsToManage(libraryIds: string[]): { key: string; name: string; documents: number }[] {
+export function correspondentsToManage(libraryIds: string[]): { key: string; name: string; documents: number; words: string[] }[] {
   if (libraryIds.length === 0) return [];
-  return db.prepare(`
+  const words = new Map<string, string[]>();
+  for (const row of db.prepare("SELECT key, word FROM document_correspondent_words ORDER BY word").all() as { key: string; word: string }[]) {
+    words.set(row.key, [...(words.get(row.key) ?? []), row.word]);
+  }
+  return (db.prepare(`
     SELECT key, MIN(name) AS name, COUNT(*) AS documents FROM document_item_correspondent
     WHERE ${inLibraries(libraryIds)}
     GROUP BY key ORDER BY name COLLATE NOCASE
-  `).all(...libraryIds) as { key: string; name: string; documents: number }[];
+  `).all(...libraryIds) as { key: string; name: string; documents: number }[]).map((row) => ({ ...row, words: words.get(row.key) ?? [] }));
+}
+
+/** Set a correspondent's match words, replacing the ones it had. A word another
+ *  correspondent already has stays theirs and is returned in `taken`. */
+export function setCorrespondentWords(key: string, name: string, words: string[]): { words: string[]; taken: string[] } {
+  const clean = cleanCorrespondent(name);
+  if (!clean || clean.key !== key) return { words: [], taken: [] };
+  const kept: string[] = [];
+  const taken: string[] = [];
+  db.transaction(() => {
+    db.prepare("DELETE FROM document_correspondent_words WHERE key = ?").run(key);
+    const owner = db.prepare("SELECT key FROM document_correspondent_words WHERE word = ?");
+    const insert = db.prepare("INSERT INTO document_correspondent_words (word, key, name) VALUES (?, ?, ?)");
+    for (const raw of words) {
+      const word = wordForm(raw).slice(0, MAX_MATCH_WORD).trim();
+      // The name itself already matches; two letters match too much.
+      if (word.length < 3 || word === wordForm(clean.name) || kept.includes(word)) continue;
+      if (kept.length >= MAX_MATCH_WORDS) break;
+      if (owner.get(word)) { taken.push(word); continue; }
+      insert.run(word, key, clean.name);
+      kept.push(word);
+    }
+  })();
+  return { words: kept, taken };
 }
 
 /** Rename a correspondent on the documents of these libraries. Renaming to a name
@@ -99,6 +130,11 @@ export function renameCorrespondent(fromKey: string, name: string, libraryIds: s
     // One spelling for the result, the one just chosen.
     db.prepare(`UPDATE document_item_correspondent SET name = ? WHERE key = ? AND ${inLibraries(libraryIds)}`)
       .run(clean.name, clean.key, ...libraryIds);
+    // The words go with the name, unless documents elsewhere still carry the old one.
+    if (fromKey !== clean.key && !db.prepare("SELECT 1 FROM document_item_correspondent WHERE key = ? LIMIT 1").get(fromKey)) {
+      db.prepare("UPDATE document_correspondent_words SET key = ? WHERE key = ?").run(clean.key, fromKey);
+    }
+    db.prepare("UPDATE document_correspondent_words SET name = ? WHERE key = ?").run(clean.name, clean.key);
     return moved;
   })();
 }
@@ -106,5 +142,12 @@ export function renameCorrespondent(fromKey: string, name: string, libraryIds: s
 /** Take a correspondent off the documents of these libraries. Returns how many. */
 export function removeCorrespondent(key: string, libraryIds: string[]): number {
   if (libraryIds.length === 0) return 0;
-  return db.prepare(`DELETE FROM document_item_correspondent WHERE key = ? AND ${inLibraries(libraryIds)}`).run(key, ...libraryIds).changes;
+  return db.transaction(() => {
+    const removed = db.prepare(`DELETE FROM document_item_correspondent WHERE key = ? AND ${inLibraries(libraryIds)}`).run(key, ...libraryIds).changes;
+    // Words for a name no document has any more would match nothing anyway.
+    if (!db.prepare("SELECT 1 FROM document_item_correspondent WHERE key = ? LIMIT 1").get(key)) {
+      db.prepare("DELETE FROM document_correspondent_words WHERE key = ?").run(key);
+    }
+    return removed;
+  })();
 }

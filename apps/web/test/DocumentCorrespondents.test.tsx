@@ -8,12 +8,12 @@ import { controlHref, getRoute } from "../src/router";
 vi.mock("../src/api", async (original) => ({ ...(await original<typeof import("../src/api")>()), api: vi.fn() }));
 const mockApi = vi.mocked(api);
 
-let list: { key: string; name: string; documents: number }[];
+let list: { key: string; name: string; documents: number; words: string[] }[];
 let locked: boolean;
 
 beforeEach(() => {
   window.history.replaceState({}, "", controlHref("documentCorrespondents"));
-  list = [{ key: "acme landlord", name: "Acme Landlord", documents: 3 }, { key: "acme landlords", name: "ACME Landlords", documents: 1 }];
+  list = [{ key: "acme landlord", name: "Acme Landlord", documents: 3, words: [] }, { key: "acme landlords", name: "ACME Landlords", documents: 1, words: [] }];
   locked = false;
   mockApi.mockReset();
   mockApi.mockImplementation(async (path, options) => {
@@ -21,8 +21,13 @@ beforeEach(() => {
     if (path === "/api/library/manage/document-correspondents") return { correspondents: list };
     if (path.endsWith("/rename")) {
       const body = JSON.parse(String(options?.body)) as { key: string; name: string };
-      list = [{ key: "acme landlord", name: body.name, documents: 4 }];
+      list = [{ key: "acme landlord", name: body.name, documents: 4, words: [] }];
       return { correspondents: list };
+    }
+    if (path.endsWith("/words")) {
+      const body = JSON.parse(String(options?.body)) as { key: string; words: string[] };
+      list = list.map((entry) => (entry.key === body.key ? { ...entry, words: body.words.filter((word) => word !== "Acme").map((word) => word.toLowerCase()) } : entry));
+      return { correspondents: list, taken: body.words.includes("Acme") ? ["acme"] : [] };
     }
     if (path.endsWith("/remove")) {
       list = list.filter((entry) => entry.key !== (JSON.parse(String(options?.body)) as { key: string }).key);
@@ -56,6 +61,19 @@ describe("Documents › Correspondents", () => {
       method: "POST", body: JSON.stringify({ key: "acme landlords", name: "acme landlord" })
     }));
     expect(await screen.findByRole("button", { name: /acme landlord.*4 documents/ })).toBeInTheDocument();
+  });
+
+  it("keeps match words for a name, and says which belong to another", async () => {
+    render(<DocumentCorrespondentsSection />);
+    await userEvent.click(await screen.findByRole("button", { name: /^Acme Landlord/ }));
+    const dialog = await screen.findByRole("dialog", { name: "Acme Landlord" });
+    await userEvent.type(within(dialog).getByLabelText("Match words"), "ACME Lettings, Acme");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(mockApi).toHaveBeenCalledWith("/api/library/manage/document-correspondents/words", {
+      method: "POST", body: JSON.stringify({ key: "acme landlord", name: "Acme Landlord", words: ["ACME Lettings", "Acme"] })
+    }));
+    expect(await screen.findByText("Kept for the correspondent that has them: acme.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Acme Landlord.*1 match word/ })).toBeInTheDocument();
   });
 
   it("removes a name from its documents after asking", async () => {

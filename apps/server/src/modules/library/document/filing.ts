@@ -8,7 +8,9 @@
 // for and never stored.
 //
 // A correspondent is only ever one already used in the same library: a name from
-// someone's private library must not turn up on another person's paper.
+// someone's private library must not turn up on another person's paper. Its match
+// words (document_correspondent_words) count as its name. A name nobody has used
+// yet is only offered, never filled in: the letterhead's (letterheadNames).
 import { db } from "../../../db.js";
 import { setDocumentCorrespondent } from "./details.js";
 import { categorizeIfEmpty, listCategoryKeywords, matchDocumentCategory, wordForm, type CategoryKeyword } from "./keywords.js";
@@ -167,22 +169,74 @@ function documentDates(facts: Facts, pages: string[], today: Date): { all: strin
 
 // ── Correspondents ────────────────────────────────────────────────────────────
 
-/** Correspondents already used in this library whose name stands in the words,
- *  the longest name first ("Barclays Bank" before "Barclays"). */
+/** Correspondents already used in this library whose name, or one of whose match
+ *  words, stands in the words; the longest match first ("Barclays Bank" before
+ *  "Barclays"). */
 function correspondentsIn(libraryId: string, haystack: string, exceptItem: string): string[] {
   const names = db.prepare(`
-    SELECT MIN(document_item_correspondent.name) AS name
+    SELECT document_item_correspondent.key AS key, MIN(document_item_correspondent.name) AS name
     FROM document_item_correspondent
     JOIN library_items ON library_items.id = document_item_correspondent.item_id AND library_items.deleted_at IS NULL
     WHERE library_items.library_id = ? AND document_item_correspondent.item_id <> ?
     GROUP BY document_item_correspondent.key
-  `).all(libraryId, exceptItem) as { name: string }[];
+  `).all(libraryId, exceptItem) as { key: string; name: string }[];
+  const wordsOf = new Map<string, string[]>();
+  for (const row of db.prepare("SELECT key, word FROM document_correspondent_words").all() as { key: string; word: string }[]) {
+    wordsOf.set(row.key, [...(wordsOf.get(row.key) ?? []), row.word]);
+  }
   return names
-    .map((row) => ({ name: row.name, words: wordForm(row.name) }))
-    // Two letters match too much ("AA", "ИП").
-    .filter((entry) => entry.words.length >= 3 && haystack.includes(` ${entry.words} `))
-    .sort((a, b) => b.words.length - a.words.length || a.name.localeCompare(b.name))
+    .map((row) => {
+      // Two letters match too much ("AA", "ИП").
+      const hits = [wordForm(row.name), ...(wordsOf.get(row.key) ?? [])]
+        .filter((words) => words.length >= 3 && haystack.includes(` ${words} `));
+      return { name: row.name, length: Math.max(0, ...hits.map((hit) => hit.length)) };
+    })
+    .filter((entry) => entry.length > 0)
+    .sort((a, b) => b.length - a.length || a.name.localeCompare(b.name))
     .map((entry) => entry.name);
+}
+
+// What marks a line as an organisation's name, in the languages the app reads: a
+// legal form, or a word such bodies are named with. Matched on the word form.
+const ORGANISATION_WORDS = new Set([
+  "ltd", "limited", "llc", "llp", "plc", "inc", "corp", "corporation", "company", "gmbh", "ag", "bv", "srl", "spa",
+  "bank", "insurance", "assurance", "clinic", "hospital", "surgery", "medical", "dental", "university", "college",
+  "school", "council", "authority", "agency", "department", "ministry", "services", "revenue", "utilities", "energy",
+  "telecom", "airline", "airlines", "motors", "group", "holdings", "trust", "foundation", "association", "society",
+  "ооо", "оао", "зао", "пао", "ао", "ип", "нко", "гуп", "муп", "фгуп", "ано"
+]);
+const ORGANISATION_STEMS = ["банк", "страхов", "клиник", "больниц", "поликлиник", "университет", "школ", "министерств",
+  "управлени", "служб", "инспекци", "фонд", "администраци", "компани", "центр"];
+
+function readsLikeOrganisation(line: string): boolean {
+  return wordForm(line).split(" ").some((word) => ORGANISATION_WORDS.has(word) || ORGANISATION_STEMS.some((stem) => word.startsWith(stem)));
+}
+
+/** Names at the head of a first page that read like an organisation's — the
+ *  letterhead of a bank, a clinic, a tax office. Offered only: a guess about a
+ *  name nobody has used is never filled in by itself. */
+export function letterheadNames(firstPage: string): string[] {
+  const found: string[] = [];
+  const lines = firstPage.split("\n").map((line) => line.replace(/\s+/g, " ").trim()).filter(Boolean).slice(0, 10);
+  for (const line of lines) {
+    // A sentence, an address or phone line, or a long line is not a name.
+    if (line.length < 4 || line.length > 60 || line.split(" ").length > 7) continue;
+    if (/\d{3,}|@|https?:|www\./i.test(line) || /[!?:]$/.test(line)) continue;
+    if (!readsLikeOrganisation(line)) continue;
+    // Stray quotes and punctuation off the ends; a quoted name keeps its quotes.
+    let name = line.replace(/[,;]+$/, "").trim();
+    if (/^["'«“]/.test(name) && !/["'»”]$/.test(name)) name = name.slice(1).trim();
+    if (/["'»”]$/.test(name) && !/["'«“]/.test(name.slice(0, -1))) name = name.slice(0, -1).trim();
+    if (name.length >= 4 && !found.some((other) => wordForm(other) === wordForm(name))) found.push(name);
+    if (found.length >= 2) break;
+  }
+  return found;
+}
+
+/** Known names first, then the letterhead's that are none of them. */
+function withLetterhead(known: string[], firstPage: string): string[] {
+  const keys = new Set(known.map(wordForm));
+  return [...known, ...letterheadNames(firstPage).filter((name) => !keys.has(wordForm(name)))];
 }
 
 /** Tags already worn by other documents of this library whose name stands in
@@ -281,7 +335,7 @@ export function documentSuggestions(itemId: string, today = new Date()): Suggest
   const haystack = haystackOf(facts, pages);
   return {
     dates: documentDates(facts, pages, today).all.slice(0, MAX_SUGGESTIONS),
-    correspondents: correspondentsIn(facts.libraryId, haystack, itemId).slice(0, MAX_SUGGESTIONS),
+    correspondents: withLetterhead(correspondentsIn(facts.libraryId, haystack, itemId), pages[0] ?? "").slice(0, MAX_SUGGESTIONS),
     tags: tagsIn(facts.libraryId, haystack, itemId).slice(0, MAX_SUGGESTIONS * 2),
     categoryId: matchDocumentCategory(itemId),
     autoFilled: autoFilledFields(itemId)

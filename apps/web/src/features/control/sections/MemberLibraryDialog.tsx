@@ -95,7 +95,7 @@ export function MemberLibraryDialog({ onClose, onMade }: { onClose: () => void; 
       ) : roots.length === 0 ? (
         <MessageBox tone="warning" title={t("control:appSetup.documents.memberLibNoContainersTitle")}>{t("control:appSetup.documents.memberLibNoContainers")}</MessageBox>
       ) : (
-        <div className="member-library-fields">
+        <div className="dialog-fields">
           <SelectField
             label={t("control:appSetup.documents.memberLibMember")}
             icon={<UserRound size={17} />}

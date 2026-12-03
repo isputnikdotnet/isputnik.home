@@ -55,8 +55,8 @@ import {
 } from "./keywords.js";
 import { addDocumentTags, documentTagCounts, documentTagCountsFor, documentTags, documentTagsByIds, removeDocumentTags, setDocumentTags } from "./tags.js";
 import {
-  MAX_CORRESPONDENT, MAX_NOTE, cleanCorrespondent, correspondentsToManage, documentCorrespondentCounts, documentNote,
-  removeCorrespondent, renameCorrespondent, setDocumentCorrespondent, setDocumentNote
+  MAX_CORRESPONDENT, MAX_MATCH_WORD, MAX_MATCH_WORDS, MAX_NOTE, cleanCorrespondent, correspondentsToManage, documentCorrespondentCounts, documentNote,
+  removeCorrespondent, renameCorrespondent, setCorrespondentWords, setDocumentCorrespondent, setDocumentNote
 } from "./details.js";
 import { autoFilledFields, clearAutoFilled, documentSuggestions, fillAllFromText, type AutoField } from "./filing.js";
 import { DOCUMENT_STATUSES, NOT_ARCHIVED, documentsDue, setDocumentArchived, setDocumentExpiry, statusCondition, today } from "./lifecycle.js";
@@ -323,6 +323,7 @@ const moveSchema = z.object({
 const categoryNameSchema = z.object({ name: z.string().trim().min(1).max(80) });
 const correspondentKeySchema = z.object({ key: z.string().trim().min(1).max(MAX_CORRESPONDENT * 2) });
 const correspondentRenameSchema = correspondentKeySchema.extend({ name: z.string().trim().min(1).max(MAX_CORRESPONDENT) });
+const correspondentWordsSchema = correspondentRenameSchema.extend({ words: z.array(z.string().trim().min(1).max(MAX_MATCH_WORD)).max(MAX_MATCH_WORDS) });
 const categoryOrderSchema = z.object({ ids: z.array(z.string().trim().min(1).max(64)).max(500) });
 
 const isRealDate = (value: string) => {
@@ -899,6 +900,24 @@ export async function documentRoutesPlugin(app: FastifyInstance) {
       ipAddress: request.ip
     });
     return reply.header("Cache-Control", "private, no-store").send(managedCorrespondents(request));
+  });
+
+  // Match words: other spellings that mean this correspondent (filing.ts). Like
+  // its name, they are kept in the documents database and logged only by count.
+  app.post("/api/library/manage/document-correspondents/words", { preHandler: app.requireAdmin }, async (request, reply) => {
+    if (refuseWhileLocked(reply)) return reply;
+    const parsed = parseBody(correspondentWordsSchema, request.body);
+    if (parsed.error) return reply.code(400).send({ error: "Give the correspondent and its match words.", details: parsed.error });
+    const managed = correspondentsToManage(correspondentLibraries(request)).find((entry) => entry.key === parsed.data.key);
+    if (!managed) return reply.code(404).send({ error: "No document you can edit has that correspondent." });
+    const result = setCorrespondentWords(managed.key, managed.name, parsed.data.words);
+    logActivity({
+      event: "library.document.correspondent_words_set",
+      actorUserId: request.user!.id,
+      detail: `Set ${result.words.length} match word${result.words.length === 1 ? "" : "s"} for a correspondent.`,
+      ipAddress: request.ip
+    });
+    return reply.header("Cache-Control", "private, no-store").send({ ...managedCorrespondents(request), taken: result.taken });
   });
 
   // ── The list ───────────────────────────────────────────────────────────────

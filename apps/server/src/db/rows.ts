@@ -266,6 +266,13 @@ export interface DocumentCategoryRetentionRow {
   updated_at: string;
 }
 
+/** `document_correspondent_words` */
+export interface DocumentCorrespondentWordRow {
+  word: string;
+  key: string;
+  name: string;
+}
+
 /** `document_files` */
 export interface DocumentFileRow {
   id: string;
@@ -1864,6 +1871,7 @@ export interface TableRows {
   document_category_icons: DocumentCategoryIconRow;
   document_category_keywords: DocumentCategoryKeywordRow;
   document_category_retention: DocumentCategoryRetentionRow;
+  document_correspondent_words: DocumentCorrespondentWordRow;
   document_files: DocumentFileRow;
   document_item_category: DocumentItemCategoryRow;
   document_item_correspondent: DocumentItemCorrespondentRow;

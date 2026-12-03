@@ -310,9 +310,9 @@ describe("managing correspondents (administrators)", () => {
   it("lists the names on documents of libraries the administrator may edit, and no others", async () => {
     const list = (await as("admin", "GET", URL)).json() as List;
     expect(list.correspondents).toEqual([
-      { key: "irs", name: "IRS", documents: 1 },
-      { key: "passport office", name: "Passport Office", documents: 1 },
-      { key: "tax office", name: "Tax Office", documents: 1 }
+      { key: "irs", name: "IRS", documents: 1, words: [] },
+      { key: "passport office", name: "Passport Office", documents: 1, words: [] },
+      { key: "tax office", name: "Tax Office", documents: 1, words: [] }
     ]);
     expect((await as("mum", "GET", URL)).statusCode).toBe(403);
   });
@@ -321,8 +321,8 @@ describe("managing correspondents (administrators)", () => {
     const res = await as("admin", "POST", `${URL}/rename`, { key: "irs", name: "Tax office" });
     expect(res.statusCode).toBe(200);
     expect((res.json() as List).correspondents).toEqual([
-      { key: "passport office", name: "Passport Office", documents: 1 },
-      { key: "tax office", name: "Tax office", documents: 2 }
+      { key: "passport office", name: "Passport Office", documents: 1, words: [] },
+      { key: "tax office", name: "Tax office", documents: 2, words: [] }
     ]);
     expect((await detail("mum", "Tax 2024.pdf")).correspondent).toBe("Tax office");
     // The other library's paper, which the administrator cannot edit, keeps its own.

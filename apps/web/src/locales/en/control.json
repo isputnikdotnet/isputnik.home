@@ -1634,7 +1634,15 @@
     "removeBody_one": "It is taken off {{count}} document, which is then from nobody. The document itself is not affected.",
     "removeBody_other": "It is taken off {{count}} documents, which are then from nobody. The documents themselves are not affected.",
     "removeConfirm": "Remove correspondent",
-    "removing": "Removing…"
+    "removing": "Removing…",
+    "wordsLabel": "Match words",
+    "wordsPlaceholder": "Other spellings, separated by commas",
+    "wordsNote": "When a document's title, file name or text holds one of these, it counts as this name: a document with no correspondent gets this one, in libraries where it is already used.",
+    "wordsTakenTitle": "Some words belong to another correspondent",
+    "wordsTaken": "Kept for the correspondent that has them: {{words}}.",
+    "saveWords": "Save",
+    "wordsCount_one": "{{count}} match word",
+    "wordsCount_other": "{{count}} match words"
   },
   "documentLifecycle": {
     "title": "Recycle bin and retention",

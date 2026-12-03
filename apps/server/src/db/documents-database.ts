@@ -122,6 +122,19 @@ CREATE TABLE IF NOT EXISTS ${schema}.document_item_correspondent (
 );
 CREATE INDEX IF NOT EXISTS ${schema}.idx_document_item_correspondent ON document_item_correspondent(key);
 
+-- Match words for a correspondent (filing.ts): when a document's title, file name
+-- or text holds one, the correspondent is that one, as if its name were there
+-- ("BRCL" or "Barclays plc" for "Barclays"). key = the correspondent's key in
+-- document_item_correspondent, name = its spelling; word is stored in word form
+-- (keywords.ts wordForm) and belongs to one correspondent only. Still only ever
+-- used in a library where that correspondent is already on a document.
+CREATE TABLE IF NOT EXISTS ${schema}.document_correspondent_words (
+  word TEXT PRIMARY KEY,
+  key  TEXT NOT NULL,
+  name TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ${schema}.idx_document_correspondent_words_key ON document_correspondent_words(key);
+
 -- Which of a document's details the app filled in from its text (filing.ts):
 -- its date, correspondent or category, until a person saves that detail. Lets the
 -- details panel say "From the text" so a guess is not taken for a fact.
@@ -224,7 +237,7 @@ const PLAIN_TABLES = [
 ] as const;
 /** Tables that belong to no one document: copied with the rest, but not
  *  forgotten or swept by document id. */
-const LIST_TABLES = ["document_category_keywords"] as const;
+const LIST_TABLES = ["document_category_keywords", "document_correspondent_words"] as const;
 
 const copyAll = (from: string, to: string) => [
   ...[...PLAIN_TABLES, ...LIST_TABLES].map((table) => `INSERT OR REPLACE INTO ${to}.${table} SELECT * FROM ${from}.${table};`),

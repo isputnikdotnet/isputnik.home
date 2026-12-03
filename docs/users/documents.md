@@ -154,13 +154,17 @@ on a document retries it, or the next scheduled text-reading job picks it up.
   latest date written on the paper that is not the end of a period — a letter is
   written after what it mentions, and "to 31 December" or "valid until" say when
   something ends. **Correspondent** is one already used in the same library whose
-  name stands in the text; names never come over from another library.
+  name, or one of its **match words**, stands in the text; names never come over
+  from another library.
   **Category** comes from the category keywords below. A detail filled in this way
   says **From the text — check it** until someone saves it, and a detail someone
   set is never changed.
 - **On the paper** under a date, correspondent or category offers what else the
   text says for it, one click each: the other dates written on it, other
   correspondents of the library named in it, the category its keywords point to.
+  For a correspondent nobody has used yet it offers the name at the head of the
+  first page when that reads like an organisation ("Northwind Insurance Ltd",
+  "ООО «Ромашка»") — offered only, never filled in by itself.
   Nothing is filled in until you press **Save**.
 - Under **Tags**, **On the paper** offers the tags already used in the same library
   whose name stands in the text. Tags are only ever offered, never put on by the
@@ -183,6 +187,9 @@ on a document retries it, or the next scheduled text-reading job picks it up.
   administrators) lists every correspondent on documents in the libraries you may
   edit, with how many documents each is on. Rename one to fix its spelling; rename
   it to a name already in use to merge the two; or remove it from its documents.
+  **Match words** are other spellings that count as the name ("BRCL", "Barclays
+  plc" for Barclays Bank), separated by commas; a word belongs to one
+  correspondent only, and the page says which you typed already belong to another.
   While documents are locked the page says so: the names are kept encrypted.
 - **Read again** sends one document's text to be read again in the background —
   after a poor scan was replaced, say.

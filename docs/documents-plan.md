@@ -1247,9 +1247,17 @@ one a person set, and says what it filled.
     removes (removed first), only where the person may edit, answering changed /
     forbidden / failed. The log counts documents, never tag names.
 - Tests: `apps/server/test/document-filing.test.ts`, `apps/web/test/DocumentFiling.test.tsx`.
-- **Not built**: match words for correspondents (Paperless's matching) — only a
-  name already used is found; reading a correspondent nobody has used yet (a
-  letterhead); filling in at upload before the text is read beyond the file name.
+- **Match words** (built 2026-12-03): `document_correspondent_words` (word in word
+  form, unique, with the correspondent's key and name) in the documents database;
+  a word counts as the name, still only in a library where that name is already
+  on a document. Set in the correspondent's window (`POST
+  /api/library/manage/document-correspondents/words`, logged by count); a rename
+  carries them, removing the name from its last document drops them.
+- **Letterhead** (built 2026-12-03): `letterheadNames()` reads the first ten lines
+  of page one for a short line with a legal form or an organisation word (en, ru);
+  up to two are added to the correspondent suggestions after the known names.
+  Offered only, never filled in: a name nobody has used could be anyone's.
+- **Not built**: filling in at upload before the text is read beyond the file name.
 
 ## A library for a member (built 2026-12-03)
 

@@ -12,7 +12,7 @@ import { documentPlugin } from "../src/modules/library/document/index.js";
 import { setDocumentCorrespondent } from "../src/modules/library/document/details.js";
 import { documentTags, setDocumentTags } from "../src/modules/library/document/tags.js";
 import { listDocumentCategories } from "../src/modules/library/document/categories.js";
-import { datesInText, fillFromText, paperDate } from "../src/modules/library/document/filing.js";
+import { datesInText, fillFromText, letterheadNames, paperDate } from "../src/modules/library/document/filing.js";
 import { enqueueDocumentScan, processDocumentScanQueue } from "../src/modules/library/document/scanner.js";
 import { storeDocumentPages } from "../src/modules/library/document/text/search.js";
 import { NoDocumentEngineError, setDocumentEngine } from "../src/modules/library/document/text/engine-client.js";
@@ -47,7 +47,7 @@ beforeEach(async () => {
   dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "documents-filing-")));
   thumbs = fs.mkdtempSync(path.join(os.tmpdir(), "documents-filing-thumbs-"));
   resetDb();
-  for (const table of ["document_items", "document_pages", "document_text", "document_item_category", "document_item_correspondent", "document_tags", "document_auto_filled", "document_categories", "document_category_keywords", "document_category_icons", "jobs"]) {
+  for (const table of ["document_items", "document_pages", "document_text", "document_item_category", "document_item_correspondent", "document_tags", "document_auto_filled", "document_correspondent_words", "document_categories", "document_category_keywords", "document_category_icons", "jobs"]) {
     db.prepare(`DELETE FROM ${table}`).run();
   }
   db.prepare("DELETE FROM app_settings WHERE key IN ('documents.categories_seeded', 'documents.category_icons_seeded', 'documents.tray')").run();
@@ -144,6 +144,48 @@ describe("filling a document from its text", () => {
     expect(fillFromText(letter, [], TODAY)).toEqual({ date: false, correspondent: false, category: false });
     expect(dateOf(letter)).toBe("2020-01-01");
     expect(correspondentOf(letter)).toBe("Mum");
+  });
+});
+
+describe("correspondents by their match words", () => {
+  it("count a word as the name, only where the name is already used", async () => {
+    grant("user", "admin", "papers", "manager");
+    grant("user", "admin", "private", "manager");
+    setDocumentCorrespondent(idOf("Statement.pdf"), "Barclays Bank");
+    setDocumentCorrespondent(idOf("Clinic.pdf"), "Riverside Clinic");
+    const words = await as("admin", "POST", "/api/library/manage/document-correspondents/words", { key: "barclays bank", name: "Barclays Bank", words: ["BRCL", "Barclays plc", "x"] });
+    expect(words.statusCode, words.body).toBe(200);
+    expect((words.json().correspondents as { name: string; words: string[] }[]).find((entry) => entry.name === "Barclays Bank")?.words).toEqual(["barclays plc", "brcl"]);
+    const letter = idOf("Letter.pdf");
+    storeDocumentPages(letter, [{ page: 1, source: "ocr", text: "Statement from BRCL, account summary" }]);
+    expect(fillFromText(letter, [], TODAY).correspondent).toBe(true);
+    expect(correspondentOf(letter)).toBe("Barclays Bank");
+
+    // A word another correspondent has stays theirs.
+    const clash = (await as("admin", "POST", "/api/library/manage/document-correspondents/words", { key: "riverside clinic", name: "Riverside Clinic", words: ["BRCL", "RSC"] })).json();
+    expect(clash.taken).toEqual(["brcl"]);
+    // In a library where the name is not used, its words name nobody.
+    const clinic = idOf("Clinic.pdf");
+    setDocumentCorrespondent(clinic, null);
+    storeDocumentPages(clinic, [{ page: 1, source: "ocr", text: "BRCL" }]);
+    expect(fillFromText(clinic, [], TODAY).correspondent).toBe(false);
+
+    // A rename carries the words; removing the name everywhere drops them.
+    await as("admin", "POST", "/api/library/manage/document-correspondents/rename", { key: "barclays bank", name: "Barclays" });
+    expect(db.prepare("SELECT DISTINCT key, name FROM document_correspondent_words WHERE word = 'brcl'").all()).toEqual([{ key: "barclays", name: "Barclays" }]);
+    await as("admin", "POST", "/api/library/manage/document-correspondents/remove", { key: "barclays" });
+    expect(db.prepare("SELECT word FROM document_correspondent_words WHERE key = 'barclays'").all()).toEqual([]);
+  });
+
+  it("are read off a letterhead only as an offer", async () => {
+    expect(letterheadNames("Northwind Insurance Ltd\n12 High Street\nLondon NW1 4AB\nDear Ms Example,")).toEqual(["Northwind Insurance Ltd"]);
+    expect(letterheadNames("ООО «Ромашка»\nг. Москва, ул. Ленина, д. 1\nСправка")).toEqual(["ООО «Ромашка»"]);
+    expect(letterheadNames("Dear customer, our bank has changed its terms.\nCall 0800 123 456")).toEqual([]);
+    const letter = idOf("Letter.pdf");
+    storeDocumentPages(letter, [{ page: 1, source: "ocr", text: "Northwind Insurance Ltd\nPolicy schedule" }]);
+    expect(fillFromText(letter, [], TODAY).correspondent).toBe(false);
+    const offered = (await as("mum", "GET", `/api/library/documents/${letter}/suggestions`)).json();
+    expect(offered.correspondents).toEqual(["Northwind Insurance Ltd"]);
   });
 });
 
