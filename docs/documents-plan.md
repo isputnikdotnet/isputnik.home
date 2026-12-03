@@ -1257,7 +1257,12 @@ one a person set, and says what it filled.
   of page one for a short line with a legal form or an organisation word (en, ru);
   up to two are added to the correspondent suggestions after the known names.
   Offered only, never filled in: a name nobody has used could be anyone's.
-- **Not built**: filling in at upload before the text is read beyond the file name.
+- **Details at upload** (built 2026-12-03): the upload window's folded "Details
+  for these documents" give every file of that upload a category, correspondent and
+  tags. Set after the files are in, through the document PATCH (the same rights
+  and the same log as the details panel), so a failure is counted and said, never
+  half-done in the upload itself. Filling from the text then only fills what is
+  still empty.
 
 ## A library for a member (built 2026-12-03)
 

@@ -367,9 +367,12 @@ export function DocumentsPage() {
         <DocumentUpload
           libraries={uploadable}
           onClose={() => setUploading(false)}
-          onUploaded={(count, libraryName) => {
+          onUploaded={(count, libraryName, detailsFailed) => {
             setUploading(false);
-            setNotice(t("documents.upload.done", { count, library: libraryName }));
+            setNotice([
+              t("documents.upload.done", { count, library: libraryName }),
+              detailsFailed > 0 ? t("documents.upload.detailsFailed", { count: detailsFailed }) : ""
+            ].filter(Boolean).join(" "));
             setRevision((n) => n + 1);
           }}
         />

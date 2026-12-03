@@ -1646,7 +1646,12 @@
       "hintWithSize": "Accepted: {{types}} · up to {{mb}} MB per file. Each file becomes a document.",
       "doneTitle": "Uploaded",
       "done_one": "{{count}} document added to {{library}}.",
-      "done_other": "{{count}} documents added to {{library}}."
+      "done_other": "{{count}} documents added to {{library}}.",
+      "detailsTitle": "Details for these documents (optional)",
+      "detailsNote": "Given to every file you upload now. Whatever you leave empty is filled in from each paper's text once it has been read.",
+      "applying": "Adding the details…",
+      "detailsFailed_one": "The details could not be added to {{count}} of them.",
+      "detailsFailed_other": "The details could not be added to {{count}} of them."
     },
     "sort": {
       "recent": "Recently added",

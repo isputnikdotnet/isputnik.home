@@ -109,7 +109,10 @@ on a document retries it, or the next scheduled text-reading job picks it up.
 
 ## Adding and finding documents
 
-- **Upload** on the Documents page, into any library you may add to.
+- **Upload** on the Documents page, into any library you may add to. Under
+  **Details for these documents** you can give every file of that upload a
+  category, a correspondent and tags before you drop them; what you leave empty
+  is filled in from each paper's text once it has been read.
 - **The scanner's folder**: set one folder on Documents › Settings and point your
   scanner at it. What arrives waits on Documents › **To file** (Settings shows how
   many, as a link there). Each scan opens on a page of its own, laid out like a

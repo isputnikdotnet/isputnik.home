@@ -926,3 +926,14 @@ button.document-card {
 .document-offer:focus-visible {
   background: var(--active);
 }
+
+/* Upload: the optional details every uploaded file is given, folded away. */
+.document-upload-details > summary {
+  cursor: pointer;
+  font-weight: 600;
+  padding: 4px 0;
+}
+
+.document-upload-details[open] > summary {
+  margin-bottom: 10px;
+}
