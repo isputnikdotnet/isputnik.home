@@ -104,6 +104,7 @@ export function DocumentEncryptionCard() {
 
   return (
     <>
+      <MessageBox tone="warning" title={t("control:documentEncryption.experimentalTitle")}>{t("control:documentEncryption.experimental")}</MessageBox>
       {error && <MessageBox tone="error" title={t("control:documentEncryption.loadFailedTitle")}>{error}</MessageBox>}
       {status?.state === "locked" && (
         <MessageBox tone="warning" title={t("control:documentEncryption.lockedTitle")}>{t("control:documentEncryption.lockedBody")}</MessageBox>

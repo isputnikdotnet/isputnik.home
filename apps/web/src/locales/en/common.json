@@ -1923,6 +1923,9 @@
       "forbidden_other": "{{count}} were left: you may not edit documents in their libraries.",
       "someFailed_one": "{{count}} could not be changed.",
       "someFailed_other": "{{count}} could not be changed."
-    }
+    },
+    "experimentalTitle": "Documents is experimental",
+    "experimental": "Its encryption has not yet had an outside security review. Keep your own copy of any paper you cannot afford to lose.",
+    "experimentalSeen": "Got it"
   }
 }

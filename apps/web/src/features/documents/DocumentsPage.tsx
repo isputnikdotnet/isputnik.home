@@ -26,6 +26,12 @@ const PAGE = 60;
 const EMPTY: DocumentFilters = { status: [], categories: [], tags: [], correspondents: [], libraries: [], years: [], formats: [] };
 const UNLOCK_HREF = `${controlHref("documentSettings")}#document-encryption`;
 const LIST_STATE = "documents.list";
+/** Set once the experimental notice has been acknowledged in this browser. */
+const EXPERIMENTAL_SEEN = "documents.experimentalSeen";
+
+function experimentalSeen(): boolean {
+  try { return localStorage.getItem(EXPERIMENTAL_SEEN) === "1"; } catch { return false; }
+}
 const SORTS: DocumentSort[] = ["recent", "date", "title", "size", "expires"];
 
 /** How the list was last being looked at in this tab, or the defaults. */
@@ -59,6 +65,7 @@ export function DocumentsPage() {
   // A document opens on a page of its own, so the list remembers how it was
   // being looked at (this tab only) for when the reader comes back.
   const [kept] = useState(readListState);
+  const [seenExperimental, setSeenExperimental] = useState(experimentalSeen);
   const [search, setSearch] = useState(kept.search);
   const query = useDebouncedValue(search.trim(), 250);
   const [sort, setSort] = useState<DocumentSort>(kept.sort);
@@ -263,6 +270,18 @@ export function DocumentsPage() {
         />
         <FacetFilterChips<keyof DocumentFilters> value={filters} onChange={setFilters} empty={EMPTY} labels={chipLabels} />
 
+        {!seenExperimental && (
+          <MessageBox
+            tone="warning"
+            title={t("documents.experimentalTitle")}
+            action={<Button variant="secondary" compact onClick={() => {
+              try { localStorage.setItem(EXPERIMENTAL_SEEN, "1"); } catch { /* shown again next time */ }
+              setSeenExperimental(true);
+            }}>{t("documents.experimentalSeen")}</Button>}
+          >
+            {t("documents.experimental")}
+          </MessageBox>
+        )}
         {error && <MessageBox tone="error" title={t("documents.loadFailedTitle")}>{error}</MessageBox>}
         {dueCount > 0 && filters.status.length === 0 && (
           <MessageBox

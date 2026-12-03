@@ -6,6 +6,11 @@ out of them, so a paper can be found by what it says.
 
 ![The Documents page: a search box, Filter, Sort, To file, Select and Upload over a grid of papers, each with its first page, title, date and library](images/134-documents.png)
 
+> **Documents is experimental.** Its encryption has not yet had an outside security
+> review. Keep the recovery key somewhere safe, and your own copy of any paper you
+> cannot afford to lose. The Documents page says this once in each browser; the
+> Encryption card always does.
+
 These are the most sensitive files the app holds, so Documents behaves differently
 from the other libraries:
 

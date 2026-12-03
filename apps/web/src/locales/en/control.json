@@ -289,7 +289,9 @@
     "rotateConfirm": "Replace key",
     "rotating": "Replacing…",
     "rotateFailed": "Unable to replace the key",
-    "checkTakes": "Checking it takes {{seconds}} s on this server"
+    "checkTakes": "Checking it takes {{seconds}} s on this server",
+    "experimentalTitle": "Not yet reviewed from outside",
+    "experimental": "Documents is experimental: its encryption has not yet had an outside security review. Keep the recovery key somewhere safe and your own copy of any paper you cannot afford to lose."
   },
   "documentOcr": {
     "title": "OCR connection",
