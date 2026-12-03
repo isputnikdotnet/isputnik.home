@@ -8,7 +8,7 @@ import { enqueueLibraryScans } from "../shared/scan-lock.js";
 import { enqueueDocumentScan, processDocumentScanQueue } from "./scanner.js";
 import { enqueueDocumentTextScans } from "./text/scanner.js";
 import { runDocumentLifecycle } from "./lifecycle.js";
-import { sendExpiryReminders } from "./reminders.js";
+import { sendDisposalNotices, sendExpiryReminders } from "./reminders.js";
 import { purgeExpiredBin } from "./bin.js";
 import { runRetention } from "./retention.js";
 
@@ -50,7 +50,7 @@ export function registerDocumentMediaType(): void {
         // it does nothing, and runs again at the next unlock (index.ts).
         key: "document_lifecycle",
         label: "Document lifecycle",
-        description: "Archive documents that have expired and were set to be archived when they do, move documents whose retention rule has come due to the recycle bin (only with automatic deletion on), empty what has outlived its time there, and email reminders about expiring documents if Notifications says to. Waits while documents are locked.",
+        description: "Archive documents that have expired and were set to be archived when they do, move documents whose retention rule has come due to the recycle bin (only with automatic deletion on), empty what has outlived its time there, and email reminders about expiring documents, and notice of documents a retention rule will delete within two weeks, if Notifications says to. Waits while documents are locked.",
         category: "documents",
         defaultEnabled: true,
         defaultFrequency: "daily",
@@ -60,7 +60,7 @@ export function registerDocumentMediaType(): void {
           if (result.locked) return "Documents are locked; this runs again when they are unlocked.";
           const retained = runRetention();
           const purged = purgeExpiredBin();
-          const emails = sendExpiryReminders();
+          const emails = sendExpiryReminders() + sendDisposalNotices();
           const archived = result.archived > 0 ? `Archived ${result.archived} expired document${result.archived === 1 ? "" : "s"}.` : "Nothing to archive.";
           return [
             archived,

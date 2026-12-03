@@ -205,6 +205,18 @@ CREATE TABLE IF NOT EXISTS ${schema}.document_bin (
 -- 'expired') and valid-until date, so nobody is told twice and a new date is told
 -- again. Here, not in the main database: which documents expire is the kind of
 -- thing the documents database keeps.
+-- Who has been told that a retention rule will send a document to the recycle
+-- bin (reminders.ts, sendDisposalNotices), and for which date: a rule or date
+-- that changes is told afresh. Here, not beside the mail log, for the same
+-- reason as the expiry reminders below.
+CREATE TABLE IF NOT EXISTS ${schema}.document_disposal_notices (
+  item_id    TEXT NOT NULL,
+  user_id    TEXT NOT NULL,
+  dispose_on TEXT NOT NULL,
+  sent_at    TEXT NOT NULL,
+  PRIMARY KEY (item_id, user_id, dispose_on)
+);
+
 CREATE TABLE IF NOT EXISTS ${schema}.document_reminders_sent (
   item_id    TEXT NOT NULL,
   user_id    TEXT NOT NULL,
@@ -233,7 +245,7 @@ CREATE TABLE IF NOT EXISTS ${schema}.document_sealed_covers (
  *  full-text index is copied by its columns: its shadow tables are its own. */
 const PLAIN_TABLES = [
   "document_items", "document_pages", "document_item_category", "document_tags",
-  "document_item_correspondent", "document_notes", "document_auto_filled", "document_lifecycle", "document_reminders_sent", "document_bin", "document_sealed_files", "document_sealed_covers"
+  "document_item_correspondent", "document_notes", "document_auto_filled", "document_lifecycle", "document_reminders_sent", "document_disposal_notices", "document_bin", "document_sealed_files", "document_sealed_covers"
 ] as const;
 /** Tables that belong to no one document: copied with the rest, but not
  *  forgotten or swept by document id. */

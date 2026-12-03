@@ -1595,8 +1595,12 @@ As planned above, with these details:
   before the bin purge. Checks each candidate again, skips protected documents,
   bins with reason "retention" and no actor. Restoring it sets Keep forever (L2).
 - **Status**: "scheduled" = sent to the bin by a rule within 30 days, or due now.
-- **Not built**: advance email notice of a disposal (the Scheduled for deletion
-  status and the panel's sentence say it instead).
+- **Advance notice** (built 2026-12-03): `sendDisposalNotices()` in the nightly
+  run, after `runRetention`, under the same Notifications switch and only with
+  automatic deletion on: whoever may delete in a library is emailed the count of
+  its documents a rule bins within 14 days and the first date, never a title.
+  Told once per document, person and date (`document_disposal_notices`, documents
+  database).
 
 ### Not in this plan
 

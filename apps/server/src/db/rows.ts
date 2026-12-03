@@ -273,6 +273,14 @@ export interface DocumentCorrespondentWordRow {
   name: string;
 }
 
+/** `document_disposal_notices` */
+export interface DocumentDisposalNoticeRow {
+  item_id: string;
+  user_id: string;
+  dispose_on: string;
+  sent_at: string;
+}
+
 /** `document_files` */
 export interface DocumentFileRow {
   id: string;
@@ -1872,6 +1880,7 @@ export interface TableRows {
   document_category_keywords: DocumentCategoryKeywordRow;
   document_category_retention: DocumentCategoryRetentionRow;
   document_correspondent_words: DocumentCorrespondentWordRow;
+  document_disposal_notices: DocumentDisposalNoticeRow;
   document_files: DocumentFileRow;
   document_item_category: DocumentItemCategoryRow;
   document_item_correspondent: DocumentItemCorrespondentRow;

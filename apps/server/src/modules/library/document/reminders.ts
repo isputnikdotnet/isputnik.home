@@ -17,9 +17,10 @@ import { db } from "../../../db.js";
 import { sendMail } from "../../../core/mail.js";
 import { renderEmail } from "../../../core/email-template.js";
 import { documentRemindersEnabled } from "../../../core/notifications.js";
-import { accessibleLibraryIds } from "../shared/library-access.js";
+import { accessibleLibraryIds, libraryCapabilities } from "../shared/library-access.js";
 import { documentsLocked } from "./sealed/library.js";
 import { soonUntil, today } from "./lifecycle.js";
+import { autoDisposalOn, scheduledDisposals } from "./retention.js";
 import type { UserRow } from "../../../db/rows.js";
 
 const FOOTER = "— Automated reminder from your iSputnik server.";
@@ -76,6 +77,59 @@ export function sendExpiryReminders(now = new Date()): number {
       blocks: [
         { kind: "text", text: `Hello ${person.display_name},` },
         ...lines.map((line) => ({ kind: "text" as const, text: line })),
+        { kind: "button", label: "Open Documents", url: `${config.appUrl.replace(/\/+$/, "")}/documents` },
+        { kind: "note", text: "This email does not say which documents: sign in on your home network to see them. Your administrator can turn these reminders off under Notifications." }
+      ],
+      footnote: FOOTER
+    });
+    emails += 1;
+    void sendMail({ to: person.email as string, subject, text, html }).catch(() => { /* best-effort */ });
+  }
+  return emails;
+}
+
+/** How far ahead a retention rule's deletion is told. */
+export const DISPOSAL_NOTICE_DAYS = 14;
+
+/** Send notice of documents a retention rule will move to the recycle bin within
+ *  DISPOSAL_NOTICE_DAYS, to the members who could keep them (those who may delete
+ *  in their library: a retention rule, Keep forever included, needs that right). Counts and the first date only, like the expiry reminders;
+ *  told once per document, person and date. Only while automatic deletion is on:
+ *  otherwise nothing is deleted to warn about. Returns how many emails. */
+export function sendDisposalNotices(now = new Date()): number {
+  if (!documentRemindersEnabled() || !autoDisposalOn() || documentsLocked()) return 0;
+  const from = today(now);
+  const until = today(new Date(now.getFullYear(), now.getMonth(), now.getDate() + DISPOSAL_NOTICE_DAYS));
+  const people = db.prepare(`
+    SELECT id, role, email, display_name FROM users
+    WHERE is_active = 1 AND deleted_at IS NULL AND email IS NOT NULL AND email <> ''
+  `).all() as Pick<UserRow, "id" | "role" | "email" | "display_name">[];
+  const told = db.prepare("SELECT 1 FROM document_disposal_notices WHERE item_id = ? AND user_id = ? AND dispose_on = ?");
+  const mark = db.prepare(`
+    INSERT OR IGNORE INTO document_disposal_notices (item_id, user_id, dispose_on, sent_at)
+    VALUES (?, ?, ?, strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+  `);
+  let emails = 0;
+  for (const person of people) {
+    const keepers = [...accessibleLibraryIds(person.id, person.role, "document")]
+      .filter((id) => libraryCapabilities({ id }, person.id, person.role).canDelete);
+    // Today's have already gone to the bin (runRetention runs first).
+    const due = [...scheduledDisposals(keepers, until)]
+      .filter(([itemId, date]) => date > from && !told.get(itemId, person.id, date));
+    if (due.length === 0) continue;
+    // Marked before sending, as the expiry reminders are.
+    db.transaction(() => { for (const [itemId, date] of due) mark.run(itemId, person.id, date); })();
+    const first = due.map(([, date]) => date).sort()[0];
+    const when = new Date(`${first}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+    const line = `${due.length} ${due.length === 1 ? "document is" : "documents are"} due to go to the recycle bin by ${due.length === 1 ? "its" : "their"} retention ${due.length === 1 ? "rule" : "rules"}, the first on ${when}.`;
+    const subject = "Documents will be deleted soon";
+    const { html, text } = renderEmail({
+      title: subject,
+      preheader: line,
+      blocks: [
+        { kind: "text", text: `Hello ${person.display_name},` },
+        { kind: "text", text: line },
+        { kind: "text", text: "To keep one, open it and set its retention to Keep forever, or protect it from deletion. In Documents, the filter Scheduled for deletion lists them." },
         { kind: "button", label: "Open Documents", url: `${config.appUrl.replace(/\/+$/, "")}/documents` },
         { kind: "note", text: "This email does not say which documents: sign in on your home network to see them. Your administrator can turn these reminders off under Notifications." }
       ],

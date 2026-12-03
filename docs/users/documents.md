@@ -224,7 +224,7 @@ on a document retries it, or the next scheduled text-reading job picks it up.
   Home shows the count. Cards say **Expires …**, **Expired** or **Archived**.
   Nothing is stored for this: it is worked out when you look.
 - **Email reminders** are off until an administrator turns on Control panel ›
-  Notifications › **Email reminders for expiring documents** (it needs an
+  Notifications › **Email reminders about documents** (it needs an
   outgoing mail server). Then, once a night, each person who can open such papers
   gets an email that only counts them and links to Documents: it never names a
   document. Each document is mentioned once per valid-until date.
@@ -294,7 +294,10 @@ other.
   default). Then, each night, documents whose time has come go to the recycle bin,
   where they wait like any deleted document; one restored from there is kept
   forever until someone decides again. Filter › Status › **Scheduled for deletion**
-  lists what a rule sends to the bin within 30 days.
+  lists what a rule sends to the bin within 30 days. With email reminders on,
+  whoever may delete in the library is emailed two weeks ahead how many of its
+  documents a rule will send to the bin and on what date the first goes; the
+  email never names them.
 - **Protect from deletion** (under **Retention & lifecycle** in the document's
   panel, for whoever may delete in the library) means it cannot be deleted at all,
   by hand or by a retention rule, and its library cannot be deleted while it is

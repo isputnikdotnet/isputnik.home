@@ -15,7 +15,8 @@ import path from "node:path";
 import type { FastifyInstance } from "fastify";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { sendMail } from "../src/core/mail.js";
-import { sendExpiryReminders } from "../src/modules/library/document/reminders.js";
+import { sendDisposalNotices, sendExpiryReminders } from "../src/modules/library/document/reminders.js";
+import { setAutoDisposal } from "../src/modules/library/document/retention.js";
 import { db } from "../src/db.js";
 import { documentPlugin } from "../src/modules/library/document/index.js";
 import { homePlugin } from "../src/modules/home/index.js";
@@ -48,7 +49,7 @@ beforeEach(async () => {
   dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "documents-reminders-")));
   thumbs = fs.mkdtempSync(path.join(os.tmpdir(), "documents-reminders-thumbs-"));
   resetDb();
-  for (const table of ["document_items", "document_pages", "document_text", "document_item_category", "document_item_correspondent", "document_notes", "activity_logs", "item_model_scans", "jobs"]) {
+  for (const table of ["document_items", "document_pages", "document_text", "document_item_category", "document_item_correspondent", "document_notes", "activity_logs", "item_model_scans", "jobs", "document_lifecycle", "document_reminders_sent", "document_disposal_notices"]) {
     db.prepare(`DELETE FROM ${table}`).run();
   }
   db.prepare("DELETE FROM app_settings WHERE key IN ('documents.categories_seeded', 'documents.tray')").run();
@@ -166,5 +167,36 @@ describe("email reminders about expiring documents", () => {
     const on = await as("admin", "PUT", "/api/config/notifications", { shareNotifications: false, recommendationNotifications: false, documentReminders: true });
     expect(on.statusCode).toBe(200);
     expect((on.json() as { notifications: { documentReminders: boolean } }).notifications.documentReminders).toBe(true);
+  });
+});
+
+describe("notice before a retention rule deletes", () => {
+  beforeEach(async () => {
+    mail.mockClear();
+    db.prepare("DELETE FROM app_settings WHERE key IN ('mail_settings', 'notification_settings', 'documents.auto_disposal')").run();
+    // A rule ends in deletion, so setting one, or keeping a paper, needs the right to delete.
+    db.prepare("UPDATE assignments SET role = 'manager' WHERE subject_id IN ('mum', 'guest')").run();
+    await edit("mum", "Passport.pdf", { retention: "delete", retentionFrom: "date", disposeOn: day(10) });
+    await edit("mum", "Tax 2024.pdf", { retention: "delete", retentionFrom: "date", disposeOn: day(40) });
+    await edit("guest", "Secret.pdf", { retention: "delete", retentionFrom: "date", disposeOn: day(3) });
+    configureMail();
+    switchOn();
+  });
+
+  it("is sent only while automatic deletion is on", () => {
+    expect(sendDisposalNotices()).toBe(0);
+  });
+
+  it("tells those who could keep them, two weeks ahead, once, without a title", () => {
+    setAutoDisposal(true, "admin");
+    // mum and guest may delete where their papers are; dad only views.
+    expect(sendDisposalNotices()).toBe(2);
+    expect(sentTo()).toEqual(["guest@test.local", "mum@test.local"].sort());
+    const toMum = mail.mock.calls.map(([message]) => message as { to: string; text: string }).find((message) => message.to.startsWith("mum"))!;
+    expect(toMum.text).toContain("1 document is due to go to the recycle bin by its retention rule");
+    expect(toMum.text).not.toContain("Passport");
+    // Told once; a new date is told afresh.
+    expect(sendDisposalNotices()).toBe(0);
+    expect(db.prepare("SELECT COUNT(*) AS n FROM document_disposal_notices").get()).toEqual({ n: 2 });
   });
 });

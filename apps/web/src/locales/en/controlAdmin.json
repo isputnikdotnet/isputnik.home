@@ -1003,8 +1003,8 @@
     "shareLabel": "Email when something is shared",
     "recommendLabel": "Email when a family member sends something",
     "documentsLegend": "Documents",
-    "documentsLabel": "Email reminders for expiring documents",
-    "documentsDesc": "Once a night, email each person who can open documents that expire within 60 days or have expired. The email only counts them and links to Documents: it never names a document, a file or who it is from. Each document is mentioned once per valid-until date; archived ones never."
+    "documentsLabel": "Email reminders about documents",
+    "documentsDesc": "Once a night, email each person who can open documents that expire within 60 days or have expired. The email only counts them and links to Documents: it never names a document, a file or who it is from. Each document is mentioned once per valid-until date; archived ones never. With Delete by retention rules on, each person who may delete in a library is also told two weeks ahead how many of its documents a rule will send to the recycle bin, again without naming them."
   },
   "opds": {
     "title": "Reader access",
