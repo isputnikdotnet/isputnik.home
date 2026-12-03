@@ -61,7 +61,8 @@ The full list is section 2.1 of the plan. What encryption is for:
 
 1. **[documents-encryption-format.md](documents-encryption-format.md)** — the
    format and keys, written to be implementable without iSputnik. Start here; it is
-   the thing under review. About 180 lines.
+   the thing under review. About 220 lines, ending with known-answer test vectors
+   for checking an implementation of your own.
 2. **[documents-plan.md](documents-plan.md), section 2.3** — why each choice was
    made, and what was ruled out.
 3. The code, smallest first:
@@ -105,6 +106,7 @@ All tests are in `apps/server/test/`.
 | A library folder plus the passphrase, or plus the recovery key, is enough to get every document back without the app. | `document-recovery-tool.test.ts` |
 | After a key replacement an old backup opens nothing current; an interrupted replacement is finished by the next unlock. | `document-key-rotation.test.ts`, `document-key-safety.test.ts` |
 | A page picture is never shown in another document's place, though one library key opens them all. | `document-key-safety.test.ts`, "the picture of a document's first page" |
+| Known-answer vectors: every derived key, the unwraps, the stored name and a two-chunk sealed file, checked by the app, again with plain Node `crypto` from the spec alone, and by the recovery tool. | `document-vectors.test.ts`; the values are in the format spec's "Test vectors" |
 
 Run them:
 
@@ -158,9 +160,6 @@ database settings. Node 24.7 or newer is needed for Argon2id.)
 
 We would rather you hear these from us.
 
-- **No fixed test vectors.** The plan asked for known-answer vectors written into
-  the spec. There are none yet. What stands in: the recovery tool is a second,
-  independent reader, and the suite runs it against libraries the app wrote.
 - **Unlocking does not ask for a fresh second factor.** The plan says it should.
   Today unlocking is for administrators, from the home network only, rate-limited,
   with the five-tries limit. The step-up prompt does not exist in the app yet.

@@ -20,7 +20,9 @@ import {
 import { wipe } from "./envelope.js";
 import { encryptionStatus, onDocumentsKeyRotation, onDocumentsLock, onDocumentsUnlock, unlockAtStart } from "./lock.js";
 
-function databaseKey(documentsKey: Buffer): string {
+/** The documents database's raw SQLCipher key, as hex. Exported for the test
+ *  vectors (docs/documents-encryption-format.md, "Test vectors"). */
+export function databaseKey(documentsKey: Buffer): string {
   const key = Buffer.from(crypto.hkdfSync("sha256", documentsKey, Buffer.alloc(0), "isputnik.documents/database/v1", 32));
   const hex = key.toString("hex");
   wipe(key);

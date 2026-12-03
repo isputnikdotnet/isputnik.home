@@ -1,0 +1,31 @@
+{
+  "note": "Known-answer vectors for docs/documents-encryption-format.md. Committed once; never regenerate for the same format version.",
+  "documentsKey": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+  "passphrase": "correct horse battery staple",
+  "passphraseCost": {
+    "kdf": "argon2id",
+    "memory": 65536,
+    "passes": 3,
+    "parallelism": 1,
+    "salt": "aXNwdXRuaWstdmVjdG9yIQ=="
+  },
+  "passphraseWrappingKey": "a421e23ca3eee9a79b743c7ca2672dedfecd69b3263ba7f4f704821ae73a52f8",
+  "recoveryKey": "40GJ-48S4-4MK2-EA19-58NJ-RB9E-5WR3-2CHK-6GTK-CDSR-74X3-PF1X-7RZG",
+  "recoveryKeyBytes": "202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f",
+  "recoveryWrappingKey": "1109ce8a8e160ce7cf775c73ad759e8cb0e7cf2ea8227e6d6c4fc31e275c555c",
+  "databaseKey": "a292450b06f889e6678ad77f35db0489fbb4c9eb2fd0cb2798afe0cf99f026a6",
+  "libraryId": "vector-library-1",
+  "libraryKey": "404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f",
+  "itemId": "vector-document-1",
+  "storedName": "9184a083a86ee87d615d6d4c89d3d682",
+  "sealedFile": "91/9184a083a86ee87d615d6d4c89d3d682.isdoc",
+  "sealedFileSha256": "88d3e363a350536520fa4443ce849a5b5172fe8b1093a66fcb71ddd8d77ce3c4",
+  "fileId": "f29f82953466b6b9a23d139c68bc561f",
+  "document": {
+    "name": "Vector document.pdf",
+    "format": "pdf",
+    "length": 65546,
+    "rule": "byte i is i mod 251",
+    "sha256": "a61b9c206b4fac1caa2cac21b873f2502724aaaa5e1adf688dc32aadc72d8286"
+  }
+}

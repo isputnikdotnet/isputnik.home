@@ -11,3 +11,8 @@
 # start. Covered by the rule above; kept explicit because it is the one place a
 # CRLF breaks the product rather than a diff.
 *.sh text eol=lf
+
+# Sealed document files (the encryption test vectors): ciphertext, never text.
+# text=auto would almost always guess right; a vector that changed by one byte
+# would be a broken vector, so this does not leave it to a guess.
+*.isdoc binary

@@ -1,0 +1,20 @@
+{
+  "format": "isputnik.documents/keys/v1",
+  "libraryId": "vector-library-1",
+  "libraryKey": "k5vlNeB6bNmgfP6cwiAZnoDgkFT0geC02xtVqO+8giqJaqtXUajYM8512izMSH/NzRfDr4NlZO/UFVKF",
+  "documentsKey": {
+    "passphrase": {
+      "cost": {
+        "kdf": "argon2id",
+        "memory": 65536,
+        "passes": 3,
+        "parallelism": 1,
+        "salt": "aXNwdXRuaWstdmVjdG9yIQ=="
+      },
+      "wrapped": "jtqYh826BJ8YeIDZywi+idI+HLHwdSZPi2Is8PiNksHbV0NNUui/mtMemvuV0q0QSWjpe4gY27seHDI9"
+    },
+    "recovery": {
+      "wrapped": "kw9hAUqOgaHnpP5buvWZgAQLsqiSFrui1TQdTRhyLMZPjSjxgQKIW+ui+iSFPNHQ0b8OCqjR8ngKf2x1"
+    }
+  }
+}

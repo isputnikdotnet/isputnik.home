@@ -176,3 +176,40 @@ leaves `pending` in place; the next unlock opens the old key, unwraps the new on
 with it, and finishes.
 
 Library keys and file keys do not change in a replacement.
+
+## Test vectors
+
+Known answers for checking an implementation of this description. They are in
+`apps/server/test/fixtures/documents-vectors/`: `vectors.json` with every value
+below, and `library/`, a whole encrypted library's folder holding one document.
+`apps/server/test/document-vectors.test.ts` checks each value with the app's own
+code, again with nothing but Node's `crypto` and this description, and opens the
+library with the recovery tool. They were made once
+(`apps/server/scripts/make-document-vectors.ts`) and are never made again for
+format 1: the wrap nonces and the file id were random, so a second run would make
+different, equally valid files.
+
+| Input | Value (hex unless said) |
+| --- | --- |
+| Documents key | `000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f` |
+| Passphrase | `correct horse battery staple` (text) |
+| Passphrase cost | Argon2id, memory 65536 KiB, 3 passes, 1 lane, salt `aXNwdXRuaWstdmVjdG9yIQ==` (base64 of `isputnik-vector!`) |
+| Recovery key | `40GJ-48S4-4MK2-EA19-58NJ-RB9E-5WR3-2CHK-6GTK-CDSR-74X3-PF1X-7RZG` (text) |
+| Library id | `vector-library-1` (text) |
+| Library key | `404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f` |
+| Document id | `vector-document-1` (text) |
+| Document | 65,546 bytes, byte *i* = *i* mod 251, so one full chunk and one of ten bytes; added as `Vector document.pdf` |
+
+| Derived | Value |
+| --- | --- |
+| Recovery key's 32 bytes | `202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f` |
+| Wrapping key from the passphrase | `a421e23ca3eee9a79b743c7ca2672dedfecd69b3263ba7f4f704821ae73a52f8` |
+| Wrapping key from the recovery key | `1109ce8a8e160ce7cf775c73ad759e8cb0e7cf2ea8227e6d6c4fc31e275c555c` |
+| Database key | `a292450b06f889e6678ad77f35db0489fbb4c9eb2fd0cb2798afe0cf99f026a6` |
+| Stored name | `9184a083a86ee87d615d6d4c89d3d682`, so the file is `91/9184a083a86ee87d615d6d4c89d3d682.isdoc` |
+| Sealed file | SHA-256 `88d3e363a350536520fa4443ce849a5b5172fe8b1093a66fcb71ddd8d77ce3c4`, file id `f29f82953466b6b9a23d139c68bc561f` |
+| Document | SHA-256 `a61b9c206b4fac1caa2cac21b873f2502724aaaa5e1adf688dc32aadc72d8286` |
+
+The wrapped keys themselves are in `library/isputnik-keys.json`. A correct reader
+unwraps the documents key from either wrap there, the library key from that, opens
+the sealed file with it, and gets the document above.
