@@ -57,10 +57,10 @@ beforeEach(async () => {
 
 describe("notification settings", () => {
   it("is off on a fresh install, with nothing stored", async () => {
-    expect(getNotificationSettings()).toEqual({ shareNotifications: false, recommendationNotifications: false });
+    expect(getNotificationSettings()).toEqual({ shareNotifications: false, recommendationNotifications: false, documentReminders: false });
     const response = await get();
     expect(response.json()).toEqual({
-      notifications: { shareNotifications: false, recommendationNotifications: false },
+      notifications: { shareNotifications: false, recommendationNotifications: false, documentReminders: false },
       mailConfigured: false
     });
   });
@@ -85,7 +85,7 @@ describe("notification settings", () => {
 
     const response = await put({ shareNotifications: true });
     expect(response.statusCode).toBe(200);
-    expect(response.json().notifications).toEqual({ shareNotifications: true, recommendationNotifications: false });
+    expect(response.json().notifications).toEqual({ shareNotifications: true, recommendationNotifications: false, documentReminders: false });
     expect(shareNotificationsEnabled()).toBe(true);
   });
 

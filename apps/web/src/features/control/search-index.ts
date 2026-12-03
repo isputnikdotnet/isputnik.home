@@ -140,7 +140,7 @@ const TAB_KEYWORDS: Partial<Record<ControlSection, string>> = {
     "тема по умолчанию вид цвета тёмная светлая брендинг разделы меню скрыть показать",
   email: "smtp mail relay server port tls starttls password sender from test " +
     "почта сервер порт пароль отправитель тест письмо",
-  notifications: "notify email alerts members shared with me sharing switch on off opt in " +
+  notifications: "notify email alerts members shared with me sharing switch on off opt in document reminders expiring expired valid until " +
     "уведомления почта оповещения участники поделились со мной включить выключить",
   mapSetup: "gallery settings photo inbox reviewers scanning maps " +
     "настройки галереи входящие фото разбор сканирование карты",

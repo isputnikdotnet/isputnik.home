@@ -10,6 +10,7 @@ import { ControlSectionHead } from "../ControlSectionHead";
 interface NotificationsDto {
   shareNotifications: boolean;
   recommendationNotifications: boolean;
+  documentReminders: boolean;
 }
 
 // What the app is allowed to email ordinary members about. Deliberately apart
@@ -26,7 +27,7 @@ export function NotificationsSection() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [mailConfigured, setMailConfigured] = useState(false);
-  const [settings, setSettings] = useState<NotificationsDto>({ shareNotifications: false, recommendationNotifications: false });
+  const [settings, setSettings] = useState<NotificationsDto>({ shareNotifications: false, recommendationNotifications: false, documentReminders: false });
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState("");
 
@@ -106,6 +107,15 @@ export function NotificationsSection() {
                 checked={settings.recommendationNotifications && !locked}
                 disabled={locked || saving}
                 onChange={(next) => void change({ recommendationNotifications: next })}
+              />
+            </GroupedList>
+
+            <GroupedList title={t("controlAdmin:notifications.documentsLegend")} note={t("controlAdmin:notifications.documentsDesc")}>
+              <ToggleRow
+                label={t("controlAdmin:notifications.documentsLabel")}
+                checked={settings.documentReminders && !locked}
+                disabled={locked || saving}
+                onChange={(next) => void change({ documentReminders: next })}
               />
             </GroupedList>
 

@@ -24,11 +24,15 @@ export interface NotificationSettings {
   shareNotifications: boolean;
   /** Email the recipient when a family member sends them something ("Send to"). */
   recommendationNotifications: boolean;
+  /** Email the people who can open them when documents are about to expire, or
+   *  have. Counts and a link only: never a title (docs/documents-plan.md, L1). */
+  documentReminders: boolean;
 }
 
 const EMPTY: NotificationSettings = {
   shareNotifications: false,
-  recommendationNotifications: false
+  recommendationNotifications: false,
+  documentReminders: false
 };
 
 export function getNotificationSettings(): NotificationSettings {
@@ -61,4 +65,9 @@ export function shareNotificationsEnabled(): boolean {
  *  not thereby agreed to mail the household every time someone passes a book along. */
 export function recommendationNotificationsEnabled(): boolean {
   return getNotificationSettings().recommendationNotifications && isMailConfigured();
+}
+
+/** Same question for reminders about expiring documents. */
+export function documentRemindersEnabled(): boolean {
+  return getNotificationSettings().documentReminders && isMailConfigured();
 }

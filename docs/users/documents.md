@@ -129,7 +129,12 @@ server while Documents is unlocked.
 - **Reminders**: when papers you can open expire within 60 days, or already have,
   the Documents page says how many, with **Show them**, and the Documents card on
   Home shows the count. Cards say **Expires …**, **Expired** or **Archived**.
-  Nothing is sent or stored for this: it is worked out when you look.
+  Nothing is stored for this: it is worked out when you look.
+- **Email reminders** are off until an administrator turns on Control panel ›
+  Notifications › **Email reminders for expiring documents** (it needs an
+  outgoing mail server). Then, once a night, each person who can open such papers
+  gets an email that only counts them and links to Documents: it never names a
+  document. Each document is mentioned once per valid-until date.
 - **Archive** (in the row of actions) takes a document out of the everyday list,
   search and counts. It stays in its library, with the same access and the same
   encryption, and its own page still opens; **Restore** brings it back. Filter ›

@@ -309,6 +309,15 @@ export interface DocumentPageRow {
   chars: number;
 }
 
+/** `document_reminders_sent` */
+export interface DocumentRemindersSentRow {
+  item_id: string;
+  user_id: string;
+  kind: "soon" | "expired";
+  expires_on: string;
+  sent_at: string;
+}
+
 /** `document_sealed_covers` */
 export interface DocumentSealedCoverRow {
   item_id: string;
@@ -1819,6 +1828,7 @@ export interface TableRows {
   document_lifecycle: DocumentLifecycleRow;
   document_notes: DocumentNoteRow;
   document_pages: DocumentPageRow;
+  document_reminders_sent: DocumentRemindersSentRow;
   document_sealed_covers: DocumentSealedCoverRow;
   document_sealed_files: DocumentSealedFileRow;
   document_tags: DocumentTagRow;

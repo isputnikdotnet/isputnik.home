@@ -150,6 +150,19 @@ CREATE TABLE IF NOT EXISTS ${schema}.document_lifecycle (
 );
 CREATE INDEX IF NOT EXISTS ${schema}.idx_document_lifecycle_expires ON document_lifecycle(expires_on);
 
+-- Expiry reminders already emailed: one per document, person, kind ('soon' or
+-- 'expired') and valid-until date, so nobody is told twice and a new date is told
+-- again. Here, not in the main database: which documents expire is the kind of
+-- thing the documents database keeps.
+CREATE TABLE IF NOT EXISTS ${schema}.document_reminders_sent (
+  item_id    TEXT NOT NULL,
+  user_id    TEXT NOT NULL,
+  kind       TEXT NOT NULL CHECK (kind IN ('soon', 'expired')),
+  expires_on TEXT NOT NULL,
+  sent_at    TEXT NOT NULL,
+  PRIMARY KEY (item_id, user_id, kind, expires_on)
+);
+
 -- Which sealed file is which document's (an encrypted library): the file's own
 -- id, from its authenticated header, checked on every open.
 CREATE TABLE IF NOT EXISTS ${schema}.document_sealed_files (
@@ -169,7 +182,7 @@ CREATE TABLE IF NOT EXISTS ${schema}.document_sealed_covers (
  *  full-text index is copied by its columns: its shadow tables are its own. */
 const PLAIN_TABLES = [
   "document_items", "document_pages", "document_item_category", "document_tags",
-  "document_item_correspondent", "document_notes", "document_lifecycle", "document_sealed_files", "document_sealed_covers"
+  "document_item_correspondent", "document_notes", "document_lifecycle", "document_reminders_sent", "document_sealed_files", "document_sealed_covers"
 ] as const;
 const copyAll = (from: string, to: string) => [
   ...PLAIN_TABLES.map((table) => `INSERT OR REPLACE INTO ${to}.${table} SELECT * FROM ${from}.${table};`),

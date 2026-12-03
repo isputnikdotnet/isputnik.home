@@ -8,6 +8,7 @@ import { enqueueLibraryScans } from "../shared/scan-lock.js";
 import { enqueueDocumentScan, processDocumentScanQueue } from "./scanner.js";
 import { enqueueDocumentTextScans } from "./text/scanner.js";
 import { runDocumentLifecycle } from "./lifecycle.js";
+import { sendExpiryReminders } from "./reminders.js";
 
 export function registerDocumentMediaType(): void {
   registerMediaType({
@@ -47,7 +48,7 @@ export function registerDocumentMediaType(): void {
         // it does nothing, and runs again at the next unlock (index.ts).
         key: "document_lifecycle",
         label: "Document lifecycle",
-        description: "Archive documents that have expired and were set to be archived when they do. Nothing is ever deleted. Waits while documents are locked.",
+        description: "Archive documents that have expired and were set to be archived when they do, and email reminders about expiring documents if Notifications says to. Nothing is ever deleted. Waits while documents are locked.",
         category: "documents",
         defaultEnabled: true,
         defaultFrequency: "daily",
@@ -55,7 +56,9 @@ export function registerDocumentMediaType(): void {
         run: () => {
           const result = runDocumentLifecycle();
           if (result.locked) return "Documents are locked; this runs again when they are unlocked.";
-          return result.archived > 0 ? `Archived ${result.archived} expired document${result.archived === 1 ? "" : "s"}.` : "Nothing to archive.";
+          const emails = sendExpiryReminders();
+          const archived = result.archived > 0 ? `Archived ${result.archived} expired document${result.archived === 1 ? "" : "s"}.` : "Nothing to archive.";
+          return emails > 0 ? `${archived} Sent ${emails} reminder email${emails === 1 ? "" : "s"}.` : archived;
         }
       }
     ]
