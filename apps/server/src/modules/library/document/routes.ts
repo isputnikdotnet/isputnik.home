@@ -38,6 +38,7 @@ import {
 import { SealedFileError } from "./sealed/format.js";
 import { receiveSealedBatch } from "./sealed/upload.js";
 import { MoveError, moveDocument } from "./move.js";
+import { MOVE_DOCUMENT_LIBRARY_JOB, enqueueLibraryMove, pendingLibraryMove, processLibraryMoveQueue } from "./move-library.js";
 import {
   BIN_DAY_CHOICES, BinError, binCount, binDays, binDocument, binnedDocuments, isProtected, protectedInLibrary, purgeDocument,
   restoreDocument, setBinDays, setDocumentProtected
@@ -315,6 +316,7 @@ const bulkTagsSchema = z.object({
 });
 const currentTagsSchema = z.object({ ids: z.array(z.string().trim().min(1).max(64)).min(1).max(1000) });
 
+const moveAllSchema = z.object({ libraryId: z.string().trim().min(1).max(64) });
 const moveSchema = z.object({
   ids: z.array(z.string().trim().min(1).max(64)).min(1).max(200),
   libraryId: z.string().trim().min(1).max(64)
@@ -1400,6 +1402,35 @@ export async function documentRoutesPlugin(app: FastifyInstance) {
       });
     }
     return reply.send({ changed, forbidden, failed });
+  });
+
+  // Every document of a library into another, as a background task
+  // (move-library.ts): the same rights as moving them one by one — delete where
+  // they are, add where they go — over libraries this administrator can open.
+  app.post("/api/library/document-libraries/:id/move-all", { preHandler: app.requireAdmin }, async (request, reply) => {
+    const fromId = (request.params as { id: string }).id;
+    const parsed = parseBody(moveAllSchema, request.body);
+    if (parsed.error) return reply.code(400).send({ error: "Choose the library to move them into.", details: parsed.error });
+    if (documentsLocked()) return reply.code(423).send({ error: "Unlock documents before moving them.", code: "documents.locked" });
+    const user = request.user!;
+    const from = getAccessibleLibrary(fromId, user.id, user.role, "document");
+    const to = getAccessibleLibrary(parsed.data.libraryId, user.id, user.role, "document")
+      ? db.prepare("SELECT id, policy_json FROM libraries WHERE id = ? AND type = 'document'").get(parsed.data.libraryId) as Pick<LibraryRow, "id" | "policy_json"> | undefined
+      : undefined;
+    if (!from || !to) return reply.code(404).send({ error: "Document library not found, or not one you can open." });
+    if (from.id === to.id) return reply.code(400).send({ error: "Choose another library to move them into." });
+    if (!libraryCapabilities({ id: from.id }, user.id, user.role).canDelete) {
+      return reply.code(403).send({ error: "You can't take documents out of this library." });
+    }
+    if (!can(user, { objectType: "library", objectId: to.id, policy: parsePolicy(to.policy_json) }, "upload")) {
+      return reply.code(403).send({ error: "You can't add documents to that library." });
+    }
+    if (pendingLibraryMove(from.id) || pendingLibraryMove(to.id)) {
+      return reply.code(409).send({ error: "One of these libraries is already being moved. Wait for that to finish." });
+    }
+    const jobId = enqueueLibraryMove(from.id, to.id, user.id);
+    void processLibraryMoveQueue();
+    return reply.code(202).send({ job: { id: jobId, type: MOVE_DOCUMENT_LIBRARY_JOB } });
   });
 
   app.post("/api/library/documents/move", { preHandler: guarded }, async (request, reply) => {

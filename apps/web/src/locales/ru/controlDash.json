@@ -542,7 +542,8 @@
     "openSchedule": "Задания по расписанию",
     "typeFaststart": "Подготовка видео к просмотру",
     "application": "Приложение",
-    "applicationAll": "Все приложения"
+    "applicationAll": "Все приложения",
+    "typeDocumentLibraryMove": "Перенос библиотеки документов"
   },
   "dupes": {
     "status": {

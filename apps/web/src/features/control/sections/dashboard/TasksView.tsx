@@ -41,6 +41,7 @@ function taskTypeLabel(type: string, t: T) {
     case "FASTSTART_GALLERY_VIDEO": return t("controlDash:tasks.typeFaststart");
     case "SCAN_GALLERY_DUPLICATES": return t("controlDash:tasks.typeDuplicateScan");
     case "MOVE_STORAGE": return t("controlDash:tasks.typeStorageMove");
+    case "MOVE_DOCUMENT_LIBRARY": return t("controlDash:tasks.typeDocumentLibraryMove");
     case "BUILD_PLACES": return t("controlDash:tasks.typeBuildPlaces");
     default: return type;
   }

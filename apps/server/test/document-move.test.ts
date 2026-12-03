@@ -13,6 +13,7 @@ import { db } from "../src/db.js";
 import { documentPlugin } from "../src/modules/library/document/index.js";
 import { forgetForRestart, lockDocuments, setUpEncryption, unlockDocuments } from "../src/modules/library/document/keys/lock.js";
 import { enqueueDocumentScan, processDocumentScanQueue } from "../src/modules/library/document/scanner.js";
+import { enqueueLibraryMove, processLibraryMoveQueue } from "../src/modules/library/document/move-library.js";
 import { setDocumentEngine, type DocumentEngine } from "../src/modules/library/document/text/engine-client.js";
 import { enqueueDocumentTextScans, processDocumentTextQueue } from "../src/modules/library/document/text/scanner.js";
 import { registerTagRoutes } from "../src/modules/library/tags.js";
@@ -431,5 +432,44 @@ describe("an administrator and a library that is not theirs", () => {
     // A change to a library they could already open is not that event, locked or not.
     expect((await as("admin", "PATCH", "/api/library/document-libraries/papers", { name: "Family papers" })).statusCode).toBe(200);
     expect(db.prepare("SELECT COUNT(*) AS n FROM activity_logs WHERE event = 'library.document.access_taken'").get()).toEqual({ n: 1 });
+  });
+});
+
+describe("moving a whole library", () => {
+  it("moves every document as a task, leaving the recycle bin's behind", async () => {
+    const [deed, leaflet] = await catalog();
+    // One document in the recycle bin stays with the bin of its library.
+    expect((await as("admin", "POST", "/api/library/documents/delete", { ids: [leaflet.id] })).statusCode).toBe(200);
+    expect((await as("mum", "POST", "/api/library/document-libraries/papers/move-all", { libraryId: vaultId })).statusCode).toBe(403);
+    expect((await as("admin", "POST", "/api/library/document-libraries/papers/move-all", { libraryId: "papers" })).statusCode).toBe(400);
+
+    // A move of either library waits for one already queued.
+    const queued = enqueueLibraryMove("archive", vaultId, "admin");
+    expect((await as("admin", "POST", "/api/library/document-libraries/papers/move-all", { libraryId: vaultId })).statusCode).toBe(409);
+    db.prepare("DELETE FROM jobs WHERE id = ?").run(queued);
+
+    const started = await as("admin", "POST", "/api/library/document-libraries/papers/move-all", { libraryId: vaultId });
+    expect(started.statusCode, started.body).toBe(202);
+    const jobId = (started.json() as { job: { id: string } }).job.id;
+    for (let i = 0; i < 100; i += 1) {
+      await processLibraryMoveQueue();
+      const job = db.prepare("SELECT status FROM jobs WHERE id = ?").get(jobId) as { status: string };
+      if (job.status === "completed" || job.status === "failed") break;
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+    const job = db.prepare("SELECT status, payload FROM jobs WHERE id = ?").get(jobId) as { status: string; payload: string };
+    expect(job.status).toBe("completed");
+    expect((JSON.parse(job.payload) as { result: unknown }).result).toEqual({ moved: 1, failed: 0, leftBehind: 0, inBin: 1, stoppedLocked: false });
+    expect(db.prepare("SELECT library_id FROM library_items WHERE id = ?").get(deed.id)).toEqual({ library_id: vaultId });
+    expect(db.prepare("SELECT library_id FROM library_items WHERE id = ?").get(leaflet.id)).toEqual({ library_id: "papers" });
+    // The plain original is gone; the log says how many, and between which kinds.
+    expect(holding(papers(), SECRET)).toEqual([]);
+    const detail = (db.prepare("SELECT detail FROM activity_logs WHERE event = 'library.document.library_moved'").get() as { detail: string }).detail;
+    expect(detail).toBe("Moved 1 document from a standard library to an encrypted one.");
+  });
+
+  it("is refused while documents are locked", async () => {
+    lockDocuments();
+    expect((await as("admin", "POST", "/api/library/document-libraries/papers/move-all", { libraryId: "archive" })).statusCode).toBe(423);
   });
 });

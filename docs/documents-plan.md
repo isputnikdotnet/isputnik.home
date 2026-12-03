@@ -899,8 +899,13 @@ Not done, and why:
   preview pushes; it was started by hand on `preview/scene-search` at
   0af4ba68 (run 46776603435) and PASSED: Ubuntu's `sqlcipher` opens a copy
   with the printed key, reads it and searches it, and refuses a wrong key.
-- **Moving a whole library in one step.** The owner chose moving by document;
-  Select, then All, covers everything listed.
+- ~~**Moving a whole library in one step.**~~ Built 2026-12-03: the library's
+  manage page › Advanced › Move all documents queues `MOVE_DOCUMENT_LIBRARY`
+  (`document/move-library.ts`), which runs `moveDocument` for each document in
+  turn, yielding between them, under the one-library-task lock. Admin only, with
+  the per-document rights (delete in the source, upload in the target); refused
+  while locked or while either library has a move queued. The recycle bin's
+  documents stay; locking part way stops it and says so. Logged once, by counts.
 - **Outside review of the format**, which only someone outside can do.
 - D5 (filing help) and D6 (outside access) are phases of their own.
 

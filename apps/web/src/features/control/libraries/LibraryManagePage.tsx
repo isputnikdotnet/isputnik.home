@@ -26,6 +26,7 @@ import {
   type ManagedLibrary
 } from "./managed-library";
 import { LibraryStatus } from "./LibraryStatus";
+import { MoveLibraryDocuments } from "./MoveLibraryDocuments";
 
 // One library's page, under Library › Libraries at /control/libraries/<id>: a page
 // of one thing, which drops the tab row and links back to the list. Everything about
@@ -265,6 +266,14 @@ export function LibraryManagePage({
         action: edit("upload")
       }
     );
+  }
+  if (documents) {
+    advanced.push({
+      key: "moveAll",
+      title: t("control:libraries.moveAll.title"),
+      body: t("control:libraries.moveAll.body"),
+      action: <MoveLibraryDocuments libraryId={library.id} encrypted={library.encrypted ?? false} />
+    });
   }
   if (library.type === "audiobook") {
     advanced.push({

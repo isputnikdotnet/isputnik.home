@@ -251,6 +251,14 @@ original, and then **deletes the original** from its folder. Its title, date,
 category, tags, correspondent, note and text go with it. Deleting a file does not scrub the disk
 underneath; for that the disk itself must be encrypted or erased.
 
+To move **every** document of a library — say, a folder you already had into a
+new encrypted library — open the library in Control panel › Libraries & Scanning
+and choose **Move all documents** under Advanced. It runs as a task in the
+background (Infrastructure › Tasks shows how far it has got), one document at a
+time with the same checks. Documents in the recycle bin stay with their library,
+and you need the right to take documents out of one library and add them to the
+other.
+
 ## Deleting a document
 
 **Delete** on an open document, or Select and Delete for several, moves it to the
@@ -362,5 +370,3 @@ costs someone trying passphrases against a stolen copy.
 ## What is not there yet
 
 - Opening a document library from outside the home network.
-- Moving a whole library in one step. Select, then All, moves or deletes
-  everything listed.

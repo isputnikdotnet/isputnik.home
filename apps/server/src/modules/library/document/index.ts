@@ -3,6 +3,7 @@ import { db } from "../../../db.js";
 import { documentRoutesPlugin } from "./routes.js";
 import { documentTrayRoutesPlugin } from "./tray-routes.js";
 import { startDocumentScanWorker } from "./scanner.js";
+import { startLibraryMoveWorker } from "./move-library.js";
 import { startDocumentTextWorker } from "./text/scanner.js";
 import { registerDocumentMediaType } from "./media-type.js";
 import { registerBackupExclusion } from "../../backups/exclusions.js";
@@ -152,9 +153,11 @@ export async function documentPlugin(app: FastifyInstance) {
 
   const stopWorker = startDocumentScanWorker();
   const stopTextWorker = startDocumentTextWorker();
+  const stopMoveWorker = startLibraryMoveWorker();
   app.addHook("onClose", async () => {
     stopWorker();
     stopTextWorker();
+    stopMoveWorker();
     stopCatchingUp();
     stopCatchingUpOnTags();
     stopForgettingPurged();

@@ -19,7 +19,9 @@ export const LIBRARY_JOB_TYPES = [
   "SCAN_GALLERY_SCENES",
   // A storage move (storage-move.ts) carries library folders: no scan may read
   // a library while its files are on their way.
-  "MOVE_STORAGE"
+  "MOVE_STORAGE",
+  // Moving every document of a library into another (document/move-library.ts).
+  "MOVE_DOCUMENT_LIBRARY"
 ];
 
 const inLibraryJobTypes = LIBRARY_JOB_TYPES.map(() => "?").join(", ");

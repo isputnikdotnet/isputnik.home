@@ -262,7 +262,7 @@ export const APP_TASK_SCOPE: Partial<Record<AppKey, { types: string[]; libraryTy
   videos: { types: [], libraryType: "video" },
   ebooks: { types: ["SCAN_EBOOK_LIBRARY"], libraryType: "ebook" },
   audiobooks: { types: ["SCAN_AUDIOBOOK_LIBRARY"], libraryType: "audiobook" },
-  documents: { types: ["SCAN_DOCUMENT_LIBRARY"], libraryType: "document" }
+  documents: { types: ["SCAN_DOCUMENT_LIBRARY", "SCAN_DOCUMENT_TEXT", "MOVE_DOCUMENT_LIBRARY"], libraryType: "document" }
 };
 
 /** ?application= as an application the page can filter by, or "". */

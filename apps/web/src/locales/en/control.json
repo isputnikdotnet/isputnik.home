@@ -1392,6 +1392,18 @@
       "containers": "Storage containers",
       "containersSub": "Approved folders",
       "pagerAria": "Libraries pages"
+    },
+    "moveAll": {
+      "title": "Move all documents",
+      "body": "Every document of this library into another — into an encrypted one, say — as a task in the background.",
+      "action": "Move…",
+      "loading": "Loading libraries…",
+      "stays": "Documents in the recycle bin stay with this library.",
+      "confirm": "Move all documents",
+      "starting": "Starting…",
+      "failed": "The move could not be started.",
+      "started": "It runs as a task in the background; Tasks shows how far it has got and what it did.",
+      "startedLink": "Moving · Tasks"
     }
   },
   "libraryMembers": {

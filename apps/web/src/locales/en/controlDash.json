@@ -470,7 +470,8 @@
     "openSchedule": "Scheduled jobs",
     "typeFaststart": "Video streaming fix",
     "application": "Application",
-    "applicationAll": "All applications"
+    "applicationAll": "All applications",
+    "typeDocumentLibraryMove": "Document library move"
   },
   "dupes": {
     "status": {

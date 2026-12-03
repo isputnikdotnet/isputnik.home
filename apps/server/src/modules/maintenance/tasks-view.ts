@@ -32,6 +32,10 @@ function summarizeTaskResult(type: string, result: Record<string, unknown> | nul
       ? `${result.documents} document${result.documents === 1 ? "" : "s"}${skipped > 0 ? ` · ${skipped} skipped` : ""}`
       : null;
   }
+  if (type === "MOVE_DOCUMENT_LIBRARY") {
+    const failed = Number(result.failed ?? 0);
+    return `${result.moved ?? 0} moved${failed > 0 ? ` · ${failed} could not be moved` : ""}${result.stoppedLocked ? " · stopped: documents were locked" : ""}`;
+  }
   if (type === "SCAN_DOCUMENT_TEXT") {
     if (result.skipped) return typeof result.reason === "string" ? result.reason : "Skipped";
     const failed = Number(result.failed ?? 0);
@@ -109,7 +113,8 @@ const PROGRESS_UNIT: Record<string, string> = {
   "gallery-slideshow-render": "seconds",
   TRANSCODE_GALLERY_VIDEO: "seconds",
   SCAN_GALLERY_DUPLICATES: "files",
-  MOVE_STORAGE: "items"
+  MOVE_STORAGE: "items",
+  MOVE_DOCUMENT_LIBRARY: "documents"
 };
 
 function normalizeTaskProgress(type: string, progress: Record<string, unknown> | null, startedAt: string | null): TaskProgress | null {
@@ -180,7 +185,8 @@ const STALE_AFTER_SECONDS: Record<string, number> = {
   "gallery-slideshow-render": 60 * 60,
   // One unit of a move can be a whole library bucket or a bin item of many files
   // copied across volumes; progress ticks per unit, not per file.
-  MOVE_STORAGE: 60 * 60
+  MOVE_STORAGE: 60 * 60,
+  MOVE_DOCUMENT_LIBRARY: 30 * 60
 };
 const DEFAULT_STALE_AFTER_SECONDS = 30 * 60;
 
