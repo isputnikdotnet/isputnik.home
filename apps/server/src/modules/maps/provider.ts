@@ -178,6 +178,20 @@ export interface RewrittenStyle {
  * such fallback — without them no label or icon draws — so an unrecognised one
  * is an error instead.
  */
+/**
+ * The names OpenFreeMap's styles give the one OpenMapTiles planet. They point at
+ * `backup_planet` when they fail over (seen 2026-12-03: every style switched to it,
+ * and a source we did not recognise took all of its layers with it — a black map
+ * under the photo dots). Both serve the same weekly build byte for byte, so either
+ * is inlined as the tile set this server already proxies from `/planet`.
+ */
+const PLANET_NAMES = new Set(["planet", "backup_planet"]);
+
+function isPlanet(url: unknown): boolean {
+  const prefix = `${upstreamBase()}/`;
+  return typeof url === "string" && url.startsWith(prefix) && PLANET_NAMES.has(url.slice(prefix.length));
+}
+
 export function rewriteStyle(input: StyleDocument, urls: ProxyUrls, tilejson: unknown): RewrittenStyle {
   if (!vectorTemplateOf(tilejson)) {
     throw new Error("The map's tile set is not in a shape this version understands.");
@@ -192,7 +206,7 @@ export function rewriteStyle(input: StyleDocument, urls: ProxyUrls, tilejson: un
 
   const sources: Record<string, StyleSource> = {};
   for (const [name, source] of Object.entries(style.sources ?? {})) {
-    if (source.type === "vector" && source.url === `${upstreamBase()}/planet`) {
+    if (source.type === "vector" && isPlanet(source.url)) {
       const inlined: StyleSource = { ...source };
       delete inlined.url;
       sources[name] = {
