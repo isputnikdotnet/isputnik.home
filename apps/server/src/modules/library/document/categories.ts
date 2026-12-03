@@ -109,6 +109,9 @@ export function deleteDocumentCategory(id: string): number {
   if (!db.prepare("SELECT 1 FROM document_categories WHERE id = ?").get(id)) throw new CategoryError("No such category.", 404);
   return db.transaction(() => {
     const documents = db.prepare("DELETE FROM document_item_category WHERE category_id = ?").run(id).changes;
+    // Its keywords go with it (keywords.ts). While documents are locked they are
+    // out of reach; addCategoryKeywords sweeps those strays later.
+    db.prepare("DELETE FROM document_category_keywords WHERE category_id = ?").run(id);
     db.prepare("DELETE FROM document_categories WHERE id = ?").run(id);
     return documents;
   })();

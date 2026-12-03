@@ -842,3 +842,30 @@ button.document-card {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
 }
+
+/* A document category's keywords, in its window (keywords.ts on the server). */
+.document-category-keywords {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+
+.document-category-keywords h3 {
+  margin: 0;
+  font-size: 0.95rem;
+}
+
+.document-category-keywords .category-keyword-grid {
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  max-height: 220px;
+}
+
+.document-category-keywords .category-quick-add {
+  grid-template-columns: minmax(0, 1fr) 96px auto;
+}
+
+@media (max-width: 740px) {
+  .document-category-keywords .category-quick-add {
+    grid-template-columns: minmax(0, 1fr) 80px;
+  }
+}

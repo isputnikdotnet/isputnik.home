@@ -30,6 +30,7 @@ import {
   DocumentEngineError, MAX_DOCUMENT_BYTES, NoDocumentEngineError, documentEngine, type ReadPage
 } from "./engine-client.js";
 import { forgetDocumentText, storeDocumentPages } from "./search.js";
+import { categorizeIfEmpty } from "../keywords.js";
 import { heicToJpeg } from "../../shared/heic.js";
 import { DocumentsLockedError, documentsLocked, documentsLockEpoch, isEncryptedLibrary, openSealedDocument, storeSealedCover } from "../sealed/library.js";
 
@@ -312,6 +313,8 @@ async function scanLibraryText(libraryId: string, onProgress?: (processed: numbe
       setPages.run(total || pages.length || null, document.id);
       if (coverKey) setCover.run(coverKey, document.id);
       markDone.run(document.id, OCR_MODEL);
+      // Now that it says something: a category from its keywords, if it has none.
+      categorizeIfEmpty(document.id);
       read += 1;
       pagesRead += pages.filter((page) => page.source === "ocr").length;
     })();

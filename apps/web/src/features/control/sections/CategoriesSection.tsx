@@ -240,8 +240,9 @@ export function CategoriesSection() {
 // One mapped-keyword row: the keyword text is edit-in-place (blur or Enter to save,
 // Escape to cancel), the priority saves on blur, and a duplicate-keyword rejection
 // reverts the field. Local state keeps the in-progress edit isolated per row.
-function KeywordChip({ alias, onSaveKeyword, onSavePriority, onDelete }: {
-  alias: ManageAlias;
+// Document categories' keywords use it too (DocumentCategoriesSection).
+export function KeywordChip({ alias, onSaveKeyword, onSavePriority, onDelete }: {
+  alias: Pick<ManageAlias, "id" | "keyword" | "priority">;
   onSaveKeyword: (id: string, keyword: string) => Promise<void>;
   onSavePriority: (id: string, priority: number) => void;
   onDelete: (id: string) => void;

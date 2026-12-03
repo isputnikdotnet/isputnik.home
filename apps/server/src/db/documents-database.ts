@@ -150,6 +150,20 @@ CREATE TABLE IF NOT EXISTS ${schema}.document_lifecycle (
 );
 CREATE INDEX IF NOT EXISTS ${schema}.idx_document_lifecycle_expires ON document_lifecycle(expires_on);
 
+-- Keywords that file a document under a category by themselves, as books have
+-- (category_aliases): when a document's title, correspondent or text holds one,
+-- and it has no category yet, it gets that category; the highest priority wins.
+-- Here and not beside the category names: a keyword like a bank's or a clinic's
+-- name says what papers a household has. keyword is stored normalised, one word
+-- or phrase, unique across categories. category_id names a row of the main
+-- database's document_categories; a keyword whose category is gone is ignored.
+CREATE TABLE IF NOT EXISTS ${schema}.document_category_keywords (
+  id          TEXT PRIMARY KEY,
+  category_id TEXT NOT NULL,
+  keyword     TEXT NOT NULL UNIQUE,
+  priority    INTEGER NOT NULL DEFAULT 20
+);
+
 -- The recycle bin (docs/documents-plan.md, L2): a document that was deleted and
 -- can still be restored until purge_after. While here its main row is marked
 -- deleted, so it is in no list or count. original_path is where its file was in
@@ -199,8 +213,12 @@ const PLAIN_TABLES = [
   "document_items", "document_pages", "document_item_category", "document_tags",
   "document_item_correspondent", "document_notes", "document_lifecycle", "document_reminders_sent", "document_bin", "document_sealed_files", "document_sealed_covers"
 ] as const;
+/** Tables that belong to no one document: copied with the rest, but not
+ *  forgotten or swept by document id. */
+const LIST_TABLES = ["document_category_keywords"] as const;
+
 const copyAll = (from: string, to: string) => [
-  ...PLAIN_TABLES.map((table) => `INSERT OR REPLACE INTO ${to}.${table} SELECT * FROM ${from}.${table};`),
+  ...[...PLAIN_TABLES, ...LIST_TABLES].map((table) => `INSERT OR REPLACE INTO ${to}.${table} SELECT * FROM ${from}.${table};`),
   `INSERT INTO ${to}.document_text (body, item_id, page) SELECT body, item_id, page FROM ${from}.document_text;`
 ].join("\n");
 

@@ -1177,7 +1177,16 @@ Asked for after the first Unraid test, modelled on what ebooks have. Encryption 
 - **Where they show**: on each card, in the viewer's details, as Category and Tags facets in the Filter (with "No category"), and as a category choice when filing from the To file tray.
 - **Security**: tag and category lookups go through the same library fence, so a home-only library's documents, counts and tags are not there from outside, and never on a linked display. Category names are household-wide and are not secret.
 - **With encryption (E3)**: which document has which category or tag moves into the encrypted documents database; the list of category names stays where it is.
-- **Not built**: choosing a category at upload; bulk filing of several documents at once; suggesting a category from the text.
+- **Not built**: choosing a category at upload; bulk filing of several documents at once; suggesting a category from the text (built since: category keywords, below).
+
+### Category keywords (built 2026-12-03)
+
+Books' keyword mappings (`category_aliases`, Re-match all), made for papers, so a household manages both the same way.
+
+- **Storage**: `document_category_keywords` (keyword unique, in word form; priority 0–100, default 20) in the encrypted documents database — a bank's or a clinic's name says what papers a household has. A list table: copied with the database, never swept per item. While locked there are none; the routes answer 423.
+- **Matching** (`document/keywords.ts`): whole words over the title, file name, correspondent and read text, case, accents and punctuation folded; highest priority, then the longer keyword. Only an EMPTY category is filled — never a chosen one.
+- **When**: after a document's text is stored (`text/scanner.ts`, inside the same transaction), when a paper is filed from the tray with no category, and on **Apply keywords** (Document categories page) for every document without one.
+- **Admin**: keywords are chips in the category's window (edit in place, priority, remove — the books' `KeywordChip`), added comma-separated; a word another category has is refused and named. Deleting a category takes its keywords (strays left while locked are swept on the next add). The log says how many, never which words.
 
 ## Document details panel (built 2026-12-01, not yet committed at the time of writing)
 

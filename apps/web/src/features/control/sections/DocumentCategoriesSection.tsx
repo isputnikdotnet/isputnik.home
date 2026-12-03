@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ArrowDown, ArrowUp, FolderKanban, Plus, Shapes } from "lucide-react";
+import { ArrowDown, ArrowUp, FolderKanban, Plus, RefreshCw, Shapes } from "lucide-react";
 import { ApiError, api } from "../../../api";
 import { SelectField } from "../../../shared/SelectField";
 import { formatDate } from "../../../shared/dates";
@@ -12,6 +12,7 @@ import { AddRow, GroupedList, NavRow } from "../../../shared/GroupedList";
 import { MessageBox } from "../../../shared/MessageBox";
 import { Modal } from "../../../shared/Modal";
 import { ControlSectionHead } from "../ControlSectionHead";
+import { KeywordChip } from "./CategoriesSection";
 
 type RuleFrom = "expiry" | "archive" | "paper" | "added";
 
@@ -26,7 +27,16 @@ interface Category {
 
 type Preview = { documents: number; earliest: string | null; dueNow: number } | "locked" | null;
 
+/** A word that files a document with no category into one (keywords.ts). */
+interface Keyword {
+  id: string;
+  categoryId: string;
+  keyword: string;
+  priority: number;
+}
+
 const URL = "/api/library/manage/document-categories";
+const KEYWORDS_URL = "/api/library/manage/document-keywords";
 
 // Documents › Document categories: the list of kinds of paper (Taxes, Medical,
 // House) a document can be filed under — one per document, like a book's
@@ -47,6 +57,14 @@ export function DocumentCategoriesSection() {
   const [ruleFrom, setRuleFrom] = useState<RuleFrom>("paper");
   const [rulePeriod, setRulePeriod] = useState<PeriodKey | "">("m84");
   const [preview, setPreview] = useState<Preview>(null);
+  // Keywords live in the documents database: "locked" while it is.
+  const [keywords, setKeywords] = useState<Keyword[] | "locked" | null>(null);
+  const [keywordText, setKeywordText] = useState("");
+  const [keywordPriority, setKeywordPriority] = useState("20");
+  const [keywordError, setKeywordError] = useState("");
+  const [keywordNotice, setKeywordNotice] = useState("");
+  const [applying, setApplying] = useState(false);
+  const [applied, setApplied] = useState<number | null>(null);
 
   const openCategory = (category: Category) => {
     setName(category.name);
@@ -55,6 +73,9 @@ export function DocumentCategoriesSection() {
     setRuleFrom(category.retention?.from ?? "paper");
     setRulePeriod(category.retention ? periodKey(category.retention.months, category.retention.days) : "m84");
     setPreview(null);
+    setKeywordText("");
+    setKeywordError("");
+    setKeywordNotice("");
     setOpen(category);
   };
   const ruleNow = ruleOn ? { from: ruleFrom, ...periodValue(rulePeriod) } : null;
@@ -99,6 +120,61 @@ export function DocumentCategoriesSection() {
   }, [t]);
   useEffect(load, [load]);
 
+  const loadKeywords = useCallback(() => {
+    api<{ keywords: Keyword[] }>(KEYWORDS_URL)
+      .then((answer) => setKeywords(answer.keywords))
+      .catch((err: unknown) => setKeywords(err instanceof ApiError && err.status === 423 ? "locked" : []));
+  }, []);
+  useEffect(loadKeywords, [loadKeywords]);
+
+  // Keywords are saved as they change, apart from the window's Save.
+  const keywordWork = async <T extends { keywords: Keyword[] }>(work: () => Promise<T>): Promise<T> => {
+    setKeywordError("");
+    setKeywordNotice("");
+    try {
+      const answer = await work();
+      setKeywords(answer.keywords);
+      return answer;
+    } catch (err) {
+      setKeywordError(err instanceof Error ? err.message : t("common:errors.unableToSave"));
+      throw err;
+    }
+  };
+  const addKeywords = () => {
+    if (!open) return;
+    const words = keywordText.split(",").map((word) => word.trim()).filter(Boolean);
+    if (words.length === 0) return;
+    void keywordWork(() => api<{ keywords: Keyword[]; added: string[]; taken: string[] }>(KEYWORDS_URL, {
+      method: "POST",
+      body: JSON.stringify({ categoryId: open.id, keywords: words, priority: Math.min(100, Math.max(0, Number(keywordPriority) || 20)) })
+    })).then((answer) => {
+      setKeywordText("");
+      if (answer.taken.length > 0) setKeywordNotice(t("control:documentCategories.keywordsTaken", { count: answer.taken.length, words: answer.taken.join(", ") }));
+    }).catch(() => undefined);
+  };
+  const changeKeyword = (id: string, change: { keyword?: string; priority?: number }) =>
+    keywordWork(() => api<{ keywords: Keyword[] }>(`${KEYWORDS_URL}/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify(change) })).then(() => undefined);
+  const removeKeyword = (id: string) => {
+    void keywordWork(() => api<{ keywords: Keyword[] }>(`${KEYWORDS_URL}/${encodeURIComponent(id)}`, { method: "DELETE" })).catch(() => undefined);
+  };
+
+  // File every document without a category by its keywords.
+  const applyKeywords = async () => {
+    setApplying(true);
+    setApplied(null);
+    setError("");
+    try {
+      const answer = await api<{ categorized: number }>(`${KEYWORDS_URL}/apply`, { method: "POST", body: "{}" });
+      setApplied(answer.categorized);
+      load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t("control:documentCategories.applyFailed"));
+    } finally {
+      setApplying(false);
+    }
+  };
+  const keywordsOf = (category: Category) => Array.isArray(keywords) ? keywords.filter((keyword) => keyword.categoryId === category.id) : [];
+
   const run = async (work: () => Promise<{ categories: Category[] }>, after?: (list: Category[]) => void) => {
     setBusy(true);
     setDialogError("");
@@ -114,6 +190,8 @@ export function DocumentCategoriesSection() {
   };
 
   const closeAll = () => { setAdding(false); setOpen(null); setDeleting(null); setDialogError(""); };
+  // Deleting a category takes its keywords with it.
+  const closeAfterDelete = () => { closeAll(); loadKeywords(); };
   const move = (category: Category, by: -1 | 1) => {
     if (!categories) return;
     const ids = categories.map((entry) => entry.id);
@@ -128,8 +206,23 @@ export function DocumentCategoriesSection() {
 
   return (
     <>
-      <ControlSectionHead section="documentCategories" icon={<Shapes size={30} />} iconClassName="gold" description={t("control:documentCategories.headDescription")} />
+      <ControlSectionHead section="documentCategories" icon={<Shapes size={30} />} iconClassName="gold" description={t("control:documentCategories.headDescription")}>
+        <Button
+          variant="secondary"
+          onClick={() => void applyKeywords()}
+          disabled={applying || !Array.isArray(keywords) || keywords.length === 0}
+          title={t("control:documentCategories.applyTitle")}
+        >
+          <RefreshCw size={15} aria-hidden="true" /> {applying ? t("control:documentCategories.applying") : t("control:documentCategories.apply")}
+        </Button>
+      </ControlSectionHead>
       {error && <MessageBox tone="error" title={t("control:documentCategories.loadFailedTitle")}>{error}</MessageBox>}
+      {applied !== null && (
+        <MessageBox tone="success" title={t("control:documentCategories.appliedTitle")}>
+          {applied === 0 ? t("control:documentCategories.appliedNone") : t("control:documentCategories.applied", { count: applied })}
+        </MessageBox>
+      )}
+      {keywords === "locked" && <MessageBox tone="info" title={t("control:documentCategories.keywordsTitle")}>{t("control:documentCategories.keywordsLocked")}</MessageBox>}
 
       <GroupedList id="document-categories" title={t("control:documentCategories.listTitle")} note={t("control:documentCategories.listNote")}>
         <AddRow icon={<Plus size={17} />} label={t("control:documentCategories.add")} onClick={() => { setName(""); setDialogError(""); setAdding(true); }} />
@@ -139,7 +232,7 @@ export function DocumentCategoriesSection() {
             icon={<FolderKanban size={17} />}
             label={category.name}
             value={t("control:documentCategories.count", { count: category.documents })}
-            sub={ruleSummary(category.retention)}
+            sub={[ruleSummary(category.retention), keywordsOf(category).length > 0 ? t("control:documentCategories.keywordCount", { count: keywordsOf(category).length }) : undefined].filter(Boolean).join(" · ") || undefined}
             onClick={() => openCategory(category)}
           />
         ))}
@@ -211,6 +304,48 @@ export function DocumentCategoriesSection() {
                   </>}
             </MessageBox>
           )}
+          <section className="document-category-keywords" aria-labelledby="document-category-keywords-title">
+            <h3 id="document-category-keywords-title">{t("control:documentCategories.keywordsTitle")}</h3>
+            <p className="muted">{t("control:documentCategories.keywordsNote")}</p>
+            {keywords === "locked" ? (
+              <MessageBox tone="info" title={t("control:documentCategories.keywordsTitle")}>{t("control:documentCategories.keywordsLocked")}</MessageBox>
+            ) : (
+              <>
+                {keywordsOf(open).length > 0 && (
+                  <div className="category-keyword-grid">
+                    {keywordsOf(open).map((keyword) => (
+                      <KeywordChip
+                        key={keyword.id}
+                        alias={keyword}
+                        onSaveKeyword={(id, word) => changeKeyword(id, { keyword: word })}
+                        onSavePriority={(id, priority) => { void changeKeyword(id, { priority: Math.min(100, Math.max(0, Math.round(priority))) }).catch(() => undefined); }}
+                        onDelete={removeKeyword}
+                      />
+                    ))}
+                  </div>
+                )}
+                <div className="category-quick-add">
+                  <label className="field">
+                    <span>{t("control:documentCategories.keywordAdd")}</span>
+                    <input
+                      value={keywordText}
+                      onChange={(event) => setKeywordText(event.target.value)}
+                      onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); addKeywords(); } }}
+                      placeholder={t("control:documentCategories.keywordPlaceholder")}
+                      maxLength={400}
+                    />
+                  </label>
+                  <label className="field">
+                    <span>{t("control:documentCategories.keywordPriority")}</span>
+                    <input type="number" min={0} max={100} value={keywordPriority} onChange={(event) => setKeywordPriority(event.target.value)} />
+                  </label>
+                  <Button variant="secondary" compact disabled={!keywordText.trim()} onClick={addKeywords}>{t("control:documentCategories.keywordAddButton")}</Button>
+                </div>
+                {keywordNotice && <MessageBox tone="warning" title={t("control:documentCategories.keywordsTitle")}>{keywordNotice}</MessageBox>}
+                {keywordError && <MessageBox tone="error" title={t("common:errors.unableToSave")}>{keywordError}</MessageBox>}
+              </>
+            )}
+          </section>
           <div className="document-category-order">
             <Button variant="secondary" compact disabled={busy || index <= 0} onClick={() => move(open, -1)}>
               <ArrowUp size={15} aria-hidden="true" />
@@ -240,7 +375,7 @@ export function DocumentCategoriesSection() {
           danger
           busy={busy}
           error={dialogError}
-          onConfirm={() => void run(() => api<{ categories: Category[] }>(`${URL}/${encodeURIComponent(deleting.id)}`, { method: "DELETE" }), closeAll)}
+          onConfirm={() => void run(() => api<{ categories: Category[] }>(`${URL}/${encodeURIComponent(deleting.id)}`, { method: "DELETE" }), closeAfterDelete)}
           onCancel={() => setDeleting(null)}
         >
           {t("control:documentCategories.deleteBody", { count: deleting.documents })}

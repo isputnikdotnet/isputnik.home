@@ -49,6 +49,10 @@ import {
   listDocumentCategoriesWithCounts, orderDocumentCategories, renameDocumentCategory, setDocumentCategory
 } from "./categories.js";
 import { normalizeText } from "../shared/tagging.js";
+import {
+  KeywordError, MAX_KEYWORD, addCategoryKeywords, applyKeywordsToUncategorized, deleteCategoryKeyword,
+  listCategoryKeywords, updateCategoryKeyword
+} from "./keywords.js";
 import { documentTagCounts, documentTags, documentTagsByIds, setDocumentTags } from "./tags.js";
 import {
   MAX_CORRESPONDENT, MAX_NOTE, cleanCorrespondent, correspondentsToManage, documentCorrespondentCounts, documentNote,
@@ -277,6 +281,16 @@ const categoryRuleSchema = z.object({
     days: z.number().int().min(0).max(36500)
   }).nullable()
 });
+
+const keywordAddSchema = z.object({
+  categoryId: z.string().min(1).max(64),
+  keywords: z.array(z.string().max(MAX_KEYWORD * 2)).min(1).max(100),
+  priority: z.number().int().min(0).max(100).default(20)
+});
+const keywordChangeSchema = z.object({
+  keyword: z.string().max(MAX_KEYWORD * 2).optional(),
+  priority: z.number().int().min(0).max(100).optional()
+}).refine((change) => change.keyword !== undefined || change.priority !== undefined, { message: "Nothing to change." });
 
 const archiveSchema = z.object({ archived: z.boolean() });
 
@@ -733,6 +747,64 @@ export async function documentRoutesPlugin(app: FastifyInstance) {
       return categoryFailure(err, reply);
     }
     return reply.send(managed());
+  });
+
+  // ── Category keywords (administrators) ──────────────────────────────────────
+  //
+  // Words that put a document with no category into one (keywords.ts). They live
+  // in the documents database, so while documents are locked there are none to
+  // show or change. Words travel only in bodies; the log says how many.
+  const keywordsLocked = (reply: FastifyReply) =>
+    reply.code(423).send({ error: "Unlock documents to manage category keywords.", code: "documents.locked" });
+  const keywordList = () => ({ keywords: listCategoryKeywords() });
+
+  app.get("/api/library/manage/document-keywords", { preHandler: app.requireAdmin }, async (_request, reply) => {
+    if (documentsLocked()) return keywordsLocked(reply);
+    return reply.send(keywordList());
+  });
+
+  app.post("/api/library/manage/document-keywords", { preHandler: app.requireAdmin }, async (request, reply) => {
+    if (documentsLocked()) return keywordsLocked(reply);
+    const parsed = parseBody(keywordAddSchema, request.body);
+    if (parsed.error) return reply.code(400).send({ error: "Invalid keywords", details: parsed.error });
+    try {
+      const { added, taken } = addCategoryKeywords(parsed.data.categoryId, parsed.data.keywords, parsed.data.priority);
+      if (added.length > 0) {
+        logActivity({ event: "library.document.keywords", actorUserId: request.user!.id, detail: `Added ${added.length} document category keyword${added.length === 1 ? "" : "s"}.`, ipAddress: request.ip });
+      }
+      return reply.code(201).send({ ...keywordList(), added, taken });
+    } catch (err) {
+      if (err instanceof KeywordError) return reply.code(err.statusCode).send({ error: err.message });
+      throw err;
+    }
+  });
+
+  app.patch("/api/library/manage/document-keywords/:id", { preHandler: app.requireAdmin }, async (request, reply) => {
+    if (documentsLocked()) return keywordsLocked(reply);
+    const parsed = parseBody(keywordChangeSchema, request.body);
+    if (parsed.error) return reply.code(400).send({ error: "Invalid keyword", details: parsed.error });
+    try {
+      updateCategoryKeyword((request.params as { id: string }).id, parsed.data);
+    } catch (err) {
+      if (err instanceof KeywordError) return reply.code(err.statusCode).send({ error: err.message });
+      throw err;
+    }
+    return reply.send(keywordList());
+  });
+
+  // untrustedAllow: a keyword is a filing hint; removing it touches no document.
+  app.delete("/api/library/manage/document-keywords/:id", { preHandler: app.requireAdmin, config: { untrustedAllow: true } }, async (request, reply) => {
+    if (documentsLocked()) return keywordsLocked(reply);
+    if (!deleteCategoryKeyword((request.params as { id: string }).id)) return reply.code(404).send({ error: "No such keyword." });
+    return reply.send(keywordList());
+  });
+
+  // Give every document without a category the one its words point to.
+  app.post("/api/library/manage/document-keywords/apply", { preHandler: app.requireAdmin }, async (request, reply) => {
+    if (documentsLocked()) return keywordsLocked(reply);
+    const categorized = applyKeywordsToUncategorized();
+    logActivity({ event: "library.document.keywords_applied", actorUserId: request.user!.id, detail: `Category keywords filed ${categorized} document${categorized === 1 ? "" : "s"}.`, ipAddress: request.ip });
+    return reply.send({ categorized });
   });
 
   // ── Correspondents (administrators) ────────────────────────────────────────

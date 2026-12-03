@@ -118,6 +118,15 @@ on a document retries it, or the next scheduled text-reading job picks it up.
   presses **Save**, which only lights up once something has changed. Someone who
   may only read sees the same details as text. Administrators manage the list of
   categories under Applications › Documents › Document categories.
+- **Category keywords**: open a category there and give it keywords ("tax return",
+  "HMRC", a bank's name). A document with no category gets it when its title,
+  file name, correspondent or text holds one of them — when its text has been
+  read, and when it is filed from the tray without a category. Whole words only:
+  "tax" does not match "taxi". If several categories match, the higher priority
+  wins (then the longer keyword). A category someone chose is never changed.
+  **Apply keywords** at the top of the page does the same for every document
+  that has no category yet. The keywords are kept with the documents, encrypted,
+  so they can be seen and changed only while documents are unlocked.
 - Under the details, **Security & access** says whether the file is encrypted and
   who may open it, **File information** gives its file name, size, pages and how
   it came in, and **Extracted text** says whether its text has been read, with
