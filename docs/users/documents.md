@@ -73,8 +73,13 @@ server while Documents is unlocked.
 
 - **Upload** on the Documents page, into any library you may add to.
 - **The scanner's folder**: set one folder on Documents › Settings and point your
-  scanner at it. What arrives waits on Documents › **To file**, where you look at
-  each paper, name it, pick a library and a category, and file it. Files in that
+  scanner at it. What arrives waits on Documents › **To file** (Settings shows how
+  many, as a link there). Each scan opens on a page of its own, laid out like a
+  document's: pick the library, and give it whatever you know — title, category,
+  date on the paper, valid until, tags, correspondent, note — then **File**. The
+  page moves on to the next scan waiting, so a pile is sorted in one go; the note
+  at the top says where the last one went, with **Open it**. **Discard** deletes a
+  scan from the folder for good, after asking. Files in that
   folder are not encrypted until they are filed. Administrators always sort the
   tray; **Who sorts new scans** on the same page adds other people. They see
   every scan that is waiting, and can file only into libraries they may add to.

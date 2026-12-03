@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
-  Archive, ArchiveRestore, ArrowLeft, CalendarClock, CalendarDays, ChevronDown, Download, FileText, FolderInput, FolderOpen, History, Info,
+  Archive, ArchiveRestore, ArrowLeft, CalendarClock, CalendarDays, Download, FileText, FolderInput, FolderOpen, History, Info,
   Lock, NotebookPen, Pencil, Save, ScanText, ShieldCheck, Tag, Trash2, UserRound
 } from "lucide-react";
 import { api } from "../../api";
@@ -21,9 +21,9 @@ import { DeleteDocuments } from "./DeleteDocuments";
 import { DocumentHistoryDialog } from "./DocumentHistory";
 import { MoveDocuments, type MoveOutcome } from "./MoveDocuments";
 import { moveSummary } from "./moveSummary";
+import { PanelRow, PanelSection, usePanelChoices } from "./panel";
 import {
-  DOCUMENTS_HREF, canPreview, type DocumentCatalog, type DocumentCategory, type DocumentDetail,
-  type DocumentLibrary, type DocumentText
+  DOCUMENTS_HREF, canPreview, type DocumentDetail, type DocumentLibrary, type DocumentText
 } from "./types";
 import "../../styles/documents.css";
 
@@ -220,26 +220,12 @@ function DocumentPanel({ doc, formatLabel, showText, onToggleText, onChanged, on
   const [justSaved, setJustSaved] = useState(false);
   const [reading, setReading] = useState<"idle" | "busy" | "queued">("idle");
   const [readError, setReadError] = useState("");
-  const [categories, setCategories] = useState<DocumentCategory[]>(doc.category ? [doc.category] : []);
-  const [correspondents, setCorrespondents] = useState<string[]>([]);
+  // The category it is in stays offered until the list comes.
+  const { categories, correspondents } = usePanelChoices(doc.canEdit, doc.category ? [doc.category] : []);
   const tagSuggestions = useTagSuggestions("document");
 
   // Whatever the server says now is what the form starts from again.
   useEffect(() => { setDraft(saved); }, [saved]);
-
-  useEffect(() => {
-    if (!doc.canEdit) return undefined;
-    let live = true;
-    api<{ categories: DocumentCategory[] }>("/api/library/document-categories")
-      .then((answer) => { if (live) setCategories(answer.categories); })
-      // The one it is in stays offered; the rest come when the list can be read.
-      .catch(() => undefined);
-    // Names already in use, from the documents this person may open.
-    api<DocumentCatalog>("/api/library/documents/catalog", { method: "POST", body: JSON.stringify({ limit: 1 }) })
-      .then((answer) => { if (live) setCorrespondents((answer.facets.correspondents ?? []).map((one) => one.name)); })
-      .catch(() => undefined);
-    return () => { live = false; };
-  }, [doc.canEdit]);
 
   const changes = changesOf(saved, draft);
   const dirty = Object.keys(changes).length > 0;
@@ -517,30 +503,5 @@ function DocumentPanel({ doc, formatLabel, showText, onToggleText, onChanged, on
         </PanelSection>
       </div>
     </form>
-  );
-}
-
-/** One field of the details, with its icon in a column of its own. */
-function PanelRow({ icon, children }: { icon: ReactNode; children: ReactNode }) {
-  return (
-    <div className="document-panel-row">
-      <span className="document-panel-icon" aria-hidden="true">{icon}</span>
-      <div className="document-panel-control">{children}</div>
-    </div>
-  );
-}
-
-/** A folded part of the panel: its name and what it comes to, opened for the rest. */
-function PanelSection({ icon, title, value, children }: { icon: ReactNode; title: string; value: ReactNode; children: ReactNode }) {
-  return (
-    <details className="document-panel-section">
-      <summary>
-        <span className="document-panel-icon" aria-hidden="true">{icon}</span>
-        <span className="document-panel-section-title">{title}</span>
-        <span className="document-panel-section-value">{value}</span>
-        <ChevronDown size={16} className="document-panel-chevron" aria-hidden="true" />
-      </summary>
-      <div className="document-panel-section-body">{children}</div>
-    </details>
   );
 }

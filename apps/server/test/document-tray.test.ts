@@ -224,6 +224,27 @@ describe("a paper in the tray", () => {
     expect(db.prepare("SELECT COUNT(*) AS n FROM jobs WHERE type = 'SCAN_DOCUMENT_TEXT'").get()).toEqual({ n: 1 });
   });
 
+  it("is filed with all its details at once, kept in the documents database", async () => {
+    const id = await idOf("scan0001.pdf");
+    const res = await as("mum", "POST", `/api/library/document-tray/${id}/file-into`, {
+      libraryId: "papers", title: "Car insurance", documentDate: "2026-03-01", expiresOn: "2027-03-01", autoArchive: true,
+      tags: ["Car", "Insurance"], correspondent: "Acme Insurance", note: "Renews by itself"
+    });
+    expect(res.statusCode).toBe(201);
+    const itemId = (res.json() as { id: string }).id;
+    expect(db.prepare("SELECT document_date FROM docs.document_items WHERE item_id = ?").get(itemId)).toEqual({ document_date: "2026-03-01" });
+    expect(db.prepare("SELECT name FROM docs.document_tags WHERE item_id = ? ORDER BY name").all(itemId)).toEqual([{ name: "Car" }, { name: "Insurance" }]);
+    expect(db.prepare("SELECT name FROM docs.document_item_correspondent WHERE item_id = ?").get(itemId)).toEqual({ name: "Acme Insurance" });
+    expect(db.prepare("SELECT body FROM docs.document_notes WHERE item_id = ?").get(itemId)).toEqual({ body: "Renews by itself" });
+    expect(db.prepare("SELECT expires_on, auto_archive FROM docs.document_lifecycle WHERE item_id = ?").get(itemId)).toEqual({ expires_on: "2027-03-01", auto_archive: 1 });
+  });
+
+  it("refuses a date that does not exist, and files nothing", async () => {
+    const id = await idOf("scan0001.pdf");
+    expect((await as("mum", "POST", `/api/library/document-tray/${id}/file-into`, { libraryId: "papers", documentDate: "2026-02-30" })).statusCode).toBe(400);
+    expect(fs.existsSync(path.join(drop(), "scan0001.pdf"))).toBe(true);
+  });
+
   it("never overwrites what the library already holds", async () => {
     fs.writeFileSync(path.join(papers(), "scan0001.pdf"), PDF);
     const res = await as("mum", "POST", `/api/library/document-tray/${await idOf("scan0001.pdf")}/file-into`, { libraryId: "papers" });

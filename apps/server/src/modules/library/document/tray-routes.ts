@@ -17,6 +17,9 @@ import { formatById, verifiedFormat } from "./formats.js";
 import { uniqueDocumentFileName } from "./routes.js";
 import { ingestDocumentFile } from "./scanner.js";
 import { setDocumentCategory } from "./categories.js";
+import { setDocumentTags } from "./tags.js";
+import { MAX_CORRESPONDENT, MAX_NOTE, setDocumentCorrespondent, setDocumentNote } from "./details.js";
+import { setDocumentExpiry } from "./lifecycle.js";
 import { sendDocument, sendDocumentPicture } from "./send.js";
 import { heicToJpeg } from "../shared/heic.js";
 import { MAX_DOCUMENT_BYTES } from "./text/engine-client.js";
@@ -28,12 +31,26 @@ import {
 } from "./tray.js";
 import type { LibraryRow } from "../../../db/rows.js";
 
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+const isRealDate = (value: string) => {
+  const date = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
+};
+
 const fileIntoSchema = z.object({
   libraryId: z.string().trim().min(1).max(64),
   /** What to call it; the file's own name when left out. */
   title: z.string().trim().min(1).max(300).optional(),
   /** What kind of paper it is, from the managed list. */
-  categoryId: z.string().trim().min(1).max(64).optional()
+  categoryId: z.string().trim().min(1).max(64).optional(),
+  // The rest of a document's details, so a paper is filed complete in one step
+  // (the same fields, and limits, as editing a document).
+  documentDate: z.string().regex(DATE).optional(),
+  expiresOn: z.string().regex(DATE).optional(),
+  autoArchive: z.boolean().optional(),
+  tags: z.array(z.string().trim().min(1).max(100)).max(50).optional(),
+  correspondent: z.string().max(MAX_CORRESPONDENT).optional(),
+  note: z.string().max(MAX_NOTE).optional()
 });
 
 const settingsSchema = z.object({
@@ -107,6 +124,9 @@ export async function documentTrayRoutesPlugin(app: FastifyInstance) {
     const item = trayItem((request.params as { id: string }).id);
     if (!item) return reply.code(404).send({ error: "That paper is no longer in the tray." });
 
+    for (const value of [parsed.data.documentDate, parsed.data.expiresOn]) {
+      if (value !== undefined && !isRealDate(value)) return reply.code(400).send({ error: "That date does not exist." });
+    }
     const library = targets(user).find((entry) => entry.id === parsed.data.libraryId);
     if (!library) return reply.code(403).send({ error: "You can't add documents to that library." });
     const row = db.prepare("SELECT source_path FROM libraries WHERE id = ?").get(library.id) as Pick<LibraryRow, "source_path">;
@@ -171,6 +191,14 @@ export async function documentTrayRoutesPlugin(app: FastifyInstance) {
       // A category removed while the dialog was open files the paper without one.
       try { setDocumentCategory(id, parsed.data.categoryId); } catch { /* left in none */ }
     }
+    const { documentDate, expiresOn, autoArchive, tags, correspondent, note } = parsed.data;
+    db.transaction(() => {
+      if (documentDate) db.prepare("UPDATE document_items SET document_date = ? WHERE item_id = ?").run(documentDate, id);
+      if (tags && tags.length > 0) setDocumentTags(id, tags);
+      if (correspondent) setDocumentCorrespondent(id, correspondent);
+      if (note) setDocumentNote(id, note);
+      if (expiresOn) setDocumentExpiry(id, expiresOn, autoArchive ?? false);
+    })();
     if (enqueueDocumentTextScans([library.id]).length > 0) void processDocumentTextQueue();
 
     // That one was filed, and where; never what it was called.

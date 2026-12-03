@@ -269,8 +269,8 @@
     "folderOff": "Off",
     "folderMissing": "The folder cannot be reached",
     "folderMissingBody": "The scanner's folder is missing or not mounted. Nothing can be filed until it is back, or another folder is chosen.",
-    "waiting_one": "{{count}} waiting",
-    "waiting_other": "{{count}} waiting",
+    "waiting_one": "{{count}} scan to file",
+    "waiting_other": "{{count}} scans to file",
     "folderField": "Folder on the server",
     "folderPlaceholder": "/mnt/user/scans",
     "folderHelp": "A folder inside a storage container, apart from every library. Point the scanner's \"scan to folder\" at it.",
@@ -290,7 +290,11 @@
     "filersSeeAllTitle": "They see every waiting scan",
     "filersSeeAll": "Anyone you add sees all of them, whoever they are for. They can file only into libraries where they may add documents.",
     "whereLabel": "Where it is seen",
-    "whereSub": "On the home network or over VPN only, never on a linked TV, like every document library."
+    "whereSub": "On the home network or over VPN only, never on a linked TV, like every document library.",
+    "folderReady": "Set",
+    "trayLabel": "To file",
+    "traySub": "Scans the scanner left in the folder wait here until someone files each one into a library.",
+    "trayNone": "Nothing waiting"
   },
   "appSetup": {
     "documents": {

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { FolderInput, ScanLine, Users } from "lucide-react";
+import { FolderInput, Inbox, ScanLine, Users } from "lucide-react";
+import { TO_FILE_HREF } from "../../documents/types";
 import { api } from "../../../api";
 import { AccessControl } from "../../../shared/AccessControl";
 import { AccessDialog } from "../../../shared/AccessDialog";
@@ -58,7 +59,7 @@ export function DocumentSettingsSection() {
 
   const folderValue = !data ? "—"
     : data.path === null ? t("control:documentSettings.folderOff")
-    : data.reachable ? t("control:documentSettings.waiting", { count: data.waiting })
+    : data.reachable ? t("control:documentSettings.folderReady")
     : t("control:documentSettings.folderMissing");
 
   return (
@@ -80,6 +81,17 @@ export function DocumentSettingsSection() {
           disabled={!data}
           onClick={() => { setFolder(data?.path ?? ""); setDialogError(""); setEditing("folder"); }}
         />
+        {/* What waits there, one click from the tray itself (the folder row only sets the folder). */}
+        {data?.path != null && data.reachable && (
+          <NavRow
+            icon={<Inbox size={17} />}
+            label={t("control:documentSettings.trayLabel")}
+            sub={t("control:documentSettings.traySub")}
+            value={data.waiting > 0 ? t("control:documentSettings.waiting", { count: data.waiting }) : t("control:documentSettings.trayNone")}
+            href={TO_FILE_HREF}
+            summary
+          />
+        )}
         <NavRow
           icon={<Users size={17} />}
           label={t("control:documentSettings.filersLabel")}

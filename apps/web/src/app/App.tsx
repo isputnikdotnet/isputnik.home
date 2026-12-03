@@ -537,7 +537,7 @@ export function App() {
     }
 
     if (route.name === "documentsToFile") {
-      return <ToFilePage />;
+      return <ToFilePage id={route.id} />;
     }
 
     if (route.name === "document") {

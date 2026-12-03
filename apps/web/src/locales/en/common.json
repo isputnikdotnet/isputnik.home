@@ -1627,7 +1627,17 @@
       "discardConfirm": "Discard paper",
       "discardFailed": "The paper could not be discarded.",
       "discarded": "Discarded.",
-      "note": "Filing moves the file into the library's folder. It is read for search shortly after."
+      "note": "Filing moves the file into the library's folder. It is read for search shortly after.",
+      "detailsTitle": "Filing details",
+      "arrived": "Arrived {{date}}",
+      "gone": "This scan is no longer waiting",
+      "goneBody": "Someone may have filed or discarded it already.",
+      "backToTray": "Back to To file",
+      "openFiled": "Open it",
+      "infoTitle": "File information",
+      "folder": "Folder",
+      "moreWaiting_one": "{{count}} more waiting",
+      "moreWaiting_other": "{{count}} more waiting"
     },
     "upload": {
       "button": "Upload",
