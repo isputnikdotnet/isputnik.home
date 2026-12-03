@@ -122,6 +122,15 @@ CREATE TABLE IF NOT EXISTS ${schema}.document_item_correspondent (
 );
 CREATE INDEX IF NOT EXISTS ${schema}.idx_document_item_correspondent ON document_item_correspondent(key);
 
+-- Which of a document's details the app filled in from its text (filing.ts):
+-- its date, correspondent or category, until a person saves that detail. Lets the
+-- details panel say "From the text" so a guess is not taken for a fact.
+CREATE TABLE IF NOT EXISTS ${schema}.document_auto_filled (
+  item_id TEXT NOT NULL,
+  field   TEXT NOT NULL CHECK (field IN ('date', 'correspondent', 'category')),
+  PRIMARY KEY (item_id, field)
+);
+
 -- A person's note on a document, free text.
 CREATE TABLE IF NOT EXISTS ${schema}.document_notes (
   item_id TEXT PRIMARY KEY,
@@ -211,7 +220,7 @@ CREATE TABLE IF NOT EXISTS ${schema}.document_sealed_covers (
  *  full-text index is copied by its columns: its shadow tables are its own. */
 const PLAIN_TABLES = [
   "document_items", "document_pages", "document_item_category", "document_tags",
-  "document_item_correspondent", "document_notes", "document_lifecycle", "document_reminders_sent", "document_bin", "document_sealed_files", "document_sealed_covers"
+  "document_item_correspondent", "document_notes", "document_auto_filled", "document_lifecycle", "document_reminders_sent", "document_bin", "document_sealed_files", "document_sealed_covers"
 ] as const;
 /** Tables that belong to no one document: copied with the rest, but not
  *  forgotten or swept by document id. */

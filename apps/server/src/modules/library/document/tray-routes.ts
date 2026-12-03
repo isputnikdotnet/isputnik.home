@@ -20,7 +20,7 @@ import { setDocumentCategory } from "./categories.js";
 import { setDocumentTags } from "./tags.js";
 import { MAX_CORRESPONDENT, MAX_NOTE, setDocumentCorrespondent, setDocumentNote } from "./details.js";
 import { setDocumentExpiry } from "./lifecycle.js";
-import { categorizeIfEmpty } from "./keywords.js";
+import { fillFromText } from "./filing.js";
 import { sendDocument, sendDocumentPicture } from "./send.js";
 import { heicToJpeg } from "../shared/heic.js";
 import { MAX_DOCUMENT_BYTES } from "./text/engine-client.js";
@@ -199,9 +199,9 @@ export async function documentTrayRoutesPlugin(app: FastifyInstance) {
       if (correspondent) setDocumentCorrespondent(id, correspondent);
       if (note) setDocumentNote(id, note);
       if (expiresOn) setDocumentExpiry(id, expiresOn, autoArchive ?? false);
-      // No category chosen: one from its keywords, by its title and correspondent
-      // now, by its text once that is read (text/scanner.ts).
-      if (!parsed.data.categoryId) categorizeIfEmpty(id);
+      // What the filer left empty: from its file name, title and correspondent
+      // now, from its text once that is read (filing.ts, text/scanner.ts).
+      fillFromText(id);
     })();
     if (enqueueDocumentTextScans([library.id]).length > 0) void processDocumentTextQueue();
 

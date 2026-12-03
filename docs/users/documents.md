@@ -131,6 +131,24 @@ on a document retries it, or the next scheduled text-reading job picks it up.
   **Apply keywords** at the top of the page does the same for every document
   that has no category yet. The keywords are kept with the documents, encrypted,
   so they can be seen and changed only while documents are unlocked.
+- **Filled in from the text**: when a document's text has been read, or when it is
+  filed from the tray, the app fills in what was left empty. **Date on the
+  paper** comes from a date in the file name (`Scan 20240315.pdf`), or else the
+  latest date written on the paper that is not the end of a period — a letter is
+  written after what it mentions, and "to 31 December" or "valid until" say when
+  something ends. **Correspondent** is one already used in the same library whose
+  name stands in the text; names never come over from another library.
+  **Category** comes from the category keywords below. A detail filled in this way
+  says **From the text — check it** until someone saves it, and a detail someone
+  set is never changed.
+- **On the paper** under a date, correspondent or category offers what else the
+  text says for it, one click each: the other dates written on it, other
+  correspondents of the library named in it, the category its keywords point to.
+  Nothing is filled in until you press **Save**.
+- **Fill in from the text** (Control panel › Applications › Documents ›
+  Overview, administrators) does the same for every document at once — for
+  papers read before this existed, or after you added correspondents or keywords —
+  and says how many dates, correspondents and categories it filled in.
 - Under the details, **Security & access** says whether the file is encrypted and
   who may open it, **File information** gives its file name, size, pages and how
   it came in, and **Extracted text** says whether its text has been read, with

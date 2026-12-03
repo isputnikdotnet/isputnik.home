@@ -1,10 +1,44 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { ChevronDown } from "lucide-react";
+import { useTranslation } from "react-i18next";
+import { ChevronDown, Sparkles } from "lucide-react";
+import { Button } from "../../shared/Button";
 import { api } from "../../api";
 import type { DocumentCatalog, DocumentCategory } from "./types";
 
 // The pieces of a details panel that a document's page and a scan waiting in the
 // tray share: a field with its icon in a column of its own, and a folded part.
+
+/** Under a detail: that the app filled it in from the text (until someone saves
+ *  it), and what else the paper offers for it, one click each (D5, filing.ts). */
+export function FromTheText({ field, auto, offers, onPick }: {
+  field: string;
+  auto: boolean;
+  offers: { value: string; label: ReactNode; name: string }[];
+  onPick: (value: string) => void;
+}) {
+  const { t } = useTranslation();
+  if (!auto && offers.length === 0) return null;
+  return (
+    <div className="document-from-text">
+      {auto && (
+        <span className="document-from-text-mark">
+          <Sparkles size={13} aria-hidden="true" />
+          {t("documents.filing.fromText")}
+        </span>
+      )}
+      {offers.length > 0 && (
+        <div className="document-from-text-offers" role="group" aria-label={t("documents.filing.offers", { field })}>
+          <span className="muted">{t("documents.filing.onThePaper")}</span>
+          {offers.map((offer) => (
+            <Button key={offer.value} variant="chip" className="document-offer" aria-label={t("documents.filing.use", { value: offer.name })} onClick={() => onPick(offer.value)}>
+              {offer.label}
+            </Button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
 
 /** One field of the details, with its icon in a column of its own. */
 export function PanelRow({ icon, children }: { icon: ReactNode; children: ReactNode }) {

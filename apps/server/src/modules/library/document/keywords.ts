@@ -115,6 +115,8 @@ export function categorizeIfEmpty(itemId: string, keywords = listCategoryKeyword
   const categoryId = matchDocumentCategory(itemId, keywords);
   if (!categoryId) return false;
   setDocumentCategory(itemId, categoryId);
+  // Marked as the app's guess until someone saves a category (filing.ts).
+  db.prepare("INSERT OR IGNORE INTO document_auto_filled (item_id, field) VALUES (?, 'category')").run(itemId);
   return true;
 }
 

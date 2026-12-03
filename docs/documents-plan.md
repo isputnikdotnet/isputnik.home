@@ -401,7 +401,7 @@ Members, not in the workspace.
 | **D3 Intake** | Upload with content check, phone camera capture, scanner drop folder (path set in the app, not the container), a "To file" tray where new arrivals wait for a title and library. | D1 |
 | ~~D4 Email~~ | Dropped by the owner, 2026-11-28. Nothing was built. The number is left unused so D5 and D6 keep theirs. | — |
 | **E0–E4 Encryption** | See "Encryption phases" below. Before D5, D6 and any release. | D0–D3 |
-| **D5 Filing** | Correspondent, document type, document date read from the text, suggestions. Paperless's auto-matching, only if D1–D3 show the need. | D2 |
+| **D5 Filing** | Built 2026-12-03: date, correspondent and category filled in from the text, suggestions; see "D5 Filing" below. Correspondent match words not built. | D2 |
 | **L1–L3 Lifecycle** | Expiry and archive (L1), recycle bin and deletion protection (L2), retention rules (L3). See "Document lifecycle" at the end. | D1–D3, E3 |
 | **D6 Outside** | Per-library outside switch, step-up window, view-only outside (which only removes the Download button: a browser that is shown a page can keep it, and the switch says so), access log page. Last on purpose: the feature is proven on the home network first. | D0–D3 |
 
@@ -1193,6 +1193,50 @@ Books' keyword mappings (`category_aliases`, Re-match all), made for papers, so 
 - **Matching** (`document/keywords.ts`): whole words over the title, file name, correspondent and read text, case, accents and punctuation folded; highest priority, then the longer keyword. Only an EMPTY category is filled — never a chosen one.
 - **When**: after a document's text is stored (`text/scanner.ts`, inside the same transaction), when a paper is filed from the tray with no category, and on **Apply keywords** (Document categories page) for every document without one.
 - **Admin**: keywords are chips in the category's window (edit in place, priority, remove — the books' `KeywordChip`), added comma-separated; a word another category has is refused and named. Deleting a category takes its keywords (strays left while locked are swept on the next add). The log says how many, never which words.
+
+## D5 Filing (built 2026-12-03)
+
+Started by the owner ("Start D5 Filing"). Correspondent, note and category
+keywords were already there; D5 adds what the text says to them. One rule
+throughout, the keywords' rule: the app only fills an EMPTY detail, never changes
+one a person set, and says what it filled.
+
+- **Document type is the category.** A second "type" beside it would be the same
+  thing named twice; not added.
+- **Date** (`document/filing.ts`): dates with a month name (English, Russian,
+  genitive and short forms), ISO, and numeric ones — day first, as across Europe,
+  unless only the other way is a real day (`04/25/2024`); dots and dashes always
+  day first; two-digit years only with dots. Nothing after today, nothing before
+  1900. Eight digits run together count only in a FILE NAME (`20240315`): in text
+  they are account numbers as often as not. The date filled in is the file name's,
+  or else the LATEST date on the paper that is not the end of a period ("to",
+  "until", "по", "до", a dash before it). Tried on the dev documents: "first date"
+  gave an income certificate the start of employment (2019) and a bill its
+  period's end; "latest" gives the issue dates.
+- **Correspondent**: one already on another document of the SAME library whose name
+  (3+ characters, whole words) stands in the title, file name or text; the longest
+  wins. Never from another library: a name from someone's private papers must not
+  turn up on another person's. No match words for correspondents yet.
+- **Category**: the keywords, unchanged; a keyword match now counts the
+  correspondent just filled.
+- **Marks**: `document_auto_filled` (documents database, per item) records which
+  of date, correspondent, category the app filled; PATCH clears a field's mark when
+  a person saves it. The panel says "From the text — check it" while the value is
+  unchanged.
+- **When**: after a document's text is read (`text/scanner.ts`), when a paper is
+  filed from the tray (file name and title only; the text comes later), and from
+  **Fill in from the text** on the Documents Overview (`POST
+  /api/library/manage/documents/fill-from-text`, administrators, 423 while locked;
+  the log counts, never names).
+- **Suggestions** (`GET /api/library/documents/:id/suggestions`, whoever may edit;
+  worked out when asked, never stored): every date on it, the library's
+  correspondents named in it, the category its keywords point to. The panel shows
+  those not in the field at the moment as one-click chips under it, so a person who
+  picked another can go back.
+- Tests: `apps/server/test/document-filing.test.ts`, `apps/web/test/DocumentFiling.test.tsx`.
+- **Not built**: match words for correspondents (Paperless's matching) — only a
+  name already used is found; reading a correspondent nobody has used yet (a
+  letterhead); filling in at upload before the text is read beyond the file name.
 
 ## Document details panel (built 2026-12-01, not yet committed at the time of writing)
 

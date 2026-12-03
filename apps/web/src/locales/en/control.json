@@ -365,7 +365,20 @@
       "noSharingSub": "A document cannot be shared by link or with a person, and is not offered to e-readers, TVs or phone sync.",
       "opens": "Who opened what",
       "opensSub": "Every time a document is opened or downloaded, it is recorded.",
-      "correspondentsSub": "Who papers are from. Put spellings that drifted apart right."
+      "correspondentsSub": "Who papers are from. Put spellings that drifted apart right.",
+      "fillTitle": "Fill in from the text",
+      "fillSub": "Gives documents with no date, correspondent or category the ones their file name and text point to. Nothing already set is changed.",
+      "fillRun": "Fill in",
+      "filling": "Filling in…",
+      "fillDates_one": "{{count}} date",
+      "fillDates_other": "{{count}} dates",
+      "fillCorrespondents_one": "{{count}} correspondent",
+      "fillCorrespondents_other": "{{count}} correspondents",
+      "fillCategories_one": "{{count}} category",
+      "fillCategories_other": "{{count}} categories",
+      "fillDone": "Filled in {{dates}}, {{correspondents}} and {{categories}}.",
+      "fillNothing": "Nothing to fill in: no document's text names a detail it is missing.",
+      "fillFailed": "Unable to fill in"
     },
     "overview": {
       "tilesTitle": "At a glance",

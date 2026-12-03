@@ -78,6 +78,8 @@ export interface DocumentDetail extends DocumentItem {
   note: string;
   /** Whether the text reader has read it (see DocumentText). */
   textState: DocumentText["state"];
+  /** Details the app filled in from the text and no one has saved since. */
+  autoFilled?: FilingField[];
   canEdit: boolean;
   canDownload: boolean;
   /** May take it out of its library, to move it to another. */
@@ -180,3 +182,14 @@ export interface DocumentTray {
 
 /** What a browser can show in the page; the rest is offered as a download. */
 export const canPreview = (format: DocumentItem["format"]): boolean => format === "pdf" || format === "jpeg" || format === "png";
+
+/** A detail the app may fill in from a document's text (D5). */
+export type FilingField = "date" | "correspondent" | "category";
+
+/** What a document's own words suggest (GET …/:id/suggestions). */
+export interface DocumentSuggestions {
+  dates: string[];
+  correspondents: string[];
+  categoryId: string | null;
+  autoFilled: FilingField[];
+}

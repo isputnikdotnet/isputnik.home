@@ -218,6 +218,12 @@ export interface DiagnosticReportRow {
   text: string;
 }
 
+/** `document_auto_filled` */
+export interface DocumentAutoFilledRow {
+  item_id: string;
+  field: "date" | "correspondent" | "category";
+}
+
 /** `document_bin` */
 export interface DocumentBinRow {
   item_id: string;
@@ -1852,6 +1858,7 @@ export interface TableRows {
   device_link_requests: DeviceLinkRequestRow;
   device_link_windows: DeviceLinkWindowRow;
   diagnostic_reports: DiagnosticReportRow;
+  document_auto_filled: DocumentAutoFilledRow;
   document_bin: DocumentBinRow;
   document_categories: DocumentCategoryRow;
   document_category_icons: DocumentCategoryIconRow;

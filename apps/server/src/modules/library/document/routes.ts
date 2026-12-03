@@ -58,6 +58,7 @@ import {
   MAX_CORRESPONDENT, MAX_NOTE, cleanCorrespondent, correspondentsToManage, documentCorrespondentCounts, documentNote,
   removeCorrespondent, renameCorrespondent, setDocumentCorrespondent, setDocumentNote
 } from "./details.js";
+import { autoFilledFields, clearAutoFilled, documentSuggestions, fillAllFromText, type AutoField } from "./filing.js";
 import { DOCUMENT_STATUSES, NOT_ARCHIVED, documentsDue, setDocumentArchived, setDocumentExpiry, statusCondition, today } from "./lifecycle.js";
 import {
   RetentionError, addPeriod, autoDisposalOn, categoryRetention, previewCategoryRule, retentionPlan, scheduledDisposals,
@@ -823,6 +824,21 @@ export async function documentRoutesPlugin(app: FastifyInstance) {
     return reply.send({ categorized });
   });
 
+  // Fill in the empty dates, correspondents and categories of every document from
+  // what it says (filing.ts): for documents read before filing help existed, or
+  // after keywords or correspondents changed. The log says how many, never what.
+  app.post("/api/library/manage/documents/fill-from-text", { preHandler: app.requireAdmin }, async (request, reply) => {
+    if (documentsLocked()) return reply.code(423).send({ error: "Unlock documents to fill them in from their text.", code: "documents.locked" });
+    const filled = fillAllFromText();
+    logActivity({
+      event: "library.document.filled_from_text",
+      actorUserId: request.user!.id,
+      detail: `Filled in from the text: ${filled.dates} date${filled.dates === 1 ? "" : "s"}, ${filled.correspondents} correspondent${filled.correspondents === 1 ? "" : "s"}, ${filled.categories} categor${filled.categories === 1 ? "y" : "ies"}.`,
+      ipAddress: request.ip
+    });
+    return reply.send(filled);
+  });
+
   // ── Correspondents (administrators) ────────────────────────────────────────
   //
   // Rename, merge or remove the names documents are from, in one go. Over the
@@ -1071,6 +1087,8 @@ export async function documentRoutesPlugin(app: FastifyInstance) {
       ...publicDocument(row, undefined, documentTags(row.id)),
       note: documentNote(row.id),
       textState: textState(row.id),
+      // Details the app filled in from the text and no one has saved since.
+      autoFilled: autoFilledFields(row.id),
       canEdit: caps.canEdit,
       canDownload: caps.canDownload,
       canMove: caps.canDelete,
@@ -1120,6 +1138,19 @@ export async function documentRoutesPlugin(app: FastifyInstance) {
       addedAt: row.discovered_at,
       source: row.source
     });
+  });
+
+  // What the document's own words suggest for its date, correspondent and
+  // category (filing.ts), worked out now and never stored. For whoever may edit.
+  app.get("/api/library/documents/:id/suggestions", { preHandler: guarded }, async (request, reply) => {
+    const id = (request.params as { id: string }).id;
+    const row = readableDocument(request, id);
+    if (!row) return reply.code(404).send({ error: "Document not found" });
+    const user = request.user!;
+    if (!canUserWriteLibrary({ id: row.library_id }, user.id, user.role)) {
+      return reply.code(403).send({ error: "You can't edit documents in this library." });
+    }
+    return reply.header("Cache-Control", "private, no-store").send(documentSuggestions(id));
   });
 
   // Read this one document again, as if it had never been read: after a poor
@@ -1386,6 +1417,12 @@ export async function documentRoutesPlugin(app: FastifyInstance) {
         db.prepare("UPDATE document_items SET document_date = ? WHERE item_id = ?").run(documentDate, id);
       }
       if (categoryId !== undefined) setDocumentCategory(id, categoryId);
+      // What a person saved is no longer the app's guess.
+      const saved: AutoField[] = [];
+      if (documentDate !== undefined) saved.push("date");
+      if (correspondent !== undefined) saved.push("correspondent");
+      if (categoryId !== undefined) saved.push("category");
+      clearAutoFilled(id, saved);
       if (tags !== undefined) setDocumentTags(id, tags);
       if (correspondent !== undefined) setDocumentCorrespondent(id, correspondent);
       if (note !== undefined) setDocumentNote(id, note);

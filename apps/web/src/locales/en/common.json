@@ -1900,6 +1900,12 @@
       "baby": "Children",
       "paw-print": "Pets",
       "archive": "Archive"
+    },
+    "filing": {
+      "fromText": "From the text — check it",
+      "onThePaper": "On the paper:",
+      "offers": "Found on the paper: {{field}}",
+      "use": "Use {{value}}"
     }
   }
 }

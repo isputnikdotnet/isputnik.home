@@ -879,3 +879,50 @@ button.document-card {
   align-items: center;
   gap: 6px;
 }
+
+/* Filing help (D5): under a detail, that the app filled it in from the text, and
+   what else the paper offers for it, one click each. */
+.document-from-text {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin-top: 6px;
+  font-size: 0.82rem;
+}
+
+.document-from-text-mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--amber);
+}
+
+.document-from-text-offers {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.document-offer {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  padding: 2px 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface-raised);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.document-offer:hover,
+.document-offer:focus-visible {
+  background: var(--active);
+}

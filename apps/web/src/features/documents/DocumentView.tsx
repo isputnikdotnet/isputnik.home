@@ -23,10 +23,10 @@ import { DeleteDocuments } from "./DeleteDocuments";
 import { DocumentHistoryDialog } from "./DocumentHistory";
 import { MoveDocuments, type MoveOutcome } from "./MoveDocuments";
 import { moveSummary } from "./moveSummary";
-import { PanelRow, PanelSection, usePanelChoices } from "./panel";
+import { FromTheText, PanelRow, PanelSection, usePanelChoices } from "./panel";
 import { FROMS, PERIODS, periodKey, periodLabel, periodValue, type PeriodKey, type RetentionFrom, type RetentionMode } from "./retention";
 import {
-  DOCUMENTS_HREF, canPreview, type DocumentDetail, type DocumentLibrary, type DocumentText
+  DOCUMENTS_HREF, canPreview, type DocumentDetail, type DocumentLibrary, type DocumentSuggestions, type DocumentText, type FilingField
 } from "./types";
 import "../../styles/documents.css";
 
@@ -246,6 +246,21 @@ function DocumentPanel({ doc, formatLabel, showText, onToggleText, onChanged, on
   // The category it is in stays offered until the list comes.
   const { categories, correspondents } = usePanelChoices(doc.canEdit, doc.category ? [doc.category] : []);
   const tagSuggestions = useTagSuggestions("document");
+  // What the paper itself says for its date, correspondent and category (D5):
+  // asked again whenever what is saved, or the text, changes.
+  const [offers, setOffers] = useState<DocumentSuggestions | null>(null);
+  useEffect(() => {
+    if (!doc.canEdit) return;
+    let active = true;
+    api<DocumentSuggestions>(`/api/library/documents/${encodeURIComponent(doc.id)}/suggestions`)
+      .then((answer) => { if (active) setOffers(answer); })
+      .catch(() => { if (active) setOffers(null); });
+    return () => { active = false; };
+  }, [doc.id, doc.canEdit, doc.textState, savedKey]);
+  // Filled in by the app and not changed since: worth a second look.
+  const autoShown = (field: FilingField, key: keyof Draft) => (doc.autoFilled ?? []).includes(field) && draft[key] === saved[key];
+  const offeredCategory = offers?.categoryId && offers.categoryId !== draft.categoryId
+    ? categories.find((category) => category.id === offers.categoryId) : undefined;
 
   // Whatever the server says now is what the form starts from again.
   useEffect(() => { setDraft(saved); }, [saved]);
@@ -441,9 +456,28 @@ function DocumentPanel({ doc, formatLabel, showText, onToggleText, onChanged, on
                   disabled={busy}
                   options={[{ value: "", label: t("documents.noCategory") }, ...categories.map((category) => ({ value: category.id, label: category.name }))]}
                 />
+                <FromTheText
+                  field={t("documents.field.category")}
+                  auto={autoShown("category", "categoryId")}
+                  offers={offeredCategory ? [{
+                    value: offeredCategory.id,
+                    name: offeredCategory.name,
+                    label: <span className="document-category-name"><DocumentCategoryIcon icon={offeredCategory.icon} size={14} />{offeredCategory.name}</span>
+                  }] : []}
+                  onPick={(value) => set("categoryId", value)}
+                />
               </PanelRow>
               <PanelRow icon={<CalendarDays size={17} />}>
                 <Field label={t("documents.field.dateOnPaper")} type="date" value={draft.date} onChange={(value) => set("date", value)} required={false} />
+                <FromTheText
+                  field={t("documents.field.dateOnPaper")}
+                  auto={autoShown("date", "date")}
+                  offers={(offers?.dates ?? []).filter((date) => date !== draft.date).map((date) => {
+                    const name = formatDate(date, "medium", { utc: true });
+                    return { value: date, name, label: name };
+                  })}
+                  onPick={(value) => set("date", value)}
+                />
               </PanelRow>
               <PanelRow icon={<CalendarClock size={17} />}>
                 <Field label={t("documents.field.validUntil")} type="date" value={draft.expiresOn} onChange={(value) => set("expiresOn", value)} required={false} />
@@ -477,6 +511,12 @@ function DocumentPanel({ doc, formatLabel, showText, onToggleText, onChanged, on
                     maxLength={120}
                   />
                 </div>
+                <FromTheText
+                  field={t("documents.field.correspondent")}
+                  auto={autoShown("correspondent", "correspondent")}
+                  offers={(offers?.correspondents ?? []).filter((name) => name !== draft.correspondent.trim()).map((name) => ({ value: name, name, label: name }))}
+                  onPick={(value) => set("correspondent", value)}
+                />
               </PanelRow>
               <PanelRow icon={<NotebookPen size={17} />}>
                 <label className="field">

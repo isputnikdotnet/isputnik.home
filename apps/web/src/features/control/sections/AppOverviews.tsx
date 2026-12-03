@@ -7,7 +7,8 @@ import {
 import { api } from "../../../api";
 import { controlHref, controlHrefFrom, diagnosticsPartHref } from "../../../router";
 import { MapStatusList, mapsHref } from "./maps/MapStatusList";
-import { GroupedList, InfoRow, NavRow } from "../../../shared/GroupedList";
+import { CommandRow, GroupedList, InfoRow, NavRow } from "../../../shared/GroupedList";
+import { MessageBox } from "../../../shared/MessageBox";
 import { StatTiles, type StatTile } from "../../../shared/StatTiles";
 import { formatNumber } from "../../../shared/dates";
 import { relativeTime } from "../../../shared/relativeTime";
@@ -282,6 +283,22 @@ export function DocumentsOverviewBody({ state, visibility, side }: OverviewProps
       .catch(() => { if (active) setReading(null); });
     return () => { active = false; };
   }, []);
+  // Fill in from the text (D5): empty dates, correspondents and categories.
+  const [filling, setFilling] = useState(false);
+  const [filled, setFilled] = useState<{ dates: number; correspondents: number; categories: number } | null>(null);
+  const [fillError, setFillError] = useState("");
+  const fillIn = async () => {
+    setFilling(true);
+    setFillError("");
+    setFilled(null);
+    try {
+      setFilled(await api<{ dates: number; correspondents: number; categories: number }>("/api/library/manage/documents/fill-from-text", { method: "POST" }));
+    } catch (err) {
+      setFillError(err instanceof Error ? err.message : t("control:appSetup.documents.fillFailed"));
+    } finally {
+      setFilling(false);
+    }
+  };
   const documents = state.libraries?.every((library) => library.items !== null)
     ? state.libraries.reduce((sum, library) => sum + (library.items ?? 0), 0) : null;
   const tiles: StatTile[] = [
@@ -309,7 +326,27 @@ export function DocumentsOverviewBody({ state, visibility, side }: OverviewProps
         <NavRow icon={<Shapes size={17} />} label={sectionTitle("documentCategories")} sub={t("control:appSetup.documents.categoriesSub")} href={controlHref("documentCategories")} />
         <NavRow icon={<UsersRound size={17} />} label={sectionTitle("documentCorrespondents")} sub={t("control:appSetup.documents.correspondentsSub")} href={controlHref("documentCorrespondents")} />
         <NavRow icon={<Tags size={17} />} label={sectionTitle("tags")} sub={t("control:organization.tagsBody")} href={controlHrefFrom("tags", "documents")} />
+        <CommandRow
+          icon={<Sparkles size={17} />}
+          label={t("control:appSetup.documents.fillTitle")}
+          sub={t("control:appSetup.documents.fillSub")}
+          value={filling ? t("control:appSetup.documents.filling") : t("control:appSetup.documents.fillRun")}
+          disabled={filling}
+          onClick={() => void fillIn()}
+        />
       </GroupedList>
+      {fillError && <MessageBox tone="error" title={t("control:appSetup.documents.fillFailed")}>{fillError}</MessageBox>}
+      {filled && (
+        <MessageBox tone={filled.dates + filled.correspondents + filled.categories > 0 ? "success" : "info"} title={t("control:appSetup.documents.fillTitle")}>
+          {filled.dates + filled.correspondents + filled.categories > 0
+            ? t("control:appSetup.documents.fillDone", {
+              dates: t("control:appSetup.documents.fillDates", { count: filled.dates }),
+              correspondents: t("control:appSetup.documents.fillCorrespondents", { count: filled.correspondents }),
+              categories: t("control:appSetup.documents.fillCategories", { count: filled.categories })
+            })
+            : t("control:appSetup.documents.fillNothing")}
+        </MessageBox>
+      )}
       <GroupedList title={t("control:appSetup.documents.protectionTitle")} note={t("control:appSetup.documents.protectionNote")}>
         <InfoRow icon={<HousePlus size={17} />} label={t("control:appSetup.documents.homeOnly")} sub={t("control:appSetup.documents.homeOnlySub")} />
         <InfoRow icon={<Link2Off size={17} />} label={t("control:appSetup.documents.noSharing")} sub={t("control:appSetup.documents.noSharingSub")} />
