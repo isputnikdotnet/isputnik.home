@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ArrowDown, ArrowUp, FolderKanban, Plus, Shapes } from "lucide-react";
-import { api } from "../../../api";
+import { ApiError, api } from "../../../api";
+import { SelectField } from "../../../shared/SelectField";
+import { formatDate } from "../../../shared/dates";
+import { PERIODS, periodKey, periodLabel, periodValue, type PeriodKey } from "../../documents/retention";
 import { Button } from "../../../shared/Button";
 import { ConfirmDialog } from "../../../shared/ConfirmDialog";
 import { Field } from "../../../shared/Field";
@@ -10,12 +13,18 @@ import { MessageBox } from "../../../shared/MessageBox";
 import { Modal } from "../../../shared/Modal";
 import { ControlSectionHead } from "../ControlSectionHead";
 
+type RuleFrom = "expiry" | "archive" | "paper" | "added";
+
 interface Category {
   id: string;
   name: string;
   sortOrder: number;
   documents: number;
+  /** Its retention rule (L3); null: kept forever. */
+  retention: { from: RuleFrom; months: number; days: number } | null;
 }
+
+type Preview = { documents: number; earliest: string | null; dueNow: number } | "locked" | null;
 
 const URL = "/api/library/manage/document-categories";
 
@@ -33,6 +42,55 @@ export function DocumentCategoriesSection() {
   const [open, setOpen] = useState<Category | null>(null);
   const [deleting, setDeleting] = useState<Category | null>(null);
   const [name, setName] = useState("");
+  // The rule being edited in the open category's window.
+  const [ruleOn, setRuleOn] = useState(false);
+  const [ruleFrom, setRuleFrom] = useState<RuleFrom>("paper");
+  const [rulePeriod, setRulePeriod] = useState<PeriodKey | "">("m84");
+  const [preview, setPreview] = useState<Preview>(null);
+
+  const openCategory = (category: Category) => {
+    setName(category.name);
+    setDialogError("");
+    setRuleOn(category.retention !== null);
+    setRuleFrom(category.retention?.from ?? "paper");
+    setRulePeriod(category.retention ? periodKey(category.retention.months, category.retention.days) : "m84");
+    setPreview(null);
+    setOpen(category);
+  };
+  const ruleNow = ruleOn ? { from: ruleFrom, ...periodValue(rulePeriod) } : null;
+  const ruleChanged = open !== null && JSON.stringify(ruleNow) !== JSON.stringify(open.retention);
+
+  // Before a changed rule is saved, say what it would schedule.
+  useEffect(() => {
+    if (!open || !ruleChanged || !ruleNow) { setPreview(null); return undefined; }
+    let live = true;
+    setPreview(null);
+    const timer = setTimeout(() => {
+      api<{ documents: number; earliest: string | null; dueNow: number }>(`${URL}/${encodeURIComponent(open.id)}/retention/preview`, { method: "POST", body: JSON.stringify({ rule: ruleNow }) })
+        .then((answer) => { if (live) setPreview(answer); })
+        .catch((err: unknown) => { if (live) setPreview(err instanceof ApiError && err.status === 423 ? "locked" : null); });
+    }, 250);
+    return () => { live = false; clearTimeout(timer); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- ruleNow is rebuilt each render from these
+  }, [open, ruleChanged, ruleOn, ruleFrom, rulePeriod]);
+
+  const ruleSummary = (rule: Category["retention"]) => rule
+    ? t("control:documentCategories.retentionValue", { period: periodLabel(t, periodKey(rule.months, rule.days) || "m12"), from: t(`common:documents.retention.froms.${rule.from}`).toLowerCase() })
+    : undefined;
+
+  const save = () => {
+    if (!open) return;
+    void run(async () => {
+      let answer: { categories: Category[] } | null = null;
+      if (name.trim() !== open.name) {
+        answer = await api<{ categories: Category[] }>(`${URL}/${encodeURIComponent(open.id)}`, { method: "PATCH", body: JSON.stringify({ name: name.trim() }) });
+      }
+      if (ruleChanged) {
+        answer = await api<{ categories: Category[] }>(`${URL}/${encodeURIComponent(open.id)}/retention`, { method: "PUT", body: JSON.stringify({ rule: ruleNow }) });
+      }
+      return answer ?? { categories: categories ?? [] };
+    }, closeAll);
+  };
 
   const load = useCallback(() => {
     api<{ categories: Category[] }>(URL)
@@ -81,7 +139,8 @@ export function DocumentCategoriesSection() {
             icon={<FolderKanban size={17} />}
             label={category.name}
             value={t("control:documentCategories.count", { count: category.documents })}
-            onClick={() => { setName(category.name); setDialogError(""); setOpen(category); }}
+            sub={ruleSummary(category.retention)}
+            onClick={() => openCategory(category)}
           />
         ))}
       </GroupedList>
@@ -112,12 +171,46 @@ export function DocumentCategoriesSection() {
           subtitle={t("control:documentCategories.count", { count: open.documents })}
           busy={busy}
           onClose={closeAll}
-          onSubmit={(event) => {
-            event.preventDefault();
-            void run(() => api<{ categories: Category[] }>(`${URL}/${encodeURIComponent(open.id)}`, { method: "PATCH", body: JSON.stringify({ name: name.trim() }) }), closeAll);
-          }}
+          onSubmit={(event) => { event.preventDefault(); save(); }}
         >
           <Field label={t("control:documentCategories.nameLabel")} value={name} onChange={setName} />
+          <SelectField
+            label={t("control:documentCategories.retentionLabel")}
+            value={ruleOn ? "delete" : "keep"}
+            onChange={(value) => setRuleOn(value === "delete")}
+            disabled={busy}
+            options={[{ value: "keep", label: t("control:documentCategories.retentionNone") }, { value: "delete", label: t("control:documentCategories.retentionDelete") }]}
+          />
+          {ruleOn && (
+            <div className="document-category-rule">
+              <SelectField
+                label={t("common:documents.retention.from")}
+                value={ruleFrom}
+                onChange={setRuleFrom}
+                disabled={busy}
+                options={(["paper", "expiry", "archive", "added"] as const).map((from) => ({ value: from, label: t(`common:documents.retention.froms.${from}`) }))}
+              />
+              <SelectField
+                label={t("common:documents.retention.after")}
+                value={rulePeriod}
+                onChange={setRulePeriod}
+                disabled={busy}
+                options={PERIODS.map((key) => ({ value: key, label: periodLabel(t, key) }))}
+              />
+            </div>
+          )}
+          <p className="muted">{t("control:documentCategories.retentionNote")}</p>
+          {ruleChanged && ruleOn && (
+            <MessageBox tone={preview !== null && preview !== "locked" && preview.dueNow > 0 ? "warning" : "info"} title={t("control:documentCategories.retentionLabel")}>
+              {preview === null ? t("control:documentCategories.previewLoading")
+                : preview === "locked" ? t("control:documentCategories.previewLocked")
+                : preview.documents === 0 ? t("control:documentCategories.previewNone")
+                : <>
+                    {t("control:documentCategories.preview", { count: preview.documents, date: formatDate(preview.earliest!, "long", { utc: true }) })}
+                    {preview.dueNow > 0 && <> {t("control:documentCategories.previewDue", { count: preview.dueNow })}</>}
+                  </>}
+            </MessageBox>
+          )}
           <div className="document-category-order">
             <Button variant="secondary" compact disabled={busy || index <= 0} onClick={() => move(open, -1)}>
               <ArrowUp size={15} aria-hidden="true" />
@@ -132,7 +225,7 @@ export function DocumentCategoriesSection() {
           <div className="modal-actions">
             <Button variant="text" danger disabled={busy} onClick={() => setDeleting(open)}>{t("control:documentCategories.delete")}</Button>
             <Button variant="secondary" disabled={busy} onClick={closeAll}>{t("common:common.cancel")}</Button>
-            <Button variant="primary" type="submit" disabled={busy || name.trim() === "" || name.trim() === open.name}>
+            <Button variant="primary" type="submit" disabled={busy || name.trim() === "" || (name.trim() === open.name && !ruleChanged) || (ruleOn && !rulePeriod)}>
               {busy ? t("control:documentCategories.saving") : t("control:documentCategories.save")}
             </Button>
           </div>

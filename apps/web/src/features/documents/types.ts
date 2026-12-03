@@ -1,3 +1,4 @@
+import type { RetentionPlan } from "./retention";
 // Documents, as the server sends them (modules/library/document/routes.ts).
 
 export const DOCUMENTS_HREF = "/documents";
@@ -11,7 +12,7 @@ export type DocumentSort = "recent" | "date" | "title" | "size" | "expires";
 export type DocumentFilters = Record<"status" | "categories" | "tags" | "correspondents" | "libraries" | "years" | "formats", string[]>;
 
 /** Where a document is in its life (docs/documents-plan.md, "Document lifecycle"). */
-export type DocumentStatus = "active" | "expiring" | "expired" | "archived";
+export type DocumentStatus = "active" | "expiring" | "expired" | "archived" | "scheduled";
 
 /** A kind of paper a document can be filed under: one per document. */
 export interface DocumentCategory {
@@ -87,6 +88,8 @@ export interface DocumentDetail extends DocumentItem {
   protected?: boolean;
   /** May protect it, or take the protection off (whoever may delete). */
   canProtect?: boolean;
+  /** What it is kept by, and when a rule sends it to the bin (L3). */
+  retention?: RetentionPlan;
 }
 
 /** A document waiting in the recycle bin (GET …/documents/bin). */

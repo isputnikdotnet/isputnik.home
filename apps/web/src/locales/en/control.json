@@ -153,7 +153,19 @@
     "deleteBody_one": "{{count}} document is in this category and will be left with none. The document itself, its file and its tags are not affected.",
     "deleteBody_other": "{{count}} documents are in this category and will be left with none. The documents themselves, their files and their tags are not affected.",
     "deleteConfirm": "Delete category",
-    "deleting": "Deleting…"
+    "deleting": "Deleting…",
+    "retentionLabel": "Retention",
+    "retentionNone": "Keep forever",
+    "retentionDelete": "Delete automatically",
+    "retentionValue": "{{period}} after {{from}}",
+    "retentionNote": "Only documents set to \"Follow its category\" use this rule; Keep forever on a document always wins. Nothing is deleted while automatic deletion is off (Documents › Settings).",
+    "previewLoading": "Working out what this would schedule…",
+    "previewNone": "No document set to follow this category would be scheduled.",
+    "preview_one": "This schedules {{count}} document for the recycle bin, the first on {{date}}.",
+    "preview_other": "This schedules {{count}} documents for the recycle bin, the first on {{date}}.",
+    "previewDue_one": "{{count}} of them is already due and would go at the next nightly run.",
+    "previewDue_other": "{{count}} of them are already due and would go at the next nightly run.",
+    "previewLocked": "Unlock documents to see what this rule would schedule."
   },
   "documentEncryption": {
     "title": "Encryption",
@@ -1574,6 +1586,11 @@
     "days_other": "{{count}} days",
     "loadFailed": "Unable to load the recycle bin settings",
     "save": "Save",
-    "saving": "Saving…"
+    "saving": "Saving…",
+    "autoLabel": "Delete by retention rules",
+    "autoSub": "Each night, documents whose retention rule has come due go to the recycle bin. Off: dates are shown, nothing is deleted.",
+    "autoOnTitle": "Turn on deletion by retention rules?",
+    "autoOnBody": "From the next nightly run, documents whose rule has come due go to the recycle bin, and are deleted for good when their time there runs out. Protected documents and those kept forever are never touched. Check Documents › Filter › Status › Scheduled for deletion first.",
+    "autoOnConfirm": "Turn on"
   }
 }

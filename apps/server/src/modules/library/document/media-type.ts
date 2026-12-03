@@ -10,6 +10,7 @@ import { enqueueDocumentTextScans } from "./text/scanner.js";
 import { runDocumentLifecycle } from "./lifecycle.js";
 import { sendExpiryReminders } from "./reminders.js";
 import { purgeExpiredBin } from "./bin.js";
+import { runRetention } from "./retention.js";
 
 export function registerDocumentMediaType(): void {
   registerMediaType({
@@ -49,7 +50,7 @@ export function registerDocumentMediaType(): void {
         // it does nothing, and runs again at the next unlock (index.ts).
         key: "document_lifecycle",
         label: "Document lifecycle",
-        description: "Archive documents that have expired and were set to be archived when they do, empty what has outlived its time in the recycle bin, and email reminders about expiring documents if Notifications says to. Waits while documents are locked.",
+        description: "Archive documents that have expired and were set to be archived when they do, move documents whose retention rule has come due to the recycle bin (only with automatic deletion on), empty what has outlived its time there, and email reminders about expiring documents if Notifications says to. Waits while documents are locked.",
         category: "documents",
         defaultEnabled: true,
         defaultFrequency: "daily",
@@ -57,11 +58,13 @@ export function registerDocumentMediaType(): void {
         run: () => {
           const result = runDocumentLifecycle();
           if (result.locked) return "Documents are locked; this runs again when they are unlocked.";
+          const retained = runRetention();
           const purged = purgeExpiredBin();
           const emails = sendExpiryReminders();
           const archived = result.archived > 0 ? `Archived ${result.archived} expired document${result.archived === 1 ? "" : "s"}.` : "Nothing to archive.";
           return [
             archived,
+            retained.binned > 0 ? `Moved ${retained.binned} document${retained.binned === 1 ? "" : "s"} to the recycle bin by their retention rules.` : null,
             purged > 0 ? `Deleted ${purged} document${purged === 1 ? "" : "s"} whose time in the recycle bin ran out.` : null,
             emails > 0 ? `Sent ${emails} reminder email${emails === 1 ? "" : "s"}.` : null
           ].filter(Boolean).join(" ");

@@ -2738,6 +2738,19 @@ CREATE TABLE IF NOT EXISTS document_categories (
   created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
 );
 
+-- A category's retention rule (docs/documents-plan.md, "Document lifecycle", L3):
+-- how long a document of this kind is kept, for documents set to "Follow its
+-- category". A rule like "Taxes: 7 years after the date on the paper" says
+-- nothing about any one document, so it lives here beside the names; which
+-- documents follow it is in the documents database. No row: no rule.
+CREATE TABLE IF NOT EXISTS document_category_retention (
+  category_id      TEXT PRIMARY KEY REFERENCES document_categories(id) ON DELETE CASCADE,
+  retention_from   TEXT NOT NULL CHECK (retention_from IN ('expiry', 'archive', 'paper', 'added')),
+  retention_months INTEGER NOT NULL DEFAULT 0 CHECK (retention_months >= 0),
+  retention_days   INTEGER NOT NULL DEFAULT 0 CHECK (retention_days >= 0),
+  updated_at       TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+);
+
 -- An ENCRYPTED document library (docs/documents-plan.md, 2.3, phase E2): a row
 -- here is what makes a library one. Its key, wrapped by the documents key
 -- (app_settings, documents.encryption); useless without that key unlocked.

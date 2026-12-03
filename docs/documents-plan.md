@@ -6,7 +6,7 @@ Documents is not released until it has been.
 
 2026-12-02: the details panel (correspondent, note, history, read again) is built;
 a lifecycle plan (expiry, archive, recycle bin, retention: L1–L3) is written at the
-end of this file; the owner answered its questions (section 8) and L1 is under way.
+end of this file; L1, L2 and L3 are built (2026-12-02/03).
 
 A Paperless-like library for the family's papers: passports, tax returns, contracts,
 receipts, letters. Files are PDFs and scanned images; the app reads the text out of
@@ -1446,6 +1446,33 @@ As planned above, with these details:
 - **Done when**: tests for each "counted from", the clamping, category inheritance and
   the explicit override, the switch being off, a protected document skipped, the
   restored-then-not-rebinned case, and locked → nothing done.
+
+### L3 — built 2026-12-03
+
+As planned above, with these details:
+
+- **Code**: `document/retention.ts`. The disposal date is computed each time
+  (`planOf`), never stored; `addPeriod` adds calendar months clamped to the month's
+  end, then days. Dates on the paper are YYYY-MM-DD; "archived" and "added" count
+  from the server's local date of that moment.
+- **Per document**: `document_lifecycle.retention` keep / category / delete, with
+  `retention_from` and months or days, or `dispose_on` for a chosen date. Set
+  through the document's PATCH (`retention`, `retentionFrom`, `retentionMonths`,
+  `retentionDays`, `disposeOn`), which needs the right to DELETE in the library.
+  The detail answers `retention` = {mode, source, rule, disposeDate, missing,
+  protected}.
+- **Per category**: `document_category_retention` in the main database (counted
+  from expiry, archive, paper or added; no fixed date). `PUT …/document-categories/
+  :id/retention`, and `POST …/retention/preview` for {documents, earliest, dueNow}
+  before saving (423 while locked).
+- **The switch**: app setting `documents.auto_disposal`, off; on the bin settings
+  route (`autoDisposal`). The web asks before turning it on.
+- **The run**: `runRetention()` in the Document lifecycle job and after unlock,
+  before the bin purge. Checks each candidate again, skips protected documents,
+  bins with reason "retention" and no actor. Restoring it sets Keep forever (L2).
+- **Status**: "scheduled" = sent to the bin by a rule within 30 days, or due now.
+- **Not built**: advance email notice of a disposal (the Scheduled for deletion
+  status and the panel's sentence say it instead).
 
 ### Not in this plan
 

@@ -3,7 +3,8 @@ import { useTranslation } from "react-i18next";
 import { Trash2 } from "lucide-react";
 import { api } from "../../../api";
 import { Button } from "../../../shared/Button";
-import { CommandRow, GroupedList } from "../../../shared/GroupedList";
+import { CommandRow, GroupedList, ToggleRow } from "../../../shared/GroupedList";
+import { ConfirmDialog } from "../../../shared/ConfirmDialog";
 import { MessageBox } from "../../../shared/MessageBox";
 import { Modal } from "../../../shared/Modal";
 import { SegmentedControl } from "../../../shared/SegmentedControl";
@@ -11,6 +12,8 @@ import { SegmentedControl } from "../../../shared/SegmentedControl";
 interface BinSettings {
   days: number;
   choices: number[];
+  /** Retention rules may put documents in the bin (L3); off by default. */
+  autoDisposal: boolean;
 }
 
 const BIN_URL = "/api/library/document-bin/settings";
@@ -24,6 +27,20 @@ export function DocumentLifecycleCard() {
   const [error, setError] = useState("");
   const [choosing, setChoosing] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
+  const [confirmingAuto, setConfirmingAuto] = useState(false);
+
+  const setAuto = async (on: boolean) => {
+    setBusy(true);
+    setError("");
+    try {
+      setBin(await api<BinSettings>(BIN_URL, { method: "PUT", body: JSON.stringify({ autoDisposal: on }) }));
+      setConfirmingAuto(false);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t("common:errors.unableToSave"));
+    } finally {
+      setBusy(false);
+    }
+  };
 
   useEffect(() => {
     api<BinSettings>(BIN_URL)
@@ -49,7 +66,7 @@ export function DocumentLifecycleCard() {
 
   return (
     <>
-      {error && choosing === null && <MessageBox tone="error" title={t("control:documentLifecycle.loadFailed")}>{error}</MessageBox>}
+      {error && choosing === null && !confirmingAuto && <MessageBox tone="error" title={t("control:documentLifecycle.loadFailed")}>{error}</MessageBox>}
       <GroupedList id="document-lifecycle" title={t("control:documentLifecycle.title")} note={t("control:documentLifecycle.note")}>
         <CommandRow
           icon={<Trash2 size={17} />}
@@ -59,7 +76,30 @@ export function DocumentLifecycleCard() {
           disabled={!bin}
           onClick={() => { setError(""); setChoosing(bin?.days ?? 30); }}
         />
+        <ToggleRow
+          label={t("control:documentLifecycle.autoLabel")}
+          sub={t("control:documentLifecycle.autoSub")}
+          checked={bin?.autoDisposal === true}
+          disabled={!bin || busy}
+          // Turning it on can start deleting tonight: asked first. Off needs no asking.
+          onChange={(on) => { if (on) setConfirmingAuto(true); else void setAuto(false); }}
+        />
       </GroupedList>
+
+      {confirmingAuto && (
+        <ConfirmDialog
+          title={t("control:documentLifecycle.autoOnTitle")}
+          confirmLabel={t("control:documentLifecycle.autoOnConfirm")}
+          busyLabel={t("control:documentLifecycle.saving")}
+          danger
+          busy={busy}
+          error={error}
+          onConfirm={() => void setAuto(true)}
+          onCancel={() => setConfirmingAuto(false)}
+        >
+          {t("control:documentLifecycle.autoOnBody")}
+        </ConfirmDialog>
+      )}
 
       {choosing !== null && bin && (
         <Modal

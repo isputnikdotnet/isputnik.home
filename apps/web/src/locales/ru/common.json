@@ -1939,7 +1939,8 @@
       "active": "Действующие",
       "expiring": "Скоро истекают",
       "expired": "Истекли",
-      "archived": "В архиве"
+      "archived": "В архиве",
+      "scheduled": "Будут удалены"
     },
     "lifecycle": {
       "autoArchive": "Отправить в архив, когда срок истечёт",
@@ -2008,6 +2009,51 @@
       "purging": "Удаляю…",
       "purged": "«{{name}}» удалён навсегда.",
       "purgeFailed": "Не удалось удалить документ."
+    },
+    "retention": {
+      "mode": "Когда удалять",
+      "modes": {
+        "keep": "Хранить всегда",
+        "category": "По правилу категории",
+        "delete": "Удалить автоматически"
+      },
+      "from": "Считать от",
+      "froms": {
+        "expiry": "Действителен до",
+        "archive": "Отправки в архив",
+        "paper": "Даты на бумаге",
+        "added": "Добавления",
+        "date": "Выбранной даты"
+      },
+      "after": "Через",
+      "disposeOn": "Удалить",
+      "periodDays_one": "{{count}} день",
+      "periodDays_few": "{{count}} дня",
+      "periodDays_many": "{{count}} дней",
+      "periodDays_other": "{{count}} дня",
+      "periodMonths_one": "{{count}} месяц",
+      "periodMonths_few": "{{count}} месяца",
+      "periodMonths_many": "{{count}} месяцев",
+      "periodMonths_other": "{{count}} месяца",
+      "periodYears_one": "{{count}} год",
+      "periodYears_few": "{{count}} года",
+      "periodYears_many": "{{count}} лет",
+      "periodYears_other": "{{count}} года",
+      "never": "Этот документ никогда не удалится автоматически.",
+      "categoryNone": "У его категории нет правила хранения, поэтому он хранится всегда.",
+      "protectedPlan": "Защищён: пока защита включена, никакое правило его не удалит.",
+      "binOn": "Попадёт в корзину {{date}} по своему правилу.",
+      "binOnCategory": "Попадёт в корзину {{date}} по правилу категории.",
+      "binOnShort": "В корзину {{date}}",
+      "saveToSee": "Сохраните, чтобы увидеть, когда правило отправит его в корзину.",
+      "missing": {
+        "expiry": "Не запланировано: нет даты «Действителен до».",
+        "archive": "Не запланировано: документ не в архиве.",
+        "paper": "Не запланировано: нет даты на бумаге.",
+        "added": "Не запланировано.",
+        "date": "Не запланировано: выберите дату."
+      },
+      "notScheduledShort": "Не запланировано"
     }
   }
 }

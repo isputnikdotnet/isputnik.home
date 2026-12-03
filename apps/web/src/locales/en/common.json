@@ -1775,7 +1775,8 @@
       "active": "Active",
       "expiring": "Expiring soon",
       "expired": "Expired",
-      "archived": "Archived"
+      "archived": "Archived",
+      "scheduled": "Scheduled for deletion"
     },
     "lifecycle": {
       "autoArchive": "Archive it by itself when it expires",
@@ -1834,6 +1835,45 @@
       "purging": "Deleting…",
       "purged": "\"{{name}}\" was deleted for good.",
       "purgeFailed": "The document could not be deleted."
+    },
+    "retention": {
+      "mode": "When it is deleted",
+      "modes": {
+        "keep": "Keep forever",
+        "category": "Follow its category",
+        "delete": "Delete automatically"
+      },
+      "from": "Counted from",
+      "froms": {
+        "expiry": "Valid until",
+        "archive": "When it was archived",
+        "paper": "The date on the paper",
+        "added": "When it was added",
+        "date": "A date I choose"
+      },
+      "after": "After",
+      "disposeOn": "Delete on",
+      "periodDays_one": "{{count}} day",
+      "periodDays_other": "{{count}} days",
+      "periodMonths_one": "{{count}} month",
+      "periodMonths_other": "{{count}} months",
+      "periodYears_one": "{{count}} year",
+      "periodYears_other": "{{count}} years",
+      "never": "This document will never be deleted automatically.",
+      "categoryNone": "Its category has no retention rule, so it is kept forever.",
+      "protectedPlan": "Protected: no rule deletes it while the protection is on.",
+      "binOn": "Goes to the recycle bin on {{date}}, by its own rule.",
+      "binOnCategory": "Goes to the recycle bin on {{date}}, by its category's rule.",
+      "binOnShort": "Bin on {{date}}",
+      "saveToSee": "Save to see when this rule sends it to the recycle bin.",
+      "missing": {
+        "expiry": "Not scheduled: it has no valid-until date.",
+        "archive": "Not scheduled: it is not archived.",
+        "paper": "Not scheduled: it has no date on the paper.",
+        "added": "Not scheduled.",
+        "date": "Not scheduled: choose the date."
+      },
+      "notScheduledShort": "Not scheduled"
     }
   }
 }

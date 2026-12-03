@@ -829,3 +829,16 @@ button.document-card {
     display: none;
   }
 }
+
+/* What a retention rule comes to, in words, under its controls. */
+.document-panel-plan {
+  margin: 0;
+  font-weight: 600;
+}
+
+/* A category's retention rule: counted from, and after, side by side. */
+.document-category-rule {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}

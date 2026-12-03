@@ -198,6 +198,23 @@ underneath; for that the disk itself must be encrypted or erased.
   Backups made before keep their own copy until they are deleted themselves, but a
   restored backup does not bring a document back into the app once it has been
   deleted for good. Deleting does not scrub the disk underneath.
+- **Retention rules** say when a document goes to the recycle bin by itself. Under
+  **Retention & lifecycle** in its panel, whoever may delete in the library picks
+  **Keep forever** (the default for every document), **Follow its category**, or
+  **Delete automatically**: counted from the valid-until date, archiving, the date
+  on the paper, when it was added, or a date you choose, after 30 or 90 days, 6
+  months, or 1, 3, 5, 7 or 10 years. The panel says in words when that is, or why
+  it cannot be worked out ("it has no date on the paper").
+- **A category's rule** (Control panel › Applications › Documents › Document
+  categories, administrators) applies only to documents set to Follow its
+  category; Keep forever on a document always wins. Before saving, the window says
+  how many documents the rule would schedule and how many are already due.
+- **Nothing is deleted by a rule until an administrator turns on Delete by
+  retention rules** (Documents › Settings › Recycle bin and retention, off by
+  default). Then, each night, documents whose time has come go to the recycle bin,
+  where they wait like any deleted document; one restored from there is kept
+  forever until someone decides again. Filter › Status › **Scheduled for deletion**
+  lists what a rule sends to the bin within 30 days.
 - **Protect from deletion** (under **Retention & lifecycle** in the document's
   panel, for whoever may delete in the library) means it cannot be deleted at all,
   by hand or by a retention rule, and its library cannot be deleted while it is

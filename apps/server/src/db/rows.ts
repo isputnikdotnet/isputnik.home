@@ -237,6 +237,15 @@ export interface DocumentCategoryRow {
   created_at: string;
 }
 
+/** `document_category_retention` */
+export interface DocumentCategoryRetentionRow {
+  category_id: string;
+  retention_from: "expiry" | "archive" | "paper" | "added";
+  retention_months: number;
+  retention_days: number;
+  updated_at: string;
+}
+
 /** `document_files` */
 export interface DocumentFileRow {
   id: string;
@@ -1831,6 +1840,7 @@ export interface TableRows {
   diagnostic_reports: DiagnosticReportRow;
   document_bin: DocumentBinRow;
   document_categories: DocumentCategoryRow;
+  document_category_retention: DocumentCategoryRetentionRow;
   document_files: DocumentFileRow;
   document_item_category: DocumentItemCategoryRow;
   document_item_correspondent: DocumentItemCorrespondentRow;

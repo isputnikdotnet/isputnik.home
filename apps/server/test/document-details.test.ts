@@ -235,7 +235,8 @@ describe("expiry and archiving (lifecycle L1)", () => {
     const all = await catalog("mum");
     // Counted under Archived, and in no other facet.
     expect((all.facets as unknown as { status: { id: string; count: number }[] }).status).toEqual([
-      { id: "active", count: 2 }, { id: "expiring", count: 0 }, { id: "expired", count: 0 }, { id: "archived", count: 1 }
+      { id: "active", count: 2 }, { id: "expiring", count: 0 }, { id: "expired", count: 0 }, { id: "archived", count: 1 },
+      { id: "scheduled", count: 0 }
     ]);
     expect(all.facets.correspondents).toEqual([]);
     // Still openable on its own page, by anyone who may open the library.
@@ -337,5 +338,95 @@ describe("managing correspondents (administrators)", () => {
     expect((await detail("mum", "Passport.pdf")).correspondent).toBeNull();
     expect((await as("admin", "POST", `${URL}/remove`, { key: "passport office" })).statusCode).toBe(404);
     expect((await as("admin", "POST", `${URL}/rename`, { key: "nobody", name: "X" })).statusCode).toBe(404);
+  });
+});
+
+describe("retention rules (lifecycle L3)", () => {
+  const day = (offset: number) => {
+    const now = new Date();
+    const date = new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset);
+    return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+  };
+  type Plan = { mode: string; source: string; disposeDate: string | null; missing: string | null; protected: boolean };
+  const plan = async (who: string, file: string) => ((await detail(who, file)) as unknown as { retention: Plan }).retention;
+  const switchAuto = async (on: boolean) => as("admin", "PUT", "/api/library/document-bin/settings", { autoDisposal: on });
+  beforeEach(() => { grant("user", "admin", "papers", "manager"); });
+
+  it("adds months on the calendar, clamped to the month's end", async () => {
+    const { addPeriod } = await import("../src/modules/library/document/retention.js");
+    expect(addPeriod("2025-01-31", 1, 0)).toBe("2025-02-28");
+    expect(addPeriod("2024-01-31", 1, 0)).toBe("2024-02-29");
+    expect(addPeriod("2024-02-29", 12, 0)).toBe("2025-02-28");
+    expect(addPeriod("2025-03-10", 84, 0)).toBe("2032-03-10");
+    expect(addPeriod("2025-12-20", 0, 30)).toBe("2026-01-19");
+  });
+
+  it("keeps everything forever until someone chooses otherwise", async () => {
+    expect(await plan("admin", "Passport.pdf")).toMatchObject({ mode: "keep", source: "none", disposeDate: null });
+  });
+
+  it("works out a document's own rule, counted from each kind of date", async () => {
+    await edit("admin", "Passport.pdf", { documentDate: "2020-05-01", retention: "delete", retentionFrom: "paper", retentionMonths: 84 });
+    expect(await plan("admin", "Passport.pdf")).toMatchObject({ mode: "delete", source: "document", disposeDate: "2027-05-01" });
+    await edit("admin", "Passport.pdf", { retention: "delete", retentionFrom: "expiry", retentionDays: 30 });
+    expect(await plan("admin", "Passport.pdf")).toMatchObject({ disposeDate: null, missing: "expiry" });
+    await edit("admin", "Passport.pdf", { expiresOn: "2030-01-10" });
+    expect((await plan("admin", "Passport.pdf")).disposeDate).toBe("2030-02-09");
+    await edit("admin", "Passport.pdf", { retention: "delete", retentionFrom: "date", disposeOn: "2031-06-01" });
+    expect((await plan("admin", "Passport.pdf")).disposeDate).toBe("2031-06-01");
+    // A rule needs its period or its date.
+    expect((await edit("admin", "Passport.pdf", { retention: "delete", retentionFrom: "paper" })).statusCode).toBe(400);
+    expect((await edit("admin", "Passport.pdf", { retention: "delete", retentionFrom: "date" })).statusCode).toBe(400);
+  });
+
+  it("is set only by someone who may delete in the library", async () => {
+    // Mum may edit Papers but not delete there.
+    expect((await edit("mum", "Passport.pdf", { retention: "delete", retentionFrom: "added", retentionDays: 30 })).statusCode).toBe(403);
+    expect((await edit("mum", "Passport.pdf", { note: "fine" })).statusCode).toBe(200);
+  });
+
+  it("follows a category's rule only when told to, and an explicit Keep forever wins", async () => {
+    const { listDocumentCategories } = await import("../src/modules/library/document/categories.js");
+    const { seedDocumentCategories } = await import("../src/modules/library/document/categories.js");
+    seedDocumentCategories();
+    const taxes = listDocumentCategories().find((category) => category.name === "Taxes")!.id;
+    await edit("admin", "Tax 2024.pdf", { categoryId: taxes, documentDate: "2018-04-15", retention: "category" });
+    await edit("admin", "Tax 2025.pdf", { categoryId: taxes, documentDate: "2018-04-15" });
+    // The preview says what a rule would do, before it is saved.
+    const preview = (await as("admin", "POST", `/api/library/manage/document-categories/${taxes}/retention/preview`, { rule: { from: "paper", months: 84, days: 0 } })).json();
+    expect(preview).toEqual({ documents: 1, earliest: "2025-04-15", dueNow: 1 });
+    expect((await as("admin", "PUT", `/api/library/manage/document-categories/${taxes}/retention`, { rule: { from: "paper", months: 84, days: 0 } })).statusCode).toBe(200);
+    expect(await plan("admin", "Tax 2024.pdf")).toMatchObject({ mode: "category", source: "category", disposeDate: "2025-04-15" });
+    expect(await plan("admin", "Tax 2025.pdf")).toMatchObject({ mode: "keep", disposeDate: null });
+    // Scheduled shows in the Status facet.
+    const facets = ((await as("admin", "POST", "/api/library/documents/catalog", { filters: { status: ["scheduled"] } })).json() as { documents: { title: string }[] });
+    expect(facets.documents.map((doc) => doc.title)).toEqual(["Tax 2024"]);
+  });
+
+  it("bins nothing while automatic deletion is off, and only what is due once it is on", async () => {
+    const { runRetention } = await import("../src/modules/library/document/retention.js");
+    await edit("admin", "Passport.pdf", { documentDate: day(-400), retention: "delete", retentionFrom: "paper", retentionMonths: 12 });
+    await edit("admin", "Tax 2024.pdf", { documentDate: day(-10), retention: "delete", retentionFrom: "paper", retentionMonths: 12 });
+    expect(runRetention()).toEqual({ binned: 0, skipped: "off" });
+    expect((await as("mum", "PUT", "/api/library/document-bin/settings", { autoDisposal: true })).statusCode).toBe(403);
+    await switchAuto(true);
+    expect(runRetention()).toEqual({ binned: 1, skipped: null });
+    expect(runRetention()).toEqual({ binned: 0, skipped: null });
+    const bin = (await as("admin", "GET", "/api/library/documents/bin")).json() as { documents: { title: string; reason: string; binnedBy: string | null }[] };
+    expect(bin.documents).toEqual([expect.objectContaining({ title: "Passport", reason: "retention", binnedBy: null })]);
+  });
+
+  it("never touches a protected document, and a restored one is kept forever after", async () => {
+    const { runRetention } = await import("../src/modules/library/document/retention.js");
+    const passport = idOf("Passport.pdf");
+    await edit("admin", "Passport.pdf", { documentDate: day(-400), retention: "delete", retentionFrom: "paper", retentionMonths: 12 });
+    await as("admin", "POST", `/api/library/documents/${passport}/protect`, { protected: true });
+    await switchAuto(true);
+    expect(runRetention()).toEqual({ binned: 0, skipped: null });
+    await as("admin", "POST", `/api/library/documents/${passport}/protect`, { protected: false });
+    expect(runRetention().binned).toBe(1);
+    await as("admin", "POST", "/api/library/documents/bin/restore", { ids: [passport] });
+    expect(await plan("admin", "Passport.pdf")).toMatchObject({ mode: "keep", disposeDate: null });
+    expect(runRetention().binned).toBe(0);
   });
 });

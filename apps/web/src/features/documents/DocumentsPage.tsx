@@ -141,7 +141,7 @@ export function DocumentsPage() {
   ], [t]);
   const libraryNames = useMemo(() => Object.fromEntries((facets?.libraries ?? []).map((library) => [library.id, library.name])), [facets]);
   const labels = useMemo(() => ({
-    status: Object.fromEntries((["active", "expiring", "expired", "archived"] as const).map((id) => [id, t(`documents.status.${id}`)])),
+    status: Object.fromEntries((["active", "expiring", "expired", "archived", "scheduled"] as const).map((id) => [id, t(`documents.status.${id}`)])),
     categories: Object.fromEntries((facets?.categories ?? []).map((category) => [category.id, category.id === "none" ? t("documents.filter.noCategory") : category.name])),
     libraries: libraryNames,
     years: { none: t("documents.filter.noDate") },

@@ -23,6 +23,7 @@ import { DocumentHistoryDialog } from "./DocumentHistory";
 import { MoveDocuments, type MoveOutcome } from "./MoveDocuments";
 import { moveSummary } from "./moveSummary";
 import { PanelRow, PanelSection, usePanelChoices } from "./panel";
+import { FROMS, PERIODS, periodKey, periodLabel, periodValue, type PeriodKey, type RetentionFrom, type RetentionMode } from "./retention";
 import {
   DOCUMENTS_HREF, canPreview, type DocumentDetail, type DocumentLibrary, type DocumentText
 } from "./types";
@@ -171,6 +172,10 @@ interface Draft {
   tags: string[];
   correspondent: string;
   note: string;
+  retention: RetentionMode;
+  retentionFrom: RetentionFrom;
+  period: PeriodKey | "";
+  disposeOn: string;
 }
 
 const draftOf = (doc: DocumentDetail): Draft => ({
@@ -181,8 +186,22 @@ const draftOf = (doc: DocumentDetail): Draft => ({
   autoArchive: doc.autoArchive,
   tags: doc.tags,
   correspondent: doc.correspondent ?? "",
-  note: doc.note
+  note: doc.note,
+  retention: doc.retention?.mode ?? "keep",
+  // The document's own rule, when it has one; otherwise a sensible start.
+  retentionFrom: doc.retention?.source === "document" && doc.retention.rule ? doc.retention.rule.from : "paper",
+  period: doc.retention?.source === "document" && doc.retention.rule ? periodKey(doc.retention.rule.months, doc.retention.rule.days) : "m84",
+  disposeOn: doc.retention?.source === "document" && doc.retention.rule?.disposeOn ? doc.retention.rule.disposeOn : ""
 });
+
+/** The rule part of a draft as the server takes it; empty while it is incomplete. */
+function retentionChanges(draft: Draft): Record<string, unknown> {
+  if (draft.retention !== "delete") return { retention: draft.retention };
+  const { months, days } = periodValue(draft.period);
+  return draft.retentionFrom === "date"
+    ? { retention: "delete", retentionFrom: "date", disposeOn: draft.disposeOn || null }
+    : { retention: "delete", retentionFrom: draft.retentionFrom, retentionMonths: months, retentionDays: days };
+}
 
 /** What changed between what was saved and the form, as the server takes it. */
 function changesOf(saved: Draft, draft: Draft): Record<string, unknown> {
@@ -197,6 +216,8 @@ function changesOf(saved: Draft, draft: Draft): Record<string, unknown> {
   if (draft.tags.join("\n") !== saved.tags.join("\n")) changes.tags = draft.tags;
   if (draft.correspondent.trim() !== saved.correspondent) changes.correspondent = draft.correspondent.trim() || null;
   if (draft.note.trim() !== saved.note) changes.note = draft.note.trim() || null;
+  const rule = retentionChanges(draft);
+  if (JSON.stringify(rule) !== JSON.stringify(retentionChanges(saved))) Object.assign(changes, rule);
   return changes;
 }
 
@@ -305,6 +326,18 @@ function DocumentPanel({ doc, formatLabel, showText, onToggleText, onChanged, on
       setReading("idle");
     }
   };
+
+  // What the rule in force comes to, in words. While the rule is being changed,
+  // the date is the server's to work out: say so rather than guess.
+  const ruleChanged = JSON.stringify(retentionChanges(draft)) !== JSON.stringify(retentionChanges(saved));
+  const plan = doc.retention;
+  const retentionSentence = ruleChanged ? t("documents.retention.saveToSee")
+    : doc.protected ? t("documents.retention.protectedPlan")
+    : !plan || plan.source === "none"
+      ? (plan?.mode === "category" ? t("documents.retention.categoryNone") : t("documents.retention.never"))
+    : plan.missing ? t(`documents.retention.missing.${plan.missing}` as "documents.retention.missing.expiry")
+    : plan.disposeDate ? t(plan.source === "category" ? "documents.retention.binOnCategory" : "documents.retention.binOn", { date: formatDate(plan.disposeDate, "long", { utc: true }) })
+    : t("documents.retention.never");
 
   const fileSummary = `${formatLabel} · ${formatBytes(doc.sizeBytes)}${doc.pageCount ? ` · ${t("documents.pages", { count: doc.pageCount })}` : ""}`;
   const notSet = <span className="muted">{t("documents.notSet")}</span>;
@@ -499,8 +532,46 @@ function DocumentPanel({ doc, formatLabel, showText, onToggleText, onChanged, on
         <PanelSection
           icon={<Hourglass size={18} />}
           title={t("documents.lifecycle.sectionTitle")}
-          value={doc.protected ? <><ShieldCheck size={14} aria-hidden="true" />{t("documents.lifecycle.protectedShort")}</> : t("documents.lifecycle.keptForever")}
+          value={doc.protected ? <><ShieldCheck size={14} aria-hidden="true" />{t("documents.lifecycle.protectedShort")}</>
+            : doc.retention?.disposeDate ? t("documents.retention.binOnShort", { date: formatDate(doc.retention.disposeDate, "medium", { utc: true }) })
+            // A rule that cannot be worked out yet is not "kept forever".
+            : doc.retention?.missing ? t("documents.retention.notScheduledShort")
+            : t("documents.lifecycle.keptForever")}
         >
+          {doc.canProtect && (
+            <>
+              <SelectField
+                label={t("documents.retention.mode")}
+                value={draft.retention}
+                onChange={(value) => set("retention", value)}
+                disabled={busy}
+                options={(["keep", "category", "delete"] as const).map((mode) => ({ value: mode, label: t(`documents.retention.modes.${mode}`) }))}
+              />
+              {draft.retention === "delete" && (
+                <>
+                  <SelectField
+                    label={t("documents.retention.from")}
+                    value={draft.retentionFrom}
+                    onChange={(value) => set("retentionFrom", value)}
+                    disabled={busy}
+                    options={FROMS.map((from) => ({ value: from, label: t(`documents.retention.froms.${from}`) }))}
+                  />
+                  {draft.retentionFrom === "date" ? (
+                    <Field label={t("documents.retention.disposeOn")} type="date" value={draft.disposeOn} onChange={(value) => set("disposeOn", value)} required={false} disabled={busy} />
+                  ) : (
+                    <SelectField
+                      label={t("documents.retention.after")}
+                      value={draft.period}
+                      onChange={(value) => set("period", value)}
+                      disabled={busy}
+                      options={PERIODS.map((key) => ({ value: key, label: periodLabel(t, key) }))}
+                    />
+                  )}
+                </>
+              )}
+            </>
+          )}
+          <p className="document-panel-plan">{retentionSentence}</p>
           {protectError && <MessageBox tone="error" title={t("errors.unableToSave")}>{protectError}</MessageBox>}
           {doc.canProtect ? (
             <ToggleSwitch

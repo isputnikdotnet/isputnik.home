@@ -20,6 +20,7 @@ import { enqueueDocumentTextScans, processDocumentTextQueue } from "./text/scann
 import { runDocumentLifecycle } from "./lifecycle.js";
 import { sendExpiryReminders } from "./reminders.js";
 import { forgetPurged, purgeExpiredBin } from "./bin.js";
+import { runRetention } from "./retention.js";
 
 // Documents: papers, as a media type under library/ (docs/documents-plan.md).
 export async function documentPlugin(app: FastifyInstance) {
@@ -65,7 +66,7 @@ export async function documentPlugin(app: FastifyInstance) {
   const stopCatchingUp = onDocumentsUnlock(() => {
     setImmediate(() => {
       // The lifecycle run that a lock made wait (lifecycle.ts).
-      try { runDocumentLifecycle(); purgeExpiredBin(); sendExpiryReminders(); } catch (err) { app.log.warn({ err }, "Documents: the lifecycle run after an unlock failed; it runs again tonight."); }
+      try { runDocumentLifecycle(); runRetention(); purgeExpiredBin(); sendExpiryReminders(); } catch (err) { app.log.warn({ err }, "Documents: the lifecycle run after an unlock failed; it runs again tonight."); }
       const libraries = db.prepare("SELECT id, last_scanned_at FROM libraries WHERE type = 'document'").all() as { id: string; last_scanned_at: string | null }[];
       for (const library of libraries) if (!library.last_scanned_at) enqueueDocumentScan(library.id);
       enqueueDocumentTextScans(libraries.map((library) => library.id));

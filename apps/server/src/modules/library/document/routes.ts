@@ -54,7 +54,11 @@ import {
   MAX_CORRESPONDENT, MAX_NOTE, cleanCorrespondent, correspondentsToManage, documentCorrespondentCounts, documentNote,
   removeCorrespondent, renameCorrespondent, setDocumentCorrespondent, setDocumentNote
 } from "./details.js";
-import { DOCUMENT_STATUSES, NOT_ARCHIVED, documentsDue, setDocumentArchived, setDocumentExpiry, statusCondition } from "./lifecycle.js";
+import { DOCUMENT_STATUSES, NOT_ARCHIVED, documentsDue, setDocumentArchived, setDocumentExpiry, statusCondition, today } from "./lifecycle.js";
+import {
+  RetentionError, addPeriod, autoDisposalOn, categoryRetention, previewCategoryRule, retentionPlan, scheduledDisposals,
+  setAutoDisposal, setCategoryRetention, setDocumentRetention
+} from "./retention.js";
 import { normaliseRelativePath, pathIsInside } from "../shared/storage-roots.js";
 import { removeThumbnailsForLibrary } from "../shared/thumbnail.js";
 import { DOCUMENT_SCAN_JOB, enqueueDocumentScan, ingestDocumentFile, processDocumentScanQueue } from "./scanner.js";
@@ -235,9 +239,11 @@ const catalogSchema = z.object({
     // Correspondents by name; a document is from any one of them.
     correspondents: z.array(z.string().trim().min(1).max(MAX_CORRESPONDENT)).max(50).default([]),
     // Active, expiring soon, expired, archived; none = the everyday view (not archived).
-    status: z.array(z.enum(["active", "expiring", "expired", "archived"])).max(4).default([])
+    status: z.array(z.enum(["active", "expiring", "expired", "archived", "scheduled"])).max(5).default([])
   }).default({ libraries: [], formats: [], years: [], categories: [], tags: [], correspondents: [], status: [] })
 });
+
+const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
 
 const editSchema = z.object({
   title: z.string().trim().min(1).max(300).optional(),
@@ -254,7 +260,22 @@ const editSchema = z.object({
   // The date it stops being valid; null clears it (and automatic archiving with it).
   expiresOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
   // Archive it by itself once that date has passed.
-  autoArchive: z.boolean().optional()
+  autoArchive: z.boolean().optional(),
+  // What it is kept by (L3): forever, its category's rule, or its own. Needs the
+  // right to delete, since a rule ends in deletion.
+  retention: z.enum(["keep", "category", "delete"]).optional(),
+  retentionFrom: z.enum(["expiry", "archive", "paper", "added", "date"]).optional(),
+  retentionMonths: z.number().int().min(0).max(1200).optional(),
+  retentionDays: z.number().int().min(0).max(36500).optional(),
+  disposeOn: z.string().regex(DATE_ONLY).nullable().optional()
+});
+
+const categoryRuleSchema = z.object({
+  rule: z.object({
+    from: z.enum(["expiry", "archive", "paper", "added"]),
+    months: z.number().int().min(0).max(1200),
+    days: z.number().int().min(0).max(36500)
+  }).nullable()
 });
 
 const archiveSchema = z.object({ archived: z.boolean() });
@@ -263,7 +284,7 @@ const archiveSchema = z.object({ archived: z.boolean() });
 const HISTORY_LIMIT = 200;
 
 const protectSchema = z.object({ protected: z.boolean() });
-const binSettingsSchema = z.object({ days: z.number().int().min(1).max(365) });
+const binSettingsSchema = z.object({ days: z.number().int().min(1).max(365).optional(), autoDisposal: z.boolean().optional() });
 
 const deleteSchema = z.object({ ids: z.array(z.string().trim().min(1).max(64)).min(1).max(200) });
 
@@ -639,7 +660,39 @@ export async function documentRoutesPlugin(app: FastifyInstance) {
     if (err instanceof CategoryError) return reply.code(err.statusCode).send({ error: err.message });
     throw err;
   };
-  const managed = () => ({ categories: listDocumentCategoriesWithCounts() });
+  const managed = () => {
+    const rules = categoryRetention();
+    return { categories: listDocumentCategoriesWithCounts().map((category) => ({ ...category, retention: rules.get(category.id) ?? null })) };
+  };
+
+  // A category's retention rule (L3). Documents follow it only when set to.
+  app.put("/api/library/manage/document-categories/:id/retention", { preHandler: app.requireAdmin }, async (request, reply) => {
+    const id = (request.params as { id: string }).id;
+    if (!listDocumentCategories().some((category) => category.id === id)) return reply.code(404).send({ error: "No such category." });
+    const parsed = parseBody(categoryRuleSchema, request.body);
+    if (parsed.error) return reply.code(400).send({ error: "Invalid rule", details: parsed.error });
+    try {
+      setCategoryRetention(id, parsed.data.rule);
+    } catch (err) {
+      if (err instanceof RetentionError) return reply.code(400).send({ error: err.message });
+      throw err;
+    }
+    logActivity({
+      event: "library.document.category_retention",
+      actorUserId: request.user!.id,
+      detail: parsed.data.rule ? "Set a document category's retention rule." : "Removed a document category's retention rule.",
+      ipAddress: request.ip
+    });
+    return reply.send(managed());
+  });
+
+  // What a rule would schedule, before it is saved. Locked: nothing is known.
+  app.post("/api/library/manage/document-categories/:id/retention/preview", { preHandler: app.requireAdmin }, async (request, reply) => {
+    if (documentsLocked()) return reply.code(423).send({ error: "Unlock documents to see what a rule would schedule.", code: "documents.locked" });
+    const parsed = parseBody(categoryRuleSchema, request.body);
+    if (parsed.error || !parsed.data.rule) return reply.code(400).send({ error: "Give the rule to preview." });
+    return reply.send(previewCategoryRule((request.params as { id: string }).id, parsed.data.rule));
+  });
 
   app.get("/api/library/manage/document-categories", { preHandler: app.requireAdmin }, async () => managed());
 
@@ -754,16 +807,19 @@ export async function documentRoutesPlugin(app: FastifyInstance) {
     // Facets describe everything the person can open, whatever is filtered now.
     const inAllowed = allowed.map(() => "?").join(", ");
     const now = new Date();
+    // Sent to the bin by a rule within 30 days (or due now): worked out, not stored.
+    let scheduled: Map<string, string> | null = null;
+    const scheduledSoon = () => (scheduled ??= scheduledDisposals(allowed, addPeriod(today(now), 0, 30)));
     const facets = allowed.length === 0 ? { libraries: [], formats: [], years: [], categories: [], tags: [], correspondents: [], status: [] } : {
       // How many are in each status, archived included: the one facet that counts them.
-      status: DOCUMENT_STATUSES.map((id) => {
+      status: [...DOCUMENT_STATUSES.map((id) => {
         const condition = statusCondition(id, now);
         return {
           id,
           count: (db.prepare(`SELECT COUNT(*) AS n ${DOCUMENT_FROM} WHERE library_items.deleted_at IS NULL AND library_items.library_id IN (${inAllowed}) AND ${condition.sql}`)
             .get(...allowed, ...condition.params) as { n: number }).n
         };
-      }),
+      }), { id: "scheduled" as const, count: scheduledSoon().size }],
       // Every category there is, in the list's order, with how many of this
       // person's documents are in each; "none" last when any are in none.
       categories: [
@@ -865,7 +921,9 @@ export async function documentRoutesPlugin(app: FastifyInstance) {
     if (statuses.length === 0) {
       where.push("document_lifecycle.archived_at IS NULL");
     } else {
-      const parts = statuses.map((status) => statusCondition(status, now));
+      const parts = statuses.map((status) => status === "scheduled"
+        ? { sql: `library_items.id IN (${[...scheduledSoon().keys()].map(() => "?").join(", ") || "''"})`, params: [...scheduledSoon().keys()] }
+        : statusCondition(status, now));
       where.push(`(${parts.map((part) => part.sql).join(" OR ")})`);
       params.push(...parts.flatMap((part) => part.params));
     }
@@ -931,6 +989,8 @@ export async function documentRoutesPlugin(app: FastifyInstance) {
       // Protected from deletion; whoever may delete may change that.
       protected: isProtected(row.id),
       canProtect: caps.canDelete,
+      // What it is kept by and, worked out now, when a rule sends it to the bin.
+      retention: retentionPlan(row.id),
       // Who opened it is the household's record, kept for administrators.
       canSeeHistory: user.role === "admin"
     };
@@ -1103,13 +1163,19 @@ export async function documentRoutesPlugin(app: FastifyInstance) {
   });
 
   // How long the bin keeps a document (administrators).
-  app.get("/api/library/document-bin/settings", { preHandler: app.requireAdmin }, async () => ({ days: binDays(), choices: BIN_DAY_CHOICES }));
+  app.get("/api/library/document-bin/settings", { preHandler: app.requireAdmin }, async () => ({ days: binDays(), choices: BIN_DAY_CHOICES, autoDisposal: autoDisposalOn() }));
   app.put("/api/library/document-bin/settings", { preHandler: app.requireAdmin }, async (request, reply) => {
     const parsed = parseBody(binSettingsSchema, request.body);
     if (parsed.error) return reply.code(400).send({ error: "Choose how many days.", details: parsed.error });
-    setBinDays(parsed.data.days, request.user!.id);
-    logActivity({ event: "library.document.bin_settings", actorUserId: request.user!.id, detail: `The recycle bin keeps documents ${parsed.data.days} days.`, ipAddress: request.ip });
-    return reply.send({ days: binDays(), choices: BIN_DAY_CHOICES });
+    if (parsed.data.days !== undefined) {
+      setBinDays(parsed.data.days, request.user!.id);
+      logActivity({ event: "library.document.bin_settings", actorUserId: request.user!.id, detail: `The recycle bin keeps documents ${parsed.data.days} days.`, ipAddress: request.ip });
+    }
+    if (parsed.data.autoDisposal !== undefined && parsed.data.autoDisposal !== autoDisposalOn()) {
+      setAutoDisposal(parsed.data.autoDisposal, request.user!.id);
+      logActivity({ event: "library.document.auto_disposal", actorUserId: request.user!.id, detail: `Automatic deletion by retention rules turned ${parsed.data.autoDisposal ? "on" : "off"}.`, ipAddress: request.ip });
+    }
+    return reply.send({ days: binDays(), choices: BIN_DAY_CHOICES, autoDisposal: autoDisposalOn() });
   });
 
   // Protect a document from deletion, or take the protection off. For whoever
@@ -1201,7 +1267,12 @@ export async function documentRoutesPlugin(app: FastifyInstance) {
     if (parsed.error) {
       return reply.code(400).send({ error: "Invalid document details", details: parsed.error });
     }
-    const { title, documentDate, categoryId, tags, correspondent, note, expiresOn, autoArchive } = parsed.data;
+    const { title, documentDate, categoryId, tags, correspondent, note, expiresOn, autoArchive, retention, retentionFrom, retentionMonths, retentionDays, disposeOn } = parsed.data;
+    if (retention !== undefined && !libraryCapabilities({ id: row.library_id }, user.id, user.role).canDelete) {
+      return reply.code(403).send({ error: "You may not delete documents in this library, so you may not set when they are deleted." });
+    }
+    if (disposeOn != null && !isRealDate(disposeOn)) return reply.code(400).send({ error: "That date does not exist." });
+    if (retention === "delete" && !retentionFrom) return reply.code(400).send({ error: "Say what the time is counted from." });
     if (expiresOn != null && !isRealDate(expiresOn)) {
       return reply.code(400).send({ error: "That date does not exist." });
     }
@@ -1212,6 +1283,11 @@ export async function documentRoutesPlugin(app: FastifyInstance) {
       return reply.code(400).send({ error: "That category no longer exists." });
     }
 
+    if (retention === "delete" && retentionFrom) {
+      if (retentionFrom === "date" ? !disposeOn : (retentionMonths ?? 0) + (retentionDays ?? 0) <= 0) {
+        return reply.code(400).send({ error: retentionFrom === "date" ? "Choose the date it is to be deleted." : "Choose how long it is kept." });
+      }
+    }
     db.transaction(() => {
       if (title !== undefined) {
         // title_manual keeps the next scan from putting the file name back.
@@ -1225,6 +1301,11 @@ export async function documentRoutesPlugin(app: FastifyInstance) {
       if (correspondent !== undefined) setDocumentCorrespondent(id, correspondent);
       if (note !== undefined) setDocumentNote(id, note);
       if (expiresOn !== undefined || autoArchive !== undefined) setDocumentExpiry(id, expiresOn, autoArchive);
+      if (retention !== undefined) {
+        setDocumentRetention(id, retention, retention === "delete" && retentionFrom
+          ? { from: retentionFrom, months: retentionMonths ?? 0, days: retentionDays ?? 0, disposeOn: disposeOn ?? null }
+          : null);
+      }
       db.prepare("UPDATE library_items SET updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = ?").run(id);
     })();
 
