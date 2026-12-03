@@ -3703,3 +3703,19 @@ tr.control-anchor-flash > td {
   overflow-y: auto;
   margin: 8px 0;
 }
+
+/* Documents › Overview › Library for a member: the window's fields, one under
+   another with room between them; long paths wrap inside the card. */
+.member-library-fields {
+  display: grid;
+  gap: 14px;
+}
+
+.member-library-fields > * {
+  min-width: 0;
+}
+
+.member-library-fields .muted {
+  margin: -6px 0 0;
+  overflow-wrap: anywhere;
+}

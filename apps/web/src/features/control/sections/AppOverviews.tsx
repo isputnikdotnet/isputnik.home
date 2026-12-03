@@ -1,14 +1,15 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import {
-  Activity, BookOpen, ChefHat, CheckCircle2, Clapperboard, Clock, Database, FileText, FileType, Film, HousePlus, Link2Off, ScanText, ScrollText, FolderOpen, Gamepad2, Gauge, GitFork, Headphones,
+  Activity, BookOpen, FolderPlus, ChefHat, CheckCircle2, Clapperboard, Clock, Database, FileText, FileType, Film, HousePlus, Link2Off, ScanText, ScrollText, FolderOpen, Gamepad2, Gauge, GitFork, Headphones,
   Heart, Images, Layers, Library, Link2, MapPin, Mic, MonitorPlay, Network, NotebookPen, Pen, Power, Route, Shapes, Sparkles, Tags, Timer, Users, UsersRound
 } from "lucide-react";
 import { api } from "../../../api";
-import { controlHref, controlHrefFrom, diagnosticsPartHref } from "../../../router";
+import { controlHref, controlHrefFrom, diagnosticsPartHref, followRoute, libraryManageHref } from "../../../router";
 import { MapStatusList, mapsHref } from "./maps/MapStatusList";
 import { CommandRow, GroupedList, InfoRow, NavRow } from "../../../shared/GroupedList";
 import { MessageBox } from "../../../shared/MessageBox";
+import { MemberLibraryDialog, type MemberLibraryMade } from "./MemberLibraryDialog";
 import { StatTiles, type StatTile } from "../../../shared/StatTiles";
 import { formatNumber } from "../../../shared/dates";
 import { relativeTime } from "../../../shared/relativeTime";
@@ -283,6 +284,9 @@ export function DocumentsOverviewBody({ state, visibility, side }: OverviewProps
       .catch(() => { if (active) setReading(null); });
     return () => { active = false; };
   }, []);
+  // A library for a member, in one step.
+  const [memberLibrary, setMemberLibrary] = useState(false);
+  const [madeFor, setMadeFor] = useState<MemberLibraryMade | null>(null);
   // Fill in from the text (D5): empty dates, correspondents and categories.
   const [filling, setFilling] = useState(false);
   const [filled, setFilled] = useState<{ dates: number; correspondents: number; categories: number } | null>(null);
@@ -346,6 +350,31 @@ export function DocumentsOverviewBody({ state, visibility, side }: OverviewProps
             })
             : t("control:appSetup.documents.fillNothing")}
         </MessageBox>
+      )}
+      <GroupedList title={t("control:appSetup.documents.librariesTitle")}>
+        <CommandRow
+          icon={<FolderPlus size={17} />}
+          label={t("control:appSetup.documents.memberLibTitle")}
+          sub={t("control:appSetup.documents.memberLibSub")}
+          value={t("control:appSetup.documents.memberLibRun")}
+          onClick={() => { setMadeFor(null); setMemberLibrary(true); }}
+        />
+      </GroupedList>
+      {madeFor && (
+        <MessageBox
+          tone="success"
+          title={t("control:appSetup.documents.memberLibDoneTitle")}
+          action={(
+            <a className="secondary-button compact" href={libraryManageHref(madeFor.id)} onClick={(event) => followRoute(event, libraryManageHref(madeFor.id))}>
+              {t("control:appSetup.documents.memberLibOpen")}
+            </a>
+          )}
+        >
+          {t("control:appSetup.documents.memberLibDone", { library: madeFor.name, name: madeFor.member })}
+        </MessageBox>
+      )}
+      {memberLibrary && (
+        <MemberLibraryDialog onClose={() => setMemberLibrary(false)} onMade={(made) => { setMemberLibrary(false); setMadeFor(made); }} />
       )}
       <GroupedList title={t("control:appSetup.documents.protectionTitle")} note={t("control:appSetup.documents.protectionNote")}>
         <InfoRow icon={<HousePlus size={17} />} label={t("control:appSetup.documents.homeOnly")} sub={t("control:appSetup.documents.homeOnlySub")} />

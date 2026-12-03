@@ -1096,7 +1096,8 @@ Not built:
 - **A picture from the phone.** The upload dialog uses the phone's own file
   picker, which offers the camera for image kinds; that has not been tried on a
   phone, and there is no in-app capture or page straightening.
-- **A member's own personal library**, made on demand.
+- ~~**A member's own personal library**, made on demand.~~ Dropped 2026-12-03 for
+  a private library made for the member: see "A library for a member" below.
 
 ## 6. Email in — dropped
 
@@ -1249,6 +1250,36 @@ one a person set, and says what it filled.
 - **Not built**: match words for correspondents (Paperless's matching) — only a
   name already used is found; reading a correspondent nobody has used yet (a
   letterhead); filling in at upload before the text is read beyond the file name.
+
+## A library for a member (built 2026-12-03)
+
+Asked as "My documents"; built smaller, on purpose.
+
+- **Why not a personal library.** Gallery's personal library (`personal_user_id`)
+  shuts the administrator out of the app's screens. For documents that would be a
+  promise the app cannot keep: the administrator holds the household key, the
+  machine and the backups, so "the admin cannot open it" would hold only in the
+  screens. It would also mean a second meaning for `personal_user_id` (Gallery
+  expects one per member, and phone sync finds it by `personalLibraryIdOf`), and
+  the admin fence covers only Gallery's routes. Not worth the code for a promise
+  that is not true.
+- **What there is instead.** Documents › Overview › Libraries › *Library for a
+  member* makes, in one step, what the Add library wizard makes in four: a new
+  empty folder `<container>/<folder>/<member's name>` ("Name (2)" when taken), a
+  private document library the member owns, home network only, encrypted when
+  encryption is open (the switch is off and disabled otherwise). The administrator
+  who makes it gets no role on it and does not see it; taking access is possible
+  only openly, recorded as `library.document.access_taken`. The window says so.
+- The window starts where the last one was made (`documents.member_library_place`
+  in app_settings). The log (`library.document.member_library_created`) names the
+  member as target and the kind of library, never its name.
+- Real privacy from the administrator stays the per-person vault (2.3, "The vault,
+  later").
+- Code: `modules/library/document/member-library.ts` (`GET`/`POST
+  /api/library/document-libraries/for-member`, admin), web
+  `features/control/sections/MemberLibraryDialog.tsx`. Tests:
+  `apps/server/test/document-member-library.test.ts`,
+  `apps/web/test/DocumentMemberLibrary.test.tsx`.
 
 ## Document details panel (built 2026-12-01, not yet committed at the time of writing)
 

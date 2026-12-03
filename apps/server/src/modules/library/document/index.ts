@@ -8,6 +8,7 @@ import { registerDocumentMediaType } from "./media-type.js";
 import { registerBackupExclusion } from "../../backups/exclusions.js";
 import { OCR_PASS } from "./text/model-id.js";
 import { documentTransportRoutesPlugin } from "./text/transport-routes.js";
+import { memberLibraryRoutesPlugin } from "./member-library.js";
 import { seedDocumentCategories } from "./categories.js";
 import { documentEncryptionRoutesPlugin } from "./keys/routes.js";
 import { lockDocuments, onDocumentsUnlock } from "./keys/lock.js";
@@ -146,6 +147,7 @@ export async function documentPlugin(app: FastifyInstance) {
   await app.register(documentTrayRoutesPlugin);
   await app.register(documentEncryptionRoutesPlugin);
   await app.register(documentTransportRoutesPlugin);
+  await app.register(memberLibraryRoutesPlugin);
 
 
   const stopWorker = startDocumentScanWorker();

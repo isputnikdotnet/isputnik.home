@@ -34,6 +34,18 @@ library), you choose how its documents are kept.
 An encrypted library needs document encryption set up first (below), and an empty
 folder.
 
+### A library for one member
+
+For a member's own papers, Control panel › Applications › Documents › Overview ›
+**Library for a member** makes the library in one step. Choose the member, a
+storage container and a folder in it; the app makes a new folder named after the
+member there, and a private library they own, open on the home network only and
+encrypted when encryption is set up and unlocked.
+
+Only that member can open it. You, the administrator who made it, get no access
+and do not see it in your lists. An administrator can still take access from the
+library's settings, but only openly: it is recorded under Documents activity.
+
 ## Setting up encryption
 
 Control panel › Applications › Documents › Settings › **Set up encryption**.
