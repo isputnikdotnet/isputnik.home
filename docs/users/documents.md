@@ -113,6 +113,11 @@ on a document retries it, or the next scheduled text-reading job picks it up.
   **Details for these documents** you can give every file of that upload a
   category, a correspondent and tags before you drop them; what you leave empty
   is filled in from each paper's text once it has been read.
+- **Camera** in the upload window photographs a paper page by page: **Take a
+  photo** opens the phone's camera (on a computer it picks pictures), each page
+  can be turned or taken out, **Black and white** makes printed paper easier to
+  read, and **Upload** sends the pages as one PDF. The pages are not
+  straightened: photograph them flat, from above, in good light.
 - **The scanner's folder**: set one folder on Documents › Settings and point your
   scanner at it. What arrives waits on Documents › **To file** (Settings shows how
   many, as a link there). Each scan opens on a page of its own, laid out like a

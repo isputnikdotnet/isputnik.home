@@ -1136,3 +1136,19 @@ a.icon-button svg {
   white-space: nowrap;
 }
 
+
+/* A card window's fields, one under another with room between them; a note under
+   a field sits close to it, and long paths wrap inside the card. */
+.dialog-fields {
+  display: grid;
+  gap: 14px;
+}
+
+.dialog-fields > * {
+  min-width: 0;
+}
+
+.dialog-fields .muted {
+  margin: -6px 0 0;
+  overflow-wrap: anywhere;
+}

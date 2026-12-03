@@ -1931,6 +1931,26 @@
     },
     "experimentalTitle": "Documents is experimental",
     "experimental": "Its encryption has not yet had an outside security review. Keep your own copy of any paper you cannot afford to lose.",
-    "experimentalSeen": "Got it"
+    "experimentalSeen": "Got it",
+    "camera": {
+      "how": "Add from",
+      "files": "Files",
+      "camera": "Camera",
+      "note": "Photograph each page in turn, flat and in good light. The pages are uploaded as one PDF document.",
+      "take": "Take a photo",
+      "takeNext": "Take the next page",
+      "page": "Page {{number}}",
+      "turn": "Turn page {{number}}",
+      "remove": "Take out page {{number}}",
+      "paper": "Black and white, for printed paper",
+      "title": "Title",
+      "titlePlaceholder": "Camera scan",
+      "send_one": "Upload {{count}} page",
+      "send_other": "Upload {{count}} pages",
+      "sending": "Uploading…",
+      "failedTitle": "Unable to upload the pages",
+      "failed": "The pages could not be uploaded.",
+      "unreadable": "\"{{name}}\" is not a picture this browser can open."
+    }
   }
 }

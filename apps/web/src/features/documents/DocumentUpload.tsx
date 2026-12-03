@@ -1,13 +1,15 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { FolderClosed, LibraryBig } from "lucide-react";
+import { Camera, FileUp, FolderClosed, LibraryBig } from "lucide-react";
 import { api } from "../../api";
 import { FileUpload } from "../../shared/FileUpload";
 import { Modal } from "../../shared/Modal";
+import { SegmentedControl } from "../../shared/SegmentedControl";
 import { SelectField } from "../../shared/SelectField";
 import { SuggestInput } from "../../shared/SuggestInput";
 import { TagEditor } from "../../shared/tags/TagEditor";
 import { useTagSuggestions } from "../../shared/tags/useTagSuggestions";
+import { CameraScan } from "./CameraScan";
 import { usePanelChoices } from "./panel";
 import type { DocumentLibrary } from "./types";
 
@@ -64,11 +66,19 @@ export function DocumentUpload({ libraries, onClose, onUploaded }: {
   const [busy, setBusy] = useState(false);
   const [applying, setApplying] = useState(false);
   const [details, setDetails] = useState<UploadDetails>(NO_UPLOAD_DETAILS);
+  const [mode, setMode] = useState<"files" | "camera">("files");
   const { categories, correspondents } = usePanelChoices(true);
   const tagSuggestions = useTagSuggestions("document");
   const library = libraries.find((item) => item.id === libraryId);
   const types = (library?.uploadExtensions ?? []).map((ext) => `.${ext}`).join(", ");
   const locked = busy || applying;
+  // Pages from the camera become one PDF, so only where PDFs may be uploaded.
+  const camera = library?.uploadExtensions.includes("pdf") ?? false;
+  const done = (answer: { uploaded?: number; ids?: string[] }) => {
+    if (!library) return;
+    setApplying(true);
+    void applyDetails(answer.ids ?? [], details).then((failed) => onUploaded(answer.uploaded ?? 0, library.name, failed));
+  };
   const set = <K extends keyof UploadDetails>(key: K, value: UploadDetails[K]) => setDetails((current) => ({ ...current, [key]: value }));
 
   return (
@@ -119,7 +129,28 @@ export function DocumentUpload({ libraries, onClose, onUploaded }: {
             </div>
           </div>
         </details>
-        {library && (
+        {camera && (
+          <SegmentedControl
+            className="document-upload-mode"
+            label={t("documents.camera.how")}
+            value={mode}
+            onChange={setMode}
+            disabled={locked}
+            options={[
+              { value: "files", label: t("documents.camera.files"), icon: <FileUp size={15} /> },
+              { value: "camera", label: t("documents.camera.camera"), icon: <Camera size={15} /> }
+            ]}
+          />
+        )}
+        {library && camera && mode === "camera" && (
+          <CameraScan
+            endpoint={`/api/library/document-libraries/${encodeURIComponent(library.id)}/upload`}
+            disabled={applying}
+            onBusyChange={setBusy}
+            onUploaded={done}
+          />
+        )}
+        {library && (!camera || mode === "files") && (
           <FileUpload
             endpoint={`/api/library/document-libraries/${encodeURIComponent(library.id)}/upload`}
             accept={library.uploadExtensions}
@@ -129,11 +160,7 @@ export function DocumentUpload({ libraries, onClose, onUploaded }: {
             hint={library.maxUploadMB != null
               ? t("documents.upload.hintWithSize", { types, mb: library.maxUploadMB })
               : t("documents.upload.hint", { types })}
-            onUploaded={(response) => {
-              const answer = response as { uploaded?: number; ids?: string[] };
-              setApplying(true);
-              void applyDetails(answer.ids ?? [], details).then((failed) => onUploaded(answer.uploaded ?? 0, library.name, failed));
-            }}
+            onUploaded={(response) => done(response as { uploaded?: number; ids?: string[] })}
             onBusyChange={setBusy}
           />
         )}

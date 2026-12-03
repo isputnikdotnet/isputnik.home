@@ -937,3 +937,44 @@ button.document-card {
 .document-upload-details[open] > summary {
   margin-bottom: 10px;
 }
+
+/* Upload › Camera: the pages taken so far, in order, each turned or taken out. */
+.camera-scan-pages {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
+  gap: 10px;
+}
+
+.camera-scan-pages li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 2px;
+  font-size: 0.82rem;
+}
+
+.camera-scan-pages li > span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.camera-scan > .camera-scan-take {
+  justify-self: start;
+}
+
+.camera-scan-pages img {
+  grid-column: 1 / -1;
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  object-fit: contain;
+  background: var(--surface-2, rgba(255, 255, 255, 0.06));
+  border-radius: 6px;
+}
+
+.dialog-fields > .document-upload-mode {
+  justify-self: start;
+}

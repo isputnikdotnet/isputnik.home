@@ -1093,9 +1093,13 @@ Limits, known and accepted for now:
 
 Not built:
 
-- **A picture from the phone.** The upload dialog uses the phone's own file
-  picker, which offers the camera for image kinds; that has not been tried on a
-  phone, and there is no in-app capture or page straightening.
+- ~~**A picture from the phone.**~~ Built 2026-12-03 as **Pages from the camera**:
+  the upload window's Camera mode takes one photo per page (`capture="environment"`),
+  each turned upright by its EXIF and by hand, scaled to 2400 px, optionally made
+  black and white, and joined in the browser into one PDF (`cameraPdf.ts`, JPEGs
+  as DCTDecode images) that the server checks, reads and previews like any scan.
+  Named by its title, never by a date (filing would take that for the paper's).
+  Still not built: straightening a page photographed at an angle.
 - ~~**A member's own personal library**, made on demand.~~ Dropped 2026-12-03 for
   a private library made for the member: see "A library for a member" below.
 
