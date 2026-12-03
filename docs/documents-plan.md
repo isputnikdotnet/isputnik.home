@@ -556,8 +556,11 @@ Different from the plan as written, and why:
 - **Lock now has nothing to close yet.** The listeners arrive with what they
   close: document streams and the reading job in E2, the database in E3. The
   registry and its test are here.
-- **Hashing cost not yet measured on the NAS.** 64 MiB, 3 passes; to be timed on
-  the Unraid server before release.
+- **Hashing cost measured on the NAS (2026-12-03), kept.** 64 MiB, 3 passes took
+  164–186 ms in the production container on Tower (i5-7500); 128 MiB took 376 ms
+  and 256 MiB 787 ms (a Windows dev PC: 105, 205, 419 ms). It runs only on unlock,
+  a passphrase change and a new recovery key, and is RFC 9106's second
+  recommended setting, so it stays as it is.
 
 To do in E4: a test that a backup archive never contains `documents.key`.
 
@@ -825,8 +828,7 @@ above; D5 (filing help) and D6 (outside access) come after.
 
 **Release checklist (2026-12-03).** D5 and the leftovers are built; D6 is postponed
 to a release of its own. What remains before Documents is released: a test on the
-owner's Unraid server (with a Camera upload from a phone), timing the passphrase
-hashing there, and the outside review of the encryption — which may come after
+owner's Unraid server (with a Camera upload from a phone) and the outside review of the encryption — which may come after
 the release, since the app says Documents is experimental until it has.
 
 ### After E4 — the leftovers, 2026-11-30
