@@ -15,9 +15,33 @@ const ICONS: Record<string, typeof Eye> = {
   moved: FolderInput,
   read_again: ScanText,
   archived: Archive,
-  unarchived: ArchiveRestore
+  unarchived: ArchiveRestore,
+  filed: FilePlus2
 };
 const KNOWN = new Set(Object.keys(ICONS));
+
+/** Within this long, the same thing done again by the same person is one line. */
+const REPEAT_MS = 10 * 60_000;
+
+type HistoryEvent = DocumentHistory["events"][number];
+
+/** Consecutive repeats (a page opened, reloaded, opened again) as one line with
+ *  a count, dated by the newest. The list comes newest first. */
+function collapseRepeats(events: HistoryEvent[]): { event: HistoryEvent; times: number }[] {
+  const lines: { event: HistoryEvent; times: number; oldest: number }[] = [];
+  for (const event of events) {
+    const last = lines.at(-1);
+    const at = Date.parse(event.at);
+    if (last && last.event.event === event.event && last.event.who === event.who && last.event.outside === event.outside
+      && Boolean(last.event.automatic) === Boolean(event.automatic) && last.oldest - at <= REPEAT_MS) {
+      last.times += 1;
+      last.oldest = at;
+      continue;
+    }
+    lines.push({ event, times: 1, oldest: at });
+  }
+  return lines.map(({ event, times }) => ({ event, times }));
+}
 
 // What has happened to one document, newest first: who opened or downloaded it
 // (and whether from outside the home network), edited, moved or had it read
@@ -44,13 +68,16 @@ export function DocumentHistoryDialog({ doc, onClose }: { doc: DocumentDetail; o
       {!history && !error && <p className="muted">{t("documents.history.loading")}</p>}
       {history && (
         <ol className="document-history">
-          {history.events.map((event, index) => {
+          {collapseRepeats(history.events).map(({ event, times }, index) => {
             const Icon = ICONS[event.event] ?? Pencil;
             return (
               <li key={`${event.at}-${index}`}>
                 <span className="document-history-icon" aria-hidden="true"><Icon size={15} /></span>
                 <span className="document-history-what">
-                  <strong>{t(`documents.history.event.${KNOWN.has(event.event) ? event.event : "other"}` as "documents.history.event.other")}</strong>
+                  <strong>
+                    {t(`documents.history.event.${KNOWN.has(event.event) ? event.event : "other"}` as "documents.history.event.other")}
+                    {times > 1 && <span className="muted"> · {t("documents.history.times", { count: times })}</span>}
+                  </strong>
                   <span className="muted">
                     {event.automatic ? t("documents.history.automatic") : event.who ?? t("documents.history.someone")}
                     {event.outside && <> · <em>{t("documents.history.outside")}</em></>}
@@ -61,7 +88,8 @@ export function DocumentHistoryDialog({ doc, onClose }: { doc: DocumentDetail; o
             );
           })}
           {/* How it came in closes the list: it is where the record starts. */}
-          {!history.more && (
+          {/* Filed from the tray already says how it came, and by whom. */}
+          {!history.more && !history.events.some((event) => event.event === "filed") && (
             <li>
               <span className="document-history-icon" aria-hidden="true"><FilePlus2 size={15} /></span>
               <span className="document-history-what">

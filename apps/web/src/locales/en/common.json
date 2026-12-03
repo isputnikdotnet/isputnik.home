@@ -1761,9 +1761,12 @@
         "read_again": "Sent to be read again",
         "other": "Changed",
         "archived": "Archived",
-        "unarchived": "Restored from the archive"
+        "unarchived": "Restored from the archive",
+        "filed": "Filed from To file"
       },
-      "automatic": "Automatically, when it expired"
+      "automatic": "Automatically, when it expired",
+      "times_one": "{{count}} time",
+      "times_other": "{{count}} times"
     },
     "status": {
       "active": "Active",

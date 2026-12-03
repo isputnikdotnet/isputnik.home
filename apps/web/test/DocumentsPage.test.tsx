@@ -428,6 +428,32 @@ describe("a document's correspondent, note, history and text", () => {
     expect(dialog).toHaveTextContent("A member who is no longer here");
   });
 
+  it("folds repeated opens by the same person into one line, and names filing from the tray", async () => {
+    detail = { ...detail, canSeeHistory: true };
+    const serve = mockApi.getMockImplementation()!;
+    mockApi.mockImplementation(async (path, options) => {
+      if (path === "/api/library/documents/d1/history") {
+        return {
+          events: [
+            { event: "viewed", at: "2026-12-02T10:09:00.000Z", who: "Mum", outside: false },
+            { event: "viewed", at: "2026-12-02T10:05:00.000Z", who: "Mum", outside: false },
+            { event: "viewed", at: "2026-12-02T10:01:00.000Z", who: "Mum", outside: false },
+            { event: "viewed", at: "2026-12-02T09:00:00.000Z", who: "Mum", outside: false },
+            { event: "filed", at: "2026-12-02T08:00:00.000Z", who: "Mum", outside: false }
+          ],
+          more: false, addedAt: "2026-12-02T08:00:00.000Z", source: "drop"
+        };
+      }
+      return serve(path, options);
+    });
+    render(<DocumentPage id="d1" />);
+    await userEvent.click(await screen.findByRole("button", { name: "History" }));
+    const dialog = await screen.findByRole("dialog", { name: "History" });
+    await waitFor(() => expect(dialog.querySelectorAll(".document-history li")).toHaveLength(3));
+    expect([...dialog.querySelectorAll(".document-history strong")].map((row) => row.textContent))
+      .toEqual(["Opened · 3 times", "Opened", "Filed from To file"]);
+  });
+
   it("sends it to be read again and says so", async () => {
     render(<DocumentPage id="d1" />);
     await userEvent.click(await screen.findByRole("button", { name: "Read again" }));
