@@ -207,12 +207,14 @@ const SORTS = {
   title: "COALESCE(document_items.sort_title, document_items.relative_path) COLLATE NOCASE, library_items.id",
   // Papers with a date first, newest first; the undated ones after, newest added first.
   date: "document_items.document_date IS NULL, document_items.document_date DESC, library_items.discovered_at DESC",
-  size: "document_items.size DESC, library_items.id"
+  size: "document_items.size DESC, library_items.id",
+  // Soonest valid-until first (the expired ones lead); papers with none after.
+  expires: "document_lifecycle.expires_on IS NULL, document_lifecycle.expires_on ASC, library_items.discovered_at DESC"
 } as const;
 
 const catalogSchema = z.object({
   q: z.string().trim().max(200).default(""),
-  sort: z.enum(["recent", "title", "date", "size"]).default("recent"),
+  sort: z.enum(["recent", "title", "date", "size", "expires"]).default("recent"),
   limit: z.number().int().min(1).max(200).default(60),
   offset: z.number().int().min(0).default(0),
   filters: z.object({

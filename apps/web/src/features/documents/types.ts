@@ -5,7 +5,7 @@ export const TO_FILE_HREF = "/documents/to-file";
 export const trayPaperHref = (id: string): string => `${TO_FILE_HREF}/${encodeURIComponent(id)}`;
 export const documentHref = (id: string): string => `/documents/${encodeURIComponent(id)}`;
 
-export type DocumentSort = "recent" | "date" | "title" | "size";
+export type DocumentSort = "recent" | "date" | "title" | "size" | "expires";
 
 export type DocumentFilters = Record<"status" | "categories" | "tags" | "correspondents" | "libraries" | "years" | "formats", string[]>;
 

@@ -747,3 +747,22 @@ button.document-card {
   color: var(--muted);
   background: var(--active);
 }
+
+/* The card's second line: who it is from, then its date; the name gives way first. */
+.document-card-meta {
+  display: flex;
+  gap: 5px;
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.document-card-meta > span {
+  flex: none;
+}
+
+.document-card-meta > .document-card-from {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

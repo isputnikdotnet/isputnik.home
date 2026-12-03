@@ -13,7 +13,6 @@ import { MessageBox } from "../../shared/MessageBox";
 import { SortMenu } from "../../shared/SortMenu";
 import { formatDate } from "../../shared/dates";
 import { useDebouncedValue } from "../../shared/useDebouncedValue";
-import { formatBytes } from "../../shared/utils";
 import { DocumentUpload } from "./DocumentUpload";
 import { DeleteDocuments, deleteSummary, type DeleteOutcome } from "./DeleteDocuments";
 import { MoveDocuments, type MoveOutcome } from "./MoveDocuments";
@@ -25,7 +24,7 @@ const PAGE = 60;
 const EMPTY: DocumentFilters = { status: [], categories: [], tags: [], correspondents: [], libraries: [], years: [], formats: [] };
 const UNLOCK_HREF = `${controlHref("documentSettings")}#document-encryption`;
 const LIST_STATE = "documents.list";
-const SORTS: DocumentSort[] = ["recent", "date", "title", "size"];
+const SORTS: DocumentSort[] = ["recent", "date", "title", "size", "expires"];
 
 /** How the list was last being looked at in this tab, or the defaults. */
 function readListState(): { search: string; sort: DocumentSort; filters: DocumentFilters } {
@@ -221,7 +220,8 @@ export function DocumentsPage() {
                   { value: "recent", label: t("documents.sort.recent") },
                   { value: "date", label: t("documents.sort.date") },
                   { value: "title", label: t("documents.sort.title") },
-                  { value: "size", label: t("documents.sort.size") }
+                  { value: "size", label: t("documents.sort.size") },
+                  { value: "expires", label: t("documents.sort.expires") }
                 ]}
               />
               {waiting !== null && (
@@ -397,10 +397,14 @@ function DocumentCard({ item, formatLabel, selected, onToggle }: {
         </span>
         <span className="document-card-text">
           <strong title={item.title}>{item.title}</strong>
-          <small>
-            {item.documentDate ? formatDate(item.documentDate, "long", { utc: true }) : t("documents.addedOn", { date: formatDate(item.addedAt, "long") })}
-            {" · "}
-            {formatBytes(item.sizeBytes)}
+          <small className="document-card-meta">
+            {item.correspondent && <><span className="document-card-from" title={item.correspondent}>{item.correspondent}</span><span aria-hidden="true">·</span></>}
+            <span>
+              {item.documentDate ? formatDate(item.documentDate, "medium", { utc: true })
+                // Beside a correspondent, the bare date leaves the name room.
+                : item.correspondent ? formatDate(item.addedAt, "medium")
+                : t("documents.addedOn", { date: formatDate(item.addedAt, "medium") })}
+            </span>
           </small>
           <LifecycleBadge item={item} />
           {(item.category || item.tags.length > 0) && (

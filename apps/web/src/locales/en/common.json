@@ -1652,7 +1652,8 @@
       "recent": "Recently added",
       "date": "Date on the paper",
       "title": "Title (A–Z)",
-      "size": "Largest first"
+      "size": "Largest first",
+      "expires": "Valid until (soonest first)"
     },
     "filter": {
       "libraries": "Library",

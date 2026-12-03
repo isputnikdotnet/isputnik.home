@@ -94,8 +94,24 @@ describe("the Documents page", () => {
     expect(await screen.findByRole("link", { name: /Passport/ })).toHaveAttribute("href", "/documents/d1");
     expect(screen.getByText("2 documents")).toBeInTheDocument();
     expect(screen.getByText("Family papers / Taxes")).toBeInTheDocument();
-    expect(screen.getByText(/March 28, 2025/)).toBeInTheDocument();
+    expect(screen.getByText(/Mar 28, 2025/)).toBeInTheDocument();
     expect(lastQuery).toMatchObject({ q: "", sort: "recent", offset: 0 });
+  });
+
+  it("puts who a paper is from beside its date on the card", async () => {
+    catalog.documents = [paper({ correspondent: "Tax Office", documentDate: "2025-03-28" }), paper({ id: "d2", title: "Receipt" })];
+    const { container } = render(<DocumentsPage />);
+    await screen.findByRole("link", { name: /Passport/ });
+    const lines = [...container.querySelectorAll(".document-card-meta")].map((line) => line.textContent);
+    expect(lines).toEqual(["Tax Office·Mar 28, 2025", "Added Nov 20, 2026"]);
+  });
+
+  it("sorts by valid until when asked", async () => {
+    render(<DocumentsPage />);
+    await screen.findByRole("link", { name: /Passport/ });
+    await userEvent.click(screen.getByRole("button", { name: /Recently added/ }));
+    await userEvent.click(await screen.findByRole("menuitemradio", { name: "Valid until (soonest first)" }));
+    await waitFor(() => expect(lastQuery).toMatchObject({ sort: "expires" }));
   });
 
   it("asks the server again when the search changes", async () => {

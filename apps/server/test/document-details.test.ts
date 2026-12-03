@@ -260,6 +260,13 @@ describe("expiry and archiving (lifecycle L1)", () => {
     expect(((await as("mum", "POST", "/api/library/documents/catalog", {})).json() as { due: { expired: number } }).due.expired).toBe(0);
   });
 
+  it("sorts by valid until, soonest first, papers without one last", async () => {
+    await edit("mum", "Tax 2025.pdf", { expiresOn: day(90) });
+    await edit("mum", "Passport.pdf", { expiresOn: day(-3) });
+    const sorted = ((await as("mum", "POST", "/api/library/documents/catalog", { sort: "expires" })).json() as Catalog).documents.map((doc) => doc.title);
+    expect(sorted).toEqual(["Passport", "Tax 2025", "Tax 2024"]);
+  });
+
   it("archives by itself only what has expired and was set to, once", async () => {
     const { runDocumentLifecycle } = await import("../src/modules/library/document/lifecycle.js");
     await edit("mum", "Passport.pdf", { expiresOn: day(-1), autoArchive: true });
