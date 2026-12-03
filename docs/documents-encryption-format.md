@@ -175,7 +175,10 @@ the new key, and the settings are rewritten without `pending`. An interruption
 leaves `pending` in place; the next unlock opens the old key, unwraps the new one
 with it, and finishes.
 
-Library keys and file keys do not change in a replacement.
+Library keys and file keys do not change in a replacement. A library key recovered
+from an old copy still opens files obtained from that library, including files
+written after replacement. Moving documents into a new encrypted library gives
+them new library and file keys; it cannot revoke copies already taken.
 
 ## Test vectors
 

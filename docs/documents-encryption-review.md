@@ -104,7 +104,7 @@ All tests are in `apps/server/test/`.
 | The documents database on disk holds no title, name or word in the clear. | `document-database.test.ts`, "encrypts what was there, and leaves no title, name or word readable on disk" |
 | A standard `sqlcipher` CLI opens a copy with the raw key and reads it. | `document-recovery-tool.test.ts`, "the documents database, opened with a standard SQLCipher tool" (required in CI on Ubuntu; skipped on Windows) |
 | A library folder plus the passphrase, or plus the recovery key, is enough to get every document back without the app. | `document-recovery-tool.test.ts` |
-| After a key replacement an old backup opens nothing current; an interrupted replacement is finished by the next unlock. | `document-key-rotation.test.ts`, `document-key-safety.test.ts` |
+| Key replacement changes the documents database key and wraps the unchanged library keys again; an interrupted replacement is finished by the next unlock. Library keys recovered from old copies still decrypt that library's files, including future files. | `document-key-rotation.test.ts`, `document-key-safety.test.ts`; limit explained in section 6 |
 | A page picture is never shown in another document's place, though one library key opens them all. | `document-key-safety.test.ts`, "the picture of a document's first page" |
 | Known-answer vectors: every derived key, the unwraps, the stored name and a two-chunk sealed file, checked by the app, again with plain Node `crypto` from the spec alone, and by the recovery tool. | `document-vectors.test.ts`; the values are in the format spec's "Test vectors" |
 
@@ -216,3 +216,65 @@ Anything you would treat as exploitable: report it privately, as
 repository, or a reply to whoever asked you, is fine. A rough severity on each
 point (must fix before release / should fix / note) helps us decide what blocks
 the release.
+
+---
+
+## 9. Local implementation review — 2026-12-03
+
+Reviewed the code at `56360f6e` on `preview/scene-search`, then made the fixes
+below in that worktree. This was an AI-assisted source review with regression
+tests, not an independent cryptographic audit or penetration test. It does not
+complete the outside-review gate in the plan.
+
+The review followed key setup and replacement, lock/unlock, upload and download,
+HEIC conversion, scanning and OCR, moves and deletion, the attached database,
+backup snapshots, and standalone recovery. It also compared the guide's claims
+with those paths. The OCR container's internals, browser PDF engines, real NAS
+performance and physical power-loss recovery were not tested.
+
+### Findings and changes
+
+| Priority | Finding | Local fix and regression coverage |
+| --- | --- | --- |
+| High | Lock now could be undone by an already-running passphrase derivation or an unlock queued before the lock. | Each key operation records the lock generation when submitted; work from an earlier generation is cancelled and derived key buffers are cleared. `document-key-safety.test.ts` delays derivation and checks both pending and queued operations. |
+| High | Async document work could continue across a lock: a converted preview could be returned, more OCR batches could be sent, uploads could finish, and a scan could write into the empty database used while locked. Standard-library downloads also continued. | Generation checks at async boundaries; upload cleanup; interrupted scans resume after unlock; both standard and encrypted streams stop. Covered by `document-encrypted-library.test.ts` and `document-database.test.ts`, including lock followed by immediate unlock. |
+| High | OCR started in a standard library could finish after the document moved into an encrypted library and write a new plaintext page picture in the old thumbnail bucket. | Check that the document still belongs to the scanned library before saving results and around async thumbnail writes. Remove a newly written picture if the move or lock interrupted that write. `document-move.test.ts` moves a document during the OCR request and verifies that the late plaintext picture is absent. |
+| High | Short filesystem writes could silently truncate sealed documents or recovered files. Header, sync and rename failures could leave a partial file or open descriptor behind. | Loop until all bytes are written, reject zero progress, and clean up failed sealed writes. Recovery syncs the completed output and creates it with owner-only permissions where supported. `document-sealed-format.test.ts` injects short writes and header/sync/rename failures; `document-recovery-tool.test.ts` runs recovery in a separate process with short writes. |
+| Medium | The key-replacement guide, settings summary and a test title claimed that old copies could open nothing current. Library keys actually remain unchanged. | Corrected English/Russian settings text, the guide, format and plan. `document-key-rotation.test.ts` explicitly demonstrates that a previously obtained library key can decrypt a file added after documents-key replacement. Re-encryption into a new library remains necessary to replace those keys. |
+| Medium | Document metadata responses did not explicitly prohibit HTTP caching. | The Documents plugin now sends `Cache-Control: private, no-store`, including catalogue and detail JSON. Covered by `document-database.test.ts`. This cannot remove copies a browser has already received. |
+
+An apparent loss of scanned records during an early regression run was a test
+fixture error: restoring every mock mid-test also removed the filesystem sandbox.
+The corrected test restores only its own spy and confirms that the records survive
+lock/unlock and the remaining scan completes. No database migration was needed.
+
+### Limits that remain
+
+- A lock stops subsequent work; it cannot retrieve bytes already delivered to a
+  browser or OCR engine. An HTTP engine connection still sends plaintext when an
+  administrator explicitly trusts that exact address.
+- The existing second-factor, remembered-server-key, scanner-folder and
+  library-key-rotation limits in section 6 remain. A running unlocked host remains
+  trusted. Tests are evidence for the checked behavior, not proof of the design.
+- The PDF viewer is the browser's own viewer embedded in an iframe. The iframe
+  is not HTML-sandboxed; the earlier plan wording claiming that was corrected.
+- L1 expiry/archive behavior exists. L2 recycle bin/deletion protection and L3
+  retention rules are still unimplemented. Delete currently removes documents
+  permanently; this review did not add automatic deletion or change that plan.
+
+### Validation
+
+- Final Documents run: `npm test --workspace apps/server -- document-` — 18
+  files passed; 264 tests passed, one skipped (the Linux SQLCipher CLI check on
+  Windows). This includes the regression demonstrating the key-replacement limit.
+- Full web suite: 143 files, 1,337 tests passed.
+- Full server run: 3,598 tests passed, three skipped, one failed. The failure was
+  the unchanged `safe-fetch-address-policy.test.ts` case resolving `localhost`:
+  it exceeded 15 seconds. The isolated retry failed the same way, and a standalone
+  Node `dns.lookup("localhost", { all: true })` also exceeded 17 seconds. The full
+  server suite is therefore **not green on this machine**. That run preceded the
+  final added key-replacement-limit regression, which passed in the Documents run.
+- `npm run typecheck`, `npm run lint`, `npm run check:ui` and `git diff --check`
+  passed. The final added key-replacement test was also linted separately.
+
+These review changes are on `preview/scene-search`; they have not been released.

@@ -107,6 +107,7 @@ function readSealed(file, libraryKey) {
     const header = Buffer.alloc(HEADER_BYTES);
     if (fs.readSync(fd, header, 0, HEADER_BYTES, 0) !== HEADER_BYTES || !header.subarray(0, 8).equals(MAGIC)) throw new Error("not a sealed document");
     if (header[8] !== 1) throw new Error(`written in format ${header[8]}, which this tool does not know`);
+    if (header[9] !== 16) throw new Error("unsupported chunk size");
     const chunkBytes = 1 << header[9];
     const fileId = header.subarray(10, 26);
     const fileKey = unwrap(libraryKey, header.subarray(26, 86), Buffer.concat([Buffer.from("isputnik.documents/file-key/v1/"), fileId]));
@@ -135,22 +136,33 @@ function readSealed(file, libraryKey) {
  *  written of it is removed. */
 function writePlain(file, sealed, target) {
   const input = fs.openSync(file, "r");
-  const output = fs.openSync(target, "wx");
+  let output = null;
   try {
+    output = fs.openSync(target, "wx", 0o600);
     for (let index = 0; index < sealed.chunks; index += 1) {
       const last = index === sealed.chunks - 1;
       const length = last ? sealed.lastSealed : sealed.step;
       const chunk = Buffer.alloc(length);
       if (fs.readSync(input, chunk, 0, length, sealed.start + index * sealed.step) !== length) throw new Error("cut short");
-      fs.writeSync(output, open(sealed.fileKey, nonce(index, last ? 1 : 0), sealed.bound, chunk));
+      const plain = open(sealed.fileKey, nonce(index, last ? 1 : 0), sealed.bound, chunk);
+      for (let offset = 0; offset < plain.length;) {
+        const written = fs.writeSync(output, plain, offset, plain.length - offset, null);
+        if (written <= 0) throw new Error("could not write the complete document");
+        offset += written;
+      }
     }
+    fs.fsyncSync(output);
   } catch (err) {
-    fs.closeSync(output);
-    fs.rmSync(target, { force: true });
+    if (output !== null) {
+      fs.closeSync(output);
+      output = null;
+      fs.rmSync(target, { force: true });
+    }
     throw err;
   } finally {
     fs.closeSync(input);
-    try { fs.closeSync(output); } catch { /* closed above */ }
+    if (output !== null) fs.closeSync(output);
+    sealed.fileKey.fill(0);
   }
 }
 

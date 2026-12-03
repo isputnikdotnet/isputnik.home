@@ -10,7 +10,8 @@ import path from "node:path";
 import Database from "better-sqlite3";
 import multipart from "@fastify/multipart";
 import type { FastifyInstance } from "fastify";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import * as formats from "../src/modules/library/document/formats.js";
 import { documentsKeyFilePath } from "../src/config.js";
 import { db } from "../src/db.js";
 import {
@@ -94,6 +95,7 @@ afterEach(async () => {
   forgetForRestart();
   resetDb();
   fs.rmSync(root, { recursive: true, force: true });
+  vi.restoreAllMocks();
 });
 
 describe("where document tables live", () => {
@@ -131,6 +133,42 @@ describe("where document tables live", () => {
 });
 
 describe("with encryption set up", () => {
+  it("keeps document metadata out of HTTP caches", async () => {
+    const [doc] = (await catalog()).documents;
+    const detail = await as("admin", "GET", `/api/library/documents/${doc.id}`);
+    expect(detail.headers["cache-control"]).toBe("private, no-store");
+    const list = await as("admin", "POST", "/api/library/documents/catalog", {});
+    expect(list.headers["cache-control"]).toBe("private, no-store");
+  });
+
+  it("stops a scan at a lock without writing into the stand-in or losing papers on unlock", async () => {
+    await setUpEncryption(PASSPHRASE, "admin");
+    for (let i = 0; i < 55; i++) fs.writeFileSync(path.join(papers(), `new-${i}.pdf`), PDF);
+    const verify = formats.verifiedFormat;
+    let count = 0;
+    let beforeLock = 0;
+    const verifySpy = vi.spyOn(formats, "verifiedFormat").mockImplementation((...args) => {
+      count++;
+      if (count === 49) setImmediate(() => {
+        beforeLock = (db.prepare("SELECT COUNT(*) AS n FROM docs.document_items").get() as { n: number }).n;
+        lockDocuments();
+      });
+      return verify(...args);
+    });
+    enqueueDocumentScan("papers");
+    await processDocumentScanQueue();
+    expect(documentsDatabaseState(db)).toBe("stand-in");
+    expect(db.prepare("SELECT COUNT(*) AS n FROM document_items").get()).toEqual({ n: 0 });
+    verifySpy.mockRestore();
+    await unlockDocuments({ passphrase: PASSPHRASE });
+    expect(beforeLock).toBe(49);
+    expect(db.prepare("SELECT COUNT(*) AS n FROM docs.document_items").get()).toEqual({ n: beforeLock });
+    await new Promise((resolve) => setImmediate(resolve));
+    await settle();
+    expect((await catalog()).total).toBe(56);
+    expect(db.prepare("SELECT COUNT(*) AS n FROM library_items WHERE library_id = 'papers'").get()).toEqual({ n: 56 });
+  });
+
   it("waits while locked to archive what expired, and does it at the unlock", async () => {
     const { runDocumentLifecycle } = await import("../src/modules/library/document/lifecycle.js");
     const [doc] = (await catalog()).documents;

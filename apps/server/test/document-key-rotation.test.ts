@@ -1,7 +1,7 @@
 // Replacing the documents key, phase E4 (keys/lock.ts, "A new documents key").
 // Changing the passphrase leaves the key under it as it was, so an old copy of
-// the wrapped key still opens it; rotation makes a new key. After it, what an
-// old backup holds opens nothing current — and an interruption at any point
+// the wrapped key still opens it; rotation makes a new key. After it, the old
+// documents key cannot open the current database — and an interruption at any point
 // leaves a server that the passphrase still opens.
 import fs from "node:fs";
 import os from "node:os";
@@ -16,7 +16,9 @@ import { documentPlugin } from "../src/modules/library/document/index.js";
 import {
   documentsKey, forgetForRestart, onDocumentsKeyRotation, rotateDocumentsKey, setRemembered, setUpEncryption, unlockAtStart, unlockDocuments
 } from "../src/modules/library/document/keys/lock.js";
-import { KEY_FILE } from "../src/modules/library/document/sealed/library.js";
+import { unwrapKey } from "../src/modules/library/document/keys/envelope.js";
+import { KEY_FILE, sealedDocumentPath } from "../src/modules/library/document/sealed/library.js";
+import { openSealed } from "../src/modules/library/document/sealed/format.js";
 import { setDocumentEngine } from "../src/modules/library/document/text/engine-client.js";
 import { processDocumentTextQueue } from "../src/modules/library/document/text/scanner.js";
 import { bootApp, type BootedApp } from "./helpers/boot.js";
@@ -115,7 +117,7 @@ describe("replacing the documents key", () => {
     expect(db.prepare("SELECT event FROM activity_logs WHERE event = 'documents.encryption.key_rotated'").all()).toHaveLength(1);
   });
 
-  it("leaves what an old backup holds unable to open anything current", async () => {
+  it("leaves the old documents key unable to open the current database", async () => {
     // What a backup taken before the rotation carries: the settings with the
     // old wrapped key. The passphrase of that time is still the passphrase.
     const oldSettings = settings();
@@ -127,7 +129,7 @@ describe("replacing the documents key", () => {
     // The old key comes out of the old settings, and does not open today's database.
     await expect(unlockDocuments({ passphrase: PASSPHRASE })).rejects.toThrow(/does not open with this key/);
     expect(documentsDatabaseState(db)).toBe("stand-in");
-    // Nor does it unwrap the library's key as it is stored now.
+    // Restore the current wrapping before checking that the new database opens.
     db.prepare("UPDATE app_settings SET value = ? WHERE key = 'documents.encryption'").run(current);
     forgetForRestart();
     expect(await unlockDocuments({ passphrase: PASSPHRASE })).toBe(true);
@@ -140,6 +142,21 @@ describe("replacing the documents key", () => {
     expect(settings()).toBe(before);
     forgetForRestart();
     expect((await as("POST", `${URL}/rotate`, { passphrase: PASSPHRASE })).statusCode).toBe(409);
+  });
+
+  it("does not revoke an old library key, even for files added after replacement", async () => {
+    const wrapped = (db.prepare("SELECT wrapped_key FROM document_library_keys WHERE library_id = ?").get(libraryId) as { wrapped_key: string }).wrapped_key;
+    const oldLibraryKey = unwrapKey(documentsKey()!, wrapped, `isputnik.documents/library-key/v1/${libraryId}`)!;
+    try {
+      expect(await rotateDocumentsKey(PASSPHRASE, "admin")).not.toBeNull();
+      const session = await booted.session("admin");
+      const form = body([{ filename: "After replacement.pdf", data: PDF }]);
+      const uploaded = await app.inject({ method: "POST", url: `/api/library/document-libraries/${libraryId}/upload`, remoteAddress: HOME, headers: { ...session.headers, ...form.headers }, payload: form.payload });
+      expect(uploaded.statusCode).toBe(201);
+      const id = (uploaded.json() as { ids: string[] }).ids[0];
+      const opened = openSealed(sealedDocumentPath(vault(), id), oldLibraryKey);
+      try { expect(opened.readAll()).toEqual(PDF); } finally { opened.close(); }
+    } finally { oldLibraryKey.fill(0); }
   });
 
   it("follows a server that unlocks by itself", async () => {

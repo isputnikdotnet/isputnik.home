@@ -19,7 +19,7 @@ import { libraryJobRunning } from "../shared/scan-lock.js";
 import { requeueInterruptedJobs, releaseAbandonedScanLibraries } from "../shared/job-recovery.js";
 import { jobProgressWriter } from "../shared/job-progress.js";
 import { DOCUMENT_EXTENSIONS, verifiedFormat, type DocumentFormat } from "./formats.js";
-import { documentsLocked, isEncryptedLibrary, sealedDocumentExists } from "./sealed/library.js";
+import { DocumentsLockedError, documentsLocked, documentsLockEpoch, isEncryptedLibrary, sealedDocumentExists } from "./sealed/library.js";
 import { enqueueDocumentTextScans, forgetDocumentRead } from "./text/scanner.js";
 import type { DocumentItemRow, JobRow, LibraryItemRow, LibraryRow } from "../../../db/rows.js";
 
@@ -104,6 +104,7 @@ export function ingestDocumentFile(
   format: DocumentFormat,
   source: DocumentItemRow["source"] = "scan"
 ): string {
+  if (documentsLocked()) throw new DocumentsLockedError();
   // A document is found again by its path, which the documents database holds:
   // the main database's row says only that a document exists (folder_path is its id).
   const existing = stmt(`
@@ -179,6 +180,7 @@ async function scanDocumentLibrary(
   // Locked: the catalogue is closed, so there is nothing to compare the folder
   // with. Scanning now would take every file for a new document.
   if (documentsLocked()) return { documents: 0, skipped: 0, removed: 0 };
+  const epoch = documentsLockEpoch();
 
   const rootPath = validateLibrarySource(library.source_path);
 
@@ -213,6 +215,12 @@ async function scanDocumentLibrary(
     // Yield now and then: the walk and the reads are synchronous, and a library
     // of thousands of papers must not freeze the server while it is catalogued.
     if (index % 50 === 49) await new Promise<void>((resolve) => setImmediate(resolve));
+    if (documentsLocked() || epoch !== documentsLockEpoch()) {
+      // Do not write into the empty stand-in, or mark unvisited papers missing.
+      // Clearing the date makes the unlock's catch-up scan pick this library up.
+      stmt("UPDATE libraries SET scan_status = 'idle', last_scanned_at = NULL WHERE id = ?").run(libraryId);
+      return { documents, skipped: skipped + files.length - index, removed: 0 };
+    }
 
     const format = verifiedFormat(file.absolutePath, file.extension);
     if (!format) {

@@ -20,10 +20,11 @@ import {
   documentsDatabasePath, documentsDatabaseState, documentsSchema, openEncryptedDocumentsDatabase, resetDocumentsDatabaseForTest, snapshotDocumentsDatabase
 } from "../src/db/documents-database.js";
 import {
-  changePassphrase, documentsKey, encryptionStatus, forgetForRestart, onDocumentsKeyRotation, onDocumentsUnlock, replaceRecoveryKey, rotateDocumentsKey,
+  changePassphrase, documentsKey, encryptionStatus, forgetForRestart, lockDocuments, onDocumentsKeyRotation, onDocumentsUnlock, replaceRecoveryKey, rotateDocumentsKey,
   setRemembered, setUpEncryption, takeRecoveryKeyUnseen, unlockDocuments
 } from "../src/modules/library/document/keys/lock.js";
 import { newPassphraseCost, passphraseKey, type PassphraseCost } from "../src/modules/library/document/keys/envelope.js";
+import * as envelope from "../src/modules/library/document/keys/envelope.js";
 import {
   KEY_FILE, keyFilesBehind, makeLibraryEncrypted, readSealedCover, sealedDocumentPath, storeSealedCover, writeKeyFiles
 } from "../src/modules/library/document/sealed/library.js";
@@ -177,6 +178,25 @@ describe("replacing the documents key, interrupted", () => {
 });
 
 describe("two changes at once", () => {
+  it.each(["unlock", "passphrase"])("Lock now cancels an in-flight %s and any unlock queued before the lock", async (operation) => {
+    const { recoveryKey } = await setUpEncryption(PASSPHRASE, null);
+    const cost = (settings()!.passphrase as { cost: PassphraseCost }).cost;
+    const derived = await passphraseKey(PASSPHRASE, cost);
+    let release!: (key: Buffer) => void;
+    const spy = vi.spyOn(envelope, "passphraseKey").mockImplementationOnce(() => new Promise((resolve) => { release = resolve; }));
+    const pending = operation === "unlock" ? unlockDocuments({ passphrase: PASSPHRASE }) : changePassphrase({ passphrase: PASSPHRASE }, OTHER, null);
+    const queued = unlockDocuments({ recoveryKey });
+    // Install rejection handlers before releasing the delayed derivation.
+    const settled = Promise.allSettled([pending, queued]);
+    await vi.waitFor(() => expect(spy).toHaveBeenCalled());
+    lockDocuments();
+    release(derived);
+    expect((await settled).map((result) => result.status)).toEqual(["rejected", "rejected"]);
+    expect(encryptionStatus().state).toBe("locked");
+    spy.mockRestore();
+    expect(await unlockDocuments({ passphrase: PASSPHRASE })).toBe(true);
+  });
+
   it("a passphrase changed while the key is replaced still opens the documents", async () => {
     await setUpEncryption(PASSPHRASE, null);
     makeVault();

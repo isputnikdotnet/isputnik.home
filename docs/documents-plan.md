@@ -802,8 +802,9 @@ Different from the plan as written:
   promised that rotating a library key would only rewrap file headers. The format
   as built binds the whole header, wrapped key included, into every chunk, so a
   library key cannot be changed without encrypting each file again. What was built
-  instead is the rotation that answers the likely leak (an old backup and its
-  passphrase) and costs a second. Library and file keys do not change in it;
+  instead replaces the documents database key. It does not revoke library keys
+  recovered from an old backup and its passphrase; those still open existing and
+  future files obtained from that library. Library and file keys do not change in it;
   moving documents into a new encrypted library is how those are renewed, and the
   dialog and the guide say so.
 
@@ -1134,8 +1135,15 @@ Open, 2026-12-02:
 5. **The viewer's own toolbar** (pages, zoom, rotate, print, from the mock-up).
    Building it means pdf.js, which parses the PDF inside the app's own origin; a
    crafted PDF has run script there before (CVE-2024-4367). Today a PDF opens in
-   the browser's own viewer in a sandboxed frame, which already has pages, zoom,
+   the browser's own PDF viewer in an iframe, which already has pages, zoom,
    rotate, search and print. Recommended: keep the browser's viewer.
+
+Review update, 2026-12-03: a further local implementation review found and fixed
+lock races, stale OCR results after a move, incomplete file writes and missing
+metadata cache controls. Key-replacement claims were narrowed to match what the
+keys actually protect. Findings, regression coverage, validation and remaining
+limits are in [the review pack](documents-encryption-review.md#9-local-implementation-review--2026-12-03).
+This is not an independent audit and does not change the L2/L3 release order.
 
 Answered earlier — both questions from the security proposal:
 

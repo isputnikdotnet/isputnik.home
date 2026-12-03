@@ -72,6 +72,10 @@ export function sendDocument(request: FastifyRequest, reply: FastifyReply, optio
 
   reply.hijack();
   const headers = { ...documentHeaders(format, fileName, download), ...validators };
+  // Standard libraries share the Documents lock too. Stop their streams just
+  // as for sealed files, and release the listener when a transfer finishes.
+  const stopListening = onDocumentsLock(() => reply.raw.destroy());
+  reply.raw.once("close", stopListening);
   if (range) {
     reply.raw.writeHead(206, { ...headers, "Content-Range": `bytes ${range.start}-${range.end}/${stat.size}`, "Content-Length": range.size });
     pipeFileToReply(reply, filePath, { start: range.start, end: range.end });

@@ -241,13 +241,17 @@ costs someone trying passphrases against a stolen copy.
 
 - **Change passphrase** if someone may know it.
 - **New recovery key** if the printed one may have been seen. The old one stops
-  working.
+  working with the current key files. Old copies still open with the key that
+  worked when they were made.
 - **Replace the documents key** if an old backup *and* the passphrase of its time
   may both be in the wrong hands. Changing the passphrase alone does not help
   there: the old backup still opens with the old passphrase. Replacing the key
-  makes old copies open nothing current, and shows a new recovery key. Files
-  already encrypted in a library keep their own keys; to encrypt those again,
-  move the documents into a new encrypted library.
+  protects the current documents database with a new key and shows a new recovery
+  key. Library keys do not change: someone who recovered a library key from an old
+  copy can still decrypt files they obtain from that library, including files
+  added later. To replace those keys and encrypt the files again, move the
+  documents into a new encrypted library. Copies already taken remain readable
+  with their old keys.
 
 ## What is not there yet
 

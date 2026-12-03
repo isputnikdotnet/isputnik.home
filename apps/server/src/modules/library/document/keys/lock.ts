@@ -111,6 +111,10 @@ function write(value: Stored, userId: string | null): void {
 // ── What is in memory ────────────────────────────────────────────────────────
 
 let key: Buffer | null = null;
+let lockEpoch = 0;
+/** Changes on every explicit lock, even while already locked. Async work must
+ *  not resume across a lock followed by another unlock. */
+export function documentsLockEpoch(): number { return lockEpoch; }
 let unlockedAt: string | null = null;
 const lockListeners = new Set<() => void>();
 const unlockListeners = new Set<(key: Buffer) => void>();
@@ -173,6 +177,7 @@ function open(next: Buffer): void {
 
 /** Lock now. True when there was something to lock. */
 export function lockDocuments(): boolean {
+  lockEpoch += 1;
   if (!key) return false;
   for (const listener of lockListeners) {
     try { listener(); } catch { /* the lock goes ahead whatever a listener does */ }
@@ -251,8 +256,16 @@ function settle(opened: boolean): boolean {
 // turns. Locking does not wait its turn: it must always work at once.
 let turn: Promise<unknown> = Promise.resolve();
 
-function oneAtATime<T>(work: () => Promise<T>): Promise<T> {
-  const run = turn.then(work);
+type CheckLock = (...secrets: (Buffer | null)[]) => void;
+
+function oneAtATime<T>(work: (checkLock: CheckLock) => Promise<T>): Promise<T> {
+  const epoch = lockEpoch;
+  const checkLock: CheckLock = (...secrets) => {
+    if (epoch === lockEpoch) return;
+    for (const secret of secrets) wipe(secret);
+    throw new EncryptionError("Documents were locked while this action was waiting. Try again.", 409);
+  };
+  const run = turn.then(() => { checkLock(); return work(checkLock); });
   turn = run.catch(() => undefined);
   return run;
 }
@@ -272,14 +285,15 @@ function refuseWhilePending(stored: Stored): void {
  *  passphrase and by a new recovery key, and leave documents unlocked. The
  *  recovery key is returned this once and is not stored anywhere. */
 export function setUpEncryption(passphrase: string, userId: string | null): Promise<{ recoveryKey: string }> {
-  return oneAtATime(() => setUp(passphrase, userId));
+  return oneAtATime((checkLock) => setUp(passphrase, userId, checkLock));
 }
 
-async function setUp(passphrase: string, userId: string | null): Promise<{ recoveryKey: string }> {
+async function setUp(passphrase: string, userId: string | null, checkLock: CheckLock): Promise<{ recoveryKey: string }> {
   if (read()) throw new EncryptionError("Encryption is already set up.", 409);
   checkPassphrase(passphrase);
   const cost = newPassphraseCost();
   const fromPassphrase = await passphraseKey(passphrase, cost);
+  checkLock(fromPassphrase);
   // Two administrators pressing the button together: the second finds it done.
   if (read()) { wipe(fromPassphrase); throw new EncryptionError("Encryption is already set up.", 409); }
   const documents = randomKey();
@@ -344,14 +358,15 @@ async function keyFrom(stored: Stored, secret: Secret): Promise<Buffer | null> {
 
 /** Unlock with the passphrase or the recovery key. False when it is wrong. */
 export function unlockDocuments(secret: Secret): Promise<boolean> {
-  return oneAtATime(() => unlock(secret));
+  return oneAtATime((checkLock) => unlock(secret, checkLock));
 }
 
-async function unlock(secret: Secret): Promise<boolean> {
+async function unlock(secret: Secret, checkLock: CheckLock): Promise<boolean> {
   const stored = read();
   if (!stored) throw new EncryptionError("Encryption is not set up.", 409);
   refuseIfTooManyTries();
   const documents = await keyFrom(stored, secret);
+  checkLock(documents);
   if (!settle(documents !== null)) return false;
   // A replacement of the documents key that was cut short is finished first:
   // the database may already be under the new key.
@@ -376,7 +391,7 @@ async function unlock(secret: Secret): Promise<boolean> {
 // a library's key file — still opens it with the passphrase of its time.
 // Rotation makes a new documents key: the documents database is re-keyed, each
 // encrypted library's key is wrapped again, and a new recovery key is made.
-// After it, old wrapped copies open a key that opens nothing current.
+// The old documents key no longer opens the current documents database.
 //
 // What it does not change: the keys of encrypted libraries and of the files in
 // them. Someone holding an OLD wrapped library key and the old documents key can
@@ -428,15 +443,16 @@ function finishRotation(stored: Stored, from: Buffer): Buffer {
  *  is asked for again: it wraps the new key. Returns a new recovery key (the
  *  old one stops working), or null when the passphrase is wrong. */
 export function rotateDocumentsKey(passphrase: string, userId: string | null): Promise<{ recoveryKey: string } | null> {
-  return oneAtATime(() => rotate(passphrase, userId));
+  return oneAtATime((checkLock) => rotate(passphrase, userId, checkLock));
 }
 
-async function rotate(passphrase: string, userId: string | null): Promise<{ recoveryKey: string } | null> {
+async function rotate(passphrase: string, userId: string | null, checkLock: CheckLock): Promise<{ recoveryKey: string } | null> {
   const stored = read();
   if (!stored) throw new EncryptionError("Encryption is not set up.", 409);
   if (!key) throw new EncryptionError("Unlock documents first.", 409);
   refuseIfTooManyTries();
   const proved = await keyFromPassphrase(stored, passphrase);
+  checkLock(proved);
   const right = proved !== null && key !== null && proved.equals(key);
   wipe(proved);
   if (!settle(right)) return null;
@@ -462,6 +478,7 @@ async function rotate(passphrase: string, userId: string | null): Promise<{ reco
 
   const cost = newPassphraseCost();
   const fromPassphrase = await passphraseKey(passphrase, cost);
+  checkLock(fromPassphrase);
   const current = key;
   if (!current) throw new EncryptionError("Unlock documents first.", 409);
   const next = randomKey();
@@ -498,19 +515,21 @@ async function rotate(passphrase: string, userId: string | null): Promise<{ reco
 /** A new passphrase, proved by the current one or by the recovery key. The
  *  documents key itself does not change: nothing is encrypted again. */
 export function changePassphrase(proof: Secret, next: string, userId: string | null): Promise<boolean> {
-  return oneAtATime(() => newPassphrase(proof, next, userId));
+  return oneAtATime((checkLock) => newPassphrase(proof, next, userId, checkLock));
 }
 
-async function newPassphrase(proof: Secret, next: string, userId: string | null): Promise<boolean> {
+async function newPassphrase(proof: Secret, next: string, userId: string | null, checkLock: CheckLock): Promise<boolean> {
   const stored = read();
   if (!stored) throw new EncryptionError("Encryption is not set up.", 409);
   refuseWhilePending(stored);
   checkPassphrase(next);
   refuseIfTooManyTries();
   const documents = await keyFrom(stored, proof);
+  checkLock(documents);
   if (!settle(documents !== null)) return false;
   const cost = newPassphraseCost();
   const wrapping = await passphraseKey(next, cost);
+  checkLock(wrapping, documents);
   const fresh = read() ?? stored;
   write({ ...fresh, passphrase: { cost, wrapped: wrapKey(wrapping, documents!, PURPOSE.passphrase), changedAt: new Date().toISOString() } }, userId);
   wipe(wrapping);
@@ -597,6 +616,7 @@ export function unlockAtStart(): "off" | "locked" | "unlocked" | "remembered-key
  *  it had open is closed (a new process starts with nothing open), and the
  *  count of wrong tries starts over. Nothing stored changes. */
 export function forgetForRestart(): void {
+  lockEpoch += 1;
   for (const listener of lockListeners) {
     try { listener(); } catch { /* as in a lock */ }
   }

@@ -22,6 +22,9 @@ import { sendExpiryReminders } from "./reminders.js";
 
 // Documents: papers, as a media type under library/ (docs/documents-plan.md).
 export async function documentPlugin(app: FastifyInstance) {
+  // Metadata (titles, notes, search results and tray names) is as private as
+  // the file itself. Raw file responses set this header in send.ts as well.
+  app.addHook("onRequest", async (_request, reply) => { reply.header("Cache-Control", "private, no-store"); });
   registerDocumentMediaType();
   seedDocumentCategories();
 

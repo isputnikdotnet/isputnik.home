@@ -31,7 +31,7 @@ import {
 } from "./engine-client.js";
 import { forgetDocumentText, storeDocumentPages } from "./search.js";
 import { heicToJpeg } from "../../shared/heic.js";
-import { DocumentsLockedError, documentsLocked, isEncryptedLibrary, openSealedDocument, storeSealedCover } from "../sealed/library.js";
+import { DocumentsLockedError, documentsLocked, documentsLockEpoch, isEncryptedLibrary, openSealedDocument, storeSealedCover } from "../sealed/library.js";
 
 export const DOCUMENT_TEXT_JOB = "SCAN_DOCUMENT_TEXT";
 
@@ -155,6 +155,8 @@ async function scanLibraryText(libraryId: string, onProgress?: (processed: numbe
   // Nothing is read while documents are locked: there is nowhere to keep what
   // was read. Nothing is marked failed; the run after an unlock picks it up.
   if (documentsLocked()) return { documents: 0, read: 0, skipped: true, reason: "Documents are locked." };
+  const epoch = documentsLockEpoch();
+  const interrupted = () => documentsLocked() || documentsLockEpoch() !== epoch;
   const sealed = isEncryptedLibrary(libraryId);
 
   // Text of documents that no longer exist anywhere: the index has no foreign key.
@@ -172,6 +174,7 @@ async function scanLibraryText(libraryId: string, onProgress?: (processed: numbe
   let pagesPerRequest: number;
   try {
     pagesPerRequest = (await engine.ensure()).pagesPerRequest;
+    if (interrupted()) throw new NoDocumentEngineError("Documents were locked.");
   } catch (err) {
     if (!(err instanceof NoDocumentEngineError)) throw err;
     log.warn(`document text: skipped — ${err.message}`);
@@ -183,7 +186,7 @@ async function scanLibraryText(libraryId: string, onProgress?: (processed: numbe
     VALUES (?, '${OCR_PASS}', ?, 'ok', 0, strftime('%Y-%m-%dT%H:%M:%fZ','now'))
     ON CONFLICT(item_id, pass) DO UPDATE SET model = excluded.model, status = 'ok', attempts = 0, scanned_at = excluded.scanned_at
   `);
-  const stillThere = db.prepare("SELECT 1 FROM library_items WHERE id = ? AND deleted_at IS NULL");
+  const stillThere = db.prepare("SELECT 1 FROM library_items WHERE id = ? AND library_id = ? AND deleted_at IS NULL");
   const setPages = db.prepare("UPDATE document_items SET page_count = ? WHERE item_id = ?");
   const setCover = db.prepare("UPDATE item_metadata SET cover_storage_key = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE item_id = ?");
 
@@ -199,6 +202,7 @@ async function scanLibraryText(libraryId: string, onProgress?: (processed: numbe
   };
 
   for (let idx = 0; idx < documents.length; idx += 1) {
+    if (interrupted()) { engineLost = "documents were locked"; stoppedAt = idx; break; }
     onProgress?.(idx, documents.length);
     const document = documents[idx];
     const heic = document.format === "heic";
@@ -225,18 +229,22 @@ async function scanLibraryText(libraryId: string, onProgress?: (processed: numbe
     if (!pathIsInside(filePath, library.source_path)) { fail(document, "its path leaves the library", true); continue; }
     try {
       const stat = await fs.promises.stat(filePath);
+      if (interrupted()) { engineLost = "documents were locked"; stoppedAt = idx; break; }
       if (stat.size > MAX_DOCUMENT_BYTES) { fail(document, `it is larger than ${Math.round(MAX_DOCUMENT_BYTES / 1024 / 1024)} MB`, true); continue; }
       bytes = await fs.promises.readFile(filePath);
     } catch {
+      if (interrupted()) { engineLost = "documents were locked"; stoppedAt = idx; break; }
       fail(document, "its file could not be read from the library folder");
       continue;
     }
     }
 
+    if (interrupted()) { engineLost = "documents were locked"; stoppedAt = idx; break; }
     // A HEIC is read as a JPEG made from it in memory (heic.ts), sealed or not:
     // the engine cannot open HEIC, and no plain copy is ever written.
     if (heic) {
       const converted = await heicToJpeg(bytes);
+      if (interrupted()) { engineLost = "documents were locked"; stoppedAt = idx; break; }
       // Not final: a decoder that ran out of memory or was stopped mid-way may
       // manage next time; a damaged photo uses up its tries like any other.
       if (!converted) { fail(document, "it could not be converted from HEIC"); continue; }
@@ -249,7 +257,9 @@ async function scanLibraryText(libraryId: string, onProgress?: (processed: numbe
     let unreadable: string | null = null;
     try {
       for (let from = 1; ; from += pagesPerRequest) {
+        if (interrupted()) throw new DocumentsLockedError();
         const answer = await engine.read(bytes, type, { from, count: pagesPerRequest, thumbnail: from === 1 });
+        if (interrupted()) throw new DocumentsLockedError();
         total = answer.pages;
         if (from === 1) thumbnail = answer.thumbnail;
         pages.push(...answer.results);
@@ -265,9 +275,11 @@ async function scanLibraryText(libraryId: string, onProgress?: (processed: numbe
         break;
       }
     }
-    if (unreadable) { fail(document, "the engine could not open it"); continue; }
     // Locked while the engine was reading: what came back is dropped, not kept.
-    if (documentsLocked()) { engineLost = "documents were locked"; stoppedAt = idx; break; }
+    if (interrupted()) { engineLost = "documents were locked"; stoppedAt = idx; break; }
+    // A move may have changed both access and encryption while OCR was away.
+    if (!stillThere.get(document.id, libraryId)) continue;
+    if (unreadable) { fail(document, "the engine could not open it"); continue; }
 
     // The picture of the first page goes to the thumbnail store like any cover,
     // under the library's bucket, where only that library's readers reach it.
@@ -282,7 +294,12 @@ async function scanLibraryText(libraryId: string, onProgress?: (processed: numbe
         coverKey = thumbnailStorageKey(libraryId, document.id, `${document.id}-cover.jpg`);
         const coverPath = thumbnailAbsolutePath(coverKey);
         await fs.promises.mkdir(path.dirname(coverPath), { recursive: true });
+        if (interrupted() || !stillThere.get(document.id, libraryId)) continue;
         await fs.promises.writeFile(coverPath, thumbnail);
+        if (interrupted() || !stillThere.get(document.id, libraryId)) {
+          fs.rmSync(coverPath, { force: true });
+          continue;
+        }
       } catch {
         coverKey = null;
       }
@@ -290,7 +307,7 @@ async function scanLibraryText(libraryId: string, onProgress?: (processed: numbe
 
     db.transaction(() => {
       // Removed while it was being read: nothing to keep its text for.
-      if (!stillThere.get(document.id)) return;
+      if (interrupted() || !stillThere.get(document.id, libraryId)) return;
       storeDocumentPages(document.id, pages);
       setPages.run(total || pages.length || null, document.id);
       if (coverKey) setCover.run(coverKey, document.id);

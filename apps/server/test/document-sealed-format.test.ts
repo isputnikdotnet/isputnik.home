@@ -5,7 +5,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CHUNK_BYTES, SealWriter, SealedFileError, openSealed, sealBuffer, sealFile, type SealedMeta } from "../src/modules/library/document/sealed/format.js";
 
 const STEP = CHUNK_BYTES + 16;
@@ -26,7 +26,41 @@ beforeEach(() => {
   dir = fs.mkdtempSync(path.join(os.tmpdir(), "sealed-"));
   key = crypto.randomBytes(32);
 });
-afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
+afterEach(() => { vi.restoreAllMocks(); fs.rmSync(dir, { recursive: true, force: true }); });
+
+describe("a failed disk write", () => {
+  it("handles short writes without accepting a truncated encrypted file", () => {
+    const write = fs.writeSync.bind(fs);
+    const spy = vi.spyOn(fs, "writeSync").mockImplementation(((fd: number, bytes: Buffer, offset = 0, length = bytes.length - offset, position: number | null = null) =>
+      write(fd, bytes, offset, Math.min(length, 17), position)) as typeof fs.writeSync);
+    const plain = plainBytes(2000);
+    sealBuffer(at("short"), key, META, plain);
+    spy.mockRestore();
+    const file = openSealed(at("short"), key);
+    try { expect(file.readAll()).toEqual(plain); } finally { file.close(); }
+  });
+
+  it.each(["header", "sync", "rename"])("closes the file and removes its staging copy after a %s failure", (stage) => {
+    const open = fs.openSync.bind(fs);
+    let fd: number | undefined;
+    vi.spyOn(fs, "openSync").mockImplementation(((...args: Parameters<typeof fs.openSync>) => {
+      fd = open(...args);
+      return fd;
+    }) as typeof fs.openSync);
+    if (stage === "header") vi.spyOn(fs, "writeSync").mockImplementationOnce(() => { throw new Error("disk full"); });
+    if (stage === "sync") vi.spyOn(fs, "fsyncSync").mockImplementationOnce(() => { throw new Error("disk full"); });
+    if (stage === "rename") vi.spyOn(fs, "renameSync").mockImplementationOnce(() => { throw new Error("disk full"); });
+    try {
+      expect(() => sealBuffer(at("broken"), key, META, Buffer.from("private paper"))).toThrow("disk full");
+      expect(fd).toBeDefined();
+      expect(() => fs.fstatSync(fd!)).toThrow();
+      expect(fs.readdirSync(dir)).toEqual([]);
+    } finally {
+      // Also clean up against the old implementation that leaked the handle.
+      if (fd !== undefined) { try { fs.closeSync(fd); } catch { /* already closed */ } }
+    }
+  });
+});
 
 describe("sealing and opening", () => {
   it.each([0, 1, 100, CHUNK_BYTES - 1, CHUNK_BYTES, CHUNK_BYTES + 1, 3 * CHUNK_BYTES, 5 * CHUNK_BYTES + 12345])("gives back a document of %i bytes", (length) => {

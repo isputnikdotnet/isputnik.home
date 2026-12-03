@@ -91,6 +91,19 @@ afterEach(async () => {
 });
 
 describe("recovering an encrypted library without the app", () => {
+  it("recovers complete files even when the output disk accepts short writes", () => {
+    const shim = path.join(root, "short-writes.cjs");
+    fs.writeFileSync(shim, `const fs = require('node:fs');
+const write = fs.writeSync;
+fs.writeSync = (fd, bytes, offset = 0, length = bytes.length - offset, position = null) =>
+  write(fd, bytes, offset, Math.min(length, 127), position);
+`);
+    const run = recover({ ISPUTNIK_PASSPHRASE: PASSPHRASE, NODE_OPTIONS: `--require="${shim.replace(/\\/g, "/")}"` });
+    expect(run.status, run.stderr).toBe(0);
+    expect(fs.readFileSync(path.join(out(), "Deed for Linden street.pdf"))).toEqual(PDF);
+    expect(fs.readFileSync(path.join(out(), "Справка.png"))).toEqual(PNG);
+  });
+
   it("gives every document back, whole and under its own name, with the passphrase", () => {
     const run = recover({ ISPUTNIK_PASSPHRASE: PASSPHRASE });
     expect(run.stderr).toBe("");

@@ -9,7 +9,7 @@ import os from "node:os";
 import path from "node:path";
 import multipart from "@fastify/multipart";
 import type { FastifyInstance } from "fastify";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { documentsKeyFilePath } from "../src/config.js";
 import { db } from "../src/db.js";
 import { documentPlugin } from "../src/modules/library/document/index.js";
@@ -17,6 +17,8 @@ import { changePassphrase, forgetForRestart, lockDocuments, setUpEncryption, unl
 import { enqueueDocumentScan, processDocumentScanQueue } from "../src/modules/library/document/scanner.js";
 import { setHeicConverter } from "../src/modules/library/shared/heic.js";
 import { KEY_FILE } from "../src/modules/library/document/sealed/library.js";
+import { SealWriter } from "../src/modules/library/document/sealed/format.js";
+import * as uploads from "../src/modules/uploads/index.js";
 import { sealedTransfersOpen } from "../src/modules/library/document/send.js";
 import { setDocumentEngine, type DocumentEngine } from "../src/modules/library/document/text/engine-client.js";
 import { enqueueDocumentTextScans, processDocumentTextQueue } from "../src/modules/library/document/text/scanner.js";
@@ -124,6 +126,7 @@ afterEach(async () => {
   await app.close();
   forgetForRestart();
   fs.rmSync(root, { recursive: true, force: true });
+  vi.restoreAllMocks();
 });
 
 describe("making an encrypted library", () => {
@@ -250,7 +253,7 @@ describe("no plain byte on disk", () => {
 // A phone photo of a paper, in a library that has no plain file to hand a
 // decoder: it is decoded from the sealed bytes, in memory (heic.ts).
 describe("a HEIC photo in an encrypted library", () => {
-  const HEIC = Buffer.concat([Buffer.from("   ftypheic    mif1heic", "latin1"), Buffer.from("a phone photo of the car papers"), Buffer.alloc(3000, 4)]);
+  const HEIC = Buffer.concat([Buffer.from("\0\0\0ftypheic\0\0\0\0mif1heic", "latin1"), Buffer.from("a phone photo of the car papers"), Buffer.alloc(3000, 4)]);
   const AS_JPEG = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.from("the photo made a jpeg"), Buffer.alloc(400, 5)]);
 
   beforeEach(() => {
@@ -299,6 +302,20 @@ describe("a HEIC photo in an encrypted library", () => {
     const [doc] = (await catalog()).documents;
     expect((await as("mum", "GET", `/api/library/documents/${doc.id}/preview`)).statusCode).toBe(422);
   });
+
+  it.each([false, true])("does not send a preview across a lock during conversion (reopened: %s)", async (reopened) => {
+    await upload("mum", [{ filename: "car papers.heic", data: HEIC }]);
+    await readEverything();
+    const [doc] = (await catalog()).documents;
+    setHeicConverter(async () => {
+      lockDocuments();
+      if (reopened) await unlockDocuments({ passphrase: PASSPHRASE });
+      return AS_JPEG;
+    });
+    const shown = await as("mum", "GET", `/api/library/documents/${doc.id}/preview`);
+    expect(shown.statusCode).toBe(423);
+    expect(shown.rawPayload.includes(AS_JPEG)).toBe(false);
+  });
 });
 
 describe("while documents are locked", () => {
@@ -343,9 +360,32 @@ describe("while documents are locked", () => {
     expect((await catalog("mum", "registration")).total).toBe(2);
   });
 
-  it("ends a transfer that is under way when documents are locked", async () => {
+  it("stops sending OCR page batches as soon as documents lock", async () => {
+    let reads = 0;
+    setDocumentEngine({ ...engine(), ensure: async () => ({ pagesPerRequest: 1 }), read: async () => {
+      reads++;
+      lockDocuments();
+      return { pages: 3, results: [{ page: 1, source: "ocr", text: WORDS }], thumbnail: null };
+    } });
+    db.prepare("DELETE FROM item_model_scans WHERE item_id = ?").run(doc.id);
+    enqueueDocumentTextScans([libraryId]);
+    await readEverything();
+    expect(reads).toBe(1);
+    expect(db.prepare("SELECT COUNT(*) AS n FROM document_text").get()).toEqual({ n: 0 });
+  });
+
+  it.each([true, false])("ends a transfer that is under way when documents are locked (encrypted: %s)", async (encrypted) => {
+    let targetLibrary = libraryId;
+    if (!encrypted) {
+      const plain = path.join(root, "plain");
+      fs.mkdirSync(plain);
+      const made = await as("admin", "POST", "/api/library/document-libraries", { name: "Plain", sourcePath: plain, encrypted: false });
+      expect(made.statusCode).toBe(201);
+      targetLibrary = made.json().library.id as string;
+      grant("user", "mum", targetLibrary, "contributor");
+    }
     const BIG = Buffer.concat([Buffer.from("%PDF-1.7\n", "latin1"), Buffer.alloc(64 * 1024 * 1024, 0x42)]);
-    await upload("mum", [{ filename: "Big.pdf", data: BIG }]);
+    expect((await upload("mum", [{ filename: "Big.pdf", data: BIG }], targetLibrary)).statusCode).toBe(201);
     doc = (await catalog()).documents.find((entry) => entry.fileName === "Big.pdf")!;
     await app.listen({ port: 0, host: "127.0.0.1" });
     const { port } = app.server.address() as { port: number };
@@ -358,7 +398,7 @@ describe("while documents are locked", () => {
           // Not reading any more: the server is now waiting on this slow reader.
           response.pause();
           setTimeout(() => {
-            expect(sealedTransfersOpen()).toBe(1);
+            expect(sealedTransfersOpen()).toBe(encrypted ? 1 : 0);
             lockDocuments();
             response.resume();
           }, 50);
@@ -373,6 +413,39 @@ describe("while documents are locked", () => {
     expect(received.cut).toBe(true);
     expect(received.bytes).toBeLessThan(BIG.length);
     expect(sealedTransfersOpen()).toBe(0);
+  });
+});
+
+describe("uploads interrupted by a lock", () => {
+  it("aborts a sealed upload without leaving a catalogue row or incoming file", async () => {
+    const write = SealWriter.prototype.write;
+    vi.spyOn(SealWriter.prototype, "write").mockImplementationOnce(function (this: SealWriter, bytes) {
+      write.call(this, bytes);
+      lockDocuments();
+    });
+    const result = await upload("mum", [{ filename: "Interrupted.pdf", data: PDF }]);
+    expect(result.statusCode).toBe(423);
+    expect(db.prepare("SELECT COUNT(*) AS n FROM library_items WHERE library_id = ?").get(libraryId)).toEqual({ n: 0 });
+    expect(everyFile(vault()).filter(({ file }) => file !== path.join(vault(), KEY_FILE))).toEqual([]);
+  });
+
+  it("discards a standard upload when Documents locks before the receive finishes", async () => {
+    const plain = path.join(root, "plain");
+    fs.mkdirSync(plain);
+    const made = await as("admin", "POST", "/api/library/document-libraries", { name: "Plain", sourcePath: plain, encrypted: false });
+    expect(made.statusCode).toBe(201);
+    const id = made.json().library.id as string;
+    grant("user", "mum", id, "contributor");
+    const receive = uploads.receiveUploadBatch;
+    vi.spyOn(uploads, "receiveUploadBatch").mockImplementationOnce(async (...args) => {
+      const received = await receive(...args);
+      lockDocuments();
+      return received;
+    });
+    const result = await upload("mum", [{ filename: "Interrupted.pdf", data: PDF }], id);
+    expect(result.statusCode).toBe(423);
+    expect(fs.readdirSync(plain)).toEqual([]);
+    expect(db.prepare("SELECT COUNT(*) AS n FROM library_items WHERE library_id = ?").get(id)).toEqual({ n: 0 });
   });
 });
 

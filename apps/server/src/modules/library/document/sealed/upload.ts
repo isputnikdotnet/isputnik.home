@@ -10,7 +10,7 @@ import path from "node:path";
 import type { FastifyRequest } from "fastify";
 import { UploadError, type UploadPolicy } from "../../../uploads/index.js";
 import { formatForExtension, sniffDocumentFormat, type DocumentFormat } from "../formats.js";
-import { beginIncoming, discardIncoming, type IncomingDocument } from "./library.js";
+import { DocumentsLockedError, beginIncoming, discardIncoming, documentsLocked, documentsLockEpoch, type IncomingDocument } from "./library.js";
 import type { SealWriter } from "./format.js";
 
 export interface SealedUpload extends IncomingDocument {
@@ -38,6 +38,10 @@ export async function receiveSealedBatch(
   maxFiles: number
 ): Promise<SealedUpload[]> {
   if (!request.isMultipart()) throw new UploadError("Expected a multipart/form-data upload.", 415);
+  const epoch = documentsLockEpoch();
+  const checkLock = () => {
+    if (documentsLocked() || epoch !== documentsLockEpoch()) throw new DocumentsLockedError();
+  };
   const accept = policy.accept.map((ext) => ext.toLowerCase());
   const received: SealedUpload[] = [];
   let writing: { writer: SealWriter; path: string } | null = null;
@@ -72,6 +76,7 @@ export async function receiveSealedBatch(
         writing.writer.write(first);
       };
       for await (const chunk of part.file as AsyncIterable<Buffer>) {
+        checkLock();
         bytes += chunk.length;
         if (policy.maxBytes != null && bytes > policy.maxBytes) {
           part.file.resume();
@@ -83,6 +88,7 @@ export async function receiveSealedBatch(
         if (headBytes >= HEAD_BYTES) start();
       }
       if (bytes === 0) throw new UploadError(`The uploaded file "${filename}" is empty.`, 400);
+      checkLock();
       if (!writing) start();
       const done = writing as unknown as { writer: SealWriter; path: string };
       const { size, fileId } = done.writer.finish();

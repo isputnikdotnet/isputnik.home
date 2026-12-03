@@ -51,7 +51,7 @@ export class DocumentsLockedError extends Error {
 // module itself, so the documents key has two places it can be read from and
 // no route among them. (document/index.ts starts and stops the whole thing and
 // mounts the settings routes; that wiring is the one other caller of keys/.)
-export { documentsLocked, onDocumentsLock } from "../keys/lock.js";
+export { documentsLocked, documentsLockEpoch, onDocumentsLock } from "../keys/lock.js";
 
 /** Whether an encrypted library can be made right now: encryption is set up
  *  AND documents are unlocked. Not the opposite of documentsLocked(), which is

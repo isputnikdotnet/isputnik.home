@@ -31,7 +31,7 @@ import { validateLibrarySource, LibrarySourceError } from "../shared/library-sou
 import { sendDocument, sendDocumentPicture, sendSealedDocument } from "./send.js";
 import { forgetDocuments } from "../../../db/documents-database.js";
 import {
-  DocumentsLockedError, anyLibraryLocked, discardIncoming, documentsLocked, encryptedFolderProblem, encryptedLibraryIds, encryptionOpen, isEncryptedLibrary,
+  DocumentsLockedError, anyLibraryLocked, discardIncoming, documentsLocked, documentsLockEpoch, encryptedFolderProblem, encryptedLibraryIds, encryptionOpen, isEncryptedLibrary,
   makeLibraryEncrypted,
   openSealedDocument, placeIncoming, readSealedCover, uniqueCatalogName
 } from "./sealed/library.js";
@@ -480,6 +480,7 @@ export async function documentRoutesPlugin(app: FastifyInstance) {
   // (R5) before any of them is given a place. One file that is not what it claims
   // refuses the whole upload: half a batch is harder to put right than none.
   app.post("/api/library/document-libraries/:id/upload", { preHandler: guarded }, async (request, reply) => {
+    const epoch = documentsLockEpoch();
     const libraryId = (request.params as { id: string }).id;
     const user = request.user!;
     const library = db.prepare(
@@ -516,6 +517,11 @@ export async function documentRoutesPlugin(app: FastifyInstance) {
         return reply.code(status).send({ error: err instanceof Error ? err.message : "Upload failed", ...(typeof code === "string" ? { code } : {}) });
       }
       const created: string[] = [];
+      if (documentsLocked() || epoch !== documentsLockEpoch()) {
+        for (const file of sealedFiles) discardIncoming(file);
+        const err = new DocumentsLockedError();
+        return reply.code(err.statusCode).send({ error: err.message, code: err.code });
+      }
       try {
         for (const file of sealedFiles) {
           const name = uniqueCatalogName(library.id, file.filename);
@@ -556,6 +562,10 @@ export async function documentRoutesPlugin(app: FastifyInstance) {
 
     try {
       // Content first, for every file, before anything moves.
+      if (documentsLocked() || epoch !== documentsLockEpoch()) {
+        const err = new DocumentsLockedError();
+        return reply.code(err.statusCode).send({ error: err.message, code: err.code });
+      }
       const checked = received.map((file) => ({ file, format: verifiedFormat(file.tmpPath, file.extension) }));
       const wrong = checked.find((entry) => !entry.format);
       if (wrong) {
@@ -1142,6 +1152,7 @@ export async function documentRoutesPlugin(app: FastifyInstance) {
   // library's sealed file too, with no plain copy on disk. Opening it is
   // recorded like the file.
   app.get("/api/library/documents/:id/preview", { preHandler: guarded, config: { previewSafe: true } }, async (request, reply) => {
+    const epoch = documentsLockEpoch();
     const id = (request.params as { id: string }).id;
     const row = readableDocument(request, id);
     if (!row || row.format !== "heic") return reply.code(404).send({ error: "Document not found" });
@@ -1171,6 +1182,10 @@ export async function documentRoutesPlugin(app: FastifyInstance) {
       bytes = await fs.promises.readFile(filePath);
     }
     const jpeg = await heicToJpeg(bytes);
+    if (documentsLocked() || epoch !== documentsLockEpoch()) {
+      const err = new DocumentsLockedError();
+      return reply.code(err.statusCode).send({ error: err.message, code: err.code });
+    }
     if (!jpeg) return reply.code(422).send({ error: "This photo could not be converted for showing. Download it instead." });
     logActivity({
       event: "library.document.viewed",

@@ -14,7 +14,7 @@ import { documentPlugin } from "../src/modules/library/document/index.js";
 import { forgetForRestart, lockDocuments, setUpEncryption, unlockDocuments } from "../src/modules/library/document/keys/lock.js";
 import { enqueueDocumentScan, processDocumentScanQueue } from "../src/modules/library/document/scanner.js";
 import { setDocumentEngine, type DocumentEngine } from "../src/modules/library/document/text/engine-client.js";
-import { processDocumentTextQueue } from "../src/modules/library/document/text/scanner.js";
+import { enqueueDocumentTextScans, processDocumentTextQueue } from "../src/modules/library/document/text/scanner.js";
 import { registerTagRoutes } from "../src/modules/library/tags.js";
 import { libraryMembersPlugin } from "../src/modules/library/shared/members.js";
 import { bootApp, type BootedApp } from "./helpers/boot.js";
@@ -112,6 +112,28 @@ afterEach(async () => {
 });
 
 describe("moving a document into an encrypted library", () => {
+  it("does not write a plain picture from OCR that finishes after the move", async () => {
+    const deed = (await catalog()).find((doc) => doc.title === "House deed")!;
+    const lateCover = Buffer.concat([COVER, Buffer.from("late plain picture")]);
+    const original = engine();
+    let moved = false;
+    setDocumentEngine({ ...original, read: async (...args) => {
+      const answer = await original.read(...args);
+      if (args[0].includes(Buffer.from(SECRET))) {
+        expect(await move("admin", [deed.id], vaultId)).toMatchObject({ moved: 1, failed: 0 });
+        moved = true;
+        return { ...answer, thumbnail: lateCover };
+      }
+      return answer;
+    } });
+    db.prepare("DELETE FROM item_model_scans WHERE item_id = ?").run(deed.id);
+    enqueueDocumentTextScans(["papers"]);
+    await settle();
+    expect(moved).toBe(true);
+    expect((await catalog()).find((doc) => doc.id === deed.id)).toMatchObject({ libraryId: vaultId, encrypted: true });
+    expect(holding(thumbs, "late plain picture")).toEqual([]);
+  });
+
   it("seals it, removes the plain original, and keeps everything known about it", async () => {
     const before = (await catalog()).find((doc) => doc.title === "House deed")!;
     const categoryId = (db.prepare("SELECT id FROM document_categories WHERE name = 'House'").get() as { id: string }).id;

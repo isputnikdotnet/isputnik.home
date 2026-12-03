@@ -93,7 +93,7 @@ function unseal(key: Buffer, iv: Buffer, bound: Buffer, sealed: Buffer): Buffer 
  *  Writes beside the target and moves into place on finish(), so a half-written
  *  file is never mistaken for a document. Use once; abort() on any failure. */
 export class SealWriter {
-  private readonly fd: number;
+  private fd: number | null = null;
   private readonly partPath: string;
   private readonly fileKey = crypto.randomBytes(32);
   private readonly bound: Buffer;
@@ -120,9 +120,27 @@ export class SealWriter {
     this.bound = crypto.createHash("sha256").update(header).digest();
 
     this.partPath = `${targetPath}.part`;
-    this.fd = fs.openSync(this.partPath, "wx", 0o600);
-    fs.writeSync(this.fd, header);
-    fs.writeSync(this.fd, seal(this.fileKey, nonce(META_COUNTER, META), this.bound, metaPlain));
+    try {
+      this.fd = fs.openSync(this.partPath, "wx", 0o600);
+    } catch (err) {
+      wipe(this.fileKey);
+      throw err; // A pre-existing .part file is not ours to remove.
+    }
+    try {
+      this.writeAll(header);
+      this.writeAll(seal(this.fileKey, nonce(META_COUNTER, META), this.bound, metaPlain));
+    } catch (err) {
+      this.abort();
+      throw err;
+    }
+  }
+
+  private writeAll(bytes: Buffer): void {
+    for (let offset = 0; offset < bytes.length;) {
+      const written = fs.writeSync(this.fd!, bytes, offset, bytes.length - offset, null);
+      if (written <= 0) throw new Error("The encrypted file could not be written completely.");
+      offset += written;
+    }
   }
 
   /** How many bytes of the document have been taken so far. */
@@ -150,21 +168,27 @@ export class SealWriter {
 
   private emit(plain: Buffer, flag: number): void {
     if (this.counter >= META_COUNTER) throw new Error("This file is too large to seal.");
-    fs.writeSync(this.fd, seal(this.fileKey, nonce(this.counter, flag), this.bound, plain));
+    this.writeAll(seal(this.fileKey, nonce(this.counter, flag), this.bound, plain));
     this.counter += 1;
   }
 
   /** Writes the last chunk and puts the file in place. */
   finish(): { size: number; fileId: string } {
     if (this.done) throw new Error("This file is already sealed.");
-    this.emit(Buffer.concat(this.pending), LAST);
-    this.done = true;
-    this.pending = [];
-    wipe(this.fileKey);
-    fs.fsyncSync(this.fd);
-    fs.closeSync(this.fd);
-    fs.renameSync(this.partPath, this.targetPath);
-    return { size: this.plainBytes, fileId: this.fileId };
+    try {
+      this.emit(Buffer.concat(this.pending), LAST);
+      fs.fsyncSync(this.fd!);
+      fs.closeSync(this.fd!);
+      this.fd = null;
+      fs.renameSync(this.partPath, this.targetPath);
+      this.done = true;
+      this.pending = [];
+      wipe(this.fileKey);
+      return { size: this.plainBytes, fileId: this.fileId };
+    } catch (err) {
+      this.abort();
+      throw err;
+    }
   }
 
   /** Gives up: nothing is left behind. Safe to call after finish(). */
@@ -173,7 +197,10 @@ export class SealWriter {
     this.done = true;
     this.pending = [];
     wipe(this.fileKey);
-    try { fs.closeSync(this.fd); } catch { /* already closed */ }
+    if (this.fd !== null) {
+      try { fs.closeSync(this.fd); } catch { /* already closed */ }
+      this.fd = null;
+    }
     fs.rmSync(this.partPath, { force: true });
   }
 }
