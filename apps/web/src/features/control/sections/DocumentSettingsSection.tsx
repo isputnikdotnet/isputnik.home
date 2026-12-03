@@ -13,6 +13,7 @@ import { MessageBox } from "../../../shared/MessageBox";
 import { Modal } from "../../../shared/Modal";
 import { ControlSectionHead } from "../ControlSectionHead";
 import { DocumentEncryptionCard } from "./DocumentEncryptionCard";
+import { DocumentOcrConnectionCard } from "./DocumentOcrConnectionCard";
 
 interface TraySettings {
   path: string | null;
@@ -71,6 +72,7 @@ export function DocumentSettingsSection() {
       )}
 
       <DocumentEncryptionCard />
+      <DocumentOcrConnectionCard />
 
       <GroupedList id="document-tray" title={t("control:documentSettings.trayTitle")} note={t("control:documentSettings.trayNote")}>
         <NavRow

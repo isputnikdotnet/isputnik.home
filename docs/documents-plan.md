@@ -216,9 +216,12 @@ to the engine over the Docker network, and dropped. E2 audits every temporary fi
 
 Reading sends a decrypted document to the engine. What holds there today: every
 request carries the pairing secret, the engine keeps and logs nothing a document
-says, and browsers reach only its admin window through home's gateway. To add:
-home refuses to send an encrypted library's document to an engine that is not on
-this host unless the link is TLS; the guide recommends running the engine with no
+says, and browsers reach only its admin window through home's gateway. Transport
+(built 2026-12-02): HTTPS with certificate verification, or explicit home-network
+administrator permission for the exact HTTP engine address. HTTP is refused by
+default for every document library; same-host location is never inferred from an
+IP address. Every request rechecks permission and refuses redirects. The guide
+recommends running the engine with no
 published port and with a memory limit (both are Docker settings on the engine's
 own container, so they are advice, not something home can enforce); E0 checks what
 the engine's Unraid template publishes today.
@@ -1120,14 +1123,14 @@ Answered 2026-12-02 (owner: "Yes, start L1"), from the lifecycle plan:
 
 Open, 2026-12-02:
 
-4. **The link to the OCR engine.** Decrypted documents go to the engine over plain
-   HTTP with the shared secret. The plan's rule (refuse a non-local engine unless
-   TLS) is not built: home cannot reliably tell "same host" from an address on
-   the LAN — on the owner's Unraid the engine is 192.168.2.133 on br0, though the
-   traffic stays in the host — so a refusal would stop OCR there and a warning
-   would be a false alarm. Options: a setting that names the engine's link as
-   trusted; requiring https for any non-loopback address; or accepting it and
-   saying so in the guide.
+4. **The link to the OCR engine — resolved, built 2026-12-02.** HTTPS is accepted;
+   HTTP requires explicit administrator permission for the exact engine address
+   under Documents › Settings › OCR connection, managed from the home network.
+   This works for the owner's Unraid engine at 192.168.2.133 on br0 without
+   guessing whether it shares the host. Permission is off by default and is
+   checked before every OCR request; redirects are refused. The guide explains
+   that HTTP carries readable documents and the shared secret does not encrypt
+   them. Tests cover refusal, HTTPS, trust, revocation, address changes and access.
 5. **The viewer's own toolbar** (pages, zoom, rotate, print, from the mock-up).
    Building it means pdf.js, which parses the PDF inside the app's own origin; a
    crafted PDF has run script there before (CVE-2024-4367). Today a PDF opens in

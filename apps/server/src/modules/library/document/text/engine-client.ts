@@ -11,6 +11,7 @@ import { appConfigured, appDefinition } from "../../../apps/registry.js";
 import { resolveAppSecret } from "../../../apps/pairing.js";
 import { SYSTEM_ACTOR } from "../../gallery/faces/engine-client.js";
 import { OCR_MODEL } from "./model-id.js";
+import { documentTransportProblem } from "./transport.js";
 
 const FACES = appDefinition("faces");
 
@@ -111,6 +112,8 @@ export function createDocumentEngine(options: DocumentEngineOptions = {}): Docum
   const base = () => {
     const { upstream, secret } = target();
     if (!appConfigured(FACES, upstream, secret).enabled) throw new NoDocumentEngineError(NOT_PAIRED);
+    const problem = documentTransportProblem(upstream);
+    if (problem) throw new NoDocumentEngineError(problem);
     return { upstream, secret };
   };
 
@@ -118,7 +121,7 @@ export function createDocumentEngine(options: DocumentEngineOptions = {}): Docum
     const { upstream } = base();
     let response: Response;
     try {
-      response = await doFetch(`${upstream}${FACES.prefix}/api/health`, { signal: AbortSignal.timeout(PROBE_TIMEOUT_MS) });
+      response = await doFetch(`${upstream}${FACES.prefix}/api/health`, { signal: AbortSignal.timeout(PROBE_TIMEOUT_MS), redirect: "error" });
     } catch (err) {
       throw new NoDocumentEngineError(`The isputnik.faces container did not answer (${err instanceof Error ? err.message : String(err)}).`);
     }
@@ -156,6 +159,9 @@ export function createDocumentEngine(options: DocumentEngineOptions = {}): Docum
       try {
         response = await doFetch(`${upstream}${FACES.prefix}/api/document/read?${query}`, {
           method: "POST",
+          // Never resend decrypted bytes or identity headers to another address,
+          // including an HTTPS → HTTP redirect.
+          redirect: "error",
           headers: {
             ...identityHeaders(SYSTEM_ACTOR, secret, { ip: "127.0.0.1", requestId: `home-${Date.now().toString(36)}` }),
             "content-type": type

@@ -162,7 +162,7 @@ const TAB_KEYWORDS: Partial<Record<ControlSection, string>> = {
 // that names it — a literal union so the template-literal t() call below
 // type-checks (docs/i18n-plan.md's namespace-key typing pitfall #4).
 type SettingKey =
-  | "documentEncryption" | "logRetention" | "systemData" | "appStorage" | "thumbnailStorage" | "backupFolder" | "libraryContainers" | "personalLibraries" | "scanSources" | "backSides"
+  | "documentOcrConnection" | "documentEncryption" | "logRetention" | "systemData" | "appStorage" | "thumbnailStorage" | "backupFolder" | "libraryContainers" | "personalLibraries" | "scanSources" | "backSides"
   | "libraryAccessMembers" | "accountLockout" | "ipAutoBlock" | "passwordPolicy"
   | "newSignInAlerts" | "twoFactorSignIn" | "linkingDevices" | "ipReputation"
   | "deletionProtection" | "backupDownload" | "addTrustedNetwork" | "phoneSyncNetworks" | "scheduledBackups" | "containerBackups" | "defaultTheme"
@@ -177,6 +177,7 @@ type SettingKey =
 // leaving you at the top of a long page to find it again.
 // `page`: the setting is on one part's Diagnostics page (diagnosticsPartHref), not the section's own; `tab` the tab of it.
 const SETTING_ENTRIES: { titleKey: SettingKey; section: ControlSection; keywords: string; anchor?: string; page?: DiagnosticsPart; tab?: DiagnosticsTab }[] = [
+  { titleKey: "documentOcrConnection", section: "documentSettings", anchor: "document-ocr-connection", keywords: "documents OCR engine connection HTTP HTTPS TLS trusted network text reading распознавание текст документов движок соединение доверенная сеть" },
   { titleKey: "documentEncryption", section: "documentSettings", anchor: "document-encryption", keywords: "document encryption encrypt passphrase password recovery key lock unlock locked documents remember on this server restart secure vault шифрование документов зашифровать парольная фраза пароль ключ восстановления заблокировать разблокировать запомнить на сервере перезапуск" },
   { titleKey: "liveSessions", section: "diagnostics", page: "video", tab: "sessions", keywords: "now playing live sessions watching streaming who is watching streams activity plex dashboard transcode direct play bandwidth viewers tv phone resolution codec hdr gpu decode encode subtitles burn in сейчас смотрят сеансы просмотр трансляция кто смотрит прямо сейчас перекодирование зрители телевизор телефон разрешение кодек видеокарта субтитры" },
   { titleKey: "loggingLevel", section: "diagnostics", keywords: "logging log level debug verbose detailed everything trace more logs for a while back to normal журнал уровень отладка подробный всё больше записей на время вернуть обычный" },

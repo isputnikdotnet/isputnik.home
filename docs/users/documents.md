@@ -69,6 +69,27 @@ What encryption protects against: a drive taken out of the server, a copied data
 folder, a stolen backup. What it does not: someone with access to the running
 server while Documents is unlocked.
 
+## Connecting the text reader
+
+Documents uses the paired **isputnik.faces** engine to read text. It receives
+readable copies of files, including files from encrypted libraries.
+
+Use an **HTTPS** engine address (Infrastructure › Services) with a certificate
+the home server trusts. Reading refuses redirects, including HTTPS to HTTP.
+
+If your engine uses **HTTP**, reading is paused until an administrator on the home
+network turns on **Trust this HTTP connection for reading documents** under
+Applications › Documents › Settings › **OCR connection**. This also applies to an
+engine on the same Unraid host, such as one with its own `br0` address: the app
+cannot determine whether an address belongs to that host.
+
+Only enable this if you trust the engine and its network path. HTTP carries the
+readable document without encryption; the pairing secret authenticates requests
+but does not hide their contents. Permission applies to the exact address shown.
+A different address needs its own permission. Turning the setting off stops new
+requests; it cannot recall a document already sent. Once configured, **Read again**
+on a document retries it, or the next scheduled text-reading job picks it up.
+
 ## Adding and finding documents
 
 - **Upload** on the Documents page, into any library you may add to.

@@ -163,11 +163,14 @@ We would rather you hear these from us.
 - **Unlocking does not ask for a fresh second factor.** The plan says it should.
   Today unlocking is for administrators, from the home network only, rate-limited,
   with the five-tries limit. The step-up prompt does not exist in the app yet.
-- **The link to the OCR engine is plain HTTP.** Decrypted documents are sent to
-  the engine container for reading. They go over the Docker network with a
-  shared secret. The plan's rule — refuse to send an encrypted library's
-  documents to an engine on another host unless over TLS — is not built. The
-  engine is meant to run on the same host, and does in the owner's install.
+- **OCR transport can explicitly allow HTTP.** HTTPS is accepted with normal
+  certificate verification; HTTP is refused by default for all document reading.
+  An administrator on the home network may trust the exact configured HTTP engine
+  address in Documents › Settings › OCR connection. This permits unencrypted
+  traffic, including decrypted documents; the shared secret does not encrypt it.
+  No address is inferred to be on the same host. The transport is checked before
+  every request and redirects are refused. Review `document/text/transport.ts`,
+  `transport-routes.ts`, `engine-client.ts`, and `test/document-transport.test.ts`.
 - **The name block carries less than the plan says.** The plan lists the file
   name, title, date on the paper and format; the code stores `name`, `format`,
   `sealedAt` and, for a page picture, `of`. The format spec matches the code.

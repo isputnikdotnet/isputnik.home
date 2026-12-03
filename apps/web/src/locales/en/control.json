@@ -259,6 +259,24 @@
     "rotateFailed": "Unable to replace the key",
     "checkTakes": "Checking it takes {{seconds}} s on this server"
   },
+  "documentOcr": {
+    "title": "OCR connection",
+    "note": "The engine receives readable copies of documents to extract their text, including documents stored encrypted. HTTPS protects the connection. Change the engine address under Infrastructure › Services.",
+    "address": "Engine address",
+    "connection": "Connection",
+    "allowHttp": "Trust this HTTP connection for reading documents",
+    "httpHelp": "Allow readable documents over this unencrypted connection only if you trust the engine and its network path. The shared secret does not encrypt the traffic. Permission applies only to the address above; turning it off stops new requests.",
+    "homeOnly": "Change this setting from the home network.",
+    "saving": "Saving…",
+    "loadFailed": "Unable to load the OCR connection.",
+    "errorTitle": "Unable to update the OCR connection",
+    "state": {
+      "https": "HTTPS: the connection is encrypted and the server certificate is checked.",
+      "http": "HTTP: reading is paused unless you explicitly trust this connection below.",
+      "unconfigured": "Pair the isputnik.faces engine under Infrastructure › Services first.",
+      "invalid": "Set a valid HTTP or HTTPS engine address under Infrastructure › Services. Do not put credentials, a query or a fragment in the address."
+    }
+  },
   "documentSettings": {
     "headDescription": "Encryption, the scanner's folder, and who files what arrives in it.",
     "loadFailedTitle": "Unable to load document settings",
@@ -589,7 +607,8 @@
       "liveSessions": "Live sessions (now playing)",
       "videoHardwareAcceleration": "Video hardware acceleration",
       "savedReports": "Saved diagnostics reports",
-      "documentEncryption": "Document encryption"
+      "documentEncryption": "Document encryption",
+      "documentOcrConnection": "OCR connection"
     }
   },
   "about": {
