@@ -258,9 +258,13 @@ lock/unlock and the remaining scan completes. No database migration was needed.
   trusted. Tests are evidence for the checked behavior, not proof of the design.
 - The PDF viewer is the browser's own viewer embedded in an iframe. The iframe
   is not HTML-sandboxed; the earlier plan wording claiming that was corrected.
-- L1 expiry/archive behavior exists. L2 recycle bin/deletion protection and L3
-  retention rules are still unimplemented. Delete currently removes documents
-  permanently; this review did not add automatic deletion or change that plan.
+- At the time of this review only L1 (expiry, archive) existed. L2 (recycle bin,
+  deletion protection) and L3 (retention rules) were built afterwards, on
+  2026-12-03 (`document/bin.ts`, `document/retention.ts`): Delete now moves a
+  document to the bin, in an encrypted library without moving or unsealing the
+  file, and a retention rule bins only with automatic deletion switched on. A
+  reviewer may want to look at `forgetPurged()`, which keeps a purged document
+  forgotten after a backup is restored.
 
 ### Validation
 
