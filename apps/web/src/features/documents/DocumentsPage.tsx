@@ -1,6 +1,6 @@
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Check, CheckCheck, CheckSquare, FileImage, FileText, FolderClosed, FolderInput, Inbox, LockOpen, Trash2, Upload, X } from "lucide-react";
+import { Check, CheckCheck, CheckSquare, FileImage, FileText, FolderClosed, FolderInput, Inbox, LockOpen, Tags, Trash2, Upload, X } from "lucide-react";
 import { api } from "../../api";
 import { DashboardShell } from "../../app/DashboardShell";
 import { SessionContext } from "../../app/SessionContext";
@@ -16,6 +16,7 @@ import { useDebouncedValue } from "../../shared/useDebouncedValue";
 import { DocumentUpload } from "./DocumentUpload";
 import { DeleteDocuments, deleteSummary, type DeleteOutcome } from "./DeleteDocuments";
 import { MoveDocuments, type MoveOutcome } from "./MoveDocuments";
+import { TagDocuments, tagSummary, type TagOutcome } from "./TagDocuments";
 import { moveSummary } from "./moveSummary";
 import { BIN_HREF, TO_FILE_HREF, documentHref, type DocumentCatalog, type DocumentFilters, type DocumentItem, type DocumentLibrary, type DocumentSort, type DocumentTray } from "./types";
 import { DocumentCategoryIcon } from "../audiobooks/categoryIcons";
@@ -82,6 +83,8 @@ export function DocumentsPage() {
   const [selected, setSelected] = useState<Set<string> | null>(null);
   const [moving, setMoving] = useState(false);
   const [moved, setMoved] = useState<MoveOutcome | null>(null);
+  const [tagging, setTagging] = useState(false);
+  const [tagged, setTagged] = useState<TagOutcome | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [deleted, setDeleted] = useState<DeleteOutcome | null>(null);
   const toggle = useCallback((id: string) => setSelected((current) => {
@@ -177,6 +180,10 @@ export function DocumentsPage() {
                   <CheckCheck size={16} aria-hidden="true" />
                   <span className="toolbar-label">{t("common.all")}</span>
                 </Button>
+                <Button variant="toolbar" onClick={() => setTagging(true)} disabled={selected.size === 0}>
+                  <Tags size={16} aria-hidden="true" />
+                  <span className="toolbar-label">{t("documents.bulkTags.button")}</span>
+                </Button>
                 <Button variant="toolbar" onClick={() => setMoving(true)} disabled={selected.size === 0}>
                   <FolderInput size={16} aria-hidden="true" />
                   <span className="toolbar-label">{t("documents.move.button")}</span>
@@ -240,7 +247,7 @@ export function DocumentsPage() {
               )}
               {/* Somewhere to move to: a second library this person may add to. */}
               {uploadable.length > 0 && (
-                <Button variant="toolbar" onClick={() => { setNotice(""); setMoved(null); setDeleted(null); setSelected(new Set()); }}>
+                <Button variant="toolbar" onClick={() => { setNotice(""); setMoved(null); setTagged(null); setDeleted(null); setSelected(new Set()); }}>
                   <CheckSquare size={16} aria-hidden="true" />
                   <span className="toolbar-label">{t("documents.select")}</span>
                 </Button>
@@ -276,6 +283,9 @@ export function DocumentsPage() {
         {notice && <MessageBox tone="success" title={t("documents.upload.doneTitle")}>{notice}</MessageBox>}
         {moved && (
           <MessageBox tone={moved.failed + moved.forbidden > 0 ? "warning" : "success"} title={t("documents.move.doneTitle")}>{moveSummary(t, moved)}</MessageBox>
+        )}
+        {tagged && (
+          <MessageBox tone={tagged.failed + tagged.forbidden > 0 ? "warning" : "success"} title={t("documents.bulkTags.doneTitle")}>{tagSummary(t, tagged)}</MessageBox>
         )}
         {deleted && (
           <MessageBox
@@ -350,6 +360,13 @@ export function DocumentsPage() {
           ids={documents.filter((item) => selected.has(item.id)).map((item) => item.id)}
           onClose={() => setDeleting(false)}
           onDeleted={(outcome) => { setDeleting(false); setSelected(null); setDeleted(outcome); setRevision((n) => n + 1); }}
+        />
+      )}
+      {tagging && selected && (
+        <TagDocuments
+          ids={documents.filter((item) => selected.has(item.id)).map((item) => item.id)}
+          onClose={() => setTagging(false)}
+          onDone={(outcome) => { setTagging(false); setSelected(null); setTagged(outcome); setRevision((n) => n + 1); }}
         />
       )}
       {moving && selected && (() => {

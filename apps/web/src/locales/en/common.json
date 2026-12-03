@@ -1906,6 +1906,23 @@
       "onThePaper": "On the paper:",
       "offers": "Found on the paper: {{field}}",
       "use": "Use {{value}}"
+    },
+    "bulkTags": {
+      "button": "Tags",
+      "title_one": "Tags of this document",
+      "title_other": "Tags of {{count}} documents",
+      "apply": "Apply",
+      "applying": "Applying…",
+      "failedTitle": "Unable to change tags",
+      "failed": "The tags could not be changed.",
+      "doneTitle": "Tags changed",
+      "done_one": "Tags changed on {{count}} document.",
+      "done_other": "Tags changed on {{count}} documents.",
+      "none": "No document's tags changed.",
+      "forbidden_one": "{{count}} was left: you may not edit documents in its library.",
+      "forbidden_other": "{{count}} were left: you may not edit documents in their libraries.",
+      "someFailed_one": "{{count}} could not be changed.",
+      "someFailed_other": "{{count}} could not be changed."
     }
   }
 }

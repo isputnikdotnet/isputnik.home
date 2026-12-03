@@ -498,6 +498,14 @@ function DocumentPanel({ doc, formatLabel, showText, onToggleText, onChanged, on
                     onRemove={(tag) => set("tags", draft.tags.filter((other) => other !== tag))}
                   />
                 </div>
+                <FromTheText
+                  field={t("documents.field.tags")}
+                  auto={false}
+                  offers={(offers?.tags ?? [])
+                    .filter((name) => !draft.tags.some((tag) => tag.toLowerCase() === name.toLowerCase()))
+                    .map((name) => ({ value: name, name, label: name }))}
+                  onPick={(value) => set("tags", [...draft.tags, value])}
+                />
               </PanelRow>
               <PanelRow icon={<UserRound size={17} />}>
                 <div className="field">

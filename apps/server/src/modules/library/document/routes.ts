@@ -53,7 +53,7 @@ import {
   KeywordError, MAX_KEYWORD, addCategoryKeywords, applyKeywordsToUncategorized, deleteCategoryKeyword,
   listCategoryKeywords, updateCategoryKeyword
 } from "./keywords.js";
-import { documentTagCounts, documentTags, documentTagsByIds, setDocumentTags } from "./tags.js";
+import { addDocumentTags, documentTagCounts, documentTagCountsFor, documentTags, documentTagsByIds, removeDocumentTags, setDocumentTags } from "./tags.js";
 import {
   MAX_CORRESPONDENT, MAX_NOTE, cleanCorrespondent, correspondentsToManage, documentCorrespondentCounts, documentNote,
   removeCorrespondent, renameCorrespondent, setDocumentCorrespondent, setDocumentNote
@@ -306,6 +306,14 @@ const protectSchema = z.object({ protected: z.boolean() });
 const binSettingsSchema = z.object({ days: z.number().int().min(1).max(365).optional(), autoDisposal: z.boolean().optional() });
 
 const deleteSchema = z.object({ ids: z.array(z.string().trim().min(1).max(64)).min(1).max(200) });
+
+const tagName = z.string().trim().min(1).max(80);
+const bulkTagsSchema = z.object({
+  ids: z.array(z.string().trim().min(1).max(64)).min(1).max(200),
+  add: z.array(tagName).max(50).default([]),
+  remove: z.array(tagName).max(50).default([])
+});
+const currentTagsSchema = z.object({ ids: z.array(z.string().trim().min(1).max(64)).min(1).max(1000) });
 
 const moveSchema = z.object({
   ids: z.array(z.string().trim().min(1).max(64)).min(1).max(200),
@@ -1329,6 +1337,52 @@ export async function documentRoutesPlugin(app: FastifyInstance) {
   // of a library needs the right to delete there; putting it into one needs the
   // right to add. Both libraries must be open to the asker from here, so a
   // locked library can be neither end.
+  // The tags a selection of documents wears, and on how many of them: what the
+  // bulk tag editor opens on. Only documents this person may open are counted.
+  app.post("/api/library/documents/tags/current", { preHandler: guarded }, async (request, reply) => {
+    const parsed = parseBody(currentTagsSchema, request.body);
+    if (parsed.error) return reply.code(400).send({ error: "Invalid selection", details: parsed.error });
+    const visible = [...new Set(parsed.data.ids)].filter((id) => readableDocument(request, id) !== null);
+    return reply.header("Cache-Control", "private, no-store").send(documentTagCountsFor(visible));
+  });
+
+  // Add tags to, or take them off, several documents at once. Nothing else about a
+  // document's tags changes. Documents this person may not edit are counted, not
+  // touched; the log says how many, never which tags.
+  app.post("/api/library/documents/tags", { preHandler: guarded }, async (request, reply) => {
+    const parsed = parseBody(bulkTagsSchema, request.body);
+    if (parsed.error) return reply.code(400).send({ error: "Choose documents and tags.", details: parsed.error });
+    const { add, remove } = parsed.data;
+    if (add.length === 0 && remove.length === 0) return reply.code(400).send({ error: "Choose tags to add or remove." });
+    const user = request.user!;
+    let changed = 0;
+    let forbidden = 0;
+    let failed = 0;
+    db.transaction(() => {
+      for (const id of [...new Set(parsed.data.ids)]) {
+        const row = readableDocument(request, id);
+        if (!row) { failed += 1; continue; }
+        if (!canUserWriteLibrary({ id: row.library_id }, user.id, user.role)) { forbidden += 1; continue; }
+        // Removed first: a tag both taken off and put on ends up on.
+        const removed = removeDocumentTags(id, remove);
+        const added = addDocumentTags(id, add);
+        if (removed || added) {
+          changed += 1;
+          db.prepare("UPDATE library_items SET updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = ?").run(id);
+        }
+      }
+    })();
+    if (changed > 0) {
+      logActivity({
+        event: "library.document.tags_changed",
+        actorUserId: user.id,
+        detail: `Changed the tags of ${changed} document${changed === 1 ? "" : "s"}.`,
+        ipAddress: request.ip
+      });
+    }
+    return reply.send({ changed, forbidden, failed });
+  });
+
   app.post("/api/library/documents/move", { preHandler: guarded }, async (request, reply) => {
     const parsed = parseBody(moveSchema, request.body);
     if (parsed.error) return reply.code(400).send({ error: "Choose documents and a library.", details: parsed.error });

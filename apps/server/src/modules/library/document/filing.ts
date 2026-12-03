@@ -185,6 +185,24 @@ function correspondentsIn(libraryId: string, haystack: string, exceptItem: strin
     .map((entry) => entry.name);
 }
 
+/** Tags already worn by other documents of this library whose name stands in
+ *  the words, the longest first. Only ever offered, never put on by the app: a
+ *  tag is a person's own label, and a word in passing is no reason for one. */
+function tagsIn(libraryId: string, haystack: string, exceptItem: string): string[] {
+  const names = db.prepare(`
+    SELECT MIN(document_tags.name) AS name
+    FROM document_tags
+    JOIN library_items ON library_items.id = document_tags.item_id AND library_items.deleted_at IS NULL
+    WHERE library_items.library_id = ? AND document_tags.item_id <> ?
+    GROUP BY document_tags.key
+  `).all(libraryId, exceptItem) as { name: string }[];
+  return names
+    .map((row) => ({ name: row.name, words: wordForm(row.name) }))
+    .filter((entry) => entry.words.length >= 3 && haystack.includes(` ${entry.words} `))
+    .sort((a, b) => b.words.length - a.words.length || a.name.localeCompare(b.name))
+    .map((entry) => entry.name);
+}
+
 // ── Filling and suggesting ───────────────────────────────────────────────────
 
 const pagesOf = (itemId: string) => documentPagesText(itemId).map((page) => page.text);
@@ -245,6 +263,8 @@ export function fillAllFromText(today = new Date()): { dates: number; correspond
 export interface Suggestions {
   dates: string[];
   correspondents: string[];
+  /** Tags of the library named in it (offered only, never added by the app). */
+  tags: string[];
   /** The category the keywords point to, or null. */
   categoryId: string | null;
   /** Which details the app filled in and no one has saved since. */
@@ -256,11 +276,13 @@ export interface Suggestions {
  *  at the moment, so a person who picked another can still go back. */
 export function documentSuggestions(itemId: string, today = new Date()): Suggestions {
   const facts = factsOf(itemId);
-  if (!facts) return { dates: [], correspondents: [], categoryId: null, autoFilled: [] };
+  if (!facts) return { dates: [], correspondents: [], tags: [], categoryId: null, autoFilled: [] };
   const pages = pagesOf(itemId);
+  const haystack = haystackOf(facts, pages);
   return {
     dates: documentDates(facts, pages, today).all.slice(0, MAX_SUGGESTIONS),
-    correspondents: correspondentsIn(facts.libraryId, haystackOf(facts, pages), itemId).slice(0, MAX_SUGGESTIONS),
+    correspondents: correspondentsIn(facts.libraryId, haystack, itemId).slice(0, MAX_SUGGESTIONS),
+    tags: tagsIn(facts.libraryId, haystack, itemId).slice(0, MAX_SUGGESTIONS * 2),
     categoryId: matchDocumentCategory(itemId),
     autoFilled: autoFilledFields(itemId)
   };

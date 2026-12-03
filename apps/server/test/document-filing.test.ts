@@ -10,6 +10,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { db } from "../src/db.js";
 import { documentPlugin } from "../src/modules/library/document/index.js";
 import { setDocumentCorrespondent } from "../src/modules/library/document/details.js";
+import { documentTags, setDocumentTags } from "../src/modules/library/document/tags.js";
 import { listDocumentCategories } from "../src/modules/library/document/categories.js";
 import { datesInText, fillFromText, paperDate } from "../src/modules/library/document/filing.js";
 import { enqueueDocumentScan, processDocumentScanQueue } from "../src/modules/library/document/scanner.js";
@@ -46,7 +47,7 @@ beforeEach(async () => {
   dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "documents-filing-")));
   thumbs = fs.mkdtempSync(path.join(os.tmpdir(), "documents-filing-thumbs-"));
   resetDb();
-  for (const table of ["document_items", "document_pages", "document_text", "document_item_category", "document_item_correspondent", "document_auto_filled", "document_categories", "document_category_keywords", "document_category_icons", "jobs"]) {
+  for (const table of ["document_items", "document_pages", "document_text", "document_item_category", "document_item_correspondent", "document_tags", "document_auto_filled", "document_categories", "document_category_keywords", "document_category_icons", "jobs"]) {
     db.prepare(`DELETE FROM ${table}`).run();
   }
   db.prepare("DELETE FROM app_settings WHERE key IN ('documents.categories_seeded', 'documents.category_icons_seeded', 'documents.tray')").run();
@@ -178,5 +179,44 @@ describe("filing help over the API", () => {
     expect(filled.json()).toEqual({ dates: 2, correspondents: 1, categories: 0 });
     const detail = (db.prepare("SELECT detail FROM activity_logs WHERE event = 'library.document.filled_from_text'").get() as { detail: string }).detail;
     expect(detail).toBe("Filled in from the text: 2 dates, 1 correspondent, 0 categories.");
+  });
+});
+
+describe("tags", () => {
+  it("are offered when the text names one the library uses, never put on by the app", async () => {
+    setDocumentTags(idOf("Statement.pdf"), ["Flat on Linden St", "Taxes 2024"]);
+    setDocumentTags(idOf("Clinic.pdf"), ["Riverside"]);
+    const letter = idOf("Letter.pdf");
+    storeDocumentPages(letter, [{ page: 1, source: "ocr", text: "About the flat on Linden St, and the Riverside clinic" }]);
+    fillFromText(letter);
+    expect(documentTags(letter)).toEqual([]);
+    const offered = (await as("mum", "GET", `/api/library/documents/${letter}/suggestions`)).json();
+    // Riverside is another library's: never offered here.
+    expect(offered.tags).toEqual(["Flat on Linden St"]);
+  });
+
+  it("are added to and taken off several documents at once", async () => {
+    const statement = idOf("Statement.pdf");
+    const letter = idOf("Letter.pdf");
+    setDocumentTags(statement, ["Bank", "Old"]);
+    setDocumentTags(letter, ["Old"]);
+    const current = await as("mum", "POST", "/api/library/documents/tags/current", { ids: [statement, letter, idOf("Clinic.pdf")] });
+    // The private library's document is not mum's to see: not counted.
+    expect(current.json()).toEqual({ items: 2, tags: [{ name: "Old", count: 2 }, { name: "Bank", count: 1 }] });
+
+    const changed = await as("mum", "POST", "/api/library/documents/tags", { ids: [statement, letter, idOf("Clinic.pdf")], add: ["House move"], remove: ["old"] });
+    expect(changed.json()).toEqual({ changed: 2, forbidden: 0, failed: 1 });
+    expect(documentTags(statement)).toEqual(["Bank", "House move"]);
+    expect(documentTags(letter)).toEqual(["House move"]);
+    const detail = (db.prepare("SELECT detail FROM activity_logs WHERE event = 'library.document.tags_changed'").get() as { detail: string }).detail;
+    expect(detail).toBe("Changed the tags of 2 documents.");
+  });
+
+  it("are changed in bulk only where the person may edit", async () => {
+    const statement = idOf("Statement.pdf");
+    const changed = await as("dad", "POST", "/api/library/documents/tags", { ids: [statement], add: ["Mine"] });
+    expect(changed.json()).toEqual({ changed: 0, forbidden: 1, failed: 0 });
+    expect(documentTags(statement)).toEqual([]);
+    expect((await as("dad", "POST", "/api/library/documents/tags", { ids: [statement] })).statusCode).toBe(400);
   });
 });

@@ -1233,6 +1233,18 @@ one a person set, and says what it filled.
   correspondents named in it, the category its keywords point to. The panel shows
   those not in the field at the moment as one-click chips under it, so a person who
   picked another can go back.
+- **Tags** (owner, 2026-12-03: "build both"), what books have for tags:
+  - *Offered from the text*: tags already on other documents of the SAME library
+    whose name stands in the words, as chips under Tags. Never added by the app —
+    unlike books, where a file's own genres become tags, a paper has no metadata,
+    and rules "word → tag" (Paperless's) would scatter labels and need a second
+    rule list. Revisit only if the same chip keeps being clicked for the same word.
+  - *Bulk*: Select › Tags on the Documents page, the shared `BulkTagEditor` (given a
+    `currentPath`, since documents keep their tags in the documents database):
+    `POST /api/library/documents/tags/current` counts a selection's tags over the
+    documents the person may open; `POST /api/library/documents/tags` adds and
+    removes (removed first), only where the person may edit, answering changed /
+    forbidden / failed. The log counts documents, never tag names.
 - Tests: `apps/server/test/document-filing.test.ts`, `apps/web/test/DocumentFiling.test.tsx`.
 - **Not built**: match words for correspondents (Paperless's matching) — only a
   name already used is found; reading a correspondent nobody has used yet (a

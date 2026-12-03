@@ -190,6 +190,8 @@ export type FilingField = "date" | "correspondent" | "category";
 export interface DocumentSuggestions {
   dates: string[];
   correspondents: string[];
+  /** Tags of the library named in its text: offered, never added by the app. */
+  tags: string[];
   categoryId: string | null;
   autoFilled: FilingField[];
 }

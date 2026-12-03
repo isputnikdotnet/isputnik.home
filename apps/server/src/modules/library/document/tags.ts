@@ -172,3 +172,48 @@ export function applyPendingDocumentTagChanges(): number {
   })();
   return list.length;
 }
+
+/** Put these tags on a document, keeping the ones it has. Returns whether any was new. */
+export function addDocumentTags(itemId: string, names: string[]): boolean {
+  const insert = db.prepare("INSERT OR IGNORE INTO document_tags (item_id, key, name) VALUES (?, ?, ?)");
+  let added = false;
+  for (const raw of names) {
+    const name = raw.replace(/\s+/g, " ").trim();
+    const key = normalizeText(name);
+    if (key && insert.run(itemId, key, name).changes === 1) added = true;
+  }
+  return added;
+}
+
+/** Take these tags off a document, by name however it was typed. Returns whether any was there. */
+export function removeDocumentTags(itemId: string, names: string[]): boolean {
+  const remove = db.prepare("DELETE FROM document_tags WHERE item_id = ? AND key = ?");
+  let removed = false;
+  for (const raw of names) {
+    const key = normalizeText(raw.replace(/\s+/g, " ").trim());
+    if (key && remove.run(itemId, key).changes > 0) removed = true;
+  }
+  return removed;
+}
+
+/** The tags these documents wear and on how many of them: what the bulk tag
+ *  editor opens on (shared/tags/BulkTagEditor, the shape of itemTagCounts). */
+export function documentTagCountsFor(itemIds: string[]): { items: number; tags: { name: string; count: number }[] } {
+  const counts = new Map<string, { name: string; count: number }>();
+  for (let start = 0; start < itemIds.length; start += 500) {
+    const batch = itemIds.slice(start, start + 500);
+    const rows = db.prepare(`
+      SELECT key, MIN(name) AS name, COUNT(DISTINCT item_id) AS count FROM document_tags
+      WHERE item_id IN (${batch.map(() => "?").join(", ")})
+      GROUP BY key
+    `).all(...batch) as { key: string; name: string; count: number }[];
+    for (const row of rows) {
+      const seen = counts.get(row.key);
+      counts.set(row.key, { name: seen?.name ?? row.name, count: (seen?.count ?? 0) + row.count });
+    }
+  }
+  return {
+    items: itemIds.length,
+    tags: [...counts.values()].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name))
+  };
+}

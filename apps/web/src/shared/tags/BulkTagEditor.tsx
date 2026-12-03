@@ -36,13 +36,17 @@ export function BulkTagEditor({
   suggestions,
   value,
   onChange,
-  busy = false
+  busy = false,
+  currentPath = "/api/library/items/tags/current"
 }: {
   itemIds: string[];
   suggestions: TagSuggestion[];
   value: BulkTagChange;
   onChange: (change: BulkTagChange) => void;
   busy?: boolean;
+  /** Where the selection's tags are counted: documents keep theirs apart
+   *  (/api/library/documents/tags/current), in the same shape. */
+  currentPath?: string;
 }) {
   const { t } = useTranslation(["common"]);
   const [current, setCurrent] = useState<Current | null>(null);
@@ -54,7 +58,7 @@ export function BulkTagEditor({
       const counts = new Map<string, number>();
       let items = 0;
       for (const ids of bulkBatches(itemIds, CURRENT_BATCH)) {
-        const part = await api<Current>("/api/library/items/tags/current", {
+        const part = await api<Current>(currentPath, {
           method: "POST",
           body: JSON.stringify({ ids })
         });

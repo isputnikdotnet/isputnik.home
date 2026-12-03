@@ -145,6 +145,15 @@ on a document retries it, or the next scheduled text-reading job picks it up.
   text says for it, one click each: the other dates written on it, other
   correspondents of the library named in it, the category its keywords point to.
   Nothing is filled in until you press **Save**.
+- Under **Tags**, **On the paper** offers the tags already used in the same library
+  whose name stands in the text. Tags are only ever offered, never put on by the
+  app: a tag is your own label, and a word in passing is no reason for one.
+- **Tags for several documents**: **Select** on the Documents page, pick the
+  documents, then **Tags**. The window opens on the tags they already wear, each
+  saying on how many when it is not all of them; × takes a tag off every chosen
+  document and a tag picked in the box goes on every one. Nothing changes before
+  **Apply**, and nothing else about their tags changes. Documents in a library you
+  may not edit are left as they are, and the page says how many.
 - **Fill in from the text** (Control panel › Applications › Documents ›
   Overview, administrators) does the same for every document at once — for
   papers read before this existed, or after you added correspondents or keywords —

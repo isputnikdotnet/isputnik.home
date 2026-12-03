@@ -24,7 +24,7 @@ beforeEach(() => {
     retention: { mode: "keep", source: "none", rule: null, disposeDate: null, missing: null, protected: false },
     autoFilled: ["correspondent", "date"]
   };
-  offers = { dates: ["2024-03-20"], correspondents: ["HMRC"], categoryId: "c-bank", autoFilled: ["correspondent", "date"] };
+  offers = { dates: ["2024-03-20"], correspondents: ["HMRC"], tags: ["Flat on Linden St"], categoryId: "c-bank", autoFilled: ["correspondent", "date"] };
   mockApi.mockReset();
   mockApi.mockImplementation(async (path, options) => {
     if (path === "/api/library/documents/d1" && options?.method === "PATCH") {
@@ -56,9 +56,13 @@ describe("filing help in a document's details", () => {
     expect(within(categories).getByRole("button", { name: "Use Banking" })).toBeInTheDocument();
     expect(within(screen.getByRole("group", { name: "Found on the paper: Correspondent" })).getByRole("button", { name: "Use HMRC" })).toBeInTheDocument();
 
+    // A tag the library uses, named in the text: one click puts it on, nothing before.
+    await userEvent.click(within(screen.getByRole("group", { name: "Found on the paper: Tags" })).getByRole("button", { name: "Use Flat on Linden St" }));
+    expect(screen.queryByRole("group", { name: "Found on the paper: Tags" })).toBeNull();
+
     await userEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(mockApi).toHaveBeenCalledWith("/api/library/documents/d1", {
-      method: "PATCH", body: JSON.stringify({ documentDate: "2024-03-20" })
+      method: "PATCH", body: JSON.stringify({ documentDate: "2024-03-20", tags: ["Flat on Linden St"] })
     }));
   });
 
@@ -68,6 +72,28 @@ describe("filing help in a document's details", () => {
     expect(await screen.findByText("Barclays Bank")).toBeInTheDocument();
     expect(screen.queryByText("From the text — check it")).toBeNull();
     expect(mockApi).not.toHaveBeenCalledWith("/api/library/documents/d1/suggestions");
+  });
+});
+
+describe("tags for several documents", () => {
+  it("are added to every chosen document from the selection", async () => {
+    const { TagDocuments } = await import("../src/features/documents/TagDocuments");
+    const done = vi.fn();
+    mockApi.mockImplementation(async (path, options) => {
+      if (path === "/api/library/documents/tags/current") return { items: 2, tags: [{ name: "Old", count: 1 }] };
+      if (path === "/api/library/documents/tags") {
+        expect(JSON.parse(String(options?.body))).toEqual({ ids: ["a", "b"], add: [], remove: ["Old"] });
+        return { changed: 1, forbidden: 1, failed: 0 };
+      }
+      if (path === "/api/library/tags") return { tags: [] };
+      throw new Error(`unexpected ${path}`);
+    });
+    render(<TagDocuments ids={["a", "b"]} onClose={() => undefined} onDone={done} />);
+    const dialog = await screen.findByRole("dialog", { name: "Tags of 2 documents" });
+    expect(within(dialog).getByRole("button", { name: "Apply" })).toBeDisabled();
+    await userEvent.click(await within(dialog).findByRole("button", { name: /Old/ }));
+    await userEvent.click(within(dialog).getByRole("button", { name: "Apply" }));
+    await waitFor(() => expect(done).toHaveBeenCalledWith({ changed: 1, forbidden: 1, failed: 0 }));
   });
 });
 
