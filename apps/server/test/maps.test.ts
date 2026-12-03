@@ -170,6 +170,14 @@ describe("rewriting a style", () => {
     });
   });
 
+  it("keeps the map when the style names the backup planet", () => {
+    const backup = { ...STYLE, sources: { ...STYLE.sources, openmaptiles: { type: "vector", url: `${UPSTREAM}/backup_planet` } } };
+    const { style, dropped } = rewriteStyle(backup, urls, TILEJSON);
+    expect(dropped).toEqual([]);
+    expect(style.layers?.map((layer) => layer.id)).toEqual(["background", "hillshade", "water"]);
+    expect(style.sources?.openmaptiles).toMatchObject({ type: "vector", tiles: ["/api/map/tiles/{z}/{x}/{y}.pbf?share=tok"] });
+  });
+
   it("credits the map in its own words, never with HTML taken from the provider", () => {
     // MapLibre writes a source's attribution into the page as HTML.
     const hostile = { ...TILEJSON, attribution: '<img src=x onerror="alert(1)">' };
