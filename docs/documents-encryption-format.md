@@ -9,7 +9,8 @@ against libraries the app wrote.
 
 **Not audited.** This format has not been reviewed by anyone outside the project.
 It uses standard primitives in a published construction, but until it has been
-reviewed, treat it as careful engineering rather than as proven.
+reviewed, treat it as careful engineering rather than as proven. A reviewer starts
+from [documents-encryption-review.md](documents-encryption-review.md).
 
 All primitives are from Node's `crypto`: AES-256-GCM, Argon2id, HKDF-SHA-256,
 SHA-256. Integers are big-endian. Strings used as associated data or HKDF `info`

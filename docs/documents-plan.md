@@ -201,6 +201,8 @@ age and Tink use) rather than one of our own. The rules, each with a test:
   folder alone, without the database.
 - **Review.** The format is written down with test vectors before E2 builds on it,
   and is to be read by someone outside the project before Documents is released.
+  The pack for that reader is [documents-encryption-review.md](documents-encryption-review.md)
+  (2026-12-02): scope, claims and their tests, open questions, known gaps.
   Until that has happened the release notes say it has not. Chunks make two things possible: a file larger than memory, and
 answering a browser's range request for the middle of a PDF by decrypting only the
 chunks it covers. The format is written down in `docs/` and is what the recovery
