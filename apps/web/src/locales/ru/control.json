@@ -198,7 +198,8 @@
     "keywordsTaken_one": "Уже ключевое слово другой категории: {{words}}.",
     "keywordsTaken_few": "Уже ключевые слова других категорий: {{words}}.",
     "keywordsTaken_many": "Уже ключевые слова других категорий: {{words}}.",
-    "keywordsTaken_other": "Уже ключевые слова других категорий: {{words}}."
+    "keywordsTaken_other": "Уже ключевые слова других категорий: {{words}}.",
+    "iconLabel": "Значок"
   },
   "documentEncryption": {
     "title": "Шифрование",

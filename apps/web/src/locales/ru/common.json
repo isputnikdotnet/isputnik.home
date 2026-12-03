@@ -2054,6 +2054,32 @@
         "date": "Не запланировано: выберите дату."
       },
       "notScheduledShort": "Не запланировано"
+    },
+    "icons": {
+      "folder": "Папка",
+      "file-text": "Документ",
+      "id-card": "Удостоверение",
+      "landmark": "Госорганы",
+      "piggy-bank": "Сбережения",
+      "wallet": "Кошелёк",
+      "credit-card": "Карта",
+      "receipt": "Чек",
+      "shield": "Страховка",
+      "stethoscope": "Врач",
+      "heart-pulse": "Здоровье",
+      "house": "Дом",
+      "building": "Здание",
+      "zap": "Коммунальные услуги",
+      "phone": "Телефон",
+      "wrench": "Ремонт",
+      "car": "Машина",
+      "plane": "Путешествия",
+      "briefcase": "Работа",
+      "graduation-cap": "Учёба",
+      "scale": "Право",
+      "baby": "Дети",
+      "paw-print": "Питомцы",
+      "archive": "Архив"
     }
   }
 }

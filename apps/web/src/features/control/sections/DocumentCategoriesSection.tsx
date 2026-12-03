@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ArrowDown, ArrowUp, FolderKanban, Plus, RefreshCw, Shapes } from "lucide-react";
+import { ArrowDown, ArrowUp, Plus, RefreshCw, Shapes } from "lucide-react";
 import { ApiError, api } from "../../../api";
 import { SelectField } from "../../../shared/SelectField";
 import { formatDate } from "../../../shared/dates";
@@ -13,6 +13,8 @@ import { MessageBox } from "../../../shared/MessageBox";
 import { Modal } from "../../../shared/Modal";
 import { ControlSectionHead } from "../ControlSectionHead";
 import { KeywordChip } from "./CategoriesSection";
+import { IconPicker } from "../../../shared/IconPicker";
+import { DOCUMENT_CATEGORY_ICONS, DocumentCategoryIcon } from "../../audiobooks/categoryIcons";
 
 type RuleFrom = "expiry" | "archive" | "paper" | "added";
 
@@ -20,6 +22,8 @@ interface Category {
   id: string;
   name: string;
   sortOrder: number;
+  /** Its icon's key; null: a folder. */
+  icon: string | null;
   documents: number;
   /** Its retention rule (L3); null: kept forever. */
   retention: { from: RuleFrom; months: number; days: number } | null;
@@ -52,6 +56,7 @@ export function DocumentCategoriesSection() {
   const [open, setOpen] = useState<Category | null>(null);
   const [deleting, setDeleting] = useState<Category | null>(null);
   const [name, setName] = useState("");
+  const [icon, setIcon] = useState("folder");
   // The rule being edited in the open category's window.
   const [ruleOn, setRuleOn] = useState(false);
   const [ruleFrom, setRuleFrom] = useState<RuleFrom>("paper");
@@ -68,6 +73,7 @@ export function DocumentCategoriesSection() {
 
   const openCategory = (category: Category) => {
     setName(category.name);
+    setIcon(category.icon ?? "folder");
     setDialogError("");
     setRuleOn(category.retention !== null);
     setRuleFrom(category.retention?.from ?? "paper");
@@ -80,6 +86,7 @@ export function DocumentCategoriesSection() {
   };
   const ruleNow = ruleOn ? { from: ruleFrom, ...periodValue(rulePeriod) } : null;
   const ruleChanged = open !== null && JSON.stringify(ruleNow) !== JSON.stringify(open.retention);
+  const iconChanged = open !== null && icon !== (open.icon ?? "folder");
 
   // Before a changed rule is saved, say what it would schedule.
   useEffect(() => {
@@ -105,6 +112,9 @@ export function DocumentCategoriesSection() {
       let answer: { categories: Category[] } | null = null;
       if (name.trim() !== open.name) {
         answer = await api<{ categories: Category[] }>(`${URL}/${encodeURIComponent(open.id)}`, { method: "PATCH", body: JSON.stringify({ name: name.trim() }) });
+      }
+      if (iconChanged) {
+        answer = await api<{ categories: Category[] }>(`${URL}/${encodeURIComponent(open.id)}/icon`, { method: "PUT", body: JSON.stringify({ icon }) });
       }
       if (ruleChanged) {
         answer = await api<{ categories: Category[] }>(`${URL}/${encodeURIComponent(open.id)}/retention`, { method: "PUT", body: JSON.stringify({ rule: ruleNow }) });
@@ -229,7 +239,7 @@ export function DocumentCategoriesSection() {
         {(categories ?? []).map((category) => (
           <NavRow
             key={category.id}
-            icon={<FolderKanban size={17} />}
+            icon={<DocumentCategoryIcon icon={category.icon} size={17} />}
             label={category.name}
             value={t("control:documentCategories.count", { count: category.documents })}
             sub={[ruleSummary(category.retention), keywordsOf(category).length > 0 ? t("control:documentCategories.keywordCount", { count: keywordsOf(category).length }) : undefined].filter(Boolean).join(" · ") || undefined}
@@ -267,6 +277,16 @@ export function DocumentCategoriesSection() {
           onSubmit={(event) => { event.preventDefault(); save(); }}
         >
           <Field label={t("control:documentCategories.nameLabel")} value={name} onChange={setName} />
+          <div className="field">
+            <span>{t("control:documentCategories.iconLabel")}</span>
+            <IconPicker
+              label={t("control:documentCategories.iconLabel")}
+              value={icon}
+              onChange={setIcon}
+              disabled={busy}
+              options={DOCUMENT_CATEGORY_ICONS.map((key) => ({ value: key, label: t(`common:documents.icons.${key}`), icon: <DocumentCategoryIcon icon={key} size={18} /> }))}
+            />
+          </div>
           <SelectField
             label={t("control:documentCategories.retentionLabel")}
             value={ruleOn ? "delete" : "keep"}
@@ -360,7 +380,7 @@ export function DocumentCategoriesSection() {
           <div className="modal-actions">
             <Button variant="text" danger disabled={busy} onClick={() => setDeleting(open)}>{t("control:documentCategories.delete")}</Button>
             <Button variant="secondary" disabled={busy} onClick={closeAll}>{t("common:common.cancel")}</Button>
-            <Button variant="primary" type="submit" disabled={busy || name.trim() === "" || (name.trim() === open.name && !ruleChanged) || (ruleOn && !rulePeriod)}>
+            <Button variant="primary" type="submit" disabled={busy || name.trim() === "" || (name.trim() === open.name && !ruleChanged && !iconChanged) || (ruleOn && !rulePeriod)}>
               {busy ? t("control:documentCategories.saving") : t("control:documentCategories.save")}
             </Button>
           </div>

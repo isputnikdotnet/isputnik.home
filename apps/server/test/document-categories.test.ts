@@ -123,7 +123,7 @@ describe("the list of categories", () => {
 
   it("is read by anyone who can see documents, by name only, and not by a linked display", async () => {
     const listed = (await as("mum", "GET", "/api/library/document-categories")).json() as { categories: Record<string, unknown>[] };
-    expect(Object.keys(listed.categories[0]).sort()).toEqual(["id", "name", "sortOrder"]);
+    expect(Object.keys(listed.categories[0]).sort()).toEqual(["icon", "id", "name", "sortOrder"]);
     expect((await as("mum", "GET", "/api/library/document-categories", undefined, { kind: "device" })).statusCode).toBe(404);
   });
 });

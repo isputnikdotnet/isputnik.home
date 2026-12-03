@@ -118,6 +118,10 @@ on a document retries it, or the next scheduled text-reading job picks it up.
   presses **Save**, which only lights up once something has changed. Someone who
   may only read sees the same details as text. Administrators manage the list of
   categories under Applications › Documents › Document categories.
+- **Category icons**: each category has an icon, shown beside its name on the
+  document cards, in a document's details and in the list of categories. The
+  starter categories come with one; open a category to pick another from the
+  grid, then **Save**.
 - **Category keywords**: open a category there and give it keywords ("tax return",
   "HMRC", a bank's name). A document with no category gets it when its title,
   file name, correspondent or text holds one of them — when its text has been

@@ -45,7 +45,7 @@ import {
 import { RemoveError } from "./remove.js";
 import { heicToJpeg } from "../shared/heic.js";
 import {
-  CategoryError, createDocumentCategory, deleteDocumentCategory, listDocumentCategories,
+  CategoryError, createDocumentCategory, deleteDocumentCategory, listDocumentCategories, setDocumentCategoryIcon,
   listDocumentCategoriesWithCounts, orderDocumentCategories, renameDocumentCategory, setDocumentCategory
 } from "./categories.js";
 import { normalizeText } from "../shared/tagging.js";
@@ -94,7 +94,7 @@ type DocumentRow = Pick<LibraryItemRow, "id" | "library_id" | "discovered_at">
   & {
     title: DocumentItemRow["title"]; cover_storage_key: ItemMetadataRow["cover_storage_key"] | null;
     updated_at: LibraryItemRow["updated_at"]; library_name: LibraryRow["name"];
-    category_id: string | null; category_name: string | null;
+    category_id: string | null; category_name: string | null; category_icon: string | null;
     correspondent_name: string | null;
     expires_on: string | null; auto_archive: number | null; archived_at: string | null; archived_by: string | null; archived_by_name: string | null;
     /** Set when the document is in an encrypted library. */
@@ -119,6 +119,7 @@ const DOCUMENT_COLUMNS = `
   libraries.name AS library_name,
   document_categories.id AS category_id,
   document_categories.name AS category_name,
+  document_category_icons.icon AS category_icon,
   document_item_correspondent.name AS correspondent_name,
   document_lifecycle.expires_on,
   document_lifecycle.auto_archive,
@@ -136,6 +137,7 @@ const DOCUMENT_FROM = `
   LEFT JOIN item_metadata ON item_metadata.item_id = library_items.id
   LEFT JOIN document_item_category ON document_item_category.item_id = library_items.id
   LEFT JOIN document_categories ON document_categories.id = document_item_category.category_id
+  LEFT JOIN document_category_icons ON document_category_icons.category_id = document_categories.id
   LEFT JOIN document_item_correspondent ON document_item_correspondent.item_id = library_items.id
   LEFT JOIN document_lifecycle ON document_lifecycle.item_id = library_items.id
   LEFT JOIN users AS archiver ON archiver.id = document_lifecycle.archived_by
@@ -159,7 +161,7 @@ function publicDocument(row: DocumentRow, match?: TextMatch, tags: string[] = []
     pageCount: row.page_count,
     documentDate: row.document_date,
     // What kind of paper it is (one, from the managed list) and its free-form tags.
-    category: row.category_id && row.category_name ? { id: row.category_id, name: row.category_name } : null,
+    category: row.category_id && row.category_name ? { id: row.category_id, name: row.category_name, icon: row.category_icon } : null,
     tags,
     // Who it is from or to, by name; null when nobody has said.
     correspondent: row.correspondent_name,
@@ -281,6 +283,8 @@ const categoryRuleSchema = z.object({
     days: z.number().int().min(0).max(36500)
   }).nullable()
 });
+
+const categoryIconSchema = z.object({ icon: z.string().min(1).max(40).nullable() });
 
 const keywordAddSchema = z.object({
   categoryId: z.string().min(1).max(64),
@@ -732,6 +736,18 @@ export async function documentRoutesPlugin(app: FastifyInstance) {
     return reply.send(managed());
   });
 
+  // A category's icon; null puts the default back.
+  app.put("/api/library/manage/document-categories/:id/icon", { preHandler: app.requireAdmin }, async (request, reply) => {
+    const parsed = parseBody(categoryIconSchema, request.body);
+    if (parsed.error) return reply.code(400).send({ error: "Invalid icon", details: parsed.error });
+    try {
+      setDocumentCategoryIcon((request.params as { id: string }).id, parsed.data.icon);
+    } catch (err) {
+      return categoryFailure(err, reply);
+    }
+    return reply.send(managed());
+  });
+
   app.put("/api/library/manage/document-categories/order", { preHandler: app.requireAdmin }, async (request, reply) => {
     const parsed = parseBody(categoryOrderSchema, request.body);
     if (parsed.error) return reply.code(400).send({ error: "Invalid order", details: parsed.error });
@@ -897,12 +913,13 @@ export async function documentRoutesPlugin(app: FastifyInstance) {
       categories: [
         ...(db.prepare(`
           SELECT document_categories.id AS id, document_categories.name AS name,
+            (SELECT icon FROM document_category_icons WHERE document_category_icons.category_id = document_categories.id) AS icon,
             (SELECT COUNT(*) FROM document_item_category
               JOIN library_items ON library_items.id = document_item_category.item_id AND library_items.deleted_at IS NULL
               JOIN document_items ON document_items.item_id = library_items.id AND document_items.status = 'available'
               WHERE document_item_category.category_id = document_categories.id AND library_items.library_id IN (${inAllowed}) AND ${NOT_ARCHIVED}) AS count
           FROM document_categories ORDER BY document_categories.sort_order, document_categories.name COLLATE NOCASE
-        `).all(...allowed) as { id: string; name: string; count: number }[]),
+        `).all(...allowed) as { id: string; name: string; icon: string | null; count: number }[]),
         ...((db.prepare(`
           SELECT COUNT(*) AS count ${DOCUMENT_FROM}
           WHERE library_items.deleted_at IS NULL AND library_items.library_id IN (${inAllowed}) AND document_lifecycle.archived_at IS NULL AND document_item_category.item_id IS NULL

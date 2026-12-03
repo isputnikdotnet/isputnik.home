@@ -18,6 +18,7 @@ import { DeleteDocuments, deleteSummary, type DeleteOutcome } from "./DeleteDocu
 import { MoveDocuments, type MoveOutcome } from "./MoveDocuments";
 import { moveSummary } from "./moveSummary";
 import { BIN_HREF, TO_FILE_HREF, documentHref, type DocumentCatalog, type DocumentFilters, type DocumentItem, type DocumentLibrary, type DocumentSort, type DocumentTray } from "./types";
+import { DocumentCategoryIcon } from "../audiobooks/categoryIcons";
 import "../../styles/documents.css";
 
 const PAGE = 60;
@@ -424,7 +425,7 @@ function DocumentCard({ item, formatLabel, selected, onToggle }: {
           <LifecycleBadge item={item} />
           {(item.category || item.tags.length > 0) && (
             <small className="document-card-labels">
-              {item.category && <span className="document-card-category">{item.category.name}</span>}
+              {item.category && <span className="document-card-category"><DocumentCategoryIcon icon={item.category.icon} size={12} />{item.category.name}</span>}
               {item.tags.length > 0 && <span className="document-card-tags">{item.tags.join(" · ")}</span>}
             </small>
           )}

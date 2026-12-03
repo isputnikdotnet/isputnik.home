@@ -2751,6 +2751,14 @@ CREATE TABLE IF NOT EXISTS document_category_retention (
   updated_at       TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
 );
 
+-- A category's icon (a key from the web app's category icon set, as a book
+-- category's categories.icon). Its own table so databases made before it need
+-- no new column. No row: the default icon.
+CREATE TABLE IF NOT EXISTS document_category_icons (
+  category_id TEXT PRIMARY KEY REFERENCES document_categories(id) ON DELETE CASCADE,
+  icon        TEXT NOT NULL
+);
+
 -- An ENCRYPTED document library (docs/documents-plan.md, 2.3, phase E2): a row
 -- here is what makes a library one. Its key, wrapped by the documents key
 -- (app_settings, documents.encryption); useless without that key unlocked.

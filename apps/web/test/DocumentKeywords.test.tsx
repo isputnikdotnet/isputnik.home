@@ -20,7 +20,7 @@ beforeEach(() => {
   mockApi.mockReset();
   mockApi.mockImplementation(async (path, options) => {
     if (path === "/api/library/manage/document-categories") {
-      return { categories: [{ id: "c-tax", name: "Taxes", sortOrder: 0, documents: 3, retention: null }, { id: "c-id", name: "Identity", sortOrder: 1, documents: 0, retention: null }] };
+      return { categories: [{ id: "c-tax", name: "Taxes", sortOrder: 0, icon: "landmark", documents: 3, retention: null }, { id: "c-id", name: "Identity", sortOrder: 1, icon: null, documents: 0, retention: null }] };
     }
     if (path === "/api/library/manage/document-keywords" && options?.method === "POST") {
       const body = JSON.parse(String(options.body)) as { categoryId: string; keywords: string[]; priority: number };
@@ -37,6 +37,7 @@ beforeEach(() => {
       return { keywords };
     }
     if (path === "/api/library/manage/document-keywords/apply") return { categorized: 2 };
+    if (path === "/api/library/manage/document-categories/c-tax/icon") return { categories: [] };
     throw new Error(`unexpected ${path}`);
   });
 });
@@ -69,5 +70,21 @@ describe("document category keywords", () => {
     render(<DocumentCategoriesSection />);
     expect(await screen.findByText(/Unlock documents to see and change category keywords/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Apply keywords/ })).toBeDisabled();
+  });
+});
+
+describe("a document category's icon", () => {
+  it("is picked in the category's window and saved with it", async () => {
+    render(<DocumentCategoriesSection />);
+    await userEvent.click(await screen.findByRole("button", { name: /Taxes/ }));
+    const dialog = await screen.findByRole("dialog", { name: "Taxes" });
+    const icons = within(dialog).getByRole("group", { name: "Icon" });
+    expect(within(icons).getByRole("button", { name: "Government" })).toHaveAttribute("aria-pressed", "true");
+    expect(within(dialog).getByRole("button", { name: "Save" })).toBeDisabled();
+    await userEvent.click(within(icons).getByRole("button", { name: "Savings" }));
+    await userEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(mockApi).toHaveBeenCalledWith("/api/library/manage/document-categories/c-tax/icon", {
+      method: "PUT", body: JSON.stringify({ icon: "piggy-bank" })
+    }));
   });
 });

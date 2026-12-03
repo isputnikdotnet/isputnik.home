@@ -1179,6 +1179,12 @@ Asked for after the first Unraid test, modelled on what ebooks have. Encryption 
 - **With encryption (E3)**: which document has which category or tag moves into the encrypted documents database; the list of category names stays where it is.
 - **Not built**: choosing a category at upload; bulk filing of several documents at once; suggesting a category from the text (built since: category keywords, below).
 
+### Category icons (built 2026-12-03)
+
+- **Storage**: `document_category_icons (category_id, icon)` in the main database beside the names — its own table, so a database made before it needs no new column. No row: a folder. The key is from the web app's category icon set (`audiobooks/categoryIcons.tsx`, which gained the paper icons; `DOCUMENT_CATEGORY_ICONS` is the 24 the picker offers, named in `common:documents.icons`).
+- **Starters**: the twelve get fitting icons once (`documents.category_icons_seeded`), also on installs seeded before; a renamed starter is left alone.
+- **Shown**: the category list's rows, a card's category label, the read-only details, and `icon` on every category the catalog, facets and list send. Picked in the category's window with the shared `IconPicker` (a grid of toggles), saved with the window's Save (`PUT …/document-categories/:id/icon`).
+
 ### Category keywords (built 2026-12-03)
 
 Books' keyword mappings (`category_aliases`, Re-match all), made for papers, so a household manages both the same way.

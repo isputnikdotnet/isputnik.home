@@ -293,6 +293,9 @@ button.document-card {
 }
 
 .document-card-category {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   flex: none;
   padding: 0 7px;
   border-radius: 999px;
@@ -868,4 +871,11 @@ button.document-card {
   .document-category-keywords .category-quick-add {
     grid-template-columns: minmax(0, 1fr) 80px;
   }
+}
+
+/* A category's name with its icon, in a document's details. */
+.document-category-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
 }

@@ -18,6 +18,8 @@ export type DocumentStatus = "active" | "expiring" | "expired" | "archived" | "s
 export interface DocumentCategory {
   id: string;
   name: string;
+  /** Its icon's key (audiobooks/categoryIcons); null: a folder. */
+  icon?: string | null;
 }
 
 export interface DocumentItem {

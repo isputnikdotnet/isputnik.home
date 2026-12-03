@@ -1874,6 +1874,32 @@
         "date": "Not scheduled: choose the date."
       },
       "notScheduledShort": "Not scheduled"
+    },
+    "icons": {
+      "folder": "Folder",
+      "file-text": "Document",
+      "id-card": "ID card",
+      "landmark": "Government",
+      "piggy-bank": "Savings",
+      "wallet": "Wallet",
+      "credit-card": "Card",
+      "receipt": "Receipt",
+      "shield": "Insurance",
+      "stethoscope": "Doctor",
+      "heart-pulse": "Health",
+      "house": "Home",
+      "building": "Building",
+      "zap": "Utilities",
+      "phone": "Phone",
+      "wrench": "Repairs",
+      "car": "Car",
+      "plane": "Travel",
+      "briefcase": "Work",
+      "graduation-cap": "Education",
+      "scale": "Legal",
+      "baby": "Children",
+      "paw-print": "Pets",
+      "archive": "Archive"
     }
   }
 }

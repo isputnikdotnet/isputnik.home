@@ -8,7 +8,7 @@ import type { FastifyInstance } from "fastify";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { db } from "../src/db.js";
 import { documentPlugin } from "../src/modules/library/document/index.js";
-import { listDocumentCategories, setDocumentCategory } from "../src/modules/library/document/categories.js";
+import { listDocumentCategories, seedDocumentCategories, setDocumentCategory } from "../src/modules/library/document/categories.js";
 import { categorizeIfEmpty, matchDocumentCategory, wordForm } from "../src/modules/library/document/keywords.js";
 import { enqueueDocumentScan, processDocumentScanQueue } from "../src/modules/library/document/scanner.js";
 import { storeDocumentPages } from "../src/modules/library/document/text/search.js";
@@ -32,7 +32,7 @@ const categoryId = (name: string) => listDocumentCategories().find((category) =>
 const categoryOf = (itemId: string) =>
   (db.prepare("SELECT category_id FROM document_item_category WHERE item_id = ?").get(itemId) as { category_id: string } | undefined)?.category_id ?? null;
 
-async function as(who: string, method: "GET" | "POST" | "PATCH" | "DELETE", url: string, payload?: unknown) {
+async function as(who: string, method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE", url: string, payload?: unknown) {
   const session = await booted.session(who);
   return app.inject({ method, url, remoteAddress: HOME, headers: session.headers, ...(payload === undefined ? {} : { payload: payload as Record<string, unknown> }) });
 }
@@ -45,10 +45,10 @@ beforeEach(async () => {
   dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "documents-kw-")));
   thumbs = fs.mkdtempSync(path.join(os.tmpdir(), "documents-kw-thumbs-"));
   resetDb();
-  for (const table of ["document_items", "document_pages", "document_text", "document_item_category", "document_categories", "document_category_keywords", "jobs"]) {
+  for (const table of ["document_items", "document_pages", "document_text", "document_item_category", "document_categories", "document_category_keywords", "document_category_icons", "jobs"]) {
     db.prepare(`DELETE FROM ${table}`).run();
   }
-  db.prepare("DELETE FROM app_settings WHERE key IN ('documents.categories_seeded', 'documents.tray')").run();
+  db.prepare("DELETE FROM app_settings WHERE key IN ('documents.categories_seeded', 'documents.category_icons_seeded', 'documents.tray')").run();
   makeUser("admin", "admin");
   makeUser("mum");
   db.prepare("DELETE FROM storage_roots").run();
@@ -150,5 +150,41 @@ describe("document category keywords", () => {
   it("is an administrator's", async () => {
     expect((await as("mum", "GET", "/api/library/manage/document-keywords")).statusCode).toBe(403);
     expect((await as("mum", "POST", "/api/library/manage/document-keywords/apply")).statusCode).toBe(403);
+  });
+});
+
+describe("document category icons", () => {
+  it("gives the starters an icon, and an administrator changes it", async () => {
+    const list = (await as("admin", "GET", "/api/library/manage/document-categories")).json().categories as { id: string; name: string; icon: string | null }[];
+    expect(list.find((category) => category.name === "Banking")!.icon).toBe("piggy-bank");
+    const changed = await as("admin", "PUT", `/api/library/manage/document-categories/${categoryId("Banking")}/icon`, { icon: "wallet" });
+    expect(changed.statusCode).toBe(200);
+    expect((changed.json().categories as { name: string; icon: string | null }[]).find((category) => category.name === "Banking")!.icon).toBe("wallet");
+    expect((await as("admin", "PUT", `/api/library/manage/document-categories/${categoryId("Banking")}/icon`, { icon: "../x" })).statusCode).toBe(400);
+    expect((await as("mum", "PUT", `/api/library/manage/document-categories/${categoryId("Banking")}/icon`, { icon: "car" })).statusCode).toBe(403);
+    // Back to the default.
+    await as("admin", "PUT", `/api/library/manage/document-categories/${categoryId("Banking")}/icon`, { icon: null });
+    expect(listDocumentCategories().find((category) => category.name === "Banking")!.icon).toBeNull();
+  });
+
+  it("comes to the starters of an install seeded before icons", () => {
+    db.prepare("DELETE FROM document_category_icons").run();
+    db.prepare("DELETE FROM app_settings WHERE key = 'documents.category_icons_seeded'").run();
+    db.prepare("UPDATE document_categories SET name = 'Car stuff', key = 'car stuff' WHERE key = 'car'").run();
+    seedDocumentCategories();
+    const icons = new Map(listDocumentCategories().map((category) => [category.name, category.icon]));
+    expect(icons.get("Medical")).toBe("stethoscope");
+    // A renamed starter is left alone.
+    expect(icons.get("Car stuff")).toBeNull();
+  });
+
+  it("travels with a document's category", async () => {
+    setDocumentCategory(idOf("Passport.pdf"), categoryId("Identity"));
+    const catalog = (await as("mum", "POST", "/api/library/documents/catalog", { sort: "title", filters: {} })).json() as {
+      documents: { title: string; category: { name: string; icon: string | null } | null }[];
+      facets: { categories: { name: string; icon: string | null }[] };
+    };
+    expect(catalog.documents.find((document) => document.title === "Passport")!.category).toMatchObject({ name: "Identity", icon: "id-card" });
+    expect(catalog.facets.categories.find((category) => category.name === "Identity")!.icon).toBe("id-card");
   });
 });

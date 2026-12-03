@@ -5,6 +5,7 @@ import {
   Lock, NotebookPen, Pencil, Save, ScanText, ShieldCheck, Tag, Trash2, UserRound, Hourglass
 } from "lucide-react";
 import { api } from "../../api";
+import { DocumentCategoryIcon } from "../audiobooks/categoryIcons";
 import { DashboardShell } from "../../app/DashboardShell";
 import { LibraryPageHeader } from "../../shared/LibraryPageHeader";
 import { followRoute, navigate } from "../../router";
@@ -494,7 +495,7 @@ function DocumentPanel({ doc, formatLabel, showText, onToggleText, onChanged, on
             // Someone who may only read sees the same details, as text.
             <dl className="document-panel-facts">
               <dt>{t("documents.field.category")}</dt>
-              <dd>{doc.category?.name ?? notSet}</dd>
+              <dd>{doc.category ? <span className="document-category-name"><DocumentCategoryIcon icon={doc.category.icon} size={15} />{doc.category.name}</span> : notSet}</dd>
               <dt>{t("documents.field.date")}</dt>
               <dd>{doc.documentDate ? formatDate(doc.documentDate, "long", { utc: true }) : notSet}</dd>
               {doc.expiresOn && (

@@ -184,7 +184,8 @@
     "keywordCount_one": "{{count}} keyword",
     "keywordCount_other": "{{count}} keywords",
     "keywordsTaken_one": "Already a keyword of another category: {{words}}.",
-    "keywordsTaken_other": "Already keywords of other categories: {{words}}."
+    "keywordsTaken_other": "Already keywords of other categories: {{words}}.",
+    "iconLabel": "Icon"
   },
   "documentEncryption": {
     "title": "Encryption",

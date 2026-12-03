@@ -482,6 +482,34 @@ a.icon-button svg {
   .segmented > button { flex: 1 1 auto; min-width: 0; padding: 0 8px; }
 }
 
+/* ── Icon picker (shared/IconPicker) ──
+   One icon of a set: a grid of square toggles, the chosen one filled. */
+.icon-picker {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, 38px);
+  gap: 6px;
+  max-width: 100%;
+}
+
+.icon-picker > .icon-picker-option {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.icon-picker > .icon-picker-option:hover:not(:disabled) { color: var(--ink); }
+.icon-picker > .icon-picker-option:focus-visible { outline: 2px solid var(--mint); outline-offset: 1px; }
+.icon-picker > .icon-picker-option:disabled { cursor: not-allowed; opacity: 0.6; }
+.icon-picker > .icon-picker-option.active { color: var(--mint); background: var(--active); border-color: var(--mint); }
+
 /* ── Toggle switch ──────────────────────────────────────────────── */
 
 .toggle-switch {
