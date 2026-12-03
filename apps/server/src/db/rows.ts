@@ -278,6 +278,23 @@ export interface DocumentLibraryKeyRow {
   created_at: string;
 }
 
+/** `document_lifecycle` */
+export interface DocumentLifecycleRow {
+  item_id: string;
+  expires_on: string | null;
+  auto_archive: number;
+  archived_at: string | null;
+  archived_by: string | null;
+  protected: number;
+  protected_by: string | null;
+  protected_at: string | null;
+  retention: "keep" | "category" | "delete";
+  retention_from: "expiry" | "archive" | "paper" | "added" | "date" | null;
+  retention_months: number | null;
+  retention_days: number | null;
+  dispose_on: string | null;
+}
+
 /** `document_notes` */
 export interface DocumentNoteRow {
   item_id: string;
@@ -1799,6 +1816,7 @@ export interface TableRows {
   document_item_correspondent: DocumentItemCorrespondentRow;
   document_items: DocumentItemRow;
   document_library_keys: DocumentLibraryKeyRow;
+  document_lifecycle: DocumentLifecycleRow;
   document_notes: DocumentNoteRow;
   document_pages: DocumentPageRow;
   document_sealed_covers: DocumentSealedCoverRow;
