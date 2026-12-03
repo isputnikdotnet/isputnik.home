@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Activity, BookOpen, ChefHat, CheckCircle2, Clapperboard, Clock, Database, FileText, FileType, Film, HousePlus, Link2Off, ScanText, ScrollText, FolderOpen, Gamepad2, Gauge, GitFork, Headphones,
-  Heart, Images, Layers, Library, Link2, MapPin, Mic, MonitorPlay, Network, NotebookPen, Pen, Power, Route, Shapes, Sparkles, Tags, Timer, Users
+  Heart, Images, Layers, Library, Link2, MapPin, Mic, MonitorPlay, Network, NotebookPen, Pen, Power, Route, Shapes, Sparkles, Tags, Timer, Users, UsersRound
 } from "lucide-react";
 import { api } from "../../../api";
 import { controlHref, controlHrefFrom, diagnosticsPartHref } from "../../../router";
@@ -307,6 +307,7 @@ export function DocumentsOverviewBody({ state, visibility, side }: OverviewProps
       )}
       <GroupedList title={t("control:nav.workspace.organize")}>
         <NavRow icon={<Shapes size={17} />} label={sectionTitle("documentCategories")} sub={t("control:appSetup.documents.categoriesSub")} href={controlHref("documentCategories")} />
+        <NavRow icon={<UsersRound size={17} />} label={sectionTitle("documentCorrespondents")} sub={t("control:appSetup.documents.correspondentsSub")} href={controlHref("documentCorrespondents")} />
         <NavRow icon={<Tags size={17} />} label={sectionTitle("tags")} sub={t("control:organization.tagsBody")} href={controlHrefFrom("tags", "documents")} />
       </GroupedList>
       <GroupedList title={t("control:appSetup.documents.protectionTitle")} note={t("control:appSetup.documents.protectionNote")}>

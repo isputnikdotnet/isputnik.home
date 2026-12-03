@@ -246,7 +246,7 @@ export const APPLICATIONS: ApplicationDef[] = [
     tabs: [
       // Document categories is a page under the Overview, which lists it under
       // Organize, as Genres is for Videos.
-      { section: "documentsSetup", kind: "setup", pages: ["documentCategories"] },
+      { section: "documentsSetup", kind: "setup", pages: ["documentCategories", "documentCorrespondents"] },
       // The scanner's folder and who files what arrives in it.
       { section: "documentSettings", kind: "settings" }
     ]

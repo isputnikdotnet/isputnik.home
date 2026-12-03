@@ -107,7 +107,8 @@
       "storiesSetup": "Overview",
       "familyTreeSetup": "Overview",
       "gamesSetup": "Overview",
-      "securityMembers": "Security & Members"
+      "securityMembers": "Security & Members",
+      "documentCorrespondents": "Correspondents"
     },
     "exit": "Home",
     "aria": "Control panel",
@@ -313,7 +314,8 @@
       "noSharing": "No sharing",
       "noSharingSub": "A document cannot be shared by link or with a person, and is not offered to e-readers, TVs or phone sync.",
       "opens": "Who opened what",
-      "opensSub": "Every time a document is opened or downloaded, it is recorded."
+      "opensSub": "Every time a document is opened or downloaded, it is recorded.",
+      "correspondentsSub": "Who papers are from. Put spellings that drifted apart right."
     },
     "overview": {
       "tilesTitle": "At a glance",
@@ -1516,5 +1518,31 @@
       "securityTrusted": "Networks treated as home",
       "securityBlocked": "Addresses that are refused"
     }
+  },
+  "documentCorrespondents": {
+    "headDescription": "Who papers are from — a bank, a clinic, a tax office — as they were typed on documents. Rename one to fix its spelling, or to the name of another to merge the two.",
+    "loadFailedTitle": "Unable to load correspondents",
+    "loadFailed": "The correspondents could not be loaded.",
+    "lockedTitle": "Documents are locked",
+    "lockedBody": "Correspondents are kept with the documents, encrypted. Unlock documents to see and change them.",
+    "unlock": "Unlock",
+    "listTitle": "Correspondents",
+    "listNote": "From the document libraries you may edit. A name is added by typing it on a document; one that is on no document any more is simply gone.",
+    "empty": "No document has a correspondent yet.",
+    "count_one": "{{count}} document",
+    "count_other": "{{count}} documents",
+    "nameLabel": "Name",
+    "save": "Rename",
+    "saving": "Saving…",
+    "merge": "Merge",
+    "mergeTitle": "This merges two correspondents",
+    "mergeBody_one": "\"{{name}}\" is already on {{count}} document. They become one correspondent under this name.",
+    "mergeBody_other": "\"{{name}}\" is already on {{count}} documents. They become one correspondent under this name.",
+    "remove": "Remove from documents",
+    "removeTitle": "Remove \"{{name}}\" from documents?",
+    "removeBody_one": "It is taken off {{count}} document, which is then from nobody. The document itself is not affected.",
+    "removeBody_other": "It is taken off {{count}} documents, which are then from nobody. The documents themselves are not affected.",
+    "removeConfirm": "Remove correspondent",
+    "removing": "Removing…"
   }
 }

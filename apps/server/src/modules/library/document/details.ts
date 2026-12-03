@@ -65,3 +65,46 @@ export function setDocumentNote(itemId: string, body: string | null): void {
     ON CONFLICT(item_id) DO UPDATE SET body = excluded.body
   `).run(itemId, clean);
 }
+
+// ── Managing the names (Applications › Documents › Correspondents) ───────────
+//
+// Only over the libraries given: the caller passes those the person may edit,
+// so a rename never reaches a document they could not have changed by hand,
+// and the list names nobody from a library they cannot open. Archived documents
+// count too: their correspondent is renamed with the rest.
+
+const inLibraries = (libraryIds: string[]) =>
+  `item_id IN (SELECT id FROM library_items WHERE deleted_at IS NULL AND library_id IN (${libraryIds.map(() => "?").join(", ")}))`;
+
+/** Every correspondent on documents in these libraries, by name, with how many. */
+export function correspondentsToManage(libraryIds: string[]): { key: string; name: string; documents: number }[] {
+  if (libraryIds.length === 0) return [];
+  return db.prepare(`
+    SELECT key, MIN(name) AS name, COUNT(*) AS documents FROM document_item_correspondent
+    WHERE ${inLibraries(libraryIds)}
+    GROUP BY key ORDER BY name COLLATE NOCASE
+  `).all(...libraryIds) as { key: string; name: string; documents: number }[];
+}
+
+/** Rename a correspondent on the documents of these libraries. Renaming to a name
+ *  already in use merges the two: they become one, under the name given. Returns
+ *  how many documents were renamed; 0 when the old name was on none. */
+export function renameCorrespondent(fromKey: string, name: string, libraryIds: string[]): number {
+  const clean = cleanCorrespondent(name);
+  if (!clean || libraryIds.length === 0) return 0;
+  return db.transaction(() => {
+    const moved = db.prepare(`UPDATE document_item_correspondent SET key = ?, name = ? WHERE key = ? AND ${inLibraries(libraryIds)}`)
+      .run(clean.key, clean.name, fromKey, ...libraryIds).changes;
+    if (moved === 0) return 0;
+    // One spelling for the result, the one just chosen.
+    db.prepare(`UPDATE document_item_correspondent SET name = ? WHERE key = ? AND ${inLibraries(libraryIds)}`)
+      .run(clean.name, clean.key, ...libraryIds);
+    return moved;
+  })();
+}
+
+/** Take a correspondent off the documents of these libraries. Returns how many. */
+export function removeCorrespondent(key: string, libraryIds: string[]): number {
+  if (libraryIds.length === 0) return 0;
+  return db.prepare(`DELETE FROM document_item_correspondent WHERE key = ? AND ${inLibraries(libraryIds)}`).run(key, ...libraryIds).changes;
+}

@@ -101,6 +101,11 @@ server while Documents is unlocked.
   who may open it, **File information** gives its file name, size, pages and how
   it came in, and **Extracted text** says whether its text has been read, with
   **Show text** to see it in place of the page.
+- **Correspondents** (Control panel › Applications › Documents › Correspondents,
+  administrators) lists every correspondent on documents in the libraries you may
+  edit, with how many documents each is on. Rename one to fix its spelling; rename
+  it to a name already in use to merge the two; or remove it from its documents.
+  While documents are locked the page says so: the names are kept encrypted.
 - **Read again** sends one document's text to be read again in the background —
   after a poor scan was replaced, say.
 - **History** (administrators) lists who opened, downloaded, edited, moved or

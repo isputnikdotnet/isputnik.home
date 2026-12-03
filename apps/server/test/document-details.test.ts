@@ -289,3 +289,48 @@ describe("expiry and archiving (lifecycle L1)", () => {
     expect(await card("guest")).not.toHaveProperty("documentsDue");
   });
 });
+
+describe("managing correspondents (administrators)", () => {
+  const URL = "/api/library/manage/document-correspondents";
+  type List = { correspondents: { key: string; name: string; documents: number }[] };
+  beforeEach(async () => {
+    grant("user", "admin", "papers", "manager");
+    await edit("mum", "Tax 2024.pdf", { correspondent: "Tax Office" });
+    await edit("mum", "Tax 2025.pdf", { correspondent: "IRS" });
+    await edit("mum", "Passport.pdf", { correspondent: "Passport Office" });
+    await edit("guest", "Secret.pdf", { correspondent: "IRS" });
+  });
+
+  it("lists the names on documents of libraries the administrator may edit, and no others", async () => {
+    const list = (await as("admin", "GET", URL)).json() as List;
+    expect(list.correspondents).toEqual([
+      { key: "irs", name: "IRS", documents: 1 },
+      { key: "passport office", name: "Passport Office", documents: 1 },
+      { key: "tax office", name: "Tax Office", documents: 1 }
+    ]);
+    expect((await as("mum", "GET", URL)).statusCode).toBe(403);
+  });
+
+  it("renames, merging into a name already in use, only where the administrator may edit", async () => {
+    const res = await as("admin", "POST", `${URL}/rename`, { key: "irs", name: "Tax office" });
+    expect(res.statusCode).toBe(200);
+    expect((res.json() as List).correspondents).toEqual([
+      { key: "passport office", name: "Passport Office", documents: 1 },
+      { key: "tax office", name: "Tax office", documents: 2 }
+    ]);
+    expect((await detail("mum", "Tax 2024.pdf")).correspondent).toBe("Tax office");
+    // The other library's paper, which the administrator cannot edit, keeps its own.
+    expect(db.prepare("SELECT name FROM docs.document_item_correspondent WHERE item_id = ?").get(idOf("Secret.pdf"))).toEqual({ name: "IRS" });
+    // The log says how many, never who.
+    const logged = db.prepare("SELECT detail FROM activity_logs WHERE event = 'library.document.correspondent_renamed'").all() as { detail: string }[];
+    expect(logged).toEqual([{ detail: "Renamed a correspondent on 1 document." }]);
+  });
+
+  it("takes a name off documents, and says so for one that is on none", async () => {
+    const res = await as("admin", "POST", `${URL}/remove`, { key: "passport office" });
+    expect(res.statusCode).toBe(200);
+    expect((await detail("mum", "Passport.pdf")).correspondent).toBeNull();
+    expect((await as("admin", "POST", `${URL}/remove`, { key: "passport office" })).statusCode).toBe(404);
+    expect((await as("admin", "POST", `${URL}/rename`, { key: "nobody", name: "X" })).statusCode).toBe(404);
+  });
+});

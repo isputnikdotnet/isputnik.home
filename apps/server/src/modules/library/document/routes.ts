@@ -46,7 +46,10 @@ import {
 } from "./categories.js";
 import { normalizeText } from "../shared/tagging.js";
 import { documentTagCounts, documentTags, documentTagsByIds, setDocumentTags } from "./tags.js";
-import { MAX_CORRESPONDENT, MAX_NOTE, documentCorrespondentCounts, documentNote, setDocumentCorrespondent, setDocumentNote } from "./details.js";
+import {
+  MAX_CORRESPONDENT, MAX_NOTE, cleanCorrespondent, correspondentsToManage, documentCorrespondentCounts, documentNote,
+  removeCorrespondent, renameCorrespondent, setDocumentCorrespondent, setDocumentNote
+} from "./details.js";
 import { DOCUMENT_STATUSES, NOT_ARCHIVED, documentsDue, setDocumentArchived, setDocumentExpiry, statusCondition } from "./lifecycle.js";
 import { normaliseRelativePath, pathIsInside } from "../shared/storage-roots.js";
 import { removeThumbnailsForLibrary } from "../shared/thumbnail.js";
@@ -263,6 +266,8 @@ const moveSchema = z.object({
 });
 
 const categoryNameSchema = z.object({ name: z.string().trim().min(1).max(80) });
+const correspondentKeySchema = z.object({ key: z.string().trim().min(1).max(MAX_CORRESPONDENT * 2) });
+const correspondentRenameSchema = correspondentKeySchema.extend({ name: z.string().trim().min(1).max(MAX_CORRESPONDENT) });
 const categoryOrderSchema = z.object({ ids: z.array(z.string().trim().min(1).max(64)).max(500) });
 
 const isRealDate = (value: string) => {
@@ -654,6 +659,60 @@ export async function documentRoutesPlugin(app: FastifyInstance) {
       return categoryFailure(err, reply);
     }
     return reply.send(managed());
+  });
+
+  // ── Correspondents (administrators) ────────────────────────────────────────
+  //
+  // Rename, merge or remove the names documents are from, in one go. Over the
+  // document libraries this administrator may edit, from here: a library they
+  // cannot open is neither listed nor touched. The names are as private as the
+  // documents, so they travel only in request bodies — never in an address, where
+  // a proxy or server log would keep them — and the log says how many, not who.
+
+  const correspondentLibraries = (request: FastifyRequest) => {
+    const user = request.user!;
+    return [...accessibleLibraryIds(user.id, user.role, "document")].filter((id) => canUserWriteLibrary({ id }, user.id, user.role));
+  };
+  const managedCorrespondents = (request: FastifyRequest) => ({ correspondents: correspondentsToManage(correspondentLibraries(request)) });
+  // Locked, there is nothing to list or change: said, not shown as empty.
+  const refuseWhileLocked = (reply: FastifyReply) => documentsLocked()
+    ? reply.code(423).send({ error: "Unlock documents to manage correspondents.", code: "documents.locked" })
+    : null;
+
+  app.get("/api/library/manage/document-correspondents", { preHandler: app.requireAdmin }, async (request, reply) => {
+    return refuseWhileLocked(reply) ?? reply.header("Cache-Control", "private, no-store").send(managedCorrespondents(request));
+  });
+
+  app.post("/api/library/manage/document-correspondents/rename", { preHandler: app.requireAdmin }, async (request, reply) => {
+    if (refuseWhileLocked(reply)) return reply;
+    const parsed = parseBody(correspondentRenameSchema, request.body);
+    if (parsed.error) return reply.code(400).send({ error: "Give the correspondent and its new name.", details: parsed.error });
+    if (!cleanCorrespondent(parsed.data.name)) return reply.code(400).send({ error: "A correspondent needs a name." });
+    const changed = renameCorrespondent(parsed.data.key, parsed.data.name, correspondentLibraries(request));
+    if (changed === 0) return reply.code(404).send({ error: "No document you can edit has that correspondent." });
+    logActivity({
+      event: "library.document.correspondent_renamed",
+      actorUserId: request.user!.id,
+      detail: `Renamed a correspondent on ${changed} document${changed === 1 ? "" : "s"}.`,
+      ipAddress: request.ip
+    });
+    return reply.header("Cache-Control", "private, no-store").send(managedCorrespondents(request));
+  });
+
+  // untrustedAllow: taking a name off documents destroys no document.
+  app.post("/api/library/manage/document-correspondents/remove", { preHandler: app.requireAdmin, config: { untrustedAllow: true } }, async (request, reply) => {
+    if (refuseWhileLocked(reply)) return reply;
+    const parsed = parseBody(correspondentKeySchema, request.body);
+    if (parsed.error) return reply.code(400).send({ error: "Say which correspondent.", details: parsed.error });
+    const removed = removeCorrespondent(parsed.data.key, correspondentLibraries(request));
+    if (removed === 0) return reply.code(404).send({ error: "No document you can edit has that correspondent." });
+    logActivity({
+      event: "library.document.correspondent_removed",
+      actorUserId: request.user!.id,
+      detail: `Took a correspondent off ${removed} document${removed === 1 ? "" : "s"}.`,
+      ipAddress: request.ip
+    });
+    return reply.header("Cache-Control", "private, no-store").send(managedCorrespondents(request));
   });
 
   // ── The list ───────────────────────────────────────────────────────────────
