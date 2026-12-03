@@ -1118,6 +1118,22 @@ Answered 2026-12-02 (owner: "Yes, start L1"), from the lifecycle plan:
    main database). Email off unless turned on, and without titles.
 3. **L1 before the release; L2 and L3 after.**
 
+Open, 2026-12-02:
+
+4. **The link to the OCR engine.** Decrypted documents go to the engine over plain
+   HTTP with the shared secret. The plan's rule (refuse a non-local engine unless
+   TLS) is not built: home cannot reliably tell "same host" from an address on
+   the LAN — on the owner's Unraid the engine is 192.168.2.133 on br0, though the
+   traffic stays in the host — so a refusal would stop OCR there and a warning
+   would be a false alarm. Options: a setting that names the engine's link as
+   trusted; requiring https for any non-loopback address; or accepting it and
+   saying so in the guide.
+5. **The viewer's own toolbar** (pages, zoom, rotate, print, from the mock-up).
+   Building it means pdf.js, which parses the PDF inside the app's own origin; a
+   crafted PDF has run script there before (CVE-2024-4367). Today a PDF opens in
+   the browser's own viewer in a sandboxed frame, which already has pages, zoom,
+   rotate, search and print. Recommended: keep the browser's viewer.
+
 Answered earlier — both questions from the security proposal:
 
 - **Who may unlock** (2026-11-30): any administrator.
@@ -1168,8 +1184,13 @@ place with one Save, and the page on the right. Two pieces of D5 came with it.
 - **History only reaches as far back as the activity log.** The optional "Prune the
   activity log" job (off by default, 365 days) deletes older entries, and a document's
   history with them.
-- **Not built**: a page to rename or merge correspondents across documents; custom
-  fields; the viewer's own toolbar (the browser's PDF viewer still draws it).
+- **Correspondents page** (built 2026-12-02): Applications › Documents ›
+  Correspondents, administrators. Rename, merge (rename to a name in use) or remove,
+  over the libraries the administrator may edit. Names travel only in request
+  bodies, never in a URL; the log counts documents, never names.
+- **Cards** say who a paper is from and its date; sort "Valid until (soonest first)".
+- **Not built**: custom fields (dropped by the owner, 2026-12-02). The viewer's own
+  toolbar: not built on purpose, see section 8.
 
 ## Document lifecycle: expiry, archive, bin, retention (planned 2026-12-02)
 
@@ -1330,8 +1351,12 @@ As planned above, with these details:
 - **Reminders**: `due {expiring, expired}` in the catalog answer, and
   `documentsDue` on `/api/home/libraries` as the Documents card's badge. Both are
   counted per request from what the person may open; nothing is stored.
-- **Not built in L1**: email reminders (off by the owner's answer unless turned on;
-  nothing to turn on yet).
+- **Email reminders** (built 2026-12-02, after L1): Control panel › Notifications ›
+  "Email reminders for expiring documents", off by default and refused without a
+  mail relay. The lifecycle job emails each person who can open papers expiring
+  within 60 days or expired: counts and a link, never a title
+  (`document/reminders.ts`). Each document is told once per person, kind and
+  valid-until date (`document_reminders_sent`, documents database).
 
 ### L2 — Recycle bin and deletion protection
 
