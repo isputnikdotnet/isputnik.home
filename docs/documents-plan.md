@@ -403,7 +403,7 @@ Members, not in the workspace.
 | **E0–E4 Encryption** | See "Encryption phases" below. Before D5, D6 and any release. | D0–D3 |
 | **D5 Filing** | Built 2026-12-03: date, correspondent and category filled in from the text, suggestions; see "D5 Filing" below. Correspondent match words not built. | D2 |
 | **L1–L3 Lifecycle** | Expiry and archive (L1), recycle bin and deletion protection (L2), retention rules (L3). See "Document lifecycle" at the end. | D1–D3, E3 |
-| **D6 Outside** | Per-library outside switch, step-up window, view-only outside (which only removes the Download button: a browser that is shown a page can keep it, and the switch says so), access log page. Last on purpose: the feature is proven on the home network first. | D0–D3 |
+| **D6 Outside** | **Postponed (owner, 2026-12-03): Documents is released without it**, as a release of its own later. Per-library outside switch, step-up window, view-only outside (which only removes the Download button: a browser that is shown a page can keep it, and the switch says so), access log page. Last on purpose: the feature is proven on the home network first. Nothing opens a document library from outside until then (every one is made `home`, and no route changes that); VPN is the way in. | D0–D3 |
 
 ### Encryption phases (planned 2026-11-30; E0–E4 built)
 
@@ -822,6 +822,12 @@ Not done:
 With E4 the encryption phases are built. What stands between this and a release of
 Documents is the outside review, a test on the owner's server, and the leftovers
 above; D5 (filing help) and D6 (outside access) come after.
+
+**Release checklist (2026-12-03).** D5 and the leftovers are built; D6 is postponed
+to a release of its own. What remains before Documents is released: a test on the
+owner's Unraid server (with a Camera upload from a phone), timing the passphrase
+hashing there, and the outside review of the encryption — which may come after
+the release, since the app says Documents is experimental until it has.
 
 ### After E4 — the leftovers, 2026-11-30
 
