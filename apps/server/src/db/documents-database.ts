@@ -150,6 +150,21 @@ CREATE TABLE IF NOT EXISTS ${schema}.document_lifecycle (
 );
 CREATE INDEX IF NOT EXISTS ${schema}.idx_document_lifecycle_expires ON document_lifecycle(expires_on);
 
+-- The recycle bin (docs/documents-plan.md, L2): a document that was deleted and
+-- can still be restored until purge_after. While here its main row is marked
+-- deleted, so it is in no list or count. original_path is where its file was in
+-- an ordinary library (the file waits in <library>/.isputnik-bin/<item id>/); an
+-- encrypted library's sealed file never moves. binned_by is NULL when a retention
+-- rule put it here.
+CREATE TABLE IF NOT EXISTS ${schema}.document_bin (
+  item_id       TEXT PRIMARY KEY,
+  binned_at     TEXT NOT NULL,
+  binned_by     TEXT,
+  purge_after   TEXT NOT NULL,
+  reason        TEXT NOT NULL CHECK (reason IN ('manual', 'retention')),
+  original_path TEXT NOT NULL
+);
+
 -- Expiry reminders already emailed: one per document, person, kind ('soon' or
 -- 'expired') and valid-until date, so nobody is told twice and a new date is told
 -- again. Here, not in the main database: which documents expire is the kind of
@@ -182,7 +197,7 @@ CREATE TABLE IF NOT EXISTS ${schema}.document_sealed_covers (
  *  full-text index is copied by its columns: its shadow tables are its own. */
 const PLAIN_TABLES = [
   "document_items", "document_pages", "document_item_category", "document_tags",
-  "document_item_correspondent", "document_notes", "document_lifecycle", "document_reminders_sent", "document_sealed_files", "document_sealed_covers"
+  "document_item_correspondent", "document_notes", "document_lifecycle", "document_reminders_sent", "document_bin", "document_sealed_files", "document_sealed_covers"
 ] as const;
 const copyAll = (from: string, to: string) => [
   ...PLAIN_TABLES.map((table) => `INSERT OR REPLACE INTO ${to}.${table} SELECT * FROM ${from}.${table};`),

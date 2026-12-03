@@ -17,7 +17,7 @@ import { DocumentUpload } from "./DocumentUpload";
 import { DeleteDocuments, deleteSummary, type DeleteOutcome } from "./DeleteDocuments";
 import { MoveDocuments, type MoveOutcome } from "./MoveDocuments";
 import { moveSummary } from "./moveSummary";
-import { TO_FILE_HREF, documentHref, type DocumentCatalog, type DocumentFilters, type DocumentItem, type DocumentLibrary, type DocumentSort, type DocumentTray } from "./types";
+import { BIN_HREF, TO_FILE_HREF, documentHref, type DocumentCatalog, type DocumentFilters, type DocumentItem, type DocumentLibrary, type DocumentSort, type DocumentTray } from "./types";
 import "../../styles/documents.css";
 
 const PAGE = 60;
@@ -224,6 +224,13 @@ export function DocumentsPage() {
                   { value: "expires", label: t("documents.sort.expires") }
                 ]}
               />
+              {/* Only when something is there: an empty bin is nothing to visit. */}
+              {(data?.binned ?? 0) > 0 && (
+                <a className="library-toolbar-button" href={BIN_HREF} onClick={(event) => followRoute(event, BIN_HREF)}>
+                  <Trash2 size={16} aria-hidden="true" />
+                  <span className="toolbar-label">{t("documents.bin.button", { count: data!.binned! })}</span>
+                </a>
+              )}
               {waiting !== null && (
                 <a className="library-toolbar-button" href={TO_FILE_HREF} onClick={(event) => followRoute(event, TO_FILE_HREF)}>
                   <Inbox size={16} aria-hidden="true" />
@@ -270,7 +277,15 @@ export function DocumentsPage() {
           <MessageBox tone={moved.failed + moved.forbidden > 0 ? "warning" : "success"} title={t("documents.move.doneTitle")}>{moveSummary(t, moved)}</MessageBox>
         )}
         {deleted && (
-          <MessageBox tone={deleted.failed + deleted.forbidden > 0 ? "warning" : "success"} title={t("documents.delete.doneTitle")}>{deleteSummary(t, deleted)}</MessageBox>
+          <MessageBox
+            tone={deleted.failed + deleted.forbidden + deleted.protected > 0 ? "warning" : "success"}
+            title={t("documents.delete.doneTitle")}
+            action={deleted.binned > 0 ? (
+              <a className="secondary-button compact" href={BIN_HREF} onClick={(event) => followRoute(event, BIN_HREF)}>{t("documents.bin.open")}</a>
+            ) : undefined}
+          >
+            {deleteSummary(t, deleted)}
+          </MessageBox>
         )}
         {data?.locked && (
           <MessageBox

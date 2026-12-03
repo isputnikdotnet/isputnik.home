@@ -766,3 +766,66 @@ button.document-card {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+
+/* Documents › Recycle bin: one row per document, its actions on the right. */
+.document-bin {
+  display: grid;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface-raised);
+}
+
+.document-bin li {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--line);
+}
+
+.document-bin li:last-child {
+  border-bottom: 0;
+}
+
+.document-bin-icon {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 9px;
+  color: var(--muted);
+  background: var(--active);
+}
+
+.document-bin-what {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.document-bin-what strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.document-bin-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+@media (max-width: 640px) {
+  .document-bin li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .document-bin-icon {
+    display: none;
+  }
+}

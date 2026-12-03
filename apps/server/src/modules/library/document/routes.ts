@@ -38,7 +38,11 @@ import {
 import { SealedFileError } from "./sealed/format.js";
 import { receiveSealedBatch } from "./sealed/upload.js";
 import { MoveError, moveDocument } from "./move.js";
-import { RemoveError, deleteDocument } from "./remove.js";
+import {
+  BIN_DAY_CHOICES, BinError, binCount, binDays, binDocument, binnedDocuments, isProtected, protectedInLibrary, purgeDocument,
+  restoreDocument, setBinDays, setDocumentProtected
+} from "./bin.js";
+import { RemoveError } from "./remove.js";
 import { heicToJpeg } from "../shared/heic.js";
 import {
   CategoryError, createDocumentCategory, deleteDocumentCategory, listDocumentCategories,
@@ -258,6 +262,9 @@ const archiveSchema = z.object({ archived: z.boolean() });
 /** How many events a document's history shows. */
 const HISTORY_LIMIT = 200;
 
+const protectSchema = z.object({ protected: z.boolean() });
+const binSettingsSchema = z.object({ days: z.number().int().min(1).max(365) });
+
 const deleteSchema = z.object({ ids: z.array(z.string().trim().min(1).max(64)).min(1).max(200) });
 
 const moveSchema = z.object({
@@ -451,6 +458,10 @@ export async function documentRoutesPlugin(app: FastifyInstance) {
     // Locked, the catalogue cannot be reached to be removed with the library;
     // what would be left behind is rows nobody can see or tidy by hand.
     if (documentsLocked()) return reply.code(423).send({ error: "Unlock documents before deleting a document library.", code: "documents.locked" });
+    const protectedHere = protectedInLibrary(id);
+    if (protectedHere > 0) {
+      return reply.code(409).send({ error: `${protectedHere} document${protectedHere === 1 ? " in this library is" : "s in this library are"} protected from deletion. Take the protection off first.`, code: "documents.protected", count: protectedHere });
+    }
     const itemIds = (db.prepare("SELECT id FROM library_items WHERE library_id = ?").all(id) as Pick<LibraryItemRow, "id">[]).map((row) => row.id);
     db.transaction(() => {
       // No foreign key reaches the documents database: its rows go by hand.
@@ -879,6 +890,8 @@ export async function documentRoutesPlugin(app: FastifyInstance) {
       facets,
       // What needs looking at, of what this person may open: worked out now, never stored.
       due: documentsDue(allowed, now),
+      // How many of this person's deletable documents wait in the recycle bin.
+      binned: binCount(allowed.filter((id) => libraryCapabilities({ id }, user.id, user.role).canDelete)),
       locked
     });
   });
@@ -915,6 +928,9 @@ export async function documentRoutesPlugin(app: FastifyInstance) {
       canDownload: caps.canDownload,
       canMove: caps.canDelete,
       canDelete: caps.canDelete,
+      // Protected from deletion; whoever may delete may change that.
+      protected: isProtected(row.id),
+      canProtect: caps.canDelete,
       // Who opened it is the household's record, kept for administrators.
       canSeeHistory: user.role === "admin"
     };
@@ -988,8 +1004,9 @@ export async function documentRoutesPlugin(app: FastifyInstance) {
     const parsed = parseBody(deleteSchema, request.body);
     if (parsed.error) return reply.code(400).send({ error: "Choose documents to delete.", details: parsed.error });
     const user = request.user!;
-    let deleted = 0;
+    let binned = 0;
     let forbidden = 0;
+    let protectedCount = 0;
     let failed = 0;
     let problem: string | null = null;
     for (const id of [...new Set(parsed.data.ids)]) {
@@ -997,7 +1014,75 @@ export async function documentRoutesPlugin(app: FastifyInstance) {
       if (!row) { failed += 1; continue; }
       if (!libraryCapabilities({ id: row.library_id }, user.id, user.role).canDelete) { forbidden += 1; continue; }
       try {
-        if (!deleteDocument(id)) { failed += 1; continue; }
+        binDocument(id, user.id, "manual");
+      } catch (err) {
+        if (!(err instanceof BinError)) throw err;
+        if (err.code === "document.protected") protectedCount += 1;
+        else { failed += 1; problem ??= err.message; }
+        continue;
+      }
+      binned += 1;
+      // That one went to the bin; never what it was called.
+      logActivity({
+        event: "library.document.binned",
+        actorUserId: user.id,
+        targetType: "document",
+        targetId: id,
+        detail: "Moved a document to the recycle bin.",
+        ipAddress: request.ip
+      });
+    }
+    return reply.send({ binned, forbidden, protected: protectedCount, failed, days: binDays(), ...(problem ? { problem } : {}) });
+  });
+
+  // ── The recycle bin ─────────────────────────────────────────────────────────
+
+  /** The document libraries whose bin this person may see: those they may delete in. */
+  const binLibraries = (request: FastifyRequest) => {
+    const user = request.user!;
+    return [...accessibleLibraryIds(user.id, user.role, "document")].filter((id) => libraryCapabilities({ id }, user.id, user.role).canDelete);
+  };
+  /** A binned document, if this person may restore or purge it from here. */
+  const binnedFor = (request: FastifyRequest, id: string) => binnedDocuments(binLibraries(request)).find((entry) => entry.id === id) ?? null;
+
+  app.get("/api/library/documents/bin", { preHandler: guarded }, async (request, reply) => {
+    return reply.header("Cache-Control", "private, no-store").send({ documents: binnedDocuments(binLibraries(request)), days: binDays() });
+  });
+
+  app.post("/api/library/documents/bin/restore", { preHandler: guarded }, async (request, reply) => {
+    const parsed = parseBody(deleteSchema, request.body);
+    if (parsed.error) return reply.code(400).send({ error: "Choose documents to restore.", details: parsed.error });
+    let restored = 0;
+    let failed = 0;
+    let problem: string | null = null;
+    for (const id of [...new Set(parsed.data.ids)]) {
+      if (!binnedFor(request, id)) { failed += 1; continue; }
+      try {
+        restoreDocument(id);
+      } catch (err) {
+        if (!(err instanceof BinError)) throw err;
+        failed += 1;
+        problem ??= err.message;
+        continue;
+      }
+      restored += 1;
+      logActivity({ event: "library.document.restored", actorUserId: request.user!.id, targetType: "document", targetId: id, detail: "Restored a document from the recycle bin.", ipAddress: request.ip });
+    }
+    return reply.send({ restored, failed, ...(problem ? { problem } : {}) });
+  });
+
+  // For good, file and all: what Delete did before there was a bin.
+  app.post("/api/library/documents/bin/purge", { preHandler: guarded, config: { destructive: true } }, async (request, reply) => {
+    const parsed = parseBody(deleteSchema, request.body);
+    if (parsed.error) return reply.code(400).send({ error: "Choose documents to delete.", details: parsed.error });
+    let deleted = 0;
+    let failed = 0;
+    let problem: string | null = null;
+    for (const id of [...new Set(parsed.data.ids)]) {
+      const entry = binnedFor(request, id);
+      if (!entry) { failed += 1; continue; }
+      try {
+        if (!purgeDocument(id)) { failed += 1; continue; }
       } catch (err) {
         if (!(err instanceof RemoveError)) throw err;
         failed += 1;
@@ -1005,17 +1090,52 @@ export async function documentRoutesPlugin(app: FastifyInstance) {
         continue;
       }
       deleted += 1;
-      // That one was deleted, and from where; never what it was called.
       logActivity({
         event: "library.document.deleted_document",
-        actorUserId: user.id,
+        actorUserId: request.user!.id,
         targetType: "library",
-        targetId: row.library_id,
-        detail: "Deleted a document and its file.",
+        targetId: entry.libraryId,
+        detail: "Deleted a document from the recycle bin for good.",
         ipAddress: request.ip
       });
     }
-    return reply.send({ deleted, forbidden, failed, ...(problem ? { problem } : {}) });
+    return reply.send({ deleted, failed, ...(problem ? { problem } : {}) });
+  });
+
+  // How long the bin keeps a document (administrators).
+  app.get("/api/library/document-bin/settings", { preHandler: app.requireAdmin }, async () => ({ days: binDays(), choices: BIN_DAY_CHOICES }));
+  app.put("/api/library/document-bin/settings", { preHandler: app.requireAdmin }, async (request, reply) => {
+    const parsed = parseBody(binSettingsSchema, request.body);
+    if (parsed.error) return reply.code(400).send({ error: "Choose how many days.", details: parsed.error });
+    setBinDays(parsed.data.days, request.user!.id);
+    logActivity({ event: "library.document.bin_settings", actorUserId: request.user!.id, detail: `The recycle bin keeps documents ${parsed.data.days} days.`, ipAddress: request.ip });
+    return reply.send({ days: binDays(), choices: BIN_DAY_CHOICES });
+  });
+
+  // Protect a document from deletion, or take the protection off. For whoever
+  // may delete in its library: protection is a promise about deleting.
+  app.post("/api/library/documents/:id/protect", { preHandler: guarded }, async (request, reply) => {
+    const id = (request.params as { id: string }).id;
+    const row = readableDocument(request, id);
+    if (!row) return reply.code(404).send({ error: "Document not found" });
+    const user = request.user!;
+    if (!libraryCapabilities({ id: row.library_id }, user.id, user.role).canDelete) {
+      return reply.code(403).send({ error: "You may not delete documents in this library, so you may not protect them either." });
+    }
+    const parsed = parseBody(protectSchema, request.body ?? {});
+    if (parsed.error) return reply.code(400).send({ error: "Say whether to protect it.", details: parsed.error });
+    if (isProtected(id) !== parsed.data.protected) {
+      setDocumentProtected(id, parsed.data.protected, user.id);
+      logActivity({
+        event: parsed.data.protected ? "library.document.protected" : "library.document.unprotected",
+        actorUserId: user.id,
+        targetType: "document",
+        targetId: id,
+        detail: parsed.data.protected ? "Protected a document from deletion." : "Took a document's deletion protection off.",
+        ipAddress: request.ip
+      });
+    }
+    return reply.send({ document: documentDetail(request, readableDocument(request, id)!) });
   });
 
   // Move documents to another library: into an encrypted one to protect a paper

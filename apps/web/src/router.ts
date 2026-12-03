@@ -533,6 +533,7 @@ export type Route =
   | { name: "ebookBook"; id: string }
   | { name: "documents" }
   | { name: "documentsToFile"; id?: string }
+  | { name: "documentsBin" }
   | { name: "document"; id: string }
   | { name: "gallery"; view: GalleryView }
   | { name: "galleryAsset"; id: string }
@@ -665,6 +666,10 @@ export function getRoute(): Route {
   // Before the one-paper address: "to-file" is a page, not a document's id.
   if (path === "/documents/to-file") {
     return { name: "documentsToFile" };
+  }
+  // The recycle bin: also a page, not a document's id.
+  if (path === "/documents/bin") {
+    return { name: "documentsBin" };
   }
   // One scan from the tray, on a page of its own, as a document is.
   const trayMatch = path.match(/^\/documents\/to-file\/([0-9a-f]{24})$/);

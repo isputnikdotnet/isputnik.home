@@ -171,6 +171,10 @@ const precache = precacheScope();
 // The server half of `npm run dev` is unaffected: the root script pins it with
 // `cross-env PORT=4000` for that subprocess only, which also keeps the /api
 // proxy target below correct.
+// The API server the dev proxy forwards to. 4000 unless API_PORT says otherwise,
+// so a second checkout can run beside the first (its server on another PORT).
+const apiTarget = `http://127.0.0.1:${Number(process.env.API_PORT) > 0 ? Number(process.env.API_PORT) : 4000}`;
+
 const port = (fallback: number): number => {
   const fromEnv = Number(process.env.PORT);
   return Number.isInteger(fromEnv) && fromEnv > 0 ? fromEnv : fallback;
@@ -341,20 +345,20 @@ export default defineConfig({
     port: port(5173),
     proxy: {
       "/api": {
-        target: "http://127.0.0.1:4000",
+        target: apiTarget,
         changeOrigin: true
       },
       // The games (isputnik.games) are reached through the server's gateway, which
       // needs GAMES_URL and GAMES_GATEWAY_SECRET set on it; without them it answers
       // 404 here, as in production.
       "/games": {
-        target: "http://127.0.0.1:4000",
+        target: apiTarget,
         changeOrigin: true
       },
       // The video engine's API, through the gateway (VIDEO_URL on the server). A
       // pattern, not a prefix: the app's own pages never start with /video/.
       "^/video/": {
-        target: "http://127.0.0.1:4000",
+        target: apiTarget,
         changeOrigin: true
       }
     }
@@ -365,17 +369,17 @@ export default defineConfig({
     port: port(4173),
     proxy: {
       "/api": {
-        target: "http://127.0.0.1:4000",
+        target: apiTarget,
         changeOrigin: true
       },
       "/games": {
-        target: "http://127.0.0.1:4000",
+        target: apiTarget,
         changeOrigin: true
       },
       // The video engine's API, through the gateway (VIDEO_URL on the server). A
       // pattern, not a prefix: the app's own pages never start with /video/.
       "^/video/": {
-        target: "http://127.0.0.1:4000",
+        target: apiTarget,
         changeOrigin: true
       }
     }

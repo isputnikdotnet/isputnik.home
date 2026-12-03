@@ -1563,5 +1563,17 @@
     "removeBody_other": "It is taken off {{count}} documents, which are then from nobody. The documents themselves are not affected.",
     "removeConfirm": "Remove correspondent",
     "removing": "Removing…"
+  },
+  "documentLifecycle": {
+    "title": "Recycle bin and retention",
+    "note": "A deleted document waits in the recycle bin before it is deleted for good. Documents › Recycle bin shows what is there.",
+    "binLabel": "Keep deleted documents",
+    "binSub": "How long a deleted document can still be restored.",
+    "binHelp": "This applies to documents deleted from now on. Each one already in the bin keeps the date it was given.",
+    "days_one": "{{count}} day",
+    "days_other": "{{count}} days",
+    "loadFailed": "Unable to load the recycle bin settings",
+    "save": "Save",
+    "saving": "Saving…"
   }
 }

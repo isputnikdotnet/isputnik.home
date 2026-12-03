@@ -218,6 +218,16 @@ export interface DiagnosticReportRow {
   text: string;
 }
 
+/** `document_bin` */
+export interface DocumentBinRow {
+  item_id: string;
+  binned_at: string;
+  binned_by: string | null;
+  purge_after: string;
+  reason: "manual" | "retention";
+  original_path: string;
+}
+
 /** `document_categories` */
 export interface DocumentCategoryRow {
   id: string;
@@ -1819,6 +1829,7 @@ export interface TableRows {
   device_link_requests: DeviceLinkRequestRow;
   device_link_windows: DeviceLinkWindowRow;
   diagnostic_reports: DiagnosticReportRow;
+  document_bin: DocumentBinRow;
   document_categories: DocumentCategoryRow;
   document_files: DocumentFileRow;
   document_item_category: DocumentItemCategoryRow;

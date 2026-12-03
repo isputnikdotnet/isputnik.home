@@ -322,23 +322,56 @@ describe("deleting documents", () => {
   beforeEach(() => {
     const serve = mockApi.getMockImplementation()!;
     mockApi.mockImplementation(async (path, options) => {
-      if (path === "/api/library/documents/delete") return { deleted: (JSON.parse(String(options?.body)) as { ids: string[] }).ids.length, forbidden: 0, failed: 0 };
+      if (path === "/api/library/documents/delete") return { binned: (JSON.parse(String(options?.body)) as { ids: string[] }).ids.length, forbidden: 0, protected: 0, failed: 0, days: 30 };
       return serve(path, options);
     });
   });
 
-  it("asks first, saying it is for good, then deletes what was ticked", async () => {
+  it("asks first, saying it goes to the recycle bin, then moves what was ticked there", async () => {
     render(<DocumentsPage />);
     await userEvent.click(await screen.findByRole("button", { name: "Select" }));
     await userEvent.click(screen.getByRole("checkbox", { name: /Passport/ }));
     await userEvent.click(screen.getByRole("button", { name: "Delete" }));
     expect(screen.getByText("Delete 1 document?")).toBeInTheDocument();
-    expect(screen.getByText(/deleted for good/)).toBeInTheDocument();
+    expect(screen.getByText(/goes to the recycle bin/)).toBeInTheDocument();
     // Nothing has been sent yet.
     expect(mockApi).not.toHaveBeenCalledWith("/api/library/documents/delete", expect.anything());
     await userEvent.click(screen.getByRole("button", { name: "Delete document" }));
     await waitFor(() => expect(mockApi).toHaveBeenCalledWith("/api/library/documents/delete", { method: "POST", body: JSON.stringify({ ids: ["d1"] }) }));
-    expect(await screen.findByText("1 document deleted.")).toBeInTheDocument();
+    expect(await screen.findByText("1 document moved to the recycle bin.")).toBeInTheDocument();
+    // …with a way to it.
+    expect(screen.getByRole("link", { name: "Open the recycle bin" })).toHaveAttribute("href", "/documents/bin");
+  });
+
+  it("shows the recycle bin in the toolbar only when something is in it", async () => {
+    const first = render(<DocumentsPage />);
+    await screen.findByRole("link", { name: /Passport/ });
+    expect(screen.queryByRole("link", { name: /Recycle bin/ })).toBeNull();
+    first.unmount();
+    catalog = { ...catalog, binned: 2 };
+    render(<DocumentsPage />);
+    expect(await screen.findByRole("link", { name: "Recycle bin · 2" })).toHaveAttribute("href", "/documents/bin");
+  });
+
+  it("does not offer Delete on a protected document, and says why", async () => {
+    detail = { ...detail, canDelete: true, protected: true, canProtect: true };
+    render(<DocumentPage id="d1" />);
+    const remove = await screen.findByRole("button", { name: "Delete" });
+    expect(remove).toBeDisabled();
+    expect(remove).toHaveAttribute("title", expect.stringContaining("Protected from deletion"));
+  });
+
+  it("protects a document from its panel", async () => {
+    detail = { ...detail, canDelete: true, canProtect: true, protected: false };
+    const serve = mockApi.getMockImplementation()!;
+    mockApi.mockImplementation(async (path, options) => {
+      if (path === "/api/library/documents/d1/protect") { detail = { ...detail, protected: true }; return { document: detail }; }
+      return serve(path, options);
+    });
+    render(<DocumentPage id="d1" />);
+    await userEvent.click(await screen.findByRole("switch", { name: "Protect from deletion" }));
+    expect(mockApi).toHaveBeenCalledWith("/api/library/documents/d1/protect", { method: "POST", body: JSON.stringify({ protected: true }) });
+    await waitFor(() => expect(screen.getByRole("button", { name: "Delete" })).toBeDisabled());
   });
 
   it("offers Delete in the viewer only to someone who may delete there, and names the document", async () => {

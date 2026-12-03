@@ -1392,6 +1392,35 @@ Waits on the owner's answer to section 8, question 1.
   encrypted one (sealed file untouched until the purge); protection refuses Delete, the
   rule and library deletion; a restored backup does not bring back a purged title.
 
+### L2 — built 2026-12-03
+
+As planned above, with these details:
+
+- **The bin flag is the main row's `deleted_at`**, so a binned document leaves every
+  list, count, search and tag page with no query changed. `document_bin` (documents
+  database) holds `original_path`, `purge_after`, who and why. Code: `document/bin.ts`.
+- **Ordinary library**: the file moves to `<library>/.isputnik-bin/<item id>/` and the
+  row's `relative_path` follows it, so a scan neither revives it (the walker skips
+  dot entries) nor marks it missing. Restore moves it back, to "name (2).pdf" when the
+  old place is taken, and removes the emptied bin folders.
+- **Encrypted library**: the sealed file never moves; the bin is a row.
+- **Routes**: `POST …/documents/delete` now bins ({binned, forbidden, protected,
+  failed, days}); `GET …/documents/bin`, `POST …/bin/restore`, `POST …/bin/purge`
+  (destructive, for good, through `remove.ts`), `POST …/documents/:id/protect`,
+  `GET/PUT …/document-bin/settings` (7, 30 or 90 days; 30 by default). The bin is
+  shown and acted on only in libraries the person may delete in.
+- **Purged list**: `documents-purged.json` beside the database, outside backups;
+  `forgetPurged()` runs at start and at every unlock. The nightly lifecycle job
+  purges what is due (`purgeExpiredBin`).
+- **Protection**: `document_lifecycle.protected`; Delete refuses it (counted as
+  `protected`), deleting its library answers 409, Move still works.
+- **Web**: Delete's dialog says it goes to the bin; Documents › Recycle bin
+  (`/documents/bin`, a toolbar button while something is there); a Retention &
+  lifecycle section in the panel with the protection switch (Delete greyed while
+  protected); Documents › Settings › Recycle bin and retention.
+- **Dev note**: `apps/web/vite.config.ts` takes `API_PORT` for the /api proxy, so a
+  second checkout's dev server can run beside the first.
+
 ### L3 — Retention rules
 
 - **Per document**, in Retention & lifecycle: Keep forever (default) · Follow category ·

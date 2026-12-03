@@ -149,9 +149,14 @@ describe("filtering and searching by correspondent and note", () => {
     expect(await search("mum", "%")).toEqual([]);
   });
 
-  it("goes with the document when it is deleted", async () => {
+  it("waits with the document in the recycle bin, and goes with it for good", async () => {
     db.prepare("UPDATE assignments SET role = 'manager' WHERE subject_id = 'mum' AND object_id = 'papers'").run();
-    expect((await as("mum", "POST", "/api/library/documents/delete", { ids: [idOf("Tax 2025.pdf")] })).statusCode).toBe(200);
+    const id = idOf("Tax 2025.pdf");
+    expect((await as("mum", "POST", "/api/library/documents/delete", { ids: [id] })).statusCode).toBe(200);
+    // In the bin it keeps them, for a restore; it is in no count meanwhile.
+    expect(db.prepare("SELECT COUNT(*) AS n FROM docs.document_notes").get()).toEqual({ n: 2 });
+    expect((await catalog("mum")).facets.correspondents).toEqual([{ name: "Passport Office", count: 1 }, { name: "Tax Office", count: 1 }]);
+    expect((await as("mum", "POST", "/api/library/documents/bin/purge", { ids: [id] })).statusCode).toBe(200);
     expect(db.prepare("SELECT COUNT(*) AS n FROM docs.document_notes").get()).toEqual({ n: 1 });
     expect(db.prepare("SELECT COUNT(*) AS n FROM docs.document_item_correspondent").get()).toEqual({ n: 3 });
   });

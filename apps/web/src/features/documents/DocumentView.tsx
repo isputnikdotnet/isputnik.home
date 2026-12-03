@@ -2,13 +2,14 @@ import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Archive, ArchiveRestore, ArrowLeft, CalendarClock, CalendarDays, Download, FileText, FolderInput, FolderOpen, History, Info,
-  Lock, NotebookPen, Pencil, Save, ScanText, ShieldCheck, Tag, Trash2, UserRound
+  Lock, NotebookPen, Pencil, Save, ScanText, ShieldCheck, Tag, Trash2, UserRound, Hourglass
 } from "lucide-react";
 import { api } from "../../api";
 import { DashboardShell } from "../../app/DashboardShell";
 import { LibraryPageHeader } from "../../shared/LibraryPageHeader";
 import { followRoute, navigate } from "../../router";
 import { Button } from "../../shared/Button";
+import { ToggleSwitch } from "../../shared/ToggleSwitch";
 import { Field } from "../../shared/Field";
 import { MessageBox } from "../../shared/MessageBox";
 import { formatDate } from "../../shared/dates";
@@ -256,6 +257,24 @@ function DocumentPanel({ doc, formatLabel, showText, onToggleText, onChanged, on
   const [archiving, setArchiving] = useState(false);
   const [archiveError, setArchiveError] = useState("");
   const archived = doc.archivedAt !== null;
+  const [protecting, setProtecting] = useState(false);
+  const [protectError, setProtectError] = useState("");
+  const toggleProtected = async (on: boolean) => {
+    setProtecting(true);
+    setProtectError("");
+    try {
+      const answer = await api<{ document: DocumentDetail }>(`/api/library/documents/${encodeURIComponent(doc.id)}/protect`, {
+        method: "POST",
+        body: JSON.stringify({ protected: on })
+      });
+      onChanged({ ...doc, protected: answer.document.protected });
+    } catch (err) {
+      setProtectError(err instanceof Error ? err.message : t("errors.unableToSave"));
+    } finally {
+      setProtecting(false);
+    }
+  };
+
   const toggleArchive = async () => {
     setArchiving(true);
     setArchiveError("");
@@ -334,7 +353,14 @@ function DocumentPanel({ doc, formatLabel, showText, onToggleText, onChanged, on
           </Button>
         )}
         {doc.canDelete && (
-          <Button variant="bare" className="document-action is-danger" onClick={onDelete}>
+          <Button
+            variant="bare"
+            className="document-action is-danger"
+            onClick={onDelete}
+            // Protected: nothing deletes it until the protection is taken off.
+            disabled={doc.protected === true}
+            title={doc.protected ? t("documents.lifecycle.protectedHint") : undefined}
+          >
             <Trash2 size={19} aria-hidden="true" />
             <span>{t("documents.delete.button")}</span>
           </Button>
@@ -468,6 +494,26 @@ function DocumentPanel({ doc, formatLabel, showText, onToggleText, onChanged, on
           <p>{doc.encrypted ? t("documents.panel.encryptedBody") : t("documents.panel.standardBody")}</p>
           <p>{t("documents.panel.whoOpens", { library: doc.libraryName })}</p>
           <p className="muted">{t("documents.homeOnlyNote")}</p>
+        </PanelSection>
+
+        <PanelSection
+          icon={<Hourglass size={18} />}
+          title={t("documents.lifecycle.sectionTitle")}
+          value={doc.protected ? <><ShieldCheck size={14} aria-hidden="true" />{t("documents.lifecycle.protectedShort")}</> : t("documents.lifecycle.keptForever")}
+        >
+          {protectError && <MessageBox tone="error" title={t("errors.unableToSave")}>{protectError}</MessageBox>}
+          {doc.canProtect ? (
+            <ToggleSwitch
+              checked={doc.protected === true}
+              disabled={protecting}
+              label={t("documents.lifecycle.protect")}
+              ariaLabel={t("documents.lifecycle.protect")}
+              onChange={(on) => void toggleProtected(on)}
+            />
+          ) : (
+            <p>{doc.protected ? t("documents.lifecycle.protectedShort") : t("documents.lifecycle.notProtected")}</p>
+          )}
+          <p className="muted">{t("documents.lifecycle.protectBody")}</p>
         </PanelSection>
 
         <PanelSection icon={<Info size={18} />} title={t("documents.panel.fileInfo")} value={fileSummary}>

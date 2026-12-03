@@ -19,6 +19,7 @@ import { enqueueDocumentScan, processDocumentScanQueue } from "./scanner.js";
 import { enqueueDocumentTextScans, processDocumentTextQueue } from "./text/scanner.js";
 import { runDocumentLifecycle } from "./lifecycle.js";
 import { sendExpiryReminders } from "./reminders.js";
+import { forgetPurged, purgeExpiredBin } from "./bin.js";
 
 // Documents: papers, as a media type under library/ (docs/documents-plan.md).
 export async function documentPlugin(app: FastifyInstance) {
@@ -48,6 +49,15 @@ export async function documentPlugin(app: FastifyInstance) {
     try { applyPendingDocumentTagChanges(); } catch (err) { app.log.warn({ err }, "Documents: tag changes that waited for an unlock could not be applied; they stay waiting."); }
   };
   catchUpOnTags();
+
+  // Documents purged from the recycle bin stay forgotten after a backup is
+  // restored (bin.ts): their main rows go now, their documents-database rows at
+  // every unlock, since that file may only open then.
+  try {
+    const forgotten = forgetPurged();
+    if (forgotten > 0) app.log.info(`Documents: forgot ${forgotten} purged document${forgotten === 1 ? "" : "s"} a restored backup had brought back.`);
+  } catch (err) { app.log.warn({ err }, "Documents: purged documents could not be forgotten again; tried at the next unlock."); }
+  const stopForgettingPurged = onDocumentsUnlock(() => { try { forgetPurged(); } catch { /* tried again at the next unlock */ } });
   const stopCatchingUpOnTags = onDocumentsUnlock(catchUpOnTags);
 
   // After an unlock: catch up on what waited. A library made or changed while
@@ -55,7 +65,7 @@ export async function documentPlugin(app: FastifyInstance) {
   const stopCatchingUp = onDocumentsUnlock(() => {
     setImmediate(() => {
       // The lifecycle run that a lock made wait (lifecycle.ts).
-      try { runDocumentLifecycle(); sendExpiryReminders(); } catch (err) { app.log.warn({ err }, "Documents: the lifecycle run after an unlock failed; it runs again tonight."); }
+      try { runDocumentLifecycle(); purgeExpiredBin(); sendExpiryReminders(); } catch (err) { app.log.warn({ err }, "Documents: the lifecycle run after an unlock failed; it runs again tonight."); }
       const libraries = db.prepare("SELECT id, last_scanned_at FROM libraries WHERE type = 'document'").all() as { id: string; last_scanned_at: string | null }[];
       for (const library of libraries) if (!library.last_scanned_at) enqueueDocumentScan(library.id);
       enqueueDocumentTextScans(libraries.map((library) => library.id));
@@ -144,6 +154,7 @@ export async function documentPlugin(app: FastifyInstance) {
     stopTextWorker();
     stopCatchingUp();
     stopCatchingUpOnTags();
+    stopForgettingPurged();
     lockDocuments();
   });
 }

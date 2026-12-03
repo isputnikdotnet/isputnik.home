@@ -252,51 +252,143 @@ describe("the other directions", () => {
   });
 });
 
-describe("deleting a document", () => {
-  const remove = async (who: string, ids: string[]) => {
-    const res = await as(who, "POST", "/api/library/documents/delete", { ids });
-    return { status: res.statusCode, ...(res.json() as { deleted?: number; forbidden?: number; failed?: number }) };
+describe("deleting a document: the recycle bin, and for good", () => {
+  type Answer = { status: number; binned?: number; deleted?: number; restored?: number; forbidden?: number; failed?: number; protected?: number };
+  const post = async (who: string, url: string, body: unknown): Promise<Answer> => {
+    const res = await as(who, "POST", url, body);
+    return { status: res.statusCode, ...(res.json() as object) };
   };
+  const remove = (who: string, ids: string[]) => post(who, "/api/library/documents/delete", { ids });
+  const purge = (who: string, ids: string[]) => post(who, "/api/library/documents/bin/purge", { ids });
+  const restore = (who: string, ids: string[]) => post(who, "/api/library/documents/bin/restore", { ids });
+  const bin = async (who: string) => ((await as(who, "GET", "/api/library/documents/bin")).json() as { documents: { id: string; title: string; fileName: string; purgeAfter: string; binnedBy: string | null }[]; days: number });
+  const deed = async () => (await catalog()).find((doc) => doc.title === "House deed")!;
 
-  it("removes the file, the picture, the text and every row, in an ordinary library", async () => {
-    const [deed] = (await catalog()).filter((doc) => doc.title === "House deed");
-    expect(await remove("admin", [deed.id])).toMatchObject({ status: 200, deleted: 1, forbidden: 0, failed: 0 });
+  it("puts it in the bin: out of every list, its file in the library's hidden bin folder", async () => {
+    const { id } = await deed();
+    expect(await remove("admin", [id])).toMatchObject({ status: 200, binned: 1, forbidden: 0, failed: 0 });
     expect(fs.existsSync(path.join(papers(), "House deed.pdf"))).toBe(false);
-    expect(holding(root, SECRET)).toEqual([]);
-    expect(holding(thumbs, "first page picture")).toHaveLength(1); // the leaflet's
-    expect(db.prepare("SELECT COUNT(*) AS n FROM library_items WHERE id = ?").get(deed.id)).toEqual({ n: 0 });
-    for (const table of ["document_items", "document_pages", "document_text", "document_tags", "document_item_category"]) {
-      expect(db.prepare(`SELECT COUNT(*) AS n FROM ${table} WHERE item_id = ?`).get(deed.id)).toEqual({ n: 0 });
-    }
-    expect((await catalog("deed of sale"))).toEqual([]);
-    // It does not come back with the next scan: its file is gone.
+    expect(fs.existsSync(path.join(papers(), ".isputnik-bin", id, "House deed.pdf"))).toBe(true);
+    expect((await catalog()).map((doc) => doc.title)).toEqual(["Leaflet"]);
+    expect(await catalog("deed of sale")).toEqual([]);
+    const binned = await bin("admin");
+    expect(binned.days).toBe(30);
+    expect(binned.documents).toEqual([expect.objectContaining({ id, title: "House deed", fileName: "House deed.pdf" })]);
+    const days = (Date.parse(binned.documents[0].purgeAfter) - Date.now()) / 86_400_000;
+    expect(days).toBeGreaterThan(29.9);
+    expect(days).toBeLessThan(30.1);
+    // A scan does not find it again: the bin folder is not looked in.
     enqueueDocumentScan("papers");
     await settle();
     expect((await catalog()).map((doc) => doc.title)).toEqual(["Leaflet"]);
   });
 
-  it("removes the sealed file and its picture, in an encrypted library", async () => {
-    const [deed] = (await catalog()).filter((doc) => doc.title === "House deed");
-    await move("admin", [deed.id], vaultId);
-    expect(everyFile(vault()).length).toBeGreaterThan(1);
-    expect(await remove("admin", [deed.id])).toMatchObject({ deleted: 1 });
-    expect(everyFile(vault()).map(({ file }) => path.basename(file))).toEqual(["isputnik-keys.json"]);
-    expect((await catalog()).map((doc) => doc.title)).toEqual(["Leaflet"]);
+  it("comes back whole on Restore, where it was", async () => {
+    const { id } = await deed();
+    await remove("admin", [id]);
+    expect(await restore("admin", [id])).toMatchObject({ restored: 1, failed: 0 });
+    expect(fs.existsSync(path.join(papers(), "House deed.pdf"))).toBe(true);
+    expect(fs.existsSync(path.join(papers(), ".isputnik-bin", id))).toBe(false);
+    expect((await catalog()).map((doc) => doc.title)).toEqual(["House deed", "Leaflet"]);
+    expect((await catalog("deed of sale")).map((doc) => doc.id)).toEqual([id]);
+    expect((await bin("admin")).documents).toEqual([]);
   });
 
-  it("needs the right to delete in the library, and says how each went", async () => {
+  it("comes back under a new name when something else has taken its place", async () => {
+    const { id } = await deed();
+    await remove("admin", [id]);
+    fs.writeFileSync(path.join(papers(), "House deed.pdf"), OTHER);
+    await restore("admin", [id]);
+    expect(fs.readdirSync(papers()).filter((name) => name.endsWith(".pdf")).sort()).toEqual(["House deed (2).pdf", "House deed.pdf", "Leaflet.pdf"]);
+    expect(fs.readFileSync(path.join(papers(), "House deed (2).pdf")).equals(PDF)).toBe(true);
+  });
+
+  it("is deleted for good from the bin: file, picture, text and every row, in an ordinary library", async () => {
+    const { id } = await deed();
+    await remove("admin", [id]);
+    expect(await purge("admin", [id])).toMatchObject({ status: 200, deleted: 1, failed: 0 });
+    expect(everyFile(papers()).map(({ file }) => path.relative(papers(), file))).toEqual(["Leaflet.pdf"]);
+    expect(holding(root, SECRET)).toEqual([]);
+    expect(holding(thumbs, "first page picture")).toHaveLength(1); // the leaflet's
+    expect(db.prepare("SELECT COUNT(*) AS n FROM library_items WHERE id = ?").get(id)).toEqual({ n: 0 });
+    for (const table of ["document_items", "document_pages", "document_text", "document_tags", "document_item_category", "document_bin"]) {
+      expect(db.prepare(`SELECT COUNT(*) AS n FROM ${table} WHERE item_id = ?`).get(id)).toEqual({ n: 0 });
+    }
+    expect((await bin("admin")).documents).toEqual([]);
+  });
+
+  it("keeps an encrypted library's sealed file where it is, and removes it for good", async () => {
+    const { id } = await deed();
+    await move("admin", [id], vaultId);
+    const sealed = everyFile(vault()).map(({ file }) => file).sort();
+    expect(await remove("admin", [id])).toMatchObject({ binned: 1 });
+    // Nothing moved and nothing plain was written: the bin is a row, here.
+    expect(everyFile(vault()).map(({ file }) => file).sort()).toEqual(sealed);
+    expect(holding(root, SECRET)).toEqual([]);
+    expect((await catalog()).map((doc) => doc.title)).toEqual(["Leaflet"]);
+    await purge("admin", [id]);
+    expect(everyFile(vault()).map(({ file }) => path.basename(file))).toEqual(["isputnik-keys.json"]);
+  });
+
+  it("needs the right to delete in the library, for the bin as for good", async () => {
     const ids = (await catalog()).map((doc) => doc.id);
     // Mum may add to Papers and edit, but not delete.
-    expect(await remove("mum", ids)).toMatchObject({ deleted: 0, forbidden: 2 });
-    expect(await remove("admin", [...ids, "no-such-document"])).toMatchObject({ deleted: 2, failed: 1 });
-    expect(everyFile(papers())).toEqual([]);
+    expect(await remove("mum", ids)).toMatchObject({ binned: 0, forbidden: 2 });
+    expect(await remove("admin", [...ids, "no-such-document"])).toMatchObject({ binned: 2, failed: 1 });
+    // Nor does she see the bin, restore from it, or empty it.
+    expect((await bin("mum")).documents).toEqual([]);
+    expect(await restore("mum", ids)).toMatchObject({ restored: 0, failed: 2 });
+    expect(await purge("mum", ids)).toMatchObject({ deleted: 0, failed: 2 });
+    expect((await bin("admin")).documents).toHaveLength(2);
   });
 
-  it("writes down that a document was deleted, and not what it was", async () => {
-    const [deed] = (await catalog()).filter((doc) => doc.title === "House deed");
-    await remove("admin", [deed.id]);
-    const logged = db.prepare("SELECT detail FROM activity_logs WHERE event = 'library.document.deleted_document'").all();
-    expect(logged).toEqual([{ detail: "Deleted a document and its file." }]);
+  it("writes down that a document went to the bin and was deleted, and not what it was", async () => {
+    const { id } = await deed();
+    await remove("admin", [id]);
+    await purge("admin", [id]);
+    const logged = db.prepare("SELECT event, detail FROM activity_logs WHERE event IN ('library.document.binned', 'library.document.deleted_document') ORDER BY created_at").all();
+    expect(logged).toEqual([
+      { event: "library.document.binned", detail: "Moved a document to the recycle bin." },
+      { event: "library.document.deleted_document", detail: "Deleted a document from the recycle bin for good." }
+    ]);
+  });
+
+  it("refuses a protected document, and a library that holds one; moving it is fine", async () => {
+    const { id } = await deed();
+    expect((await as("mum", "POST", `/api/library/documents/${id}/protect`, { protected: true })).statusCode).toBe(403);
+    const res = await as("admin", "POST", `/api/library/documents/${id}/protect`, { protected: true });
+    expect((res.json() as { document: { protected: boolean } }).document.protected).toBe(true);
+    expect(await remove("admin", [id])).toMatchObject({ binned: 0, protected: 1 });
+    expect(fs.existsSync(path.join(papers(), "House deed.pdf"))).toBe(true);
+    const deleting = await app.inject({ method: "DELETE", url: "/api/library/document-libraries/papers", remoteAddress: HOME, headers: (await booted.session("admin")).headers });
+    expect(deleting.statusCode).toBe(409);
+    expect(await move("admin", [id], vaultId)).toMatchObject({ moved: 1 });
+    await as("admin", "POST", `/api/library/documents/${id}/protect`, { protected: false });
+    expect(await remove("admin", [id])).toMatchObject({ binned: 1 });
+  });
+
+  it("purges what has outlived its time, and keeps it forgotten after a backup brings it back", async () => {
+    const { purgeExpiredBin, forgetPurged } = await import("../src/modules/library/document/bin.js");
+    const { id } = await deed();
+    await remove("admin", [id]);
+    expect(purgeExpiredBin(new Date(Date.now() + 29 * 86_400_000))).toBe(0);
+    expect(purgeExpiredBin(new Date(Date.now() + 31 * 86_400_000))).toBe(1);
+    expect(db.prepare("SELECT COUNT(*) AS n FROM library_items WHERE id = ?").get(id)).toEqual({ n: 0 });
+    // A restored backup brings the rows back (the file stays gone)…
+    db.prepare("INSERT INTO library_items (id, library_id, type, folder_path, status) VALUES (?, 'papers', 'document', ?, 'ready')").run(id, id);
+    db.prepare("INSERT INTO document_items (item_id, relative_path, title, format) VALUES (?, 'House deed.pdf', 'House deed', 'pdf')").run(id);
+    // …and they are forgotten again.
+    expect(forgetPurged()).toBe(1);
+    expect(db.prepare("SELECT COUNT(*) AS n FROM document_items WHERE item_id = ?").get(id)).toEqual({ n: 0 });
+  });
+
+  it("brings back a document a retention rule binned as kept forever, so the rule does not bin it again", async () => {
+    const { binDocument } = await import("../src/modules/library/document/bin.js");
+    const { id } = await deed();
+    binDocument(id, null, "retention");
+    expect((await bin("admin")).documents[0]).toMatchObject({ id, binnedBy: null });
+    await restore("admin", [id]);
+    expect(db.prepare("SELECT retention FROM document_lifecycle WHERE item_id = ?").get(id)).toEqual({ retention: "keep" });
   });
 });
 

@@ -2,6 +2,7 @@
 
 export const DOCUMENTS_HREF = "/documents";
 export const TO_FILE_HREF = "/documents/to-file";
+export const BIN_HREF = "/documents/bin";
 export const trayPaperHref = (id: string): string => `${TO_FILE_HREF}/${encodeURIComponent(id)}`;
 export const documentHref = (id: string): string => `/documents/${encodeURIComponent(id)}`;
 
@@ -82,6 +83,25 @@ export interface DocumentDetail extends DocumentItem {
   canDelete?: boolean;
   /** May see who opened it (administrators). */
   canSeeHistory?: boolean;
+  /** Protected from deletion, by hand or by a rule. */
+  protected?: boolean;
+  /** May protect it, or take the protection off (whoever may delete). */
+  canProtect?: boolean;
+}
+
+/** A document waiting in the recycle bin (GET …/documents/bin). */
+export interface BinEntry {
+  id: string;
+  title: string;
+  fileName: string;
+  libraryId: string;
+  libraryName: string;
+  binnedAt: string;
+  /** Who deleted it; null when a retention rule did, or the person is gone. */
+  binnedBy: string | null;
+  /** When it is deleted for good. */
+  purgeAfter: string;
+  reason: "manual" | "retention";
 }
 
 /** What has happened to one document (GET …/history), newest first. */
@@ -111,6 +131,8 @@ export interface DocumentCatalog {
   };
   /** Of what this person may open: how many expire within 60 days, and have expired. */
   due?: { expiring: number; expired: number };
+  /** How many of this person's deletable documents wait in the recycle bin. */
+  binned?: number;
 }
 
 /** A document library as the Documents page needs it: can this person add to it. */

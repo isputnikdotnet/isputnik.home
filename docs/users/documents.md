@@ -181,10 +181,27 @@ underneath; for that the disk itself must be encrypted or erased.
 
 ## Deleting a document
 
-**Delete** on an open document, or Select and Delete for several, removes the
-document and its file for good, with its picture, tags and the text read from it.
-There is no recycle bin for documents. It needs the right to delete in that
-library. Deleting does not scrub the disk underneath.
+**Delete** on an open document, or Select and Delete for several, moves it to the
+**recycle bin**. It needs the right to delete in that library.
+
+- **Documents › Recycle bin** (in the toolbar whenever something is there) lists
+  what was deleted, by whom or by a retention rule, and when each goes for good.
+  **Restore** puts a document back where it was, under a new name if something
+  else has taken its place. **Delete now** deletes it for good, after asking.
+- A deleted document waits **30 days** by default; an administrator chooses 7, 30
+  or 90 under Applications › Documents › Settings › **Recycle bin and retention**.
+  A change applies to documents deleted from then on.
+- In an ordinary library the file waits in a hidden `.isputnik-bin` folder inside
+  the library, still as an ordinary file. In an encrypted library it stays where it
+  is, sealed.
+- Deleted for good means the file, its picture, its tags and the text read from it.
+  Backups made before keep their own copy until they are deleted themselves, but a
+  restored backup does not bring a document back into the app once it has been
+  deleted for good. Deleting does not scrub the disk underneath.
+- **Protect from deletion** (under **Retention & lifecycle** in the document's
+  panel, for whoever may delete in the library) means it cannot be deleted at all,
+  by hand or by a retention rule, and its library cannot be deleted while it is
+  there. It can still be moved.
 
 ## Backups
 
