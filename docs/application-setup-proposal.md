@@ -1,279 +1,173 @@
-# Application setup and feature guidance proposal
+# First-run setup proposal
 
-Status: Draft for discussion · 2026-12-03 (revised the same day: no setup queue, no saved
-drafts, the chooser is the welcome guide's first step, the assistant moved to
-[local-assistant-wishlist.md](local-assistant-wishlist.md))
+Status: Draft for discussion · rewritten 2026-12-04 (owner: "many users try to set this
+up as fast as possible"). Replaces the 2026-12-03 draft, which walked every application
+and feature through a guided setup. The local assistant is a separate wishlist:
+[local-assistant-wishlist.md](local-assistant-wishlist.md).
 
-iSputnik should work as well for a household that only keeps Documents as for one that
-uses every application. First use asks what the administrator wants to do and leads to a
-useful result: a document opens, a photo appears, a book plays. Optional features offer
-their own short guide when someone chooses them.
+People install iSputnik to use it. The first run asks only what cannot be defaulted —
+which applications, where their files are, and whether to back up — and then gets out
+of the way. Everything else is asked when it starts to matter, by the page that needs it.
 
-Nothing here adds a configuration system. It adds no new stored state either: every
-answer is either an existing setting or something the app can already read off the
-server. The five control-panel groups and the existing owners of storage, access,
-services and settings stay as they are.
+## Where we are
+
+After the install page (the first administrator) the guide has ten steps: Applications,
+Storage, Recycle Bin, App storage, Backups, Maps, Email, Security alerts, Appearance and
+Where to start. Phase 1 of the earlier draft added the first and last of those
+(`pages/WelcomePage.tsx`, `pages/WelcomeApplications.tsx`, on `preview/scene-search`).
+It is a tour of the control panel, not a first run.
+
+## How others do it
+
+| Product | First run after the admin account | The rest |
+| --- | --- | --- |
+| [Jellyfin](https://jellyfin.org/docs/general/post-install/setup-wizard) | Language, libraries (type, name, folder — skippable), metadata language, remote access | Dashboard |
+| [Audiobookshelf](https://audiobookshelf.org/guides/library_creation) | An empty screen saying "Add your first library": name, type, folder with Browse | Settings |
+| [Immich](https://docs.immich.app/install/post-install) | A short onboarding: theme, language, privacy, storage layout, backups | Administration |
+| [Home Assistant](https://www.home-assistant.io/getting-started/onboarding/) | Location (one-click detect sets time zone, units, currency), opt-in analytics | Settings, discovered devices |
+
+What they share: three to five screens; a library is one small form with a folder
+browser, and can be skipped; detect rather than ask; everything else waits in settings
+and is offered when it is needed.
 
 ## Decisions
 
-1. **Choosing applications switches sections.** The chooser is a friendlier face for the
-   Sections switches (Settings › Appearance, `app/sections.ts`), not a separate list.
-2. **Readiness is read, never recorded.** `applicationState()` in
-   `features/control/applications.ts` already returns `ready`, `needsSetup` (with the gap:
-   `connection` or `libraries`), `off` and `unavailable`. Setup screens extend that
-   function rather than store progress.
-3. **Resume by looking, not by saved drafts.** Every step that changes something takes
-   effect at once. Coming back means reading what exists and opening the first step
-   that is not done. No "Save and leave", no drafts in the browser or the database.
-4. **The chooser is the welcome guide's first step.** WelcomePage stays the one
-   first-run page. Its later steps follow from the choice.
-5. **Existing installations are left alone.** No guide reruns because a version adds a
-   feature. **Review setup** under Applications opens it on request.
+1. **Three screens after the admin account**: what you use and where its files are;
+   backups; done. Nothing else is asked on the way in.
+2. **Detect, then confirm.** The folder rows offer the folders the container can see;
+   storage containers and system data are worked out, never asked.
+3. **Asked when it matters.** Each setting the guide used to ask is offered by the page
+   that needs it, at the moment it is needed (the table below).
+4. **One "Finish setting up" card**, read from real settings, never from stored progress.
+5. **Nothing new is stored.** Applications chosen are the Sections switches; what is set
+   up is read off the server, as `applicationState()` already does.
+6. **Existing installs are left alone.** The guide never reruns. Settings › About keeps
+   its link back to it.
 
-## Choose applications
+Three of these are the owner's to confirm (recommendations shown):
 
-![Application chooser with Documents selected and an Explore first option](mockups/application-setup/index.png)
+- **Applications and folders on one screen** — recommended: yes, it is the screen that
+  matters.
+- **Backups on by default**, nightly, keeping the last 7 — recommended: yes.
+- **Documents encryption is not part of the first run.** The first run sets up a Documents
+  folder; the first time Documents opens it asks "Keep new papers encrypted?" and sets
+  encryption up there (passphrase, recovery key, an empty folder for the encrypted
+  library). Encryption stays a core part of Documents; it is just not the first thing a
+  new install asks — recommended.
 
-The first step of the welcome guide asks **What would you like to use?** with Documents,
-Gallery, Ebooks, Audiobooks, Videos, Stories, Family Tree and Games, several allowed, and
-an equally visible **Explore first**.
+## The first run
 
-- **Continue** turns on the chosen sections and turns off the rest. On a fresh install no
-  member's menu changes, because there are no other members yet.
-- **Explore first** leaves every section on, as today.
-- Opened again later (Review setup), the chooser starts from the current sections, and
-  an application that already has libraries or a connection cannot be switched off from
-  here. Turning a used section off stays on the Sections card, where it already explains
-  itself.
-- Choosing an application installs no container, grants no access, starts no scan and
-  turns on no costly feature. It only decides what is shown and what the guide asks next.
+### 1. What do you use, and where are its files?
 
-Ordinary members never see this. They see what access already allows them, plus their
-own guides (linking their own phone, for example). Where something they need is missing,
-the page says an administrator can set it up, without showing admin settings.
+![Application chooser, the starting point for screen 1](mockups/application-setup/index.png)
 
-## The welcome guide after the choice
+The application cards as now (Documents, Gallery, Ebooks, Audiobooks, Videos, Stories,
+Family Tree, Games), several allowed, nothing ticked, and **Explore first** beside
+**Continue**. Ticking an application that keeps files opens one folder row under it:
 
-The guide's steps today are Storage, Recycle Bin, App storage, Backup, Maps, Email,
-Alerts and Theme. Storage stays required. A step that only serves applications that were
-not chosen stays reachable but says so ("Not needed for Documents. You can set it up
-later") instead of asking. Today that is Maps (Gallery, Stories, Family Tree). Check each
-step's dependants when this is built instead of guessing now.
+- **Suggested folders first.** The server already lists the folders mounted into the
+  container (`modules/library/server-folders.ts` reads `/proc/mounts`), and the Unraid
+  template maps `/media` by default. The row offers the likely ones as one-click choices —
+  a mounted folder, or a subfolder of `/media` whose name fits ("Photos" for Gallery,
+  "Books" for Ebooks) — with **Browse** for anything else and **Add later**.
+- **The rest happens behind the scenes.** Continue approves the folder's storage
+  container if none covers it, creates the library with that application's defaults and
+  its name ("Photos", "Books"), and starts its first scan. Layout, access and scan
+  options keep their defaults and stay on the library's Manage page.
+- **Videos and Games** need their container. A ticked Videos or Games with no connection
+  says so in one line, with a link to its Pairing page, and does not block Continue.
+- **Stories and Family Tree** keep no folder: ticking is enough.
+- Leaving an application out turns its section off; one already in use stays on (as built).
 
-The guide ends on the first chosen application's setup, not on the Dashboard. When
-several were chosen, the end page lists each one with its status from
-`applicationState()` and a Set up or Open button. That list is the "what is left",
-recomputed every time it is drawn.
+A folder that cannot be read says so on its row — the server's reason, and what to check
+(the path mapped in the container, permissions) — without stopping the other rows.
 
-## First use for every application
+### 2. Backups
 
-| Application | Before it is useful | Done when | Offered later |
-| --- | --- | --- | --- |
-| Documents | Encrypted library or an existing ordinary folder; storage and access; encryption if chosen | One document added and opened | Text recognition (OCR) |
-| Gallery | An existing photo folder, or an upload destination | A photo shows | Phone backup, faces, scene search, maps, duplicate cleanup |
-| Ebooks | A folder and access; the existing layout choice with its default | A book opens | Metadata, categories, reader linking |
-| Audiobooks | A folder and access; the existing layout choice | A book plays | Metadata, device sync |
-| Videos | The video service connected; a library; access | A video plays | Keep ready, offline downloads, graphics hardware, movie information |
-| Stories | Application access | A story can be created | Recording and upload storage, maps |
-| Family Tree | Create a tree or import GEDCOM | The first person opens | Media, sharing |
-| Games | The games service connected; access | A game opens | Guest links |
+One switch, **on**: every night, keeping the last 7, written to a place it names, with
+**Change**. When that place is on the same disk as the database it says so, as the
+Storage page does now. Turning it off is one click and says what that means.
 
-Libraries are created through `LibraryWizard`, opened from the setup page and returning
-to it. Folder libraries and app-managed uploads need different storage, so there is no
-single storage wizard. A setting that already works shows its value with **Change**.
+### 3. Done
 
-## Documents (the pilot)
+What is happening (libraries scanning, with their names), the **Finish setting up** list
+(below), and one button to the first application chosen — its own page once a library
+exists, else its Overview.
 
-![Documents setup showing an encrypted library folder and a short conditional checklist](mockups/application-setup/documents.png)
+## Asked when it matters
 
-Documents is unreleased (on `:preview`, waiting on outside review and an Unraid test).
-The pilot is built on that branch and released with it, or after it.
+| Was a guide step | Offered when |
+| --- | --- |
+| Email, Security alerts | Inviting the first member, or turning on password reset or two-factor: "Email isn't set up — members can't reset a password" with Set up |
+| Recycle Bin | The first delete, and the library Overviews |
+| App storage | The first story recording or photo upload |
+| Maps | The first map or places view, and Gallery's Overview |
+| Text recognition, Documents encryption | Documents, the first time it opens, and its Overview |
+| Appearance | Not asked: Orbit is the default; Profile has the picker |
+| Storage containers, System data | Not asked: worked out from the folders picked and the database's location |
+| Remote access, TMDB, graphics hardware, phone backup | Their own pages, as Set up buttons where they are unset |
 
-It starts with two choices: **Keep new papers encrypted**, or **Use an existing folder
-as it is**. Ordinary files stay readable on disk. An encrypted library is filled through
-the app and needs an empty folder. The experimental-encryption notice and the recovery
-key stay as they are.
+Each prompt is a single line with one action, shown where the setting is needed, and
+gone once the setting is made or the prompt is dismissed. None of them blocks what the
+person was doing.
 
-The encrypted path, where each step is read back from the server on return:
+## Finish setting up
 
-1. **Folder.** Storage checked; the administrator may approve a library location. The
-   path shown is the server's; a broad disk root is never approved silently. *Done when*
-   a document library exists.
-2. **Encryption.** Set up if absent, unlock if locked. Explain that the Documents lock
-   covers every document library. *Done when* keys exist and are unlocked.
-3. **Access.** `AccessDialog`, showing a private library for the current administrator.
-4. **First paper.** Upload, open, then offer **Make documents searchable**. *Done when*
-   the library holds a document.
+One card on the Dashboard — not a page, not a wizard:
 
-OCR setup checks the engine connection and says what is sent to it. HTTPS verification
-and the exact-address HTTP trust stay as they are. An OCR failure never stops a stored
-document from opening. The end state names what is and is not set up: **Documents
-ready · text recognition not set up**.
+- **At most five items**, chosen from what is actually unset and useful for the
+  applications in use: a library not yet added, backups off, email not set up (once
+  there is more than one member, or invites are possible), Documents not encrypted,
+  maps off while Gallery is on.
+- Each item is one line and one button to the page that sets it.
+- Each can be **dismissed**; a dismissal is the one thing remembered (a set of item keys
+  in app settings), because it is the admin's answer, not progress.
+- The card disappears when nothing is left, and never comes back for an item already
+  done.
 
-Until Documents has a recycle bin, setup and the delete confirmation say deletion is
-permanent. The global Recycle Bin does not cover it. Backup wording names what the
-chosen backups actually hold: the documents database, the keys, the files.
+Application Overviews keep showing "Needs setup" with a link to the fix, as now.
 
-## Stories
+## Changes to what is built
 
-![Stories overview with Create your first story and optional recording setup](mockups/application-setup/stories.png)
-
-When writing is possible, the Overview shows **Create your first story** straight away.
-Storage is asked for only when someone picks something that needs it, such as recording
-audio or attaching files. Storage that is already set up is reused, and the page shows
-where files will go.
-
-Turning Stories on, showing it in the menu, letting a member use it and sharing one
-story stay four separate things. Choosing Stories in the guide widens none of them. The
-Overview keeps its shape. Optional features get Set up or Change on their row, and no
-Settings tab is added for this.
-
-## Videos
-
-![Video preparation review showing one sample, unchanged originals and a storage check](mockups/application-setup/videos.png)
-
-Video already has what playback preparation needs: **Keep ready** (titles converted
-ahead of time and never evicted), quality rungs, offline downloads with their rules, the
-shared cache and GPU conversion. The guide explains these and does not add a new
-"optimize" action.
-
-- **Make playback smoother** leads to Keep ready for chosen titles, with the cache size
-  and what Keep ready does to it.
-- **Prepare downloads** leads to the existing download rules.
-- **Try one title first**, then show its real size and whether it played before offering
-  more.
-
-Originals are never touched, and the review page says so. Space is checked just before
-starting. Sizes are shown when measured and called unknown when not. Anything the
-engine cannot do yet (an estimate, cancelling a batch) is an engine change first and is
-not promised by the guide. The codec and file name in the mockup are illustrative.
-
-## Connections: Set up, Test, Save
-
-Some settings need an outside account, key, address or download. They get one shared
-component in `apps/web/src/shared/` with the steps **what it is for → what you need →
-enter it → test → save**. Steps that don't apply are skipped. It is a component, not a
-journey engine. It is built for TMDB first, and the shared part is taken out when the
-second connection (email) uses it.
-
-Rules for every connection:
-
-- **Test before Save, through the service that will make the call.** The browser never
-  calls TMDB, SMTP or an OCR engine itself. Where the service only validates while
-  saving, a non-mutating test endpoint is an engine/server change first. A test never
-  overwrites a working value.
-- Editing the value clears an earlier test result, and Save validates again.
-- Saved secrets are masked and replaced, never sent back to the browser. They stay out
-  of logs and error text.
-- Cancel keeps the working configuration.
-- The result says which test ran: "TMDB accepted this credential", "The server accepted
-  the message for x@y" (not "delivered"), not a generic "Ready".
-- A shared setting has one owner page. Opened from an application it carries
-  `?from=<app>` and returns there.
-
-| Connection | Starts with | Test |
-| --- | --- | --- |
-| Movie information | Add movie posters and descriptions (The Movie Database) | Video service calls TMDB with the draft key |
-| Email | Which address sends account recovery and alerts? | Send to a named recipient |
-| Text recognition | Search inside scanned papers? | Read one chosen sample |
-| Maps | What should maps do? | Per feature, below |
-| Road routes | Should story routes follow roads? | One sample route |
-| Graphics hardware | Use the server's graphics card for video? | Engine detects and converts a sample |
-
-Settings search (`search-index.ts`) gets the phrases people use: "movie posters",
-"IMDb key", "maps without internet", "password reset email", "search scanned papers".
-The aliases find the real integration. They don't rename TMDB to IMDb.
-
-### Movie information
-
-![TMDB setup with credential instructions, a masked field, a successful test and Save connection](mockups/application-setup/movie-information.png)
-
-Link to [TMDB API settings](https://www.themoviedb.org/settings/api) and the
-[getting-started guide](https://developer.themoviedb.org/docs/getting-started). The user
-gets an API key or read access token from their own TMDB account
-([authentication](https://developer.themoviedb.org/docs/authentication-application)),
-never their TMDB password. Local artwork and .nfo data keep working without it.
-
-| Result | Message | Next |
-| --- | --- | --- |
-| Rejected | TMDB did not accept this credential. | Check it was copied whole; link to its source |
-| Unreachable | The video service could not reach TMDB. | Check the service's connection; the saved key is kept |
-| Limited | TMDB is limiting requests for now. | Show the retry time if given |
-| No video service | Connect the video service first. | Its Pairing page, then back here |
-| Accepted | TMDB accepted this credential. It is not saved yet. | Save |
-
-Saving the key does not refresh libraries. That stays a separate, explained action.
-
-### Maps
-
-![Map setup organised around places, cached maps, road routes and sign-in locations](mockups/application-setup/maps.png)
-
-The Maps page already groups its four features (place names, cached maps, road routes,
-sign-in locations) and explains their downloads. The guide opens the relevant row
-instead of copying it. Basic online maps need none of the optional setup.
-
-Before a download or storage change, show what it is, its size if known, where it goes
-and how it updates. Cached maps keep viewed areas and do not promise full offline
-coverage. Road routes name the provider, whether a key is needed and which coordinates
-leave the server. Sign-in locations are approximate. Turning a feature off says whether
-its data is kept. Turning off and deleting stay separate.
-
-## Building it
-
-- **State:** extend `applicationState()` with per-application "done when" checks (a
-  document exists, keys unlocked, a story can be created). Nothing new is stored.
-- **Layout:** the setup pages use the welcome guide's rail (`welcome-rail`). Two step
-  rails already exist (that one and `LibraryWizard`'s `wizard-steps`). Don't add a third.
-  If the setup pages need a shared one, merge those two into it.
-- **Components:** `LibraryWizard`, the folder picker, `AccessDialog`, `Modal`,
-  `ConfirmDialog`, `GroupedList`, `MessageBox`, the button variants. Each setting keeps one
-  API and one validation.
-- **Navigation:** the setup page of an application is a page under its Overview (`pages`
-  in `nav.ts`) with the one-line back bar. Its address is in `CONTROL_PATHS`.
-- **i18n and access:** English and Russian keys, keyboard operation, focus restored,
-  status never shown by colour alone, the reason a step is locked always shown (as the
-  welcome guide's locked steps do now).
-- **Backups** stay with their server or container. An Overview may say what is covered
-  and link there.
+- **Keep** the chooser and the rule that Documents counts as a section; add the folder
+  rows to it.
+- **Remove** the Storage, Recycle Bin, App storage, Maps, Email, Security alerts and
+  Appearance steps from the guide. Each one's controls already live on a control-panel
+  page; the guide was only a second door to them.
+- **Where to start** becomes the Done screen.
+- The earlier draft's per-application wizards, connection walkthroughs (TMDB, email,
+  maps) and video preparation guide are dropped. What survives of them is a **Set up**
+  button where a setting is unset, opening the page that already exists.
 
 ## Order
 
-1. **Chooser and the guide's conditional steps.** Sections switched, guide steps marked
-   "not needed", the end page listing chosen applications with their status. Existing
-   installs untouched.
-2. **Documents pilot.** Both paths, resume by reading state, OCR offered at the end.
-   Verify that a Documents-only install never asks about maps, video or phones.
-3. **Library applications and Stories.** Skip what is ready, open `LibraryWizard` and
-   come back. Test on a fresh install and on one with storage already set up.
-4. **Connections.** TMDB with a test endpoint in the engine, then email, then OCR, then
-   the rest.
-5. **Feature guides.** Phone backup and Keep ready, each with a real sample (one upload,
-   one title).
+1. **The short guide**: chooser with folder rows, Backups, Done; the seven steps removed.
+2. **Finish setting up** on the Dashboard.
+3. **Prompts where they matter**, starting with email on invite and Documents encryption
+   on first open.
 
-## Checking it works
+Each is released on its own. Tests cover a fresh install with no mounts, one with
+`/media` mapped, a folder that cannot be read, an install where everything is already
+set up (the guide changes nothing), and each Finish setting up item appearing and
+disappearing with the setting.
 
-Watch a few people who don't know the app set up Documents alone, start a story, stop
-halfway and come back, and prepare one video. Note where they stop, look for help or
-misread the result. Fewer screens is not the measure.
+## How we will know
 
-It is done when people can finish their chosen task without unrelated setup, see why a
-step is blocked, come back without duplicate libraries, and say who can open their
-content and what happens to the originals. Tests cover permissions, conditional steps,
-resuming from each state, connection failures (rejected vs unreachable), a test result
-going stale after an edit, secrets never sent back, cancelled replacements and existing
-installs.
+Time a fresh install on Unraid from the install page to a photo on screen. The target is
+under two minutes with one mapped folder. Watch two or three people who have not seen
+the app do it, and note every place they stop to think.
 
 ## Mockups and code
 
-[The mockup index](mockups/application-setup/index.html) and the six PNGs above are
-static concept screens with an Orbit-like palette. The real pages use theme tokens and
-shared components. [render.mjs](mockups/application-setup/render.mjs) renders them with a
-local Chrome or Edge.
+Only the chooser ([index.png](mockups/application-setup/index.png)) still matches this
+plan. The other mockups in [mockups/application-setup](mockups/application-setup/)
+(Documents, Stories, Videos, Maps, Movie information) belong to the earlier draft and
+are kept for reference only.
 
 Code: [WelcomePage](../apps/web/src/pages/WelcomePage.tsx),
+[WelcomeApplications](../apps/web/src/pages/WelcomeApplications.tsx),
 [sections](../apps/web/src/app/sections.ts),
 [application state](../apps/web/src/features/control/applications.ts),
-[navigation](../apps/web/src/features/control/nav.ts),
-[Overviews](../apps/web/src/features/control/sections/AppOverviews.tsx),
+[server folders](../apps/server/src/modules/library/server-folders.ts),
 [library wizard](../apps/web/src/features/control/libraries/LibraryWizard.tsx),
 [UI conventions](UI-CONVENTIONS.md).
