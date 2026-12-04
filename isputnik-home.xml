@@ -25,8 +25,21 @@ Private self-hosted family media library, now in Beta (4.0.0 and later). Audiobo
 Beta means your data is looked after: the database migrates itself forward on every upgrade, a copy of it is saved before each new version starts, and backups can be scheduled from the Control panel. Features are still moving. On first run, open the web UI on your home network to create the administrator account.
   </Overview>
 
-  <Date>1796299200</Date>
+  <Date>1796385600</Date>
   <Changes>
+### 2026.12.04 — 4.93.0 Documents, photo search by what a picture shows, and a first run in three screens
+- **Documents: a library for the family's papers.** A new application beside Gallery and the book libraries keeps letters, bills, contracts and certificates. Add papers from a folder, by upload, by photographing a paper page by page into one PDF, or through the household's scanner folder, whose scans wait in a **To file** tray until someone files them. Each document has a category, tags, who it is from, and dates it is valid from and until. Document libraries answer on the home network only. Documents is marked experimental until its encryption has had an outside review — keep your own copy of anything you cannot afford to lose.
+- **Find a paper by what it says.** Documents reads the text of every PDF and photo of a page, in English and Russian, and search finds a paper by any word in it, with the passage shown. Reading needs the faces container at **0.3.0 or newer**; without it papers are still kept, filed and searched by title.
+- **Encrypted document libraries.** A library can keep its papers, their pictures and their text encrypted on disk, locked with a passphrase and a recovery key that also works without the app. While locked, Documents says so instead of looking empty.
+- **Papers that file themselves, and that expire.** Category keywords and correspondents' match words file a paper as it arrives, and the date and the sender are read off the letter. A paper can expire or be archived, and retention rules delete papers after a time, with an email two weeks before. Deleted papers wait in their own recycle bin, and a paper can be protected from deletion.
+- **Search photos by what they show.** Type "mountains" or "a birthday cake" into Gallery search and the photos that look like it come first, with nobody having tagged them. Off by default; switch it on under Applications › Gallery › Recognition, which now holds face recognition too. Needs the faces container at 0.2.0 or newer.
+- **A first run in three screens.** After the first account, setup asks only what it cannot guess: which applications you use and where their files are, with the folders the server can see offered first; whether to back up (on, nightly, keeping the last 7); and then opens your first library. Everything else is asked where it starts to matter — email where members are invited, encryption when Documents first opens — and a **Finish setting up** card on the Dashboard lists what is left, each item one click from its page.
+- **Tags and categories, one page per application.** The control panel's Tags page is split by application, and book and document categories share one page.
+- **Home's Media cards follow the theme**, drawn in one flat style.
+- **Missing photos: Remove all now.** The Missing photos page removes every listed photo at once, after a confirmation that counts them, instead of waiting out the 30 days.
+- **HEIC photos get thumbnails and faces again.** They are decoded by libheif, which also gives encrypted document libraries their previews.
+- Security updates to three libraries the server uses (ws, cross-spawn, terser). No manual steps: the new tables are created on start.
+
 ### 2026.12.03 — 4.92.2 Maps draw again
 - **Maps show the map again, not a black square.** Photo, story and family-tree maps showed their dots over a black background. The map service changed the name of the tile set its styles point at, and this server did not recognise the new name, so it left out everything drawn from it — roads, water, land and labels. It now accepts both names; they serve the same map.
 - **Private libraries say who can open them.** The visibility option read "owner and admins only", but an administrator who is neither the owner nor added cannot open a private library until they take ownership. The option and the access dialog now say who can open it and where an administrator takes ownership.
@@ -54,9 +67,6 @@ Beta means your data is looked after: the database migrates itself forward on ev
 - **Live sessions say what is being converted, and why.** Each stream on Diagnostics › Video shows Video, Audio and Subtitles rows: what the file has, what the player is sent, and which steps the graphics card does. This needs a current video container; an older one shows the cards as before. Now playing was the same list on a second page, so it joined Live sessions — its button, the Dashboard's link and the old address all open it.
 - **Personal libraries: the location and the switch are separate.** Storage's Personal libraries row used to lead to the top of Device Sync with nothing open. It now opens the window that says where personal libraries are made; the location is a row of its own, and the switch stays off until one is chosen. Device Sync looks the same whether phone backup is set up or not — the Phone backup tile says Off and what it is waiting for.
 - **Under the hood.** Seven places that tidied a folder path, an address or a category name now do it in a single pass. Each input was already limited in length, so nothing was exposed, but the old way could be made slow by a long run of one character.
-
-### 2026.11.20 — 4.90.1 Security updates for bundled libraries
-- **Security updates for bundled libraries.** The part of the server that hands out the app's own files now uses patched versions of two file-matching libraries that had published denial-of-service advisories. Nothing here ever passed them input from outside the app, so no one was exposed, but the fixed versions are in. The tools that check the code before each build were updated for the same reason.
   </Changes>
 
   <Category>MediaApp:Books MediaServer:Books MediaApp:Other</Category>

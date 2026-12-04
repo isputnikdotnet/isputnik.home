@@ -3,6 +3,20 @@
 Every release, newest first. Generated from `apps/server/src/changelog.json` (the same
 text the app shows on its About page) by `npm run changelog` — edit that file, not this one.
 
+## 4.93.0 — Documents, photo search by what a picture shows, and a first run in three screens
+
+- **Documents: a library for the family's papers.** A new application beside Gallery and the book libraries keeps letters, bills, contracts and certificates. Add papers from a folder, by upload, by photographing a paper page by page into one PDF, or through the household's scanner folder, whose scans wait in a **To file** tray until someone files them. Each document has a category, tags, who it is from, and dates it is valid from and until. Document libraries answer on the home network only. Documents is marked experimental until its encryption has had an outside review — keep your own copy of anything you cannot afford to lose.
+- **Find a paper by what it says.** Documents reads the text of every PDF and photo of a page, in English and Russian, and search finds a paper by any word in it, with the passage shown. Reading needs the faces container at **0.3.0 or newer**; without it papers are still kept, filed and searched by title.
+- **Encrypted document libraries.** A library can keep its papers, their pictures and their text encrypted on disk, locked with a passphrase and a recovery key that also works without the app. While locked, Documents says so instead of looking empty.
+- **Papers that file themselves, and that expire.** Category keywords and correspondents' match words file a paper as it arrives, and the date and the sender are read off the letter. A paper can expire or be archived, and retention rules delete papers after a time, with an email two weeks before. Deleted papers wait in their own recycle bin, and a paper can be protected from deletion.
+- **Search photos by what they show.** Type "mountains" or "a birthday cake" into Gallery search and the photos that look like it come first, with nobody having tagged them. Off by default; switch it on under Applications › Gallery › Recognition, which now holds face recognition too. Needs the faces container at 0.2.0 or newer.
+- **A first run in three screens.** After the first account, setup asks only what it cannot guess: which applications you use and where their files are, with the folders the server can see offered first; whether to back up (on, nightly, keeping the last 7); and then opens your first library. Everything else is asked where it starts to matter — email where members are invited, encryption when Documents first opens — and a **Finish setting up** card on the Dashboard lists what is left, each item one click from its page.
+- **Tags and categories, one page per application.** The control panel's Tags page is split by application, and book and document categories share one page.
+- **Home's Media cards follow the theme**, drawn in one flat style.
+- **Missing photos: Remove all now.** The Missing photos page removes every listed photo at once, after a confirmation that counts them, instead of waiting out the 30 days.
+- **HEIC photos get thumbnails and faces again.** They are decoded by libheif, which also gives encrypted document libraries their previews.
+- Security updates to three libraries the server uses (ws, cross-spawn, terser). No manual steps: the new tables are created on start.
+
 ## 4.92.2 — Maps draw again
 
 - **Maps show the map again, not a black square.** Photo, story and family-tree maps showed their dots over a black background. The map service changed the name of the tile set its styles point at, and this server did not recognise the new name, so it left out everything drawn from it — roads, water, land and labels. It now accepts both names; they serve the same map.
