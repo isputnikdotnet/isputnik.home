@@ -13,6 +13,7 @@ import { MessageBox } from "../../../shared/MessageBox";
 import { Modal } from "../../../shared/Modal";
 import { ControlSectionHead } from "../ControlSectionHead";
 import { KeywordChip } from "./CategoriesSection";
+import { CategoryKindSwitch } from "./CategoryKindSwitch";
 import { IconPicker } from "../../../shared/IconPicker";
 import { DOCUMENT_CATEGORY_ICONS, DocumentCategoryIcon } from "../../audiobooks/categoryIcons";
 
@@ -226,6 +227,7 @@ export function DocumentCategoriesSection() {
           <RefreshCw size={15} aria-hidden="true" /> {applying ? t("control:documentCategories.applying") : t("control:documentCategories.apply")}
         </Button>
       </ControlSectionHead>
+      <CategoryKindSwitch current="documentCategories" />
       {error && <MessageBox tone="error" title={t("control:documentCategories.loadFailedTitle")}>{error}</MessageBox>}
       {applied !== null && (
         <MessageBox tone="success" title={t("control:documentCategories.appliedTitle")}>

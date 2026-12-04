@@ -1,8 +1,8 @@
-// Control panel › Tags reads two usage counts: library items (books and Gallery
-// photos alike) and everything else (albums, stories, family-tree people…). The
-// page used to read only the first, under the name `bookCount`, so a tag on a
-// story or a person looked unused there. Prune always checked both. These tests
-// pin the counts and that prune removes only what neither counts.
+// Control panel › Tags reads how many things in each application wear a tag
+// (tag-manage-list.ts). The page once read only library items, under the name
+// `bookCount`, so a tag on a story or a person looked unused there. Prune always
+// checked everything. These tests pin the counts and that prune removes only
+// what nothing wears.
 import { beforeEach, describe, expect, it } from "vitest";
 import type { FastifyInstance } from "fastify";
 import { db } from "../src/db.js";
@@ -10,7 +10,7 @@ import { categoriesAdminPlugin } from "../src/modules/library/audiobook/categori
 import { bootApp } from "./helpers/boot.js";
 import { makeLibrary, makeUser, resetDb } from "./helpers/seed.js";
 
-interface TagRow { id: string; name: string; libraryItemCount: number; otherCount: number }
+interface TagRow { id: string; name: string; uses: Record<string, number> }
 
 let app: FastifyInstance;
 let signIn: (userId: string) => Promise<string>;
@@ -55,16 +55,15 @@ async function listTags(): Promise<Record<string, TagRow>> {
 }
 
 describe("tag usage counts", () => {
-  it("counts books and Gallery photos as library items, and stories and people elsewhere", async () => {
+  it("counts each tag's uses per application", async () => {
     const tags = await listTags();
-    expect(tags["on-book"]).toMatchObject({ libraryItemCount: 1, otherCount: 0 });
-    expect(tags["on-photo"]).toMatchObject({ libraryItemCount: 1, otherCount: 0 });
-    expect(tags["on-story"]).toMatchObject({ libraryItemCount: 0, otherCount: 1 });
-    expect(tags["on-person"]).toMatchObject({ libraryItemCount: 0, otherCount: 1 });
-    expect(tags["on-deleted"]).toMatchObject({ libraryItemCount: 0, otherCount: 0 });
-    expect(tags.unused).toMatchObject({ libraryItemCount: 0, otherCount: 0 });
-    // The old name is gone, so a client still reading it fails typecheck rather than showing 0.
-    expect(tags["on-book"]).not.toHaveProperty("bookCount");
+    const used = (id: string) => Object.fromEntries(Object.entries(tags[id].uses).filter(([, count]) => count > 0));
+    expect(used("on-book")).toEqual({ audiobooks: 1 });
+    expect(used("on-photo")).toEqual({ gallery: 1 });
+    expect(used("on-story")).toEqual({ stories: 1 });
+    expect(used("on-person")).toEqual({ familyTree: 1 });
+    expect(used("on-deleted")).toEqual({});
+    expect(used("unused")).toEqual({});
   });
 
   it("prunes only tags that neither count sees", async () => {

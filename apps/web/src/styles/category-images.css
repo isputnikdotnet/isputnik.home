@@ -531,3 +531,8 @@
   background: color-mix(in srgb, var(--blue) 88%, #ffffff);
 }
 
+
+/* Categories: Books · Documents, under the page head (CategoryKindSwitch). */
+.category-kind-switch {
+  margin: 0 0 16px;
+}

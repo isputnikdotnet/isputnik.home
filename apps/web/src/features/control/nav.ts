@@ -282,7 +282,10 @@ export const APPLICATIONS: ApplicationDef[] = [
 
 /** Shared pages, and the workspace tab each application opens them under. */
 const SHARED_PAGE_PARENTS: Partial<Record<ControlSection, Partial<Record<AppKey, ControlSection>>>> = {
-  categories: { ebooks: "ebooksSetup", audiobooks: "audiobooksSetup" },
+  // Categories is one page of two lists, books and documents (CategoryKindSwitch):
+  // either list, opened from any of the three, stays in that workspace.
+  categories: { ebooks: "ebooksSetup", audiobooks: "audiobooksSetup", documents: "documentsSetup" },
+  documentCategories: { ebooks: "ebooksSetup", audiobooks: "audiobooksSetup", documents: "documentsSetup" },
   tags: { gallery: "gallerySetup", ebooks: "ebooksSetup", audiobooks: "audiobooksSetup", documents: "documentsSetup" },
   maps: { gallery: "mapSetup", stories: "storySettings", familyTree: "familyTreeSetup" }
 };
@@ -348,7 +351,7 @@ export interface ControlPlace {
 }
 
 export function placeOf(section: ControlSection, from?: string | null): ControlPlace {
-  if ((section === "categories" || section === "tags") && from === "shared") {
+  if ((section === "categories" || section === "documentCategories" || section === "tags") && from === "shared") {
     return { group: APPLICATIONS_GROUP, app: null, area: null, selected: "applications", parent: "applications" };
   }
   const shared = SHARED_PAGE_PARENTS[section];

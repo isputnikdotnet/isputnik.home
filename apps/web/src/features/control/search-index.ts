@@ -81,9 +81,9 @@ const TAB_KEYWORDS: Partial<Record<ControlSection, string>> = {
     "миниатюры кэш путь места библиотек контейнеры разрешённые папки диск расположение свободное место корзина папка",
   storageContents: "app storage contents what is in it size on disk parts app files recordings voice notes music movies family tree orphans orphaned files delete other files move folder " +
     "содержимое хранилища приложения размер на диске комнаты файлы приложения записи голосовые заметки музыка фильмы семейное древо сироты осиротевшие файлы удалить другие файлы перенести папку",
-  categories: "genres genre keywords mapping icons images taxonomy " +
+  categories: "book categories genres genre keywords mapping icons images taxonomy books documents " +
     "жанры жанр ключевые слова сопоставление значки изображения таксономия",
-  tags: "labels rename merge taxonomy " +
+  tags: "labels rename merge taxonomy used in documents gallery ebooks audiobooks stories " +
     "метки переименовать объединить таксономия",
   genres: "video film movie show series genres genre keywords mapping merge hide unsorted tmdb nfo " +
     "видео фильм кино сериал жанры жанр ключевые слова сопоставление объединить скрыть неразобранные",

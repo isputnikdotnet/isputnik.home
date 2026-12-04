@@ -180,7 +180,8 @@ Full reference: `docs/UI-CONVENTIONS.md`. The short version:
   search entry, keep the tab selected, and open with a back link; a **page of one thing**
   (a member, a group, a library's Manage page at `libraryManageHref()`) has its own route
   outside the table and drops the tab row. A **shared page** (Book categories, Tags) has
-  ONE address; opened from a workspace it carries `?from=<app>` (`controlHrefFrom`,
+  ONE address (Categories is two lists, books and documents, each at its own address,
+  switched by `CategoryKindSwitch`); opened from a workspace it carries `?from=<app>` (`controlHrefFrom`,
   `placeOf`), never a second copy. The v1 six groups (4.15–4.86) and every older address
   stay in `CONTROL_ALIASES` (and the Dashboard's `?view=` in `LEGACY_DASHBOARD_VIEWS`);
   `ControlPanelPage` rewrites them to the canonical path.

@@ -14,7 +14,7 @@ import { documentPlugin } from "../src/modules/library/document/index.js";
 import { forgetForRestart, lockDocuments, setUpEncryption, unlockDocuments } from "../src/modules/library/document/keys/lock.js";
 import { documentTags, setDocumentTags } from "../src/modules/library/document/tags.js";
 import { bootApp, type BootedApp } from "./helpers/boot.js";
-import { makeLibrary, makeUser, resetDb } from "./helpers/seed.js";
+import { grant, makeLibrary, makeUser, resetDb } from "./helpers/seed.js";
 
 const HOME = "192.168.1.20";
 const PASSPHRASE = "four unrelated plain words";
@@ -264,5 +264,79 @@ describe("renamed while documents are locked", () => {
 
     expect(pending()!.value).not.toContain("Passport");
     expect(pending()!.value).not.toContain("doc1");
+  });
+});
+
+// The admin page lists document tags too (tag-manage-list.ts): counted only over
+// the document libraries this administrator may open, and none while locked. A
+// tag only documents wear is listed as document:<key> and can be renamed or
+// deleted from there.
+interface ListedTag { id: string; name: string; uses: Record<string, number> }
+async function listed(): Promise<{ tags: ListedTag[]; documentsLocked: boolean }> {
+  const session = await booted.session("admin");
+  const response = await app.inject({ method: "GET", url: "/api/library/manage/tags", remoteAddress: HOME, headers: session.headers });
+  expect(response.statusCode).toBe(200);
+  return response.json();
+}
+function paper(id: string, libraryId = "papers"): void {
+  db.prepare("INSERT OR IGNORE INTO library_items (id, library_id, type, folder_path) VALUES (?, ?, 'document', ?)").run(id, libraryId, id);
+  db.prepare("INSERT OR IGNORE INTO document_items (item_id, relative_path, format) VALUES (?, ?, 'pdf')").run(id, `${id}.pdf`);
+}
+
+describe("document tags on the admin page", () => {
+  // The administrator may open "papers"; libraries give no one a role by themselves.
+  beforeEach(() => grant("user", "admin", "papers", "viewer"));
+
+  it("counts documents per tag, and lists a tag only documents wear", async () => {
+    sharedTag("t1", "tax", "Tax");
+    paper("doc1");
+    paper("doc2");
+    setDocumentTags("doc1", ["Tax", "Passport"]);
+    setDocumentTags("doc2", ["tax"]);
+
+    const { tags, documentsLocked } = await listed();
+    expect(documentsLocked).toBe(false);
+    expect(tags.find((tag) => tag.id === "t1")?.uses.documents).toBe(2);
+    expect(tags.find((tag) => tag.id === "document:passport")).toMatchObject({ name: "Passport", uses: { documents: 1 } });
+  });
+
+  it("leaves out documents in a library this administrator may not open", async () => {
+    makeUser("mum");
+    makeLibrary("mums", { createdBy: "mum", type: "document", ownerId: "mum", ownerType: "user" });
+    paper("secret", "mums");
+    setDocumentTags("secret", ["Diagnosis"]);
+
+    const { tags } = await listed();
+    expect(tags.some((tag) => tag.name === "Diagnosis")).toBe(false);
+    const session = await booted.session("admin");
+    const response = await app.inject({ method: "DELETE", url: "/api/library/manage/tags/document:diagnosis", remoteAddress: HOME, headers: session.headers });
+    expect(response.statusCode).toBe(404);
+    expect(documentTags("secret")).toEqual(["Diagnosis"]);
+  });
+
+  it("renames and deletes a tag only documents wear", async () => {
+    paper("doc1");
+    setDocumentTags("doc1", ["Pasport", "House"]);
+
+    const renamed = await rename("document:pasport", "Passport");
+    expect(renamed.statusCode).toBe(200);
+    expect(documentTags("doc1")).toEqual(["House", "Passport"]);
+
+    expect((await remove("document:passport")).statusCode).toBe(200);
+    expect(documentTags("doc1")).toEqual(["House"]);
+  });
+
+  it("shows no document counts while locked, and says so", async () => {
+    sharedTag("t1", "tax", "Tax");
+    paper("doc1");
+    setDocumentTags("doc1", ["Tax", "Passport"]);
+    await setUpEncryption(PASSPHRASE, "admin");
+    lockDocuments();
+
+    const { tags, documentsLocked } = await listed();
+    expect(documentsLocked).toBe(true);
+    expect(tags.find((tag) => tag.id === "t1")?.uses.documents).toBe(0);
+    expect(tags.some((tag) => tag.id.startsWith("document:"))).toBe(false);
+    expect((await rename("document:passport", "Passports")).statusCode).toBe(423);
   });
 });

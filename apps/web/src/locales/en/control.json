@@ -128,7 +128,9 @@
     "description": "Manage your apps and the services they use.",
     "yourApps": "Your applications",
     "sharedTools": "Shared tools",
-    "tagsScope": "Across applications"
+    "tagsScope": "Across applications",
+    "categoriesRow": "Categories",
+    "categoriesScope": "Ebooks · Audiobooks · Documents"
   },
   "documentCategories": {
     "headDescription": "The kinds of paper a document can be filed under. One per document.",
@@ -1573,7 +1575,6 @@
   },
   "organization": {
     "categoriesBody": "The shelves books are sorted onto, by keyword rules.",
-    "categoriesAppliesTo": "Ebooks · Audiobooks",
     "tagsBody": "Free labels, from scanned genres or added by hand."
   },
   "appStorage": {
@@ -1672,5 +1673,10 @@
     "autoOnTitle": "Turn on deletion by retention rules?",
     "autoOnBody": "From the next nightly run, documents whose rule has come due go to the recycle bin, and are deleted for good when their time there runs out. Protected documents and those kept forever are never touched. Check Documents › Filter › Status › Scheduled for deletion first.",
     "autoOnConfirm": "Turn on"
+  },
+  "categoryKinds": {
+    "label": "Which categories",
+    "books": "Books",
+    "documents": "Documents"
   }
 }

@@ -46,7 +46,7 @@ describe("Applications directory", () => {
     expect(within(apps).getByRole("link", { name: /^Documents/ })).toHaveTextContent("No libraries");
     expect(within(apps).getByRole("link", { name: /^Games/ })).toHaveTextContent("Hidden from menu");
     const shared = screen.getByRole("region", { name: "Shared tools" });
-    expect(within(shared).getByRole("link", { name: /^Book categories/ })).toHaveAttribute("href", controlHrefFrom("categories", "shared"));
+    expect(within(shared).getByRole("link", { name: /^Categories/ })).toHaveAttribute("href", controlHrefFrom("categories", "shared"));
     expect(within(shared).getByRole("link", { name: /^Tags/ })).toHaveAttribute("href", controlHrefFrom("tags", "shared"));
   });
 

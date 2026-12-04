@@ -12,7 +12,8 @@ import { normalizeText, rematchAllCategories } from "../shared/tagging.js";
 import { deleteAssignmentsForObject } from "../../../core/permissions.js";
 import { FAMILY_TAG_OBJECT_TYPE } from "../../familytree/access.js";
 import { deleteDocumentTag, documentTagKeys, renameDocumentTag } from "../document/tags.js";
-import { anyLibraryLocked } from "../document/sealed/library.js";
+import { anyLibraryLocked, documentsLocked } from "../document/sealed/library.js";
+import { DOCUMENT_TAG_PREFIX, listManagedTags, visibleDocumentTagKey } from "../tag-manage-list.js";
 import { trimChars } from "../../../core/trim.js";
 import type { AppSettingRow, CategoryAliasRow, CategoryRow, TagRow } from "../../../db/rows.js";
 
@@ -413,9 +414,23 @@ export async function categoriesAdminPlugin(app: FastifyInstance) {
     `).all() as TagListRow[];
   }
 
-  app.get("/api/library/manage/tags", { preHandler: app.requireAdmin }, async () => {
-    return { tags: listTags() };
+  // The page's list: per-application counts, documents included over the
+  // libraries this administrator may open (tag-manage-list.ts). listTags above
+  // stays the shared table's own counts, which prune reads.
+  app.get("/api/library/manage/tags", { preHandler: app.requireAdmin }, async (request) => {
+    return listManagedTags(request.user!);
   });
+
+  // A tag only documents wear has no row in `tags`: renamed or deleted on the
+  // documents themselves. Refused while documents are locked (it is not listed
+  // then), and for a key in no library this administrator may open. The
+  // activity log names no tag: other administrators read it.
+  function documentOnlyKey(id: string, user: { id: string; role: string }): { key: string } | { code: number; error: string } | null {
+    if (!id.startsWith(DOCUMENT_TAG_PREFIX)) return null;
+    if (documentsLocked()) return { code: 423, error: "Unlock documents to change a tag only documents wear." };
+    const key = visibleDocumentTagKey(id, user);
+    return key ? { key } : { code: 404, error: "Tag not found" };
+  }
 
   const tagNameSchema = z.object({ displayName: z.string().trim().min(1).max(120) });
 
@@ -447,11 +462,27 @@ export async function categoriesAdminPlugin(app: FastifyInstance) {
       ipAddress: request.ip
     });
 
-    return { tags: listTags() };
+    return listManagedTags(request.user!);
   });
 
   app.patch("/api/library/manage/tags/:id", { preHandler: app.requireAdmin }, async (request, reply) => {
     const id = (request.params as { id: string }).id;
+    const onDocuments = documentOnlyKey(id, request.user!);
+    if (onDocuments && "error" in onDocuments) return reply.code(onDocuments.code).send({ error: onDocuments.error });
+    if (onDocuments) {
+      const parsed = parseBody(tagNameSchema, request.body);
+      if (parsed.error) return reply.code(400).send({ error: "Invalid tag name", details: parsed.error });
+      const displayName = parsed.data.displayName.trim();
+      const newKey = normalizeText(displayName);
+      if (!newKey) return reply.code(400).send({ error: "Tag name must contain letters or numbers." });
+      const merged = newKey !== onDocuments.key && (
+        db.prepare("SELECT 1 FROM tags WHERE key = ?").get(newKey) != null
+        || db.prepare("SELECT 1 FROM document_tags WHERE key = ? LIMIT 1").get(newKey) != null
+      );
+      db.transaction(() => renameDocumentTag(onDocuments.key, newKey, displayName))();
+      logActivity({ event: "library.tag.renamed", actorUserId: request.user!.id, targetType: "tag", detail: "Renamed a tag on documents.", ipAddress: request.ip });
+      return { ...listManagedTags(request.user!), merged };
+    }
     const existing = db.prepare("SELECT id, key, display_name FROM tags WHERE id = ?")
       .get(id) as Pick<TagRow, "id" | "key" | "display_name"> | undefined;
     if (!existing) {
@@ -510,11 +541,18 @@ export async function categoriesAdminPlugin(app: FastifyInstance) {
       ipAddress: request.ip
     });
 
-    return { tags: listTags(), merged: Boolean(collision) };
+    return { ...listManagedTags(request.user!), merged: Boolean(collision) };
   });
 
   app.delete("/api/library/manage/tags/:id", { preHandler: app.requireAdmin }, async (request, reply) => {
     const id = (request.params as { id: string }).id;
+    const onDocuments = documentOnlyKey(id, request.user!);
+    if (onDocuments && "error" in onDocuments) return reply.code(onDocuments.code).send({ error: onDocuments.error });
+    if (onDocuments) {
+      db.transaction(() => deleteDocumentTag(onDocuments.key))();
+      logActivity({ event: "library.tag.deleted", actorUserId: request.user!.id, targetType: "tag", detail: "Deleted a tag on documents.", ipAddress: request.ip });
+      return { deleted: true };
+    }
     const existing = db.prepare("SELECT id, key, display_name FROM tags WHERE id = ?")
       .get(id) as Pick<TagRow, "id" | "key" | "display_name"> | undefined;
     if (!existing) {

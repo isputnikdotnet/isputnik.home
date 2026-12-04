@@ -33,7 +33,7 @@ export function ApplicationsSection() {
         </GroupedList>
         <GroupedList title={t("control:applications.sharedTools")}>
           <NavRow icon={<Tags size={18} />} label={t("control:nav.tabs.tags")} sub={t("control:applications.tagsScope")} href={controlHrefFrom("tags", "shared")} />
-          <NavRow icon={<Shapes size={18} />} label={t("control:nav.tabs.categories")} sub={t("control:organization.categoriesAppliesTo")} href={controlHrefFrom("categories", "shared")} />
+          <NavRow icon={<Shapes size={18} />} label={t("control:applications.categoriesRow")} sub={t("control:applications.categoriesScope")} href={controlHrefFrom("categories", "shared")} />
         </GroupedList>
       </div>
     </>

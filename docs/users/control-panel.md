@@ -576,8 +576,8 @@ it names the place to go rather than the library it is somewhere inside.
 Choose an application to see everything about it together. The directory lists each
 one in a grouped row with a short description and status: **Ready**, **No libraries**,
 **Not connected**, **Service unavailable**, or **Hidden from menu**. A failed status
-check says **Status unavailable** and offers Retry. Shared tools — Tags and Book
-categories — sit below the application list.
+check says **Status unavailable** and offers Retry. Shared tools — Tags and
+Categories — sit below the application list.
 
 Choosing an application opens its workspace, with a row of tabs from **Overview · Device Sync ·
 Settings** — only the ones it needs, so an application with a single page
@@ -816,6 +816,8 @@ The Overview's **Organize** has **Book categories** — the shelves the scanner 
 keyword rules — and **Tags**. Categories are one set shared by both, so Audiobooks
 opens the same editor, which then stays in Audiobooks: its tab, title and back link
 follow where you came from. **Re-match all books**, in the categories editor, sorts every book again.
+A **Books · Documents** switch under the title moves to the documents' own categories
+and back, still in the same workspace.
 
 ### Stories, Family Tree and Games
 
@@ -833,10 +835,17 @@ follow where you came from. **Re-match all books**, in the categories editor, so
 ### Shared tools
 
 **Tags** for the whole install: books, Gallery photos (and video clips), albums,
-slideshows, stories and family-tree people. Rename, merge and delete there; **Remove
-unused** clears tags nothing carries. An application's Overview opens the same
-editor within that application, but a tag is still one tag: renaming or merging it
-changes it everywhere it is used.
+slideshows, documents, stories, quotes and family-tree people. Each row says where the
+tag is used (*Gallery 3 · Stories 1*); **Used in** narrows the list to one
+application, and search works inside it. Documents are counted only in the document
+libraries you may open, and not at all while documents are locked — the page says so.
+Rename, merge and delete there; **Remove unused** clears tags nothing carries. An
+application's Overview opens the same editor already narrowed to that application, but
+a tag is still one tag: renaming or merging it changes it everywhere it is used.
+
+**Categories** are two lists on one page, switched with **Books · Documents**: the
+shelves books are sorted onto, and the kinds of paper a document is filed under. They
+stay separate, so a novel is never offered *Taxes*.
 
 ---
 

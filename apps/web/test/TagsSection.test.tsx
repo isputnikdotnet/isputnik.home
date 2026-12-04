@@ -7,34 +7,54 @@ const { api } = await import("../src/api");
 const { TagsSection } = await import("../src/features/control/sections/TagsSection");
 const mockApi = vi.mocked(api);
 
-// The server sends two usage counts per tag: library items (books and Gallery
-// photos) and everything else (albums, slideshows, stories, family-tree people).
-// The page once read only the first, so a tag on a story or a person counted
-// toward "Remove unused" and its delete dialog said it was on 0 books. Unused
-// means both are zero — the same rule the server's prune applies.
+// The server counts each tag's uses per application (tag-manage-list.ts),
+// documents included over the libraries the viewer may open. The page lists
+// where each tag is used, filters by application, and counts a tag as unused
+// only when nothing it can see wears it — once it read only library items, so a
+// tag on a story or a person counted toward "Remove unused".
 
+const none = { gallery: 0, ebooks: 0, audiobooks: 0, videos: 0, documents: 0, stories: 0, quotes: 0, familyTree: 0, other: 0 };
 const TAGS = [
-  { id: "t-book", name: "Fiction", libraryItemCount: 3, otherCount: 0 },
-  { id: "t-story", name: "Grandpa", libraryItemCount: 0, otherCount: 2 },
-  { id: "t-both", name: "Summer", libraryItemCount: 1, otherCount: 1 },
-  { id: "t-none", name: "Leftover", libraryItemCount: 0, otherCount: 0 }
+  { id: "t-book", name: "Fiction", uses: { ...none, ebooks: 3 } },
+  { id: "t-story", name: "Grandpa", uses: { ...none, stories: 2 } },
+  { id: "t-both", name: "Summer", uses: { ...none, gallery: 1, stories: 1 } },
+  { id: "document:passport", name: "Passport", uses: { ...none, documents: 4 } },
+  { id: "t-none", name: "Leftover", uses: none }
 ];
 
 beforeEach(() => {
+  window.history.replaceState({}, "", "/control/apps/shared/tags");
   mockApi.mockReset();
-  mockApi.mockImplementation(async () => ({ tags: TAGS }));
+  mockApi.mockImplementation(async () => ({ tags: TAGS, documentsLocked: false }));
 });
 
 const rowOf = (name: string) => screen.getByText(name).closest("tr")!;
 
 describe("tags tab", () => {
-  it("shows both counts on every row", async () => {
+  it("says where every tag is used", async () => {
     render(<TagsSection />);
-    await screen.findByText("Grandpa");
-    expect(screen.getByRole("columnheader", { name: "Library items" })).toBeInTheDocument();
-    expect(screen.getByRole("columnheader", { name: "Elsewhere" })).toBeInTheDocument();
-    const cells = within(rowOf("Grandpa")).getAllByRole("cell").map((cell) => cell.textContent);
-    expect(cells.slice(1, 3)).toEqual(["0", "2"]);
+    await screen.findByText("Summer");
+    const cells = within(rowOf("Summer")).getAllByRole("cell").map((cell) => cell.textContent);
+    expect(cells.slice(1, 3)).toEqual(["Gallery 1 · Stories 1", "2"]);
+    expect(within(rowOf("Passport")).getAllByRole("cell")[1].textContent).toBe("Documents 4");
+  });
+
+  it("filters by the application a tag is used in", async () => {
+    render(<TagsSection />);
+    await screen.findByText("Summer");
+    await userEvent.click(screen.getByRole("button", { name: /Used anywhere/ }));
+    await userEvent.click(screen.getByRole("option", { name: "Stories" }));
+    expect(screen.getByText("Grandpa")).toBeInTheDocument();
+    expect(screen.getByText("Summer")).toBeInTheDocument();
+    expect(screen.queryByText("Fiction")).not.toBeInTheDocument();
+    expect(screen.queryByText("Passport")).not.toBeInTheDocument();
+  });
+
+  it("opens on an application's tags when opened from its workspace", async () => {
+    window.history.replaceState({}, "", "/control/apps/shared/tags?from=documents");
+    render(<TagsSection />);
+    await screen.findByText("Passport");
+    expect(screen.queryByText("Fiction")).not.toBeInTheDocument();
   });
 
   it("counts only tags used nowhere as unused", async () => {
@@ -55,5 +75,11 @@ describe("tags tab", () => {
     await screen.findByText("Leftover");
     await userEvent.click(within(rowOf("Leftover")).getByTitle("Delete tag"));
     expect(screen.getByText(/isn't used anywhere/)).toBeInTheDocument();
+  });
+
+  it("says when documents are locked", async () => {
+    mockApi.mockImplementation(async () => ({ tags: TAGS, documentsLocked: true }));
+    render(<TagsSection />);
+    expect(await screen.findByText("Documents are locked")).toBeInTheDocument();
   });
 });

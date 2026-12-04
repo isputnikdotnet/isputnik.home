@@ -9,6 +9,7 @@ import { MessageBox } from "../../../shared/MessageBox";
 import { SelectField } from "../../../shared/SelectField";
 import { ControlSectionHead } from "../ControlSectionHead";
 import { currentFrom } from "../nav";
+import { CategoryKindSwitch } from "./CategoryKindSwitch";
 import { CategoryIcon, CATEGORY_ICON_KEYS } from "../../audiobooks/categoryIcons";
 import type { TagSummary } from "../../audiobooks/types";
 
@@ -138,6 +139,7 @@ export function CategoriesSection() {
           </Button>
         </div>
       </ControlSectionHead>
+      <CategoryKindSwitch current="categories" />
 
       <details className="category-help-panel category-help-disclosure">
         <summary className="category-help-summary">

@@ -1,30 +1,50 @@
 import { useState, useEffect, useCallback } from "react";
 import { useTranslation } from "react-i18next";
-import { Check, Pencil, Trash2, X, Eraser, Search, Plus, Tags as TagsIcon } from "lucide-react";
+import { Check, Pencil, Trash2, X, Eraser, Search, Plus, Tags as TagsIcon, Filter } from "lucide-react";
 import { api } from "../../../api";
 import { MessageBox } from "../../../shared/MessageBox";
 import { ConfirmDialog } from "../../../shared/ConfirmDialog";
 import { Modal } from "../../../shared/Modal";
 import { Button } from "../../../shared/Button";
+import { SelectMenu } from "../../../shared/SelectMenu";
 import { ControlSectionHead } from "../ControlSectionHead";
+import { currentFrom } from "../nav";
+
+/** The applications a tag's uses are counted under (server: tag-manage-list.ts). */
+const TAG_APPS = ["gallery", "ebooks", "audiobooks", "videos", "documents", "stories", "quotes", "familyTree", "other"] as const;
+type TagApp = (typeof TAG_APPS)[number];
+type UsedIn = "all" | "unused" | TagApp;
 
 interface ManageTag {
+  /** A tag only documents wear: "document:<key>". */
   id: string;
   name: string;
-  /** Library items carrying the tag: books and Gallery photos alike. */
-  libraryItemCount: number;
-  /** Everything else carrying it: albums, slideshows, stories, family-tree people. */
-  otherCount: number;
+  /** Uses per application. Documents: only the libraries you may open, and none while locked. */
+  uses: Record<TagApp, number>;
 }
 
-/** Every place the tag is used. Zero is what "unused" means, here and on the server's prune. */
-const usesOf = (tag: ManageTag) => tag.libraryItemCount + tag.otherCount;
+interface TagList {
+  tags: ManageTag[];
+  /** Documents are locked: their tags are not counted, and tags only they wear are not listed. */
+  documentsLocked: boolean;
+}
+
+/** Every place the tag is used that this page can see. */
+const usesOf = (tag: ManageTag) => TAG_APPS.reduce((sum, app) => sum + tag.uses[app], 0);
+
+/** Opened from an application's workspace (?from=), the page starts on its tags. */
+function initialUsedIn(): UsedIn {
+  const from = currentFrom();
+  return from && (TAG_APPS as readonly string[]).includes(from) ? (from as TagApp) : "all";
+}
 
 const TAG_PAGE_SIZE = 60;
 
 export function TagsSection() {
   const { t } = useTranslation(["common", "controlAdmin"]);
   const [tags, setTags] = useState<ManageTag[]>([]);
+  const [documentsLocked, setDocumentsLocked] = useState(false);
+  const [usedIn, setUsedIn] = useState<UsedIn>(initialUsedIn);
   const [search, setSearch] = useState("");
   const [limit, setLimit] = useState(TAG_PAGE_SIZE);
   const [error, setError] = useState("");
@@ -39,8 +59,9 @@ export function TagsSection() {
   const [creating, setCreating] = useState(false);
 
   const load = useCallback(async () => {
-    const payload = await api<{ tags: ManageTag[] }>("/api/library/manage/tags");
+    const payload = await api<TagList>("/api/library/manage/tags");
     setTags(payload.tags);
+    setDocumentsLocked(payload.documentsLocked);
   }, []);
 
   useEffect(() => {
@@ -63,11 +84,12 @@ export function TagsSection() {
     setBusyId(tag.id);
     setError("");
     try {
-      const payload = await api<{ tags: ManageTag[]; merged: boolean }>(`/api/library/manage/tags/${tag.id}`, {
+      const payload = await api<TagList & { merged: boolean }>(`/api/library/manage/tags/${encodeURIComponent(tag.id)}`, {
         method: "PATCH",
         body: JSON.stringify({ displayName: next })
       });
       setTags(payload.tags);
+      setDocumentsLocked(payload.documentsLocked);
       setEditingId(null);
       setNotice(payload.merged ? t("controlAdmin:tags.mergedNotice", { name: next }) : "");
     } catch (err) {
@@ -82,7 +104,7 @@ export function TagsSection() {
     setBusyId(pendingDelete.id);
     setError("");
     try {
-      await api(`/api/library/manage/tags/${pendingDelete.id}`, { method: "DELETE" });
+      await api(`/api/library/manage/tags/${encodeURIComponent(pendingDelete.id)}`, { method: "DELETE" });
       setPendingDelete(null);
       await load();
     } catch (err) {
@@ -118,11 +140,12 @@ export function TagsSection() {
     setError("");
     setNotice("");
     try {
-      const payload = await api<{ tags: ManageTag[] }>("/api/library/manage/tags", {
+      const payload = await api<TagList>("/api/library/manage/tags", {
         method: "POST",
         body: JSON.stringify({ displayName })
       });
       setTags(payload.tags);
+      setDocumentsLocked(payload.documentsLocked);
       setNewTagName("");
       setCreateOpen(false);
       setNotice(t("controlAdmin:tags.createdNotice", { name: displayName }));
@@ -134,7 +157,18 @@ export function TagsSection() {
   };
 
   const term = search.trim().toLowerCase();
-  const visible = term ? tags.filter((tag) => tag.name.toLowerCase().includes(term)) : tags;
+  const inUsedIn = (tag: ManageTag) =>
+    usedIn === "all" ? true : usedIn === "unused" ? usesOf(tag) === 0 : tag.uses[usedIn] > 0;
+  const visible = tags.filter((tag) => inUsedIn(tag) && (!term || tag.name.toLowerCase().includes(term)));
+  // The menu offers the applications some tag is used in, and the one chosen.
+  const appsInUse = TAG_APPS.filter((app) => app === usedIn || tags.some((tag) => tag.uses[app] > 0));
+  const appLabel = (app: TagApp) => t(`controlAdmin:tags.apps.${app}`);
+  const usedInOptions = [
+    { value: "all" as UsedIn, label: t("controlAdmin:tags.usedInAll") },
+    ...appsInUse.map((app) => ({ value: app as UsedIn, label: appLabel(app) })),
+    { value: "unused" as UsedIn, label: t("controlAdmin:tags.usedInNone") }
+  ];
+  const countIn = (tag: ManageTag) => (usedIn === "all" || usedIn === "unused" ? usesOf(tag) : tag.uses[usedIn]);
   const paged = visible.slice(0, limit);
   const unusedCount = tags.filter((tag) => usesOf(tag) === 0).length;
 
@@ -160,7 +194,18 @@ export function TagsSection() {
       {error && <MessageBox tone="error" title={t("controlAdmin:tags.errorTitle")}>{error}</MessageBox>}
       {notice && <MessageBox tone="success" title={t("controlAdmin:tags.updatedTitle")}>{notice}</MessageBox>}
 
+      {documentsLocked && (
+        <MessageBox tone="info" title={t("controlAdmin:tags.documentsLockedTitle")}>{t("controlAdmin:tags.documentsLockedBody")}</MessageBox>
+      )}
+
       <div className="audiobook-toolbar">
+        <SelectMenu
+          value={usedIn}
+          options={usedInOptions}
+          label={t("controlAdmin:tags.usedInLabel")}
+          triggerIcon={<Filter size={15} aria-hidden="true" />}
+          onChange={(value) => { setUsedIn(value); setLimit(TAG_PAGE_SIZE); }}
+        />
         <label className="search-field">
           <Search size={17} aria-hidden="true" />
           <input
@@ -183,8 +228,8 @@ export function TagsSection() {
             <thead>
               <tr>
                 <th>{t("controlAdmin:tags.thTag")}</th>
-                <th className="col-num">{t("controlAdmin:tags.thLibraryItems")}</th>
-                <th className="col-num" title={t("controlAdmin:tags.thElsewhereHint")}>{t("controlAdmin:tags.thElsewhere")}</th>
+                <th>{t("controlAdmin:tags.thUsedIn")}</th>
+                <th className="col-num">{usedIn === "all" || usedIn === "unused" ? t("controlAdmin:tags.thUses") : appLabel(usedIn)}</th>
                 <th className="col-actions"></th>
               </tr>
             </thead>
@@ -207,8 +252,12 @@ export function TagsSection() {
                       <strong>{tag.name}</strong>
                     )}
                   </td>
-                  <td className="col-num datagrid-muted">{tag.libraryItemCount}</td>
-                  <td className="col-num datagrid-muted">{tag.otherCount}</td>
+                  <td className="datagrid-muted">
+                    {usesOf(tag) === 0
+                      ? t("controlAdmin:tags.usedNowhere")
+                      : TAG_APPS.filter((app) => tag.uses[app] > 0).map((app) => `${appLabel(app)} ${tag.uses[app]}`).join(" · ")}
+                  </td>
+                  <td className="col-num datagrid-muted">{countIn(tag)}</td>
                   <td className="col-actions">
                     <div className="row-actions">
                       {editingId === tag.id ? (
@@ -235,7 +284,7 @@ export function TagsSection() {
                 </tr>
               ))}
               {visible.length === 0 && (
-                <tr><td colSpan={4} className="management-empty">{t("controlAdmin:tags.noMatch")}</td></tr>
+                <tr><td colSpan={4} className="management-empty">{term ? t("controlAdmin:tags.noMatch") : t("controlAdmin:tags.noneUsedIn")}</td></tr>
               )}
             </tbody>
           </table>
