@@ -1,5 +1,12 @@
 [
   {
+    "version": "4.93.1",
+    "label": "Security updates",
+    "changes": [
+      "**Security updates.** The library that makes a story's text and the help guides safe to show (DOMPurify) is updated past two published weaknesses, one of them high. The file-matching libraries used when making backups and when building the app (minimatch, glob and readdir-glob) move to their fixed versions. Nothing changes in how the app looks or works."
+    ]
+  },
+  {
     "version": "4.93.0",
     "label": "Documents, photo search by what a picture shows, and a first run in three screens",
     "changes": [

@@ -3,6 +3,10 @@
 Every release, newest first. Generated from `apps/server/src/changelog.json` (the same
 text the app shows on its About page) by `npm run changelog` — edit that file, not this one.
 
+## 4.93.1 — Security updates
+
+- **Security updates.** The library that makes a story's text and the help guides safe to show (DOMPurify) is updated past two published weaknesses, one of them high. The file-matching libraries used when making backups and when building the app (minimatch, glob and readdir-glob) move to their fixed versions. Nothing changes in how the app looks or works.
+
 ## 4.93.0 — Documents, photo search by what a picture shows, and a first run in three screens
 
 - **Documents: a library for the family's papers.** A new application beside Gallery and the book libraries keeps letters, bills, contracts and certificates. Add papers from a folder, by upload, by photographing a paper page by page into one PDF, or through the household's scanner folder, whose scans wait in a **To file** tray until someone files them. Each document has a category, tags, who it is from, and dates it is valid from and until. Document libraries answer on the home network only. Documents is marked experimental until its encryption has had an outside review — keep your own copy of anything you cannot afford to lose.
