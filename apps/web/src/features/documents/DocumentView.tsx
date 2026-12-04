@@ -162,7 +162,9 @@ export function DocumentPage({ id }: { id: string }) {
                 </div>
               </div>
             ) : doc.format === "pdf" ? (
-              <iframe src={doc.fileUrl} title={doc.title} />
+              // Fit to the frame's width, without the thumbnail rail a narrow frame
+              // cannot spare (the PDF open parameters; ignored where unknown).
+              <iframe src={`${doc.fileUrl}#view=FitH&navpanes=0&pagemode=none`} title={doc.title} />
             ) : canPreview(doc.format) || doc.previewUrl ? (
               <img src={doc.previewUrl ?? doc.fileUrl} alt={doc.title} />
             ) : doc.coverUrl ? (

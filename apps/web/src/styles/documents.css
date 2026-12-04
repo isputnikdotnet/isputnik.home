@@ -445,9 +445,11 @@ button.document-card {
 }
 
 /* The actions: a row of small tiles, an icon over a word. */
+/* Tiles of one size in a grid: a tile that wraps stays a tile, rather than
+   one action (Delete, last) stretching across a row of its own. */
 .document-actions {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(74px, 1fr));
   gap: 6px;
   padding: 10px;
   border-bottom: 1px solid var(--line);
@@ -457,9 +459,6 @@ button.document-card {
   display: inline-grid;
   justify-items: center;
   align-content: center;
-  /* Grow to share the row, never shrink below the word: a row that is too
-     narrow wraps a whole tile, not a word. */
-  flex: 1 0 auto;
   gap: 3px;
   min-width: 50px;
   white-space: nowrap;

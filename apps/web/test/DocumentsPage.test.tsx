@@ -132,7 +132,7 @@ describe("the Documents page", () => {
   it("opens a paper in a frame of its own address, with its details beside it", async () => {
     render(<DocumentPage id="d1" />);
     await screen.findByRole("heading", { name: "Passport" });
-    expect(document.querySelector(".document-view-page iframe")).toHaveAttribute("src", "/api/library/documents/d1/file");
+    expect(document.querySelector(".document-view-page iframe")).toHaveAttribute("src", "/api/library/documents/d1/file#view=FitH&navpanes=0&pagemode=none");
     // Its own page: nothing of it is a dialog, and the way back is a link to the list.
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(screen.getByRole("link", { name: "Documents" })).toHaveAttribute("href", "/documents");
