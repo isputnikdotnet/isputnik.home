@@ -1905,6 +1905,14 @@
       "unreadable": "\"{{name}}\" is not a picture this browser can open."
     },
     "openFile": "Open {{format}}",
-    "firstPageOnly": "The first page as read. Download the {{format}} file to see all of it."
+    "firstPageOnly": "The first page as read. Download the {{format}} file to see all of it.",
+    "encryptPrompt": {
+      "title": "Keep new papers encrypted?",
+      "body": "Right now papers are kept on disk as they are, readable by anyone with the disk. With encryption, new ones are locked with a passphrase you choose and a recovery key.",
+      "action": "Set up encryption"
+    }
+  },
+  "setupPrompt": {
+    "notNow": "Not now"
   }
 }

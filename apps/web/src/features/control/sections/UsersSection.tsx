@@ -12,6 +12,7 @@ import { AddRow, GroupedList, GroupedSearch, NavRow, initials } from "../../../s
 import { RefreshButton } from "../../../shared/RefreshButton";
 import type { ManagedUser } from "../types";
 import { ControlSectionHead } from "../ControlSectionHead";
+import { EmailSetupPrompt } from "./EmailSetupPrompt";
 import { memberHref, navigate } from "../../../router";
 import { initialParam, userAccessHref } from "../links";
 
@@ -140,6 +141,7 @@ export function UsersSection({ currentUser }: { currentUser: PublicUser }) {
 
       {error && <MessageBox tone="error" title={t("controlAdmin:users.errorTitle")}>{error}</MessageBox>}
       {notice && <MessageBox tone="info" title={t("controlAdmin:users.reusedTitle")}>{notice}</MessageBox>}
+      <EmailSetupPrompt />
 
       <div className="grouped-page">
         <GroupedSearch value={searchQuery} onChange={setSearchQuery} label={t("controlAdmin:users.searchUsers")} placeholder={t("controlAdmin:users.searchPlaceholder")} />

@@ -12,6 +12,7 @@ import { queryPageHref, useQueryPage } from "../../../shared/useQueryPage";
 import { formatManagedDate } from "../../../shared/utils";
 import type { ManagedInvite } from "../types";
 import { ControlSectionHead } from "../ControlSectionHead";
+import { EmailSetupPrompt } from "./EmailSetupPrompt";
 import { GuestLinks, useAppsStatus } from "./AppsSection";
 import i18n from "../../../i18n";
 
@@ -149,6 +150,7 @@ export function InvitesSection() {
 
       <div className="grouped-page">
         {error && <MessageBox tone="error" title={t("control:invites.errorTitle")}>{error}</MessageBox>}
+        {!openInvite && <EmailSetupPrompt />}
         {openInvite ? (
           <>
             <GroupedList>

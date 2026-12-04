@@ -148,7 +148,9 @@ Application Overviews keep showing "Needs setup" with a link to the fix, as now.
    (`features/control/sections/dashboard/FinishSetup.tsx`; dismissals at
    `/api/setup/reminders`).
 3. **Prompts where they matter**, starting with email on invite and Documents encryption
-   on first open.
+   on first open. Built 2026-12-04: `shared/SetupPrompt` (one line, the setting's page,
+   Not now — kept with the card's dismissals under the same key), on Members and
+   Invite links for email and on the Documents page for encryption.
 
 Each is released on its own. Tests cover a fresh install with no mounts, one with
 `/media` mapped, a folder that cannot be read, an install where everything is already

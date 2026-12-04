@@ -10,6 +10,7 @@ import { FacetFilterButton, FacetFilterChips, type FacetDef } from "../../shared
 import { LibraryPageHeader } from "../../shared/LibraryPageHeader";
 import { LibraryPageToolbar } from "../../shared/LibraryPageToolbar";
 import { MessageBox } from "../../shared/MessageBox";
+import { EncryptionPrompt } from "./EncryptionPrompt";
 import { SortMenu } from "../../shared/SortMenu";
 import { formatDate } from "../../shared/dates";
 import { useDebouncedValue } from "../../shared/useDebouncedValue";
@@ -290,6 +291,7 @@ export function DocumentsPage() {
           </MessageBox>
         )}
         {error && <MessageBox tone="error" title={t("documents.loadFailedTitle")}>{error}</MessageBox>}
+        {isAdmin && data && !data.locked && <EncryptionPrompt />}
         {dueCount > 0 && filters.status.length === 0 && (
           <MessageBox
             tone="warning"

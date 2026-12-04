@@ -1678,5 +1678,10 @@
     "label": "Which categories",
     "books": "Books",
     "documents": "Documents"
+  },
+  "setupPrompts": {
+    "emailTitle": "Email isn't set up",
+    "emailBody": "Members can't reset a forgotten password or receive sign-in codes, and invites have to be passed on by hand.",
+    "emailAction": "Set up email"
   }
 }

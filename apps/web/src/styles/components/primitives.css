@@ -842,6 +842,10 @@ a.icon-button svg {
   margin-top: 10px;
 }
 
+/* shared/SetupPrompt: the setting's page, and Not now, side by side. */
+.setup-prompt-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.setup-prompt-actions a { display: inline-flex; align-items: center; gap: 4px; }
+
 .message-box code {
   padding: 1px 5px;
   border-radius: 5px;
