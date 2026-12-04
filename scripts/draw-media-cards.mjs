@@ -1,16 +1,15 @@
 // Draws the Media cards' pictures (Home › Your library and the Media menu) in
-// the flat style of documents.webp: a navy wall, a warm lamp glow behind the
-// subject, a dark floor, flat cream and tan objects with soft shadows.
+// one flat style: a navy wall, a warm lamp glow behind the subject, a dark
+// floor, flat cream and tan objects with soft shadows.
 //
 // Each picture is an SVG drawn here and rendered to a 1000x563 webp in
 // apps/web/src/assets/library/, which OrbitLibraries.tsx imports. The card crops
 // it to 19:10 (object-position: center 30%) and lays its name over the lower
 // left, so keep the subject right of centre and above the floor line.
 //
-// documents.webp was drawn separately and is not redrawn here.
-//
 // Usage:  node scripts/draw-media-cards.mjs [name…] [--svg]
-//   name   photos, ebooks, audiobooks, video or games (default: all five)
+//   name   photos, ebooks, audiobooks, video, documents or games
+//          (default: all six)
 //   --svg  also write each picture's .svg beside it, to look at or edit
 
 import { createRequire } from "node:module";
@@ -212,6 +211,30 @@ const video = stage(600, 140, `
   </g>
 `);
 
+// ── Documents: three sheets fanned out beside a folder ───────────────────────
+function sheet(cx, cy, rot, color, body = "") {
+  return `<g transform="translate(${cx} ${cy}) rotate(${rot})" filter="url(#drop)">
+    <rect x="-122" y="-165" width="244" height="330" rx="4" fill="${color}"/>
+    <rect x="-122" y="-165" width="244" height="330" rx="4" fill="url(#shade)" opacity="0.6"/>
+    ${body}
+  </g>`;
+}
+const documents = stage(730, 110, `
+  ${floorShadow(600, 520)}
+  ${sheet(615, 315, 6, CREAM3, lines(10, -110, 13, 90, 19, [0, 14, 4, 30, 8]))}
+  ${sheet(560, 262, -4, CREAM2, lines(20, -120, 14, 90, 19, [0, 20, 6, 12, 34, 0, 10]))}
+  ${sheet(490, 262, -12, CREAM, `
+    <rect x="-92" y="-132" width="108" height="12" rx="6" fill="${INK}"/>
+    ${lines(-92, -100, 13, 184, 19, [0, 18, 6, 80, 0, 24, 10, 0, 40, 12, 0, 70, 30])}`)}
+  <g filter="url(#drop)">
+    <path d="M700 232 Q700 220 712 220 L770 220 L786 238 L888 238 Q900 238 900 250 L900 300 L700 300Z" fill="${TAN_DARK}"/>
+    <rect x="700" y="248" width="200" height="112" rx="10" fill="${TAN}"/>
+    <rect x="700" y="248" width="200" height="34" rx="10" fill="${TAN_LIGHT}"/>
+    <rect x="700" y="270" width="200" height="90" rx="10" fill="${TAN}"/>
+    <rect x="700" y="248" width="200" height="112" rx="10" fill="url(#shade)" opacity="0.6"/>
+  </g>
+`);
+
 // ── Games: a gamepad with a chess pawn, a die and a domino ───────────────────
 const games = stage(600, 150, `
   ${floorShadow(600, 600)}
@@ -249,7 +272,7 @@ const games = stage(600, 150, `
   </g>
 `);
 
-const ART = { photos, ebooks, audiobooks, video, games };
+const ART = { photos, ebooks, audiobooks, video, documents, games };
 const unknown = only.filter((name) => !(name in ART));
 if (unknown.length) {
   console.error(`Unknown picture: ${unknown.join(", ")}. Choose from ${Object.keys(ART).join(", ")}.`);
