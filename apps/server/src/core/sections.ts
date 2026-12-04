@@ -52,14 +52,12 @@ export function getSections(): Sections {
   }
 }
 
-/** Sections that are always in the menu when they are on. Documents is not one:
- *  it is drawn only where there is a document library to open from here, so it
- *  cannot be what keeps the menu from being empty. */
-export const MENU_SECTION_KEYS = SECTION_KEYS.filter((key) => key !== "documents");
-
-/** The menu never empties: at least one section stays on. */
+/** At least one section stays on. Documents counts (owner, 2026-12-03): a household
+ *  that only keeps papers gets only Documents, though its card shows in Media only
+ *  for someone with a document library, so until the first one exists Media is
+ *  empty. Home and Tags are always there, so the menu itself never is. */
 export function anySectionOn(sections: Sections): boolean {
-  return MENU_SECTION_KEYS.some((key) => sections[key]);
+  return SECTION_KEYS.some((key) => sections[key]);
 }
 
 export function setSections(next: Sections, updatedBy: string): void {

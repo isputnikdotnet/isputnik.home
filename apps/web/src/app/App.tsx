@@ -381,9 +381,9 @@ export function App() {
             user={session.user}
             // Clear the flag HERE, in the state the redirect reads, before leaving —
             // otherwise Home sends us straight back to the guide we just closed.
-            onDone={() => {
+            onDone={(target) => {
               setSession((current) => ({ ...current, onboardingPending: false }));
-              navigate("/");
+              navigate(target ?? "/");
             }}
           />
         )

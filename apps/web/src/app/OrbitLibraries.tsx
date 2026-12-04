@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { BookOpen, ChevronDown, ChevronRight, Clapperboard, FileText, Gamepad2, Headphones, Image } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
@@ -11,8 +11,9 @@ import photosArt from "../assets/library/photos.webp";
 import videoArt from "../assets/library/video.webp";
 import { gamesWaiting, useGamesSummary } from "../features/games/useGamesSummary";
 import { VIDEO_API } from "../features/video/types";
-import { followRoute } from "../router";
+import { controlHref, followRoute } from "../router";
 import { Button } from "../shared/Button";
+import { SessionContext } from "./SessionContext";
 import { useSections } from "./sections";
 import { useGamesAvailable } from "./useGamesAvailable";
 import { useVideoAvailable } from "./useVideoAvailable";
@@ -109,8 +110,28 @@ function useLibraryCards(): LibraryCard[] {
   return cards.filter((card): card is LibraryCard => Boolean(card));
 }
 
+/** What Media says when it has nothing to open. Since Documents counts as a section
+ *  on its own (owner, 2026-12-03), a household that keeps only papers has nothing
+ *  here until its first document library exists, and a member may have none shared
+ *  yet. An administrator is pointed at the applications; a member at who can help. */
+export function MediaEmpty({ onPick }: { onPick?: () => void }) {
+  const { t } = useTranslation();
+  // Read softly: the cards are also drawn in tests with nobody signed in.
+  const admin = useContext(SessionContext)?.isAdminSession ?? false;
+  const href = controlHref("applications");
+  return (
+    <div className="orbit-media-empty">
+      <p>{t("orbit.mediaEmpty")}</p>
+      {admin
+        ? <a href={href} onClick={(event) => { onPick?.(); followRoute(event, href); }}>{t("orbit.mediaEmptyAdmin")}</a>
+        : <p className="orbit-media-empty-note">{t("orbit.mediaEmptyMember")}</p>}
+    </div>
+  );
+}
+
 export function LibraryCards({ onPick }: { onPick?: () => void }) {
   const cards = useLibraryCards();
+  if (cards.length === 0) return <MediaEmpty onPick={onPick} />;
   return (
     <div className="orbit-library-cards">
       {cards.map((card) => {
@@ -146,6 +167,7 @@ export function LibraryCards({ onPick }: { onPick?: () => void }) {
 // The big picture cards stay on Home; a menu is for getting somewhere quickly.
 function LibraryLinks({ current, onPick }: { current: LibraryKey | null; onPick: () => void }) {
   const cards = useLibraryCards();
+  if (cards.length === 0) return <MediaEmpty onPick={onPick} />;
   return (
     <nav className="orbit-media-links">
       {cards.map((card) => {

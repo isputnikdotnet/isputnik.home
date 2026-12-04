@@ -6,7 +6,7 @@ import { MessageBox } from "../../../shared/MessageBox";
 import { NavRow } from "../../../shared/GroupedList";
 import { Button } from "../../../shared/Button";
 import { formatBytes } from "../../../shared/utils";
-import { MENU_SECTION_KEYS } from "../../../app/sections";
+import { SECTION_KEYS } from "../../../app/sections";
 import { ControlSectionHead } from "../ControlSectionHead";
 import { activityHref, appPageHref, librariesHref } from "../links";
 import { AppOverviewSide, AppVisibility, GalleryOverviewBody } from "./GalleryOverview";
@@ -145,7 +145,8 @@ export function AppSetupSection({ app }: { app: Exclude<AppKey, "shared"> }) {
   const state = applicationState(app, data);
   const sectionKey = parts.section;
   const on = sectionKey ? data.sections[sectionKey] : true;
-  const onCount = MENU_SECTION_KEYS.filter((key) => data.sections[key]).length;
+  // The last section on cannot go off (server: core/sections.ts, anySectionOn).
+  const onCount = SECTION_KEYS.filter((key) => data.sections[key]).length;
 
   const toggle = async (next: boolean) => {
     if (!sectionKey) return;

@@ -315,7 +315,10 @@
     "memoriesSub": "from this day over the years",
     "memories_one": "{{count}} memory",
     "memories_other": "{{count}} memories",
-    "documentsLocked": "Locked"
+    "documentsLocked": "Locked",
+    "mediaEmpty": "Nothing to open here yet.",
+    "mediaEmptyAdmin": "Set up an application",
+    "mediaEmptyMember": "An administrator can share a library with you."
   },
   "home": {
     "welcome": "Welcome back, {{name}}",
@@ -626,6 +629,10 @@
     "railLabel": "Setup steps",
     "lockedNote": "Needs the step above",
     "steps": {
+      "apps": {
+        "title": "Applications",
+        "note": "What you'll use"
+      },
       "storage": {
         "title": "Storage",
         "note": "Where files live"
@@ -657,6 +664,10 @@
       "theme": {
         "title": "Appearance",
         "note": "How it looks"
+      },
+      "start": {
+        "title": "Where to start",
+        "note": "Your applications"
       }
     },
     "lockedBinBody": "Set up storage first — the bin has to live inside a library location you have added.",
@@ -738,7 +749,23 @@
     "finishAnyway": "Finish anyway",
     "appStorageStepHeading": "App storage",
     "appStorageStepIntro": "Recommended, not required. One switch makes a place for what the family records and uploads in the app, the Photo Inbox that scans wait in, slideshow movies and kept maps.",
-    "appStorageStepNote": "While it is off, In system data is already chosen, so switching it on is one click. In a household with a lot of video, a custom folder on your media disk is the better home. It can be switched on, moved or switched off later from System Settings → Storage."
+    "appStorageStepNote": "While it is off, In system data is already chosen, so switching it on is one click. In a household with a lot of video, a custom folder on your media disk is the better home. It can be switched on, moved or switched off later from System Settings → Storage.",
+    "appsHeading": "What would you like to use?",
+    "appsIntro": "Choose one application or several. The ones you leave out are hidden from the menu, and you can turn them back on at any time under Control panel › Applications.",
+    "appsNote": "Choosing an application gives nobody access, installs nothing and starts no scan. It decides what the menu shows and what this guide asks next.",
+    "appsInUse": "In use",
+    "appsInUseNote": "Applications that already have libraries or a connection stay on. Turn one off from its own page in the Control panel.",
+    "appsExplore": "Explore first",
+    "appsContinue": "Continue",
+    "appsSaving": "Saving…",
+    "appsSaveFailed": "Unable to save your choice",
+    "notNeededNote": "Not needed for your choice",
+    "notNeededTitle": "Not needed for {{apps}}",
+    "mapsNotNeededBody": "Maps are used by Gallery, Stories and Family Tree. If you turn one of them on later, you can set maps up from its page in the Control panel.",
+    "mapsShowAnyway": "Show map settings",
+    "startHeading": "Where to start",
+    "startIntro": "Each application says whether it is ready. Open one to finish its setup; the others wait until you come back.",
+    "startOpen": "Set up {{app}}"
   },
   "partialDate": {
     "formatHint": "Year, year-month, or full date (1971, 1971-09, 1971-09-01)",

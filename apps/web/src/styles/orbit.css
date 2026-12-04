@@ -272,6 +272,20 @@
   box-shadow: 0 18px 40px var(--shadow);
 }
 
+/* Media with nothing in it (MediaEmpty): a line, and where to go next. */
+.orbit-media-empty {
+  display: grid;
+  gap: 6px;
+  padding: 12px 14px;
+  color: var(--muted);
+  font-size: 0.9rem;
+  line-height: 1.45;
+}
+
+.orbit-media-empty p { margin: 0; }
+.orbit-media-empty a { color: var(--accent); font-weight: 600; }
+.orbit-media-empty-note { font-size: 0.84rem; }
+
 .orbit-media-links {
   display: grid;
   gap: 2px;

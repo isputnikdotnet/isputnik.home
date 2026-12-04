@@ -76,12 +76,20 @@ describe("an application's Setup › In the menu", () => {
 
   beforeEach(() => resetApplicationsCache());
 
-  it("holds the last application that is on, so the menu never empties", async () => {
-    serve(ONLY_AUDIOBOOKS, (body) => ({ config: body }));
+  it("holds the last application that is on", async () => {
+    serve({ ...ONLY_AUDIOBOOKS, documents: false }, (body) => ({ config: body }));
     render(<AppSetupSection app="audiobooks" />);
     const audiobooks = await screen.findByRole("switch", { name: /^Show Audiobooks in the menu/  });
     expect(audiobooks).toHaveAttribute("aria-checked", "true");
     expect(audiobooks).toBeDisabled();
+  });
+
+  it("counts Documents as one that is on, so a household can keep only papers", async () => {
+    serve(ONLY_AUDIOBOOKS, (body) => ({ config: body }));
+    render(<AppSetupSection app="audiobooks" />);
+    const audiobooks = await screen.findByRole("switch", { name: /^Show Audiobooks in the menu/  });
+    expect(audiobooks).toHaveAttribute("aria-checked", "true");
+    expect(audiobooks).toBeEnabled();
   });
 
   it("saves the switch and tells the menu at once", async () => {

@@ -41,7 +41,7 @@ import { HelpMenuItems, helpMenuLinks } from "./helpMenu";
 import { Button } from "../shared/Button";
 import { PreviewBanner } from "./PreviewBanner";
 import { usesTopLayout } from "./layoutChoice";
-import { OrbitMediaMenu, useDocumentsReachable } from "./OrbitLibraries";
+import { MediaEmpty, OrbitMediaMenu, useDocumentsReachable } from "./OrbitLibraries";
 import { OrbitTopBar, type OrbitMenuLink, type OrbitNavItem } from "./OrbitTopBar";
 
 
@@ -214,6 +214,10 @@ function MobileNav({
   const sections = useSections();
   const videoAvailable = useVideoAvailable();
   const documentsReachable = useDocumentsReachable();
+  const gamesAvailable = useGamesAvailable();
+  // Nothing in the sheet: say so rather than open an empty drawer.
+  const anyMedia = sections.audiobooks || sections.ebooks || sections.gallery || (sections.video && videoAvailable)
+    || sections.familyTree || sections.stories || documentsReachable || (sections.games && gamesAvailable);
   // While a sheet is open it is the only lit tab — the page underneath is
   // dimmed, so also lighting the tab you came from reads as two selections.
   const lit = (tab: "home" | "media" | "offline" | "profile", onRoute: boolean) =>
@@ -225,6 +229,7 @@ function MobileNav({
       {openSheet === "media" && (
         <div className="mobile-media-menu" role="dialog" aria-label={t("nav.aria.chooseLibrary")}>
           <span className="mobile-sheet-handle" aria-hidden="true" />
+          {!anyMedia && <MediaEmpty onPick={close} />}
           <div className="mobile-media-menu-grid">
             {sections.audiobooks && (
               <a className="mobile-media-option" href="/audiobooks" onClick={(event) => { followRoute(event, "/audiobooks"); close(); }}>

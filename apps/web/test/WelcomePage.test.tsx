@@ -48,7 +48,7 @@ const appStorageOff = {
   }))
 };
 
-function mount(system: ReturnType<typeof systemData>) {
+async function mount(system: ReturnType<typeof systemData>) {
   mockApi.mockImplementation(async (path: string) => {
     if (typeof path !== "string") return undefined;
     if (path === "/api/library/settings") {
@@ -61,6 +61,8 @@ function mount(system: ReturnType<typeof systemData>) {
     return null;
   });
   render(<WelcomePage user={user} onDone={() => {}} />);
+  // The guide opens on the applications; these tests are about the step after.
+  await userEvent.setup().click(screen.getByRole("button", { name: /^Storage/ }));
 }
 
 const noLibraryYet = "No library can be created yet";
@@ -69,19 +71,19 @@ beforeEach(() => { mockApi.mockReset(); });
 
 describe("the setup guide's Storage step", () => {
   it("asks for system data, and says no library can be made until it is chosen", async () => {
-    mount(systemData(null));
+    await mount(systemData(null));
     expect(await screen.findByText(noLibraryYet)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Use this folder" })).toBeInTheDocument();
   });
 
   it("shows what is wrong with the folder that is set", async () => {
-    mount(systemData("D:\\iSputnikData", { problem: "That path is a file, not a folder." }));
+    await mount(systemData("D:\\iSputnikData", { problem: "That path is a file, not a folder." }));
     expect(await screen.findByText("That path is a file, not a folder.")).toBeInTheDocument();
     expect(screen.queryByText(noLibraryYet)).toBeNull();
   });
 
   it("says no more once system data is set, and leaves App storage to its own step", async () => {
-    mount(systemData("D:\\iSputnikData"));
+    await mount(systemData("D:\\iSputnikData"));
     await waitFor(() => expect(screen.getByText("D:\\iSputnikData")).toBeInTheDocument());
     expect(screen.queryByText(noLibraryYet)).toBeNull();
     expect(screen.queryByRole("switch", { name: "App storage" })).toBeNull();
@@ -89,7 +91,7 @@ describe("the setup guide's Storage step", () => {
 
   it("offers App storage as its own step, off, with In system data chosen", async () => {
     const user = userEvent.setup();
-    mount(systemData("D:\\iSputnikData"));
+    await mount(systemData("D:\\iSputnikData"));
     await user.click(screen.getByRole("button", { name: /^App storage/ }));
     expect(await screen.findByRole("switch", { name: "App storage" })).toHaveAttribute("aria-checked", "false");
     expect(screen.getByRole("radio", { name: /In system data/ })).toBeChecked();

@@ -15,11 +15,6 @@ export const SECTION_KEYS = ["audiobooks", "ebooks", "gallery", "familyTree", "s
 export type SectionKey = (typeof SECTION_KEYS)[number];
 export type Sections = Record<SectionKey, boolean>;
 
-/** Sections that are always in the menu when they are on. Documents is not one:
- *  it is drawn only where there is a document library to open from here, so it
- *  cannot be what keeps the menu from being empty (server: core/sections.ts). */
-export const MENU_SECTION_KEYS = SECTION_KEYS.filter((key) => key !== "documents");
-
 export const ALL_SECTIONS_ON: Sections = {
   audiobooks: true,
   ebooks: true,

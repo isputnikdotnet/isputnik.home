@@ -101,6 +101,10 @@
 .welcome-step.is-locked { opacity: 0.62; }
 .welcome-step.is-locked .welcome-step-dot { border-style: dashed; }
 
+/* Not needed by the applications chosen: reachable, quieter than a locked step. */
+.welcome-step.is-skipped { opacity: 0.55; }
+.welcome-step.is-skipped .welcome-step-dot { border-style: dotted; }
+
 .welcome-step-copy { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
 .welcome-step-copy strong { font-size: 0.92rem; }
 .welcome-step-copy span { font-size: 0.76rem; }
@@ -130,6 +134,64 @@
   line-height: 1.5;
   overflow-wrap: anywhere;
 }
+
+/* The applications step: one card per application, ticked when chosen. An
+   application already in use is ticked and cannot be unticked here. */
+.welcome-apps {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: 12px;
+}
+
+.welcome-app {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  min-height: 132px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface-2);
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+}
+
+.welcome-app:hover:not(:disabled) { border-color: var(--muted); }
+.welcome-app:focus-visible { outline: 2px solid var(--mint); outline-offset: 2px; }
+.welcome-app.is-on { border-color: var(--mint); box-shadow: inset 0 0 0 1px var(--mint); }
+.welcome-app:disabled { cursor: default; }
+
+.welcome-app-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  margin-bottom: 8px;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+}
+
+.welcome-app-mark {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  color: var(--mint);
+}
+
+.welcome-app.is-on .welcome-app-mark { border-color: var(--mint); }
+.welcome-app strong { font-size: 0.98rem; }
+.welcome-app-sub { color: var(--muted); font-size: 0.8rem; line-height: 1.4; }
 
 /* The status chip sizes to its text rather than the card. */
 

@@ -11,11 +11,17 @@
 import { useEffect, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import {
-  ArrowLeft, ArrowRight, Check, DatabaseBackup, Folder, FolderCog, HardDrive, Lock, Mail, Map as MapIcon, Palette,
-  ShieldCheck, Trash2
+  ArrowLeft, ArrowRight, Check, CircleSlash, DatabaseBackup, Flag, Folder, FolderCog, HardDrive, LayoutGrid, Lock, Mail,
+  Map as MapIcon, Palette, ShieldCheck, Trash2
 } from "lucide-react";
 import { versionLabel } from "../shared/appVersion";
 import { api, type PublicUser } from "../api";
+import { rememberSections, useSections, type Sections } from "../app/sections";
+import { applicationsChanged, applicationState, useApplicationsData } from "../features/control/applications";
+import { appLabel, type AppKey } from "../features/control/nav";
+import {
+  appOn, appSetupHref, CHOOSABLE_APPS, ChooseApplicationsStep, chosenApps, sectionsFor, StartStep
+} from "./WelcomeApplications";
 import { Button } from "../shared/Button";
 import { ActionRow, GroupedList, InfoRow, InputRow, NavRow, ToggleRow } from "../shared/GroupedList";
 import { MessageBox } from "../shared/MessageBox";
@@ -85,7 +91,7 @@ function backupStep(jobs: BackupJobView[] | null, settings: { retention: BackupR
   return { enabled: job.enabled, time: job.time, dayOfWeek: job.dayOfWeek, dayOfMonth: job.dayOfMonth, retention: settings.retention.full };
 }
 
-type StepKey = "storage" | "bin" | "appStorage" | "backup" | "maps" | "email" | "alerts" | "theme";
+type StepKey = "apps" | "storage" | "bin" | "appStorage" | "backup" | "maps" | "email" | "alerts" | "theme" | "start";
 
 // Two of these depend on the step before them, and say so rather than being hidden: the
 // Recycle Bin needs a container to live in, and an alert needs a way to reach you. A
@@ -104,9 +110,22 @@ type StepKey = "storage" | "bin" | "appStorage" | "backup" | "maps" | "email" | 
 // (docs/map-approach-proposal.md, "Optional, and off by default"). Never locked:
 // maps work with nothing kept, and Map data has a place of its own without App
 // storage. The step is the Maps page's own cards, not a second copy of them.
-const STEP_ORDER: StepKey[] = ["storage", "bin", "appStorage", "backup", "maps", "email", "alerts", "theme"];
+//
+// The applications come first and the way into them last
+// (docs/application-setup-proposal.md): what the household will use decides which
+// later steps it needs, and the guide ends on the first of them, not on the Dashboard.
+const STEP_ORDER: StepKey[] = ["apps", "storage", "bin", "appStorage", "backup", "maps", "email", "alerts", "theme", "start"];
+
+/** The applications that use maps. A choice without any of them does not need the
+ *  Maps step; it stays reachable, saying so instead of asking. */
+const MAP_APPS: AppKey[] = ["gallery", "stories", "familyTree"];
+
+/** Two section sets say the same thing. */
+const sameSections = (a: Sections, b: Sections) => (Object.keys(a) as (keyof Sections)[]).every((key) => a[key] === b[key]);
 
 const STEP_ICONS: Record<StepKey, typeof HardDrive> = {
+  apps: LayoutGrid,
+  start: Flag,
   storage: HardDrive,
   bin: Trash2,
   appStorage: FolderCog,
@@ -123,9 +142,10 @@ export function WelcomePage({ user, onDone }: {
    *  session is what decides whether the guide opens. Navigating on our own sent us
    *  to a Home that still believed the guide was pending and bounced us straight
    *  back — a loop that looked exactly like a button doing nothing. */
-  onDone: () => void;
+  /** Where to go: an application's Overview from the last step, else Home. */
+  onDone: (target?: string) => void;
 }) {
-  const { t } = useTranslation(["common", "controlAdmin"]);
+  const { t, i18n } = useTranslation(["common", "controlAdmin", "control"]);
   const STEPS = STEP_ORDER.map((key) => ({
     key,
     title: t(`welcome.steps.${key}.title`),
@@ -133,9 +153,19 @@ export function WelcomePage({ user, onDone }: {
     icon: STEP_ICONS[key]
   }));
 
-  const [step, setStep] = useState<StepKey>("storage");
+  const [step, setStep] = useState<StepKey>("apps");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+
+  // Applications: what is chosen is what the sections say (chosenApps), so the
+  // ticks below are only the answer being given, until Continue saves it.
+  const sections = useSections();
+  const chosen = chosenApps(sections);
+  const [picks, setPicks] = useState<AppKey[]>(() => chosen ?? []);
+  const { data: appsData, loading: appsLoading } = useApplicationsData();
+  const [showMaps, setShowMaps] = useState(false);
+  /** What the last step lists: the chosen applications, or every one that is on. */
+  const listed = chosen ?? CHOOSABLE_APPS.filter((app) => appOn(app, sections));
 
   // Storage
   const [settings, setSettings] = useState<LibrarySettings | null>(null);
@@ -317,7 +347,7 @@ export function WelcomePage({ user, onDone }: {
    *  record it must not turn the guide into a room with no door — the honest
    *  consequence of a failed write is simply that the guide offers itself once more
    *  on the next sign-in, which is what the unset flag already means. */
-  const leave = async () => {
+  const leave = async (target?: string) => {
     setBusy(true);
     setError("");
     try {
@@ -326,9 +356,38 @@ export function WelcomePage({ user, onDone }: {
       /* the flag stays unset; the guide will ask again */
     } finally {
       setBusy(false);
-      onDone();
+      onDone(target);
     }
   };
+
+  /** Continue: the chosen sections on, the rest off — except an application already
+   *  in use, which stays on. Saved only when it changes something. */
+  const saveChoice = () => run(async () => {
+    const next = sectionsFor(picks, appsData, sections);
+    if (!sameSections(next, sections)) {
+      const payload = await api<{ config: { sections: Sections } }>("/api/config", {
+        method: "PATCH",
+        body: JSON.stringify({ sections: next })
+      });
+      rememberSections(payload.config.sections);
+      applicationsChanged();
+    }
+    setStep("storage");
+  }, t("welcome.appsSaveFailed"));
+
+  const togglePick = (app: AppKey) =>
+    setPicks((current) => current.includes(app) ? current.filter((entry) => entry !== app) : [...current, app]);
+
+  // A step only the applications left out would use. Today that is Maps.
+  const mapsNeeded = chosen === null || chosen.some((app) => MAP_APPS.includes(app));
+  const notNeeded = (key: StepKey) => key === "maps" && !mapsNeeded;
+  const chosenNames = new Intl.ListFormat(i18n.language, { type: "conjunction" }).format((chosen ?? []).map(appLabel));
+
+  /** The last step's way out: the first chosen application that still needs setup,
+   *  else the first chosen. After Explore first, Home as before. */
+  const firstToSetUp = chosen
+    ? chosen.find((app) => appsData && applicationState(app, appsData).status === "needsSetup") ?? chosen[0]
+    : undefined;
 
   // What a later step needs from an earlier one. Not a guess: a Recycle Bin folder must
   // sit inside a configured container, and an alert with no mail server is a promise the
@@ -361,27 +420,30 @@ export function WelcomePage({ user, onDone }: {
             const Icon = entry.icon;
             const done = position < index;
             const locked = lockedReason(entry.key);
+            const skipped = notNeeded(entry.key);
             // A locked step is still reachable: it explains what it will be for, which is
-            // more use than a step that refuses to open and says nothing.
+            // more use than a step that refuses to open and says nothing. So is one the
+            // chosen applications do not need.
             return (
               <Button
                 variant="bare"
                 className={[
                   "welcome-step",
                   entry.key === step ? "is-active" : "",
-                  done && !locked ? "is-done" : "",
-                  locked ? "is-locked" : ""
+                  done && !locked && !skipped ? "is-done" : "",
+                  locked ? "is-locked" : "",
+                  skipped ? "is-skipped" : ""
                 ].filter(Boolean).join(" ")}
                 aria-current={entry.key === step ? "step" : undefined}
                 key={entry.key}
                 onClick={() => setStep(entry.key)}
               >
                 <span className="welcome-step-dot" aria-hidden="true">
-                  {locked ? <Lock size={14} /> : done ? <Check size={14} /> : <Icon size={16} />}
+                  {locked ? <Lock size={14} /> : skipped ? <CircleSlash size={14} /> : done ? <Check size={14} /> : <Icon size={16} />}
                 </span>
                 <span className="welcome-step-copy">
                   <strong>{entry.title}</strong>
-                  <span>{locked ? t("welcome.lockedNote") : entry.note}</span>
+                  <span>{locked ? t("welcome.lockedNote") : skipped ? t("welcome.notNeededNote") : entry.note}</span>
                 </span>
               </Button>
             );
@@ -390,6 +452,12 @@ export function WelcomePage({ user, onDone }: {
 
         <section className="welcome-body">
           {error && <MessageBox tone="error" title={t("welcome.genericError")}>{error}</MessageBox>}
+
+          {step === "apps" && <ChooseApplicationsStep picks={picks} onToggle={togglePick} data={appsData} />}
+
+          {step === "start" && (
+            <StartStep apps={listed} data={appsData} loading={appsLoading} onOpen={(app) => void leave(appSetupHref(app))} />
+          )}
 
           {step === "storage" && (
             <>
@@ -530,8 +598,21 @@ export function WelcomePage({ user, onDone }: {
           {step === "maps" && (
             <>
               <h2>{t("welcome.mapsHeading")}</h2>
-              <p className="welcome-note">{t("welcome.mapsNote")}</p>
-              <MapFeatures />
+              {notNeeded("maps") && !showMaps ? (
+                <>
+                  <MessageBox tone="info" title={t("welcome.notNeededTitle", { apps: chosenNames })}>
+                    {t("welcome.mapsNotNeededBody")}
+                  </MessageBox>
+                  <div>
+                    <Button variant="secondary" compact onClick={() => setShowMaps(true)}>{t("welcome.mapsShowAnyway")}</Button>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <p className="welcome-note">{t("welcome.mapsNote")}</p>
+                  <MapFeatures />
+                </>
+              )}
             </>
           )}
 
@@ -647,7 +728,21 @@ export function WelcomePage({ user, onDone }: {
         )}
         <Button variant="text" disabled={busy} onClick={() => void leave()}>{t("welcome.skip")}</Button>
         <span className="welcome-actions-spacer" aria-hidden="true" />
-        {index < STEPS.length - 1 ? (
+        {step === "apps" ? (
+          // As visible as Continue: looking around first is a real answer.
+          <>
+            <Button variant="secondary" disabled={busy} onClick={() => setStep("storage")}>{t("welcome.appsExplore")}</Button>
+            <Button variant="primary" disabled={busy || picks.length === 0} onClick={() => void saveChoice()}>
+              <span>{busy ? t("welcome.appsSaving") : t("welcome.appsContinue")}</span>
+              <ArrowRight size={16} aria-hidden="true" />
+            </Button>
+          </>
+        ) : step === "start" && firstToSetUp ? (
+          <Button variant="primary" disabled={busy} onClick={() => void leave(appSetupHref(firstToSetUp))}>
+            <span>{t("welcome.startOpen", { app: appLabel(firstToSetUp) })}</span>
+            <ArrowRight size={16} aria-hidden="true" />
+          </Button>
+        ) : index < STEPS.length - 1 ? (
           <Button variant="primary" disabled={busy} onClick={() => setStep(STEPS[index + 1].key)}>
             <span>{t("welcome.next")}</span>
             <ArrowRight size={16} aria-hidden="true" />

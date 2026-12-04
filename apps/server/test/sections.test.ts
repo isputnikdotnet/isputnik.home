@@ -74,6 +74,14 @@ describe("sections", () => {
     expect((await booted.app.inject({ method: "PATCH", url: "/api/config", headers: { cookie, ...json }, body: {} })).statusCode).toBe(400);
   });
 
+  it("let Documents be the only section on", async () => {
+    const cookie = await booted.signIn("admin");
+    const only = { ...Object.fromEntries(Object.keys(ALL_SECTIONS_ON).map((key) => [key, false])), documents: true };
+    const res = await booted.app.inject({ method: "PATCH", url: "/api/config", headers: { cookie, ...json }, body: { sections: only } });
+    expect(res.statusCode).toBe(200);
+    expect(getSections()).toEqual(only);
+  });
+
   it("survive a damaged setting row by falling back to all on", () => {
     db.prepare("INSERT INTO app_settings (key, value, updated_by) VALUES ('sections', 'not json', 'admin')").run();
     expect(getSections()).toEqual(ALL_SECTIONS_ON);
