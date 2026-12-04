@@ -1,11 +1,17 @@
-// Draws the Media cards' pictures (Home › Your library and the Media menu) in
-// one flat style: a navy wall, a warm lamp glow behind the subject, a dark
-// floor, flat cream and tan objects with soft shadows.
+// Draws the Media cards' pictures (Home › Your library) in one flat style: flat
+// cream and tan objects with soft shadows, standing on a floor.
 //
-// Each picture is an SVG drawn here and rendered to a 1000x563 webp in
-// apps/web/src/assets/library/, which OrbitLibraries.tsx imports. The card crops
-// it to 19:10 (object-position: center 30%) and lays its name over the lower
-// left, so keep the subject right of centre and above the floor line.
+// Each picture holds only the objects and their shadows, on a transparent
+// background. The card draws the rest from the theme — the wall, a lamp glow
+// behind the objects and the floor (.orbit-library-card in styles/orbit.css) — so
+// the cards suit every theme, light or dark, without a copy per theme.
+//
+// Each picture is an SVG drawn here and rendered to a 1000x526 webp (19:10, the
+// card's own shape) in apps/web/src/assets/library/, which OrbitLibraries.tsx
+// imports. Drawing coordinates are on a 1000x563 sheet whose rows 11-537 are kept.
+// The floor line sits at y=420, which is 77.8% of the card's height: orbit.css
+// draws the floor from there, so move both together. The card lays its name over
+// the lower left, so keep the subject right of centre and above the floor line.
 //
 // Usage:  node scripts/draw-media-cards.mjs [name…] [--svg]
 //   name   photos, ebooks, audiobooks, video, documents or games
@@ -26,48 +32,32 @@ const args = process.argv.slice(2);
 const keepSvg = args.includes("--svg");
 const only = args.filter((arg) => !arg.startsWith("--"));
 
-const W = 1000, H = 563, FLOOR = 420;
+// The drawing sheet, and the 19:10 window of it that is kept.
+const W = 1000, TOP = 11, H = 526, FLOOR = 420;
 
-// The shared stage: navy wall, a warm lamp glow behind the subject, a dark floor.
-function stage(glowX, glowY, body, glow = "#c9935a") {
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">
+// The shared sheet: the objects' shadows and shading, nothing behind them.
+function stage(body) {
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 ${TOP} ${W} ${H}">
   <defs>
-    <linearGradient id="wall" x1="0" y1="0" x2="1" y2="0.6">
-      <stop offset="0" stop-color="#16294a"/>
-      <stop offset="0.55" stop-color="#1f2a40"/>
-      <stop offset="1" stop-color="#2b2d36"/>
-    </linearGradient>
-    <radialGradient id="glow" cx="${glowX}" cy="${glowY}" r="300" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="${glow}" stop-opacity="0.55"/>
-      <stop offset="0.45" stop-color="${glow}" stop-opacity="0.18"/>
-      <stop offset="1" stop-color="${glow}" stop-opacity="0"/>
-    </radialGradient>
-    <linearGradient id="floor" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#14161e"/>
-      <stop offset="1" stop-color="#0c0e15"/>
-    </linearGradient>
     <linearGradient id="shade" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0" stop-color="#000" stop-opacity="0"/>
       <stop offset="1" stop-color="#000" stop-opacity="0.28"/>
     </linearGradient>
     <filter id="drop" x="-30%" y="-30%" width="160%" height="160%">
-      <feDropShadow dx="6" dy="10" stdDeviation="9" flood-color="#05070c" flood-opacity="0.55"/>
+      <feDropShadow dx="6" dy="10" stdDeviation="9" flood-color="#05070c" flood-opacity="0.45"/>
     </filter>
     <filter id="soft" x="-30%" y="-30%" width="160%" height="160%">
-      <feDropShadow dx="3" dy="5" stdDeviation="5" flood-color="#05070c" flood-opacity="0.45"/>
+      <feDropShadow dx="3" dy="5" stdDeviation="5" flood-color="#05070c" flood-opacity="0.38"/>
     </filter>
     <filter id="blur"><feGaussianBlur stdDeviation="14"/></filter>
   </defs>
-  <rect width="${W}" height="${H}" fill="url(#wall)"/>
-  <rect width="${W}" height="${H}" fill="url(#glow)"/>
-  <rect y="${FLOOR}" width="${W}" height="${H - FLOOR}" fill="url(#floor)"/>
   ${body}
 </svg>`;
 }
 
 // A floor shadow under an object resting on the floor line.
 const floorShadow = (cx, w, y = FLOOR + 6) =>
-  `<ellipse cx="${cx}" cy="${y}" rx="${w / 2}" ry="12" fill="#000" opacity="0.5" filter="url(#blur)"/>`;
+  `<ellipse cx="${cx}" cy="${y}" rx="${w / 2}" ry="12" fill="#000" opacity="0.4" filter="url(#blur)"/>`;
 
 const CREAM = "#ede4d2", CREAM2 = "#ddd3bf", CREAM3 = "#cfc4ae", INK = "#8a8478";
 const TAN = "#c9995e", TAN_LIGHT = "#d9ab6d", TAN_DARK = "#a77b45";
@@ -102,7 +92,7 @@ const forest = `
   <path d="M-102 74 L-102 20 L-60 -30 L-24 24 L20 -24 L60 24 L102 -6 L102 74Z" fill="#2f5243"/>
   <rect x="-102" y="40" width="204" height="34" fill="#25392f"/>`;
 
-const photos = stage(560, 150, `
+const photos = stage(`
   ${floorShadow(560, 520)}
   ${print(430, 270, -12, sunset)}
   ${print(700, 262, 10, forest)}
@@ -123,7 +113,7 @@ const lines = (x, y, n, w, gap, jitter = []) =>
   Array.from({ length: n }, (_, i) =>
     `<rect x="${x}" y="${y + i * gap}" width="${w - (jitter[i % jitter.length] ?? 0)}" height="7" rx="3.5" fill="${INK}" opacity="0.75"/>`).join("");
 
-const ebooks = stage(640, 140, `
+const ebooks = stage(`
   ${floorShadow(600, 560)}
   ${book(560, 372, 300, 48, "#7c3f35", TAN_LIGHT)}
   ${book(585, 330, 260, 42, "#35506e", TAN_LIGHT)}
@@ -148,7 +138,7 @@ function spine(x, y, w, h, color) {
     <rect x="${x + w / 2 - 14}" y="${y + h / 2 - 30}" width="28" height="60" rx="4" fill="#000" opacity="0.18"/>
   </g>`;
 }
-const audiobooks = stage(600, 150, `
+const audiobooks = stage(`
   ${floorShadow(600, 520)}
   ${book(380, 372, 210, 48, "#35506e", TAN_LIGHT)}
   ${spine(480, 150, 78, 270, "#7c3f35")}
@@ -173,7 +163,7 @@ const audiobooks = stage(600, 150, `
 const stripes = (x, y, w, h, n, a, b) =>
   Array.from({ length: n }, (_, i) =>
     `<path d="M${x + i * (w / n)} ${y} h${w / n / 2} l${-h * 0.6} ${h} h${-w / n / 2}Z" fill="${i % 2 ? a : b}"/>`).join("");
-const video = stage(600, 140, `
+const video = stage(`
   ${floorShadow(610, 600)}
   <g filter="url(#drop)">
     <circle cx="380" cy="330" r="92" fill="#2b2f38"/>
@@ -219,7 +209,7 @@ function sheet(cx, cy, rot, color, body = "") {
     ${body}
   </g>`;
 }
-const documents = stage(730, 110, `
+const documents = stage(`
   ${floorShadow(600, 520)}
   ${sheet(615, 315, 6, CREAM3, lines(10, -110, 13, 90, 19, [0, 14, 4, 30, 8]))}
   ${sheet(560, 262, -4, CREAM2, lines(20, -120, 14, 90, 19, [0, 20, 6, 12, 34, 0, 10]))}
@@ -236,7 +226,7 @@ const documents = stage(730, 110, `
 `);
 
 // ── Games: a gamepad with a chess pawn, a die and a domino ───────────────────
-const games = stage(600, 150, `
+const games = stage(`
   ${floorShadow(600, 600)}
   <g filter="url(#drop)">
     <path id="pawn" d="M358 238 C362 292 346 352 330 392 L432 392 C416 352 400 292 404 238Z" fill="${CREAM}"/>

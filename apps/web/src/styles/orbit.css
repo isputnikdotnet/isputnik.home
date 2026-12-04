@@ -68,14 +68,6 @@
   font-family: Georgia, "Times New Roman", serif;
 }
 
-:root[data-theme="thanksgiving"] .orbit-library-card {
-  background: #27140b;
-}
-
-:root[data-theme="thanksgiving"] .orbit-library-copy {
-  background: linear-gradient(180deg, transparent, rgba(23, 11, 6, 0.86) 62%);
-}
-
 /* ── The shell ─────────────────────────────────────────────────────────────── */
 
 .orbit-shell {
@@ -330,10 +322,19 @@
   gap: 14px;
 }
 
-/* The picture is the card; the name sits on its dark lower edge, so the text is
-   light in every theme. */
+/* The picture holds only the card's objects, on a transparent background; the card
+   draws the room around them from the theme — a wall, a warm lamp glow behind the
+   objects, and a floor from 77.8% down, where the pictures' floor line is
+   (scripts/draw-media-cards.mjs: move both together). The name sits on a veil over
+   the lower edge: light text on a dark theme, the theme's own ink on a light one. */
 .orbit-library-card {
   --ink: #f3f7fa;
+  --card-ink-soft: rgba(243, 247, 250, 0.74);
+  --card-wall: var(--surface-raised);
+  --card-wall-far: var(--surface);
+  --card-floor: var(--canvas);
+  --card-glow: rgba(214, 160, 96, 0.36);
+  --card-veil: color-mix(in srgb, var(--canvas) 84%, transparent);
   position: relative;
   display: block;
   min-width: 0;
@@ -342,9 +343,22 @@
   border: 1px solid var(--line);
   border-radius: 12px;
   color: var(--ink);
-  background: #0b1725;
+  background:
+    linear-gradient(180deg, transparent 77.8%, var(--card-floor) 77.8%),
+    radial-gradient(ellipse 36% 64% at 62% 22%, var(--card-glow), transparent 72%),
+    linear-gradient(115deg, var(--card-wall), var(--card-wall-far));
   text-decoration: none;
   transition: border-color 140ms ease;
+}
+
+:root:is([data-theme="light"], [data-theme="plain-light"], [data-theme="minimalist"]) .orbit-library-card {
+  --ink: inherit;
+  --card-ink-soft: var(--muted);
+  --card-wall: var(--surface-raised);
+  --card-wall-far: color-mix(in srgb, var(--ink) 7%, var(--surface));
+  --card-floor: color-mix(in srgb, var(--ink) 16%, var(--surface));
+  --card-glow: rgba(240, 186, 112, 0.34);
+  --card-veil: color-mix(in srgb, var(--surface-raised) 90%, transparent);
 }
 
 .orbit-library-card:hover,
@@ -360,7 +374,6 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
-  object-position: center 30%;
 }
 
 .orbit-library-copy {
@@ -373,7 +386,7 @@
   gap: 11px;
   min-width: 0;
   padding: 26px 12px 12px 14px;
-  background: linear-gradient(180deg, transparent, rgba(5, 12, 23, 0.82) 62%);
+  background: linear-gradient(180deg, transparent, var(--card-veil) 62%);
 }
 
 .orbit-library-text {
@@ -394,13 +407,13 @@
 }
 
 .orbit-library-text small {
-  color: rgba(243, 247, 250, 0.74);
+  color: var(--card-ink-soft);
   font-size: 0.82rem;
 }
 
 .orbit-library-chevron {
   flex: 0 0 auto;
-  color: rgba(243, 247, 250, 0.74);
+  color: var(--card-ink-soft);
 }
 
 .orbit-library-home {
