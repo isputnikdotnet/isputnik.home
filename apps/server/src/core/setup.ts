@@ -1,4 +1,5 @@
 import type { FastifyInstance } from "fastify";
+import { z } from "zod";
 import { nanoid } from "nanoid";
 import { db, hasUsers, logActivity, publicUser, type User } from "../db.js";
 import { hashPassword } from "../crypto.js";
@@ -34,6 +35,36 @@ export function completeOnboarding(userId: string): void {
     ON CONFLICT(key) DO UPDATE SET
       value = excluded.value, updated_by = excluded.updated_by, updated_at = excluded.updated_at
   `).run(ONBOARDING_KEY, userId);
+}
+
+// The Dashboard's "Finish setting up" card (docs/application-setup-proposal.md). What
+// it lists is worked out from real settings in the browser, never stored; the one
+// thing kept is which items the admin dismissed — their answer, not progress. Opaque
+// keys: core knows nothing of what they name.
+const SETUP_REMINDERS_KEY = "setup_reminders_dismissed";
+const reminderKeySchema = z.string().trim().min(1).max(80).regex(/^[a-zA-Z0-9:._-]+$/);
+const dismissSchema = z.object({ key: reminderKeySchema });
+
+export function dismissedSetupReminders(): string[] {
+  const row = db.prepare("SELECT value FROM app_settings WHERE key = ?").get(SETUP_REMINDERS_KEY) as Pick<AppSettingRow, "value"> | undefined;
+  if (!row?.value) return [];
+  try {
+    const parsed = JSON.parse(row.value) as unknown;
+    return Array.isArray(parsed) ? parsed.filter((key): key is string => typeof key === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
+function dismissSetupReminder(key: string, userId: string): string[] {
+  const next = [...new Set([...dismissedSetupReminders(), key])].slice(-100);
+  db.prepare(`
+    INSERT INTO app_settings (key, value, updated_by, updated_at)
+    VALUES (?, ?, ?, strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+    ON CONFLICT(key) DO UPDATE SET
+      value = excluded.value, updated_by = excluded.updated_by, updated_at = excluded.updated_at
+  `).run(SETUP_REMINDERS_KEY, JSON.stringify(next), userId);
+  return next;
 }
 
 export async function setupPlugin(app: FastifyInstance) {
@@ -87,6 +118,16 @@ export async function setupPlugin(app: FastifyInstance) {
       ipAddress: request.ip
     });
     return reply.send({ pending: false });
+  });
+
+  app.get("/api/setup/reminders", { preHandler: app.requireAdmin }, async () => ({
+    dismissed: dismissedSetupReminders()
+  }));
+
+  app.post("/api/setup/reminders/dismiss", { preHandler: app.requireAdmin }, async (request, reply) => {
+    const parsed = parseBody(dismissSchema, request.body);
+    if (parsed.error) return reply.code(400).send({ error: "Invalid reminder", details: parsed.error });
+    return reply.send({ dismissed: dismissSetupReminder(parsed.data.key, request.user!.id) });
   });
 
   app.post("/api/setup/admin", { config: { rateLimit: { max: 10, timeWindow: "1 minute" } } }, async (request, reply) => {

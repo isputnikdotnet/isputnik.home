@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { controlHref, diagnosticsPartHref, followRoute, type DiagnosticsPart } from "../../../../router";
 import { CurrentWorkPanel, DASH_ICONS, DashSectionHead, StoragePanel, UsagePanel } from "./DashboardPanels";
+import { FinishSetup } from "./FinishSetup";
 import { MessageBox } from "../../../../shared/MessageBox";
 import { formatBytes, formatManagedDate, formatUptime } from "../../../../shared/utils";
 import { relativeTime } from "../../../../shared/relativeTime";
@@ -208,6 +209,9 @@ export function Overview({
   // is doing now. Every summary leads to the page that acts on it.
   return (
     <div className="dash">
+      {/* What the first run left for later (docs/application-setup-proposal.md); gone when nothing is. */}
+      <FinishSetup />
+
       <section className="dash-section" aria-labelledby="dash-attention">
         <DashSectionHead
           id="dash-attention"

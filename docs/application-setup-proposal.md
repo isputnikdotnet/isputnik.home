@@ -115,14 +115,16 @@ person was doing.
 One card on the Dashboard — not a page, not a wizard:
 
 - **At most five items**, chosen from what is actually unset and useful for the
-  applications in use: a library not yet added, backups off, email not set up (once
-  there is more than one member, or invites are possible), Documents not encrypted,
-  maps off while Gallery is on.
+  applications in use: an application chosen but not set up (no library, or its
+  container not connected), backups off, email not set up (once there is more than one
+  member), Documents not encrypted. After Explore first no application is listed —
+  every one would be. Maps are not an item: they work with nothing kept.
 - Each item is one line and one button to the page that sets it.
 - Each can be **dismissed**; a dismissal is the one thing remembered (a set of item keys
   in app settings), because it is the admin's answer, not progress.
-- The card disappears when nothing is left, and never comes back for an item already
-  done.
+- The card disappears when nothing is left. An item that is done is simply not
+  listed; it returns only if its setting is undone (backups turned off later), and a
+  dismissal silences it for good.
 
 Application Overviews keep showing "Needs setup" with a link to the fix, as now.
 
@@ -141,7 +143,10 @@ Application Overviews keep showing "Needs setup" with a link to the fix, as now.
 ## Order
 
 1. **The short guide**: chooser with folder rows, Backups, Done; the seven steps removed.
-2. **Finish setting up** on the Dashboard.
+   Built 2026-12-04 (`GET /api/storage/suggested-folders` offers the folders).
+2. **Finish setting up** on the Dashboard. Built 2026-12-04
+   (`features/control/sections/dashboard/FinishSetup.tsx`; dismissals at
+   `/api/setup/reminders`).
 3. **Prompts where they matter**, starting with email on invite and Documents encryption
    on first open.
 

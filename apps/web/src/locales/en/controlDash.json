@@ -980,5 +980,22 @@
     "diagramTitle": "How they connect",
     "diagnosticsLink": "Something not right? Diagnostics",
     "watchingNow": "Watching now"
+  },
+  "finishSetup": {
+    "title": "Finish setting up",
+    "action": "Set up",
+    "dismiss": "Dismiss: {{item}}",
+    "dismissTitle": "Don't remind me",
+    "app": "Finish setting up {{app}}",
+    "appDetail": {
+      "libraries": "It has no library yet.",
+      "connection": "Its container isn't connected yet."
+    },
+    "backups": "Backups are off",
+    "backupsDetail": "A failed disk would take the catalogue, access and settings with it.",
+    "email": "Email isn't set up",
+    "emailDetail": "Members can't reset a forgotten password or receive sign-in codes.",
+    "documentsEncryption": "Documents aren't encrypted",
+    "documentsEncryptionDetail": "New papers are kept on disk as they are, readable by anyone with the disk."
   }
 }
