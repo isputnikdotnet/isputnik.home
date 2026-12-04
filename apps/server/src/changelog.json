@@ -1,5 +1,13 @@
 [
   {
+    "version": "4.92.2",
+    "label": "Maps draw again",
+    "changes": [
+      "**Maps show the map again, not a black square.** Photo, story and family-tree maps showed their dots over a black background. The map service changed the name of the tile set its styles point at, and this server did not recognise the new name, so it left out everything drawn from it — roads, water, land and labels. It now accepts both names; they serve the same map.",
+      "**Private libraries say who can open them.** The visibility option read \"owner and admins only\", but an administrator who is neither the owner nor added cannot open a private library until they take ownership. The option and the access dialog now say who can open it and where an administrator takes ownership."
+    ]
+  },
+  {
     "version": "4.92.1",
     "label": "The setup guide's backup count, and page titles on one line",
     "changes": [

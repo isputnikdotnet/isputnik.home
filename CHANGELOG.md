@@ -3,6 +3,11 @@
 Every release, newest first. Generated from `apps/server/src/changelog.json` (the same
 text the app shows on its About page) by `npm run changelog` — edit that file, not this one.
 
+## 4.92.2 — Maps draw again
+
+- **Maps show the map again, not a black square.** Photo, story and family-tree maps showed their dots over a black background. The map service changed the name of the tile set its styles point at, and this server did not recognise the new name, so it left out everything drawn from it — roads, water, land and labels. It now accepts both names; they serve the same map.
+- **Private libraries say who can open them.** The visibility option read "owner and admins only", but an administrator who is neither the owner nor added cannot open a private library until they take ownership. The option and the access dialog now say who can open it and where an administrator takes ownership.
+
 ## 4.92.1 — The setup guide's backup count, and page titles on one line
 
 - **The setup guide says how many backups it keeps.** Switching the nightly backup on in the guide's Backups step said "keeping the last [object Object]" and left **Keep the last** empty, because the guide still read one number where the server has kept a count for each kind of backup. It now shows and saves the count for the full backup, the one the guide switches on.
