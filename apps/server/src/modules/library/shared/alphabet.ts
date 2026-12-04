@@ -1,4 +1,4 @@
-// The alphabet index behind the A–Z strip (docs/alphabet-approach-proposal.md).
+// The alphabet index behind the A–Z strip.
 //
 // Two jobs, deliberately separate:
 //   * alphaKey — which letter button a title/name files under. Ё is its own bucket.

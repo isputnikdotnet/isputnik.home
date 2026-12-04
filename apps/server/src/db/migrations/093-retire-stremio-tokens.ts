@@ -1,6 +1,6 @@
 import type Database from "better-sqlite3";
 
-// 4.74: the Stremio add-on is gone (it was docs/stremio-plan.md; the TV app is the
+// 4.74: the Stremio add-on is gone (the TV app is the
 // TV answer). Every member's add-on link was an api_tokens row of scope
 // "video-stremio"; nothing answers under /video/stremio any more, so the rows are
 // revoked rather than left live for a scope no code checks. The origin column

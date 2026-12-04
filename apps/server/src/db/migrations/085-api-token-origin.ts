@@ -1,6 +1,6 @@
 import type Database from "better-sqlite3";
 
-// 4.46.1: the address a Stremio link was made on (docs/stremio-plan.md).
+// 4.46.1: the address a Stremio link was made on.
 //
 // A server reached by two names — one through Cloudflare, one at home — built
 // every link on APP_URL, so a link made at home still sent Stremio's posters and

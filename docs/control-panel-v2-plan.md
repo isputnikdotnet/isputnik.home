@@ -2,7 +2,7 @@
 
 Status: **built** on `preview/control-panel-v2` (2026-11-12), phases 1–5; not yet
 released. It replaced the six-group design of 4.15–4.86
-(`docs/control-panel-navigation-review.md`); `features/control/nav.ts`, the
+(in git history); `features/control/nav.ts`, the
 "Control panel" paragraph of `CLAUDE.md` and `docs/UI-CONVENTIONS.md` now describe v2.
 
 ## Why

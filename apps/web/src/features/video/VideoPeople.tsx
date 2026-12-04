@@ -3,7 +3,7 @@ import { UserRound } from "lucide-react";
 import { followRoute } from "../../router";
 import { personHref, type VideoCredit, type VideoCrewJob, type VideoPersonSummary } from "./types";
 
-// Cast and crew (docs/video-people-plan.md): the round faces on a title's page and
+// Cast and crew: the round faces on a title's page and
 // in search, each a link to the person's page. The engine gives them from the
 // .nfo first, TMDB's credits after.
 

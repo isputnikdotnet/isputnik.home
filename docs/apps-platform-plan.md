@@ -95,7 +95,7 @@ video library is created, shared and browsed exactly like every other library.
   4.38.1), so a new container never needs home's template edited; `<APP>_URL` and
   `<APP>_GATEWAY_SECRET` in home's environment still win when set.
 - **Video's first client is the browser/PWA player.** The Stremio add-on followed
-  (4.46) and was removed again (4.74, `docs/stremio-plan.md`); the native TV app
+  (4.46) and was removed again (4.74); the native TV app
   (`docs/tv-app-plan.md`) is the TV client. Kodi over WebDAV stays open.
 - **Home never starts, stops or updates containers.** That would need the Docker
   socket, which is root on the host. Unraid's Docker page keeps that job; home only
@@ -405,7 +405,7 @@ responses. Measured in V2 before anything else is considered.
 **Later clients** (routes in the engine, tokens checked by home's gateway)
 
 - **Stremio add-on** — built in 4.46 / engine 0.9 and removed in 4.74 / engine 0.29
-  (`docs/stremio-plan.md` has the design and the reason).
+  (a player that charges its users for its home page).
 - **Kodi / WebDAV** — a read-only view of the libraries with their `.nfo` files and
   posters, Basic auth with a `video-webdav` token.
 - **Hardware transcoding** — Intel Quick Sync or NVIDIA passed into the container.

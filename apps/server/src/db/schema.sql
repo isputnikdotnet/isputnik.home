@@ -1167,7 +1167,7 @@ CREATE TABLE IF NOT EXISTS duplicate_job_errors (
 CREATE INDEX IF NOT EXISTS idx_duplicate_job_errors_job ON duplicate_job_errors(job_id, resolved_at);
 
 -- Custom scan rules: a path-scoped override of the default scanner for specific
--- folders in a library (docs/custom-scan-rules-proposal.md). An enabled rule owns
+-- folders in a library. An enabled rule owns
 -- and scans its folders with its own layout pattern; the default scanner skips
 -- them. Items it catalogs carry library_items.scan_rule_id = the rule's id.
 CREATE TABLE IF NOT EXISTS library_scan_rules (

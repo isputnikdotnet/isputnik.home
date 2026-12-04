@@ -12,7 +12,7 @@ import "../../styles/video.css";
 
 const BACK = VIDEO_OVERVIEW_HREF;
 
-// One person (docs/video-people-plan.md): their picture and name over every film
+// One person: their picture and name over every film
 // and show of theirs in the library this person may see, newest first, each
 // saying the part they played or what they did.
 export function VideoPersonPage({ id }: { id: string }) {

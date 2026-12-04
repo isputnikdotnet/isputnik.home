@@ -99,5 +99,4 @@ kind of report worth sending.
   by someone who also has the password. A sign-in challenge allows five
   attempts; passkeys have no such window.
 
-The two reviews these came out of, and what was fixed instead, are kept in
-[`docs/archive/`](docs/archive/README.md).
+The two reviews these came out of are in the git history (v3.10.0).

@@ -3,7 +3,7 @@
 // the server's job (apps/server/src/modules/library/shared/alphabet.ts) — it
 // ships the letters back as facets, and this file just draws them.
 //
-// See docs/alphabet-approach-proposal.md. Adding a script here is half the work;
+// Adding a script here is half the work;
 // the other half is teaching the server's detection about it.
 
 export type AlphabetId = "latin" | "cyrillic";

@@ -8,7 +8,7 @@ Code lives in [`gallery/duplicates/`](../apps/server/src/modules/library/gallery
 the UI in [`sections/duplicates/`](../apps/web/src/features/control/sections/duplicates)
 with its own [`styles/duplicates.css`](../apps/web/src/styles/duplicates.css). The
 user-facing guide is [`users/duplicate-cleanup.md`](users/duplicate-cleanup.md); how this
-arrived at one page is [`archive/duplicate-cleanup-plan.md`](archive/duplicate-cleanup-plan.md).
+arrived at one page is in the git history (v3.0.0).
 
 ---
 

@@ -66,7 +66,7 @@ export async function setupPlugin(app: FastifyInstance) {
     // is the best moment to try talking them into approving the wrong one. Accepted
     // deliberately: the window is an hour, shut the rest of the time, and approving
     // still needs the account password and a code that matches the screen in the
-    // room. See docs/iSputnik-Remote-Device-Linking-Plan.md.
+    // room.
     deviceLinkAvailable: deviceLinkAccess(request.ip, request.headers as Record<string, unknown>).allowed
   }));
 

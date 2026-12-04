@@ -1,7 +1,7 @@
 # iSputnik TV app — plan (draft for review)
 
 A native app for Android TV and Fire TV. Background: `docs/video-architecture.md`,
-`docs/apps-platform-plan.md`, `docs/stremio-plan.md`, `docs/video-skip-plan.md`,
+`docs/apps-platform-plan.md`, `docs/video-skip-plan.md`,
 `docs/auth.md` (Link a device).
 
 Status: 2026-10-31. Plan accepted by the owner. T0 to T3 passed, owner's checks included.
@@ -242,7 +242,7 @@ reports progress back, keeps the family's history on its servers, has no field f
 skip marks, and crashes on a file the TV can't decode.
 
 **Decided (2026-11-08):** the Stremio add-on was removed in home 4.74 and engine 0.29
-(`docs/stremio-plan.md` keeps the record). The TV app had replaced it in the house, and
+(the git history keeps its plan). The TV app had replaced it in the house, and
 a player that charges its users for its home page is not one this project points at.
 
 ## Decisions

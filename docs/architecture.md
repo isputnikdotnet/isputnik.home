@@ -424,9 +424,7 @@ the living docs above, those win.
 
 | Document | Feature |
 |---|---|
-| [`scan-layout-plan.md`](scan-layout-plan.md), [`custom-scan-rules-proposal.md`](custom-scan-rules-proposal.md) | Scan layouts (3.62.0) and the proposal they superseded |
-| [`alphabet-approach-proposal.md`](alphabet-approach-proposal.md) | The A–Z strip and script-aware alphabets (3.4.0) |
-| [`iSputnik-Remote-Device-Linking-Plan.md`](iSputnik-Remote-Device-Linking-Plan.md) | Linking a device from outside the house (3.6.0) |
+| [`scan-layout-plan.md`](scan-layout-plan.md) | Scan layouts (3.62.0) |
 | [`gallery-slideshows-proposal.md`](gallery-slideshows-proposal.md) | Custom slideshows and rich Memories (by 1.11.0) |
 | [`gallery-memories-albums-proposal.md`](gallery-memories-albums-proposal.md) | Memories, multi-select, share links, albums |
 | [`family-sharing-proposal.md`](family-sharing-proposal.md) | Send to, notes, the subject resolver |
@@ -437,4 +435,3 @@ the living docs above, those win.
 | [`photo-review-plan.md`](photo-review-plan.md), [`for-you-plan.md`](for-you-plan.md) | Review mode, Ask someone, voice notes (3.71.0–3.76.1); the For you page (3.74.0) |
 | [`app-storage-plan.md`](app-storage-plan.md) | App storage and its rooms (3.77.0 onwards) |
 | [`i18n-plan.md`](i18n-plan.md) | The Russian UI and the `t()` sweep (complete 2026-08-27) |
-| [`archive/`](archive/README.md) | Older records nothing in the code points at any more |
