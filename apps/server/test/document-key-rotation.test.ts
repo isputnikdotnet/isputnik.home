@@ -74,7 +74,7 @@ beforeEach(async () => {
   await app.inject({ method: "POST", url: `/api/library/document-libraries/${libraryId}/upload`, remoteAddress: HOME, headers: { ...session.headers, ...form.headers }, payload: form.payload });
   for (let i = 0; i < 50; i += 1) {
     await processDocumentTextQueue();
-    if ((db.prepare("SELECT COUNT(*) AS n FROM jobs WHERE status IN ('queued', 'running')").get() as { n: number }).n === 0) break;
+    if ((db.prepare("SELECT COUNT(*) AS n FROM jobs WHERE status IN ('pending', 'running')").get() as { n: number }).n === 0) break;
     await new Promise((resolve) => setTimeout(resolve, 10));
   }
 });

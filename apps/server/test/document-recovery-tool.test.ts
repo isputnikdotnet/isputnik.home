@@ -75,7 +75,7 @@ beforeEach(async () => {
   expect((await upload([{ filename: "Deed for Linden street.pdf", data: PDF }], libraryId)).statusCode).toBe(201);
   for (let i = 0; i < 50; i += 1) {
     await processDocumentTextQueue();
-    if ((db.prepare("SELECT COUNT(*) AS n FROM jobs WHERE status IN ('queued', 'running')").get() as { n: number }).n === 0) break;
+    if ((db.prepare("SELECT COUNT(*) AS n FROM jobs WHERE status IN ('pending', 'running')").get() as { n: number }).n === 0) break;
     await new Promise((resolve) => setTimeout(resolve, 10));
   }
   // What someone would have: a copy of the folder, taken by whatever backs up the server.

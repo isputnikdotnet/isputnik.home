@@ -57,7 +57,7 @@ async function settle() {
   for (let i = 0; i < 50; i += 1) {
     await processDocumentScanQueue();
     await processDocumentTextQueue();
-    const waiting = db.prepare("SELECT COUNT(*) AS n FROM jobs WHERE status IN ('queued', 'running')").get() as { n: number };
+    const waiting = db.prepare("SELECT COUNT(*) AS n FROM jobs WHERE status IN ('pending', 'running')").get() as { n: number };
     if (waiting.n === 0) return;
     await new Promise((resolve) => setTimeout(resolve, 10));
   }

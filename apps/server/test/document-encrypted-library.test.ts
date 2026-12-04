@@ -74,7 +74,7 @@ function plainOnDisk(...needles: (string | Buffer)[]): string[] {
 async function readEverything() {
   for (let i = 0; i < 50; i += 1) {
     await processDocumentTextQueue();
-    const waiting = db.prepare("SELECT COUNT(*) AS n FROM jobs WHERE type = 'SCAN_DOCUMENT_TEXT' AND status IN ('queued', 'running')").get() as { n: number };
+    const waiting = db.prepare("SELECT COUNT(*) AS n FROM jobs WHERE type = 'SCAN_DOCUMENT_TEXT' AND status IN ('pending', 'running')").get() as { n: number };
     if (waiting.n === 0) return;
     await new Promise((resolve) => setTimeout(resolve, 10));
   }
