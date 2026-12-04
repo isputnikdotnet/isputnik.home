@@ -1,6 +1,6 @@
 # First-run setup proposal
 
-Status: Draft for discussion · rewritten 2026-12-04 (owner: "many users try to set this
+Status: Agreed 2026-12-04 · rewritten 2026-12-04 (owner: "many users try to set this
 up as fast as possible"). Replaces the 2026-12-03 draft, which walked every application
 and feature through a guided setup. The local assistant is a separate wishlist:
 [local-assistant-wishlist.md](local-assistant-wishlist.md).
@@ -44,16 +44,15 @@ and is offered when it is needed.
 6. **Existing installs are left alone.** The guide never reruns. Settings › About keeps
    its link back to it.
 
-Three of these are the owner's to confirm (recommendations shown):
+Confirmed by the owner (2026-12-04):
 
-- **Applications and folders on one screen** — recommended: yes, it is the screen that
-  matters.
-- **Backups on by default**, nightly, keeping the last 7 — recommended: yes.
+- **Applications and folders on one screen** — it is the screen that matters.
+- **Backups on by default**, nightly, keeping the last 7.
 - **Documents encryption is not part of the first run.** The first run sets up a Documents
   folder; the first time Documents opens it asks "Keep new papers encrypted?" and sets
   encryption up there (passphrase, recovery key, an empty folder for the encrypted
   library). Encryption stays a core part of Documents; it is just not the first thing a
-  new install asks — recommended.
+  new install asks.
 
 ## The first run
 
