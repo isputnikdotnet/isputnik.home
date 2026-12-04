@@ -13,7 +13,7 @@ import { METADATA_SOURCE_IDS } from "../shared/metadata-sources.js";
 import { validateLibrarySource, LibrarySourceError } from "../shared/library-source.js";
 import { relativePathWithinRoot } from "../shared/storage-roots.js";
 import { enqueueGalleryScan, processGalleryScanQueue } from "./scanner.js";
-import { listMissingGalleryPhotos, setMissingRetentionDays, purgeMissingGalleryPhoto, purgeMissingGalleryPhotos } from "./cleanup.js";
+import { listMissingGalleryPhotos, setMissingRetentionDays, purgeListedMissingGalleryPhotos, purgeMissingGalleryPhoto, purgeMissingGalleryPhotos } from "./cleanup.js";
 import { FolderMoveError, planFolderMove, queueFolderMove } from "./folder-move.js";
 import { enqueueFaststartJobs, faststartPage } from "./faststart.js";
 import { folderMoveStatuses } from "../shared/storage-move.js";
@@ -225,6 +225,15 @@ export function registerGalleryLibraryRoutes(app: FastifyInstance) {
   // refused from untrusted networks under the deletions-only policy.
   app.post("/api/library/gallery/missing/purge", { preHandler: app.requireAdmin, config: { destructive: true } }, async (request) => {
     return purgeMissingGalleryPhotos(undefined, request.user!.id);
+  });
+
+  // Purge the missing photos the page listed, now, ignoring the grace window.
+  // destructive, like the purge above.
+  const removeListedSchema = z.object({ ids: z.array(z.string().min(1).max(200)).min(1).max(20_000) });
+  app.post("/api/library/gallery/missing/remove", { preHandler: app.requireAdmin, config: { destructive: true } }, async (request, reply) => {
+    const parsed = parseBody(removeListedSchema, request.body);
+    if (parsed.error) { return reply.code(400).send({ error: "Invalid photo list", details: parsed.error }); }
+    return reply.send(purgeListedMissingGalleryPhotos(parsed.data.ids, request.user!.id));
   });
 
   // Purge one specific missing photo immediately, ignoring the grace window.

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ImageOff, Trash2, UserRound } from "lucide-react";
 import i18n from "../../../i18n";
@@ -57,15 +57,6 @@ export function MissingPhotosSection() {
       .finally(() => setLoaded(true));
   }, [t]);
 
-  // Items already past their grace window (eligible for the scheduled purge). The
-  // clock is read once for the visit — the window is days long, so a count that
-  // moved between renders would flicker, not inform — and rendering stays pure.
-  const [now] = useState(() => Date.now());
-  const eligibleCount = useMemo(
-    () => items.filter((item) => item.purgesAt != null && new Date(item.purgesAt).getTime() <= now).length,
-    [items, now]
-  );
-
   const saveRetention = async () => {
     const value = Number.parseInt(retentionInput, 10);
     if (!Number.isFinite(value) || value < 0) {
@@ -104,11 +95,14 @@ export function MissingPhotosSection() {
     }
   };
 
+  // Remove all now: every photo listed, whatever its auto-remove date. The page sends
+  // the ids it shows, so the count confirmed is the count removed — a photo that went
+  // missing after the list was drawn waits for the next visit.
   const confirmPurgeAll = async () => {
     setPurgingAll(true);
     setActionError("");
     try {
-      await api("/api/library/gallery/missing/purge", { method: "POST", body: "{}" });
+      await api("/api/library/gallery/missing/remove", { method: "POST", body: JSON.stringify({ ids: items.map((item) => item.id) }) });
       setPurgeAllOpen(false);
       await load();
     } catch (err) {
@@ -130,10 +124,10 @@ export function MissingPhotosSection() {
       >
         {/* Refresh last, at the right edge — same position as on Scheduled jobs. */}
         <div className="row-actions control-head-actions">
-          {eligibleCount > 0 && (
+          {items.length > 0 && (
             <Button variant="danger" disabled={busy} onClick={() => { setActionError(""); setPurgeAllOpen(true); }}>
               <Trash2 size={16} />
-              <span>{t("controlAdmin:missingPhotos.purgeEligible", { count: eligibleCount })}</span>
+              <span>{t("controlAdmin:missingPhotos.removeAll")}</span>
             </Button>
           )}
           <RefreshButton
@@ -240,16 +234,16 @@ export function MissingPhotosSection() {
 
       {purgeAllOpen && (
         <ConfirmDialog
-          title={t("controlAdmin:missingPhotos.confirmPurgeAllTitle", { count: eligibleCount })}
-          confirmLabel={t("controlAdmin:missingPhotos.confirmPurgeAllLabel", { count: eligibleCount })}
-          busyLabel={t("controlAdmin:missingPhotos.purging")}
+          title={t("controlAdmin:missingPhotos.confirmRemoveAllTitle", { count: items.length })}
+          confirmLabel={t("controlAdmin:missingPhotos.confirmRemoveAllLabel", { count: items.length })}
+          busyLabel={t("controlAdmin:missingPhotos.removing")}
           danger
           busy={purgingAll}
           error={actionError}
           onConfirm={confirmPurgeAll}
           onCancel={() => setPurgeAllOpen(false)}
         >
-          {t("controlAdmin:missingPhotos.confirmPurgeAllBody", { count: retentionDays })}
+          {t("controlAdmin:missingPhotos.confirmRemoveAllBody")}
         </ConfirmDialog>
       )}
     </>

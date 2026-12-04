@@ -6,6 +6,7 @@ import {
   listMissingGalleryPhotos,
   purgeMissingGalleryPhotos,
   purgeMissingGalleryPhoto,
+  purgeListedMissingGalleryPhotos,
   getMissingRetentionDays,
   setMissingRetentionDays
 } from "../src/modules/library/gallery/cleanup.js";
@@ -133,5 +134,29 @@ describe("purgeMissingGalleryPhoto (single, ignores window)", () => {
     expect(db.prepare("SELECT 1 FROM library_items WHERE id = ?").get(gone)).toBeUndefined();
 
     expect(purgeMissingGalleryPhoto("nope", "u1")).toBe(false); // unknown id
+  });
+});
+
+describe("purgeListedMissingGalleryPhotos (Remove all now, ignores window)", () => {
+  it("removes the listed tombstones whatever their age, and nothing it was not given", async () => {
+    const live = await ingestGalleryAsset("GAL", asset("live.jpg", T), false);
+    const fresh = await ingestGalleryAsset("GAL", asset("fresh.jpg", T), false);
+    const old = await ingestGalleryAsset("GAL", asset("old.jpg", T), false);
+    const unlisted = await ingestGalleryAsset("GAL", asset("unlisted.jpg", T), false);
+    tombstone(fresh, 0);
+    tombstone(old, 40);
+    tombstone(unlisted, 0);
+
+    // A live item and an unknown id in the list are skipped, a repeat counts once.
+    expect(purgeListedMissingGalleryPhotos([fresh, old, old, live, "nope"], "u1")).toEqual({ purged: 2 });
+    const exists = (id: string) => db.prepare("SELECT 1 FROM library_items WHERE id = ?").get(id) != null;
+    expect(exists(fresh)).toBe(false);
+    expect(exists(old)).toBe(false);
+    expect(exists(live)).toBe(true);
+    // Went missing after the page was drawn: not in the count that was confirmed.
+    expect(exists(unlisted)).toBe(true);
+
+    const logged = db.prepare("SELECT detail FROM activity_logs WHERE event = 'library.gallery.photos_purged' ORDER BY rowid DESC LIMIT 1").get() as { detail: string };
+    expect(logged.detail).toBe("Permanently removed 2 missing photos now: fresh.jpg, old.jpg.");
   });
 });

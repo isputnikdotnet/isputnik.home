@@ -127,6 +127,33 @@ export function purgeMissingGalleryPhoto(itemId: string, actorUserId: string | n
   return true;
 }
 
+// Purge the missing photos an admin was shown, now, regardless of the grace window
+// (Missing photos › Remove all now). Only the ids the page listed: a photo that went
+// missing after it was drawn is not in the count the admin confirmed. An id that is no
+// longer a tombstone (rescanned back, or already removed) is skipped, as is one in a
+// personal library the admin may not look into.
+export function purgeListedMissingGalleryPhotos(itemIds: string[], actorUserId: string | null): { purged: number } {
+  const hidden = personalLibrariesHiddenFromViewer();
+  const lookup = db.prepare(`${MISSING_SELECT} AND li.id = ?`);
+  const purgedPaths: string[] = [];
+  for (const id of new Set(itemIds)) {
+    const row = lookup.get(id) as MissingRow | undefined;
+    if (!row || hidden.has(row.library_id)) continue;
+    if (purgeCataloguedItem(row.id)) purgedPaths.push(row.folder_path);
+  }
+  if (purgedPaths.length > 0) {
+    logActivity({
+      event: "library.gallery.photos_purged",
+      actorUserId,
+      targetType: "library",
+      targetId: null,
+      detail: `Permanently removed ${purgedPaths.length} missing photo${purgedPaths.length === 1 ? "" : "s"} now: ${samplePaths(purgedPaths)}.`,
+      ipAddress: null
+    });
+  }
+  return { purged: purgedPaths.length };
+}
+
 // Purge every tombstone older than the grace window (the scheduled cleanup job). When
 // `retentionDays` is omitted the configured value is used; 0 disables auto-purge entirely.
 export function purgeMissingGalleryPhotos(retentionDays?: number, actorUserId: string | null = null): { purged: number; eligible: number } {
