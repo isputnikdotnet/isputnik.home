@@ -75,7 +75,7 @@ describe("the To file page", () => {
   it("opens a scan on its own page: the details to file it with beside the page", async () => {
     render(<ToFilePage id={"a".repeat(24)} />);
     expect(await screen.findByRole("heading", { name: "scan0001.pdf" })).toBeInTheDocument();
-    expect(document.querySelector(".document-view-page iframe")).toHaveAttribute("src", paper({}).fileUrl);
+    expect(document.querySelector(".document-view-page iframe")).toHaveAttribute("src", `${paper({}).fileUrl}#view=FitH&navpanes=0&pagemode=none`);
     // Not a dialog: a page, with the way back to the tray.
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(screen.getByRole("link", { name: "To file" })).toHaveAttribute("href", "/documents/to-file");

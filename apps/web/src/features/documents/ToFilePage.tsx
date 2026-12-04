@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
-  ArrowLeft, CalendarClock, CalendarDays, FileImage, FileText, FileWarning, FolderInput, FolderOpen, Inbox, Info,
+  ArrowLeft, CalendarClock, CalendarDays, ExternalLink, FileImage, FileText, FileWarning, FolderInput, FolderOpen, Inbox, Info,
   LibraryBig, NotebookPen, Pencil, Tag, Trash2, UserRound
 } from "lucide-react";
 import { api } from "../../api";
@@ -18,6 +18,7 @@ import { TagEditor } from "../../shared/tags/TagEditor";
 import { useTagSuggestions } from "../../shared/tags/useTagSuggestions";
 import { formatDateTime } from "../../shared/dates";
 import { formatBytes } from "../../shared/utils";
+import { useIsMobile } from "../../shared/useIsMobile";
 import { PanelRow, PanelSection, usePanelChoices } from "./panel";
 import { DOCUMENTS_HREF, TO_FILE_HREF, canPreview, documentHref, trayPaperHref, type DocumentItem, type DocumentTray, type TrayItem } from "./types";
 import "../../styles/documents.css";
@@ -121,17 +122,20 @@ function TrayList() {
             {items.map((item) => {
               const Icon = item.format === null ? FileWarning : item.image ? FileImage : FileText;
               const href = trayPaperHref(item.id);
+              // A photo or scan a browser shows is its own picture; the rest
+              // (PDF, TIFF) have none until they are filed and read.
+              const picture = item.image && item.format && canPreview(item.format as DocumentItem["format"]) ? item.fileUrl : null;
               return (
                 <li key={item.id}>
                   <a className="document-card" href={href} onClick={(event) => followRoute(event, href)}>
-                    <span className="document-card-sheet" aria-hidden="true">
-                      <Icon size={34} />
+                    <span className={picture ? "document-card-sheet has-cover" : "document-card-sheet"} aria-hidden="true">
+                      {picture ? <img src={picture} alt="" loading="lazy" /> : <Icon size={34} />}
                       <span className="document-card-format">{item.format ? t(`documents.format.${item.format}`, { defaultValue: item.format.toUpperCase() }) : "?"}</span>
                     </span>
                     <span className="document-card-text">
                       <strong title={item.fileName}>{item.fileName}</strong>
-                      <small>{formatDateTime(item.arrivedAt)} · {formatBytes(item.sizeBytes)}</small>
-                      <small>{item.format === null ? t("documents.tray.notWhatItSays") : item.folder || t("documents.tray.topFolder")}</small>
+                      <small>{formatDateTime(item.arrivedAt)}</small>
+                      <small>{formatBytes(item.sizeBytes)} · {item.format === null ? t("documents.tray.notWhatItSays") : item.folder || t("documents.tray.topFolder")}</small>
                     </span>
                   </a>
                 </li>
@@ -147,6 +151,7 @@ function TrayList() {
 function TrayPaperPage({ id }: { id: string }) {
   const { t } = useTranslation();
   const { tray, error } = useTray();
+  const phone = useIsMobile();
   // A notice the last filing left for this page (filing moves on to the next scan).
   const [notice] = useState(takeNotice);
   const item = tray?.items.find((entry) => entry.id === id) ?? null;
@@ -193,8 +198,19 @@ function TrayPaperPage({ id }: { id: string }) {
           <div className="document-view">
             <TrayPanel key={item.id} item={item} libraries={tray.libraries} onDone={moveOn} />
             <div className="document-view-page">
-              {item.format === "pdf" ? (
-                <iframe src={item.fileUrl} title={item.fileName} />
+              {item.format === "pdf" && phone ? (
+                // A phone's browser has no PDF viewer (Android draws a blank
+                // frame), and a paper in the tray has no picture yet: hand it over.
+                <div className="document-view-phone">
+                  <FileText size={48} aria-hidden="true" />
+                  <div className="document-view-phone-actions">
+                    <a className="primary-button compact-button" href={item.fileUrl} target="_blank" rel="noopener">
+                      <ExternalLink size={15} aria-hidden="true" /> {t("documents.openFile", { format: "PDF" })}
+                    </a>
+                  </div>
+                </div>
+              ) : item.format === "pdf" ? (
+                <iframe src={`${item.fileUrl}#view=FitH&navpanes=0&pagemode=none`} title={item.fileName} />
               ) : item.previewUrl || (item.format && canPreview(item.format as DocumentItem["format"])) ? (
                 <img src={item.previewUrl ?? item.fileUrl} alt={item.fileName} />
               ) : (
