@@ -98,12 +98,8 @@
 .welcome-step.is-done .welcome-step-dot { color: var(--mint); border-color: var(--mint); }
 
 /* Reachable, but visibly not ready — the step still explains what it will be for. */
-.welcome-step.is-locked { opacity: 0.62; }
-.welcome-step.is-locked .welcome-step-dot { border-style: dashed; }
 
 /* Not needed by the applications chosen: reachable, quieter than a locked step. */
-.welcome-step.is-skipped { opacity: 0.55; }
-.welcome-step.is-skipped .welcome-step-dot { border-style: dotted; }
 
 .welcome-step-copy { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
 .welcome-step-copy strong { font-size: 0.92rem; }
@@ -192,6 +188,39 @@
 .welcome-app.is-on .welcome-app-mark { border-color: var(--mint); }
 .welcome-app strong { font-size: 0.98rem; }
 .welcome-app-sub { color: var(--muted); font-size: 0.8rem; line-height: 1.4; }
+
+/* One folder row per chosen application that keeps files: its folder, the
+   suggestions as chips (the chosen one ringed), Browse and Add later. */
+.welcome-folders { display: flex; flex-direction: column; gap: 10px; }
+.welcome-folder {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface-2);
+}
+.welcome-folder-head { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.welcome-folder-head .welcome-app-icon { width: 30px; height: 30px; margin: 0; flex: none; }
+.welcome-folder-choices { display: flex; flex-wrap: wrap; gap: 8px; }
+.welcome-folder-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  padding: 5px 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface-raised);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.84rem;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.welcome-folder-chip:hover:not(:disabled) { border-color: var(--muted); }
+.welcome-folder-chip.is-on { border-color: var(--mint); box-shadow: inset 0 0 0 1px var(--mint); }
 
 /* The status chip sizes to its text rather than the card. */
 

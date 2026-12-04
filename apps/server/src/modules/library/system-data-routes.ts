@@ -6,6 +6,7 @@ import type { FastifyInstance } from "fastify";
 import { parseBody } from "../../core/shared.js";
 import { diskSpace } from "../../core/system-data.js";
 import { listServerFolders } from "./server-folders.js";
+import { suggestedFolders } from "./suggested-folders.js";
 import {
   cancelSystemDataMove,
   retrySystemDataMove,
@@ -84,6 +85,12 @@ export async function systemDataRoutesPlugin(app: FastifyInstance) {
     if (parsed.error || !path.isAbsolute(parsed.data.path)) return reply.code(400).send({ error: "Use an absolute server path." });
     return reply.send({ space: diskSpace(parsed.data.path) });
   });
+
+  // The first run's one-click folders: by kind of library, from what the container
+  // can see (suggested-folders.ts). Nothing is approved or created by asking.
+  app.get("/api/storage/suggested-folders", { preHandler: app.requireAdmin }, async () => ({
+    suggestions: await suggestedFolders()
+  }));
 
   // The Browse button beside a folder field: the drives, then the folders inside them.
   app.get("/api/storage/server-folders", { preHandler: app.requireAdmin }, async (request, reply) => {

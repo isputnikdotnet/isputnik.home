@@ -17,9 +17,12 @@ interface ServerFolders {
 
 const fetchFolders = (path: string) => api<ServerFolders>(`/api/storage/server-folders?${new URLSearchParams({ path })}`);
 
-export function ServerFolderPicker({ start, onPick, onClose }: {
+export function ServerFolderPicker({ start, title, intro, onPick, onClose }: {
   /** What the field holds now; a folder that isn't there yet opens the top instead. */
   start: string;
+  /** The window's own words where it picks something other than a System data folder. */
+  title?: string;
+  intro?: string;
   onPick: (path: string) => void;
   onClose: () => void;
 }) {
@@ -54,8 +57,8 @@ export function ServerFolderPicker({ start, onPick, onClose }: {
   const Icon = atTop ? HardDrive : FolderOpen;
 
   return (
-    <Modal title={t("controlAdmin:systemData.pickerTitle")} className="folder-picker-modal" onClose={onClose}>
-      <p>{t("controlAdmin:systemData.pickerIntro")}</p>
+    <Modal title={title ?? t("controlAdmin:systemData.pickerTitle")} className="folder-picker-modal" onClose={onClose}>
+      <p>{intro ?? t("controlAdmin:systemData.pickerIntro")}</p>
       {error && <MessageBox tone="error" title={t("controlAdmin:systemData.browseFailed")}>{error}</MessageBox>}
 
       {view && (

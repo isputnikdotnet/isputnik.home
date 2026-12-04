@@ -114,7 +114,7 @@ function resolveOwner(data: { ownerId?: string | null; ownerType?: "user" | "gro
 // nested inside the other. Overlapping scans would index the same files twice. Source
 // paths are stored as realpaths (see validateLibrarySource); compare case-insensitively
 // on Windows so C:\Media and c:\media are recognised as the same folder.
-function findOverlappingLibrary(sourcePath: string): string | null {
+export function findOverlappingLibrary(sourcePath: string): string | null {
   const rows = db.prepare("SELECT name, source_path FROM libraries").all() as Pick<LibraryRow, "name" | "source_path">[];
   const norm = (p: string) => (process.platform === "win32" ? p.toLowerCase() : p);
   const target = norm(sourcePath);

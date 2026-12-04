@@ -41,7 +41,8 @@ export function mountPoints(procMounts: string): string[] {
 
 const isFolder = (target: string) => fs.stat(target).then((stat) => stat.isDirectory(), () => false);
 
-async function topLevel(): Promise<string[]> {
+/** The drives (Windows) or "/" and the mounted folders (elsewhere): the top of Browse. */
+export async function topLevel(): Promise<string[]> {
   if (process.platform === "win32") {
     const letters = Array.from({ length: 26 }, (_, index) => `${String.fromCharCode(65 + index)}:\\`);
     const present = await Promise.all(letters.map(isFolder));

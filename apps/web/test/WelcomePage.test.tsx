@@ -6,12 +6,13 @@ vi.mock("../src/api", () => ({ api: vi.fn(), isAdminSession: () => true }));
 
 const { api } = await import("../src/api");
 const { WelcomePage } = await import("../src/pages/WelcomePage");
+const { resetSections, currentSections } = await import("../src/app/sections");
+const { resetApplicationsCache } = await import("../src/features/control/applications");
 const mockApi = vi.mocked(api);
 
-// The setup guide's Storage step. System data is the one answer it cannot be
-// left without — no library can be added until thumbnails have somewhere to go —
-// so the step shows the Storage page's own System data block, which says so where
-// the choice is made (docs/system-data-plan.md, phase 2).
+// The first run (docs/application-setup-proposal.md): applications with a folder row
+// each, then Backups, then Done. A folder row's Continue approves the folder when no
+// container holds it and makes the library; Backups start on the first time through.
 
 const user = {
   id: "u1",
@@ -25,136 +26,155 @@ const user = {
   deletedAt: null
 };
 
-const idle = { running: false, done: 0, pending: 0, failed: [] };
-const systemData = (path: string | null, extra: Record<string, unknown> = {}) => ({
-  path,
-  suggested: "C:\\iSputnik\\data",
-  problem: "",
-  database: "C:\\iSputnik\\data\\db\\isputnik.sqlite",
-  space: { free: 3000, total: 4000 },
-  thumbnails: { path: path ? `${path}\\thumbnails` : null, source: path ? "system" : null, problem: "", stats: { files: 0, bytes: 0, complete: true }, move: idle },
-  backups: { path: "C:\\iSputnik\\data\\backups", source: path ? "system" : "default", count: 0, bytes: 0, sameDiskAsDatabase: false, move: idle },
-  metadata: { path: null, source: null, move: idle },
-  moving: false,
-  ...extra
-});
+type Sections = import("../src/app/sections").Sections;
 
-const appStorageOff = {
-  enabled: false, where: "system", customPath: null, folder: "D:\\iSputnikData\\app-storage", systemFolder: "D:\\iSputnikData\\app-storage",
-  systemDataSet: true, space: { free: 3000, total: 4000 }, moving: false, offRefusal: null,
-  parts: ["inbox", "house", "renders", "maps"].map((part) => ({
-    part, folder: null, inside: false, library: null, counts: {}, renameTo: null,
-    move: { running: false, done: 0, pending: 0, failed: [] }
-  }))
-};
-
-async function mount(system: ReturnType<typeof systemData>) {
-  mockApi.mockImplementation(async (path: string) => {
-    if (typeof path !== "string") return undefined;
-    if (path === "/api/library/settings") {
-      return { settings: { thumbnailPath: system.thumbnails.path ?? "", thumbnailPathReady: Boolean(system.path), thumbnailPathError: "", fromEnvironment: false } };
-    }
-    if (path === "/api/storage/roots") return { roots: [{ id: "r1", name: "Demo", path: "D:\\Demo" }] };
-    if (path === "/api/storage/system-data") return system;
-    if (path.startsWith("/api/storage/disk-space")) return { space: { free: 3000, total: 4000 } };
-    if (path === "/api/storage/app-storage") return appStorageOff;
-    return null;
-  });
-  render(<WelcomePage user={user} onDone={() => {}} />);
-  // The guide opens on the applications; these tests are about the step after.
-  await userEvent.setup().click(screen.getByRole("button", { name: /^Storage/ }));
+interface Server {
+  roots?: { id: string; name: string; path: string }[];
+  suggestions?: Record<"gallery" | "ebook" | "audiobook" | "document", string[]>;
+  libraryError?: string;
+  onboardingPending?: boolean;
+  backupEnabled?: boolean;
 }
 
-const noLibraryYet = "No library can be created yet";
+const NO_SUGGESTIONS = { gallery: [], ebook: [], audiobook: [], document: [] };
 
-beforeEach(() => { mockApi.mockReset(); });
-
-describe("the setup guide's Storage step", () => {
-  it("asks for system data, and says no library can be made until it is chosen", async () => {
-    await mount(systemData(null));
-    expect(await screen.findByText(noLibraryYet)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Use this folder" })).toBeInTheDocument();
-  });
-
-  it("shows what is wrong with the folder that is set", async () => {
-    await mount(systemData("D:\\iSputnikData", { problem: "That path is a file, not a folder." }));
-    expect(await screen.findByText("That path is a file, not a folder.")).toBeInTheDocument();
-    expect(screen.queryByText(noLibraryYet)).toBeNull();
-  });
-
-  it("says no more once system data is set, and leaves App storage to its own step", async () => {
-    await mount(systemData("D:\\iSputnikData"));
-    await waitFor(() => expect(screen.getByText("D:\\iSputnikData")).toBeInTheDocument());
-    expect(screen.queryByText(noLibraryYet)).toBeNull();
-    expect(screen.queryByRole("switch", { name: "App storage" })).toBeNull();
-  });
-
-  it("offers App storage as its own step, off, with In system data chosen", async () => {
-    const user = userEvent.setup();
-    await mount(systemData("D:\\iSputnikData"));
-    await user.click(screen.getByRole("button", { name: /^App storage/ }));
-    expect(await screen.findByRole("switch", { name: "App storage" })).toHaveAttribute("aria-checked", "false");
-    expect(screen.getByRole("radio", { name: /In system data/ })).toBeChecked();
-  });
-});
-
-// The Maps step: the Maps page's own cards, so the guide and the control panel
-// can never disagree about what is on. Never locked — maps work with nothing kept.
-describe("the setup guide's Maps step", () => {
-  const mapSettings = {
-    settings: { cache: true, cacheLimitMb: 200 },
-    cache: { folder: "D:\\Demo\\iSputnik\\Map data", path: "D:\\Demo\\iSputnik\\Map data\\Tiles", bytes: 0, limitBytes: 200 * 1024 * 1024 },
-    locations: {
-      available: false, tier: null, databaseType: null, buildDate: null, updatedAt: null, sizeBytes: null,
-      directory: "D:\\Demo\\iSputnik\\Map data\\Locations", databases: [], countryFilePresent: false, source: "DB-IP"
-    },
-    places: {
-      present: false, sizeBytes: 0, builtAt: null, sourceDate: null, places: 0,
-      build: { running: false, jobId: null, stage: null, done: 0, total: 0, error: null, finishedAt: null }
+function serve(server: Server = {}) {
+  let sections: Sections = { ...currentSections() };
+  const roots = [...(server.roots ?? [])];
+  let galleryLibraries: { id: string; name: string }[] = [];
+  mockApi.mockImplementation(async (path: string, init?: RequestInit) => {
+    const method = init?.method ?? "GET";
+    if (path === "/api/config" && method === "PATCH") {
+      sections = (JSON.parse(String(init!.body)) as { sections: Sections }).sections;
+      return { config: { defaultTheme: "orbit", sections } };
     }
-  };
-
-  it("shows the four map features with their switches, as they are", async () => {
-    const user = userEvent.setup();
-    mockApi.mockImplementation(async (path: string) => {
-      if (path === "/api/map/settings") return mapSettings;
-      if (path === "/api/config/routing") return { routing: { endpoint: "", hasApiKey: false }, configured: false };
-      return null;
-    });
-    render(<WelcomePage user={{ id: "u1", email: "admin@example.com", displayName: "Demo Admin", role: "admin", theme: "dark", protectedFromDelete: false, isActive: true, createdAt: "2026-09-01T00:00:00.000Z", deletedAt: null }} onDone={() => {}} />);
-
-    await user.click(screen.getByRole("button", { name: /^Maps/ }));
-    const switchOf = async (title: string) =>
-      within((await screen.findByRole("heading", { name: new RegExp(`^${title}`) })).closest("section") as HTMLElement).getByRole("switch");
-    expect(await switchOf("Offline maps")).toHaveAttribute("aria-checked", "true");
-    expect(await switchOf("Photo place names")).toHaveAttribute("aria-checked", "false");
-    expect(await switchOf("Sign-in locations")).toHaveAttribute("aria-checked", "false");
-    expect(await switchOf("Road routes")).toHaveAttribute("aria-checked", "false");
+    if (path === "/api/config") return { config: { defaultTheme: "orbit", sections } };
+    if (path === "/api/apps/admin/status") return { apps: [] };
+    if (path === "/api/storage/suggested-folders") return { suggestions: server.suggestions ?? NO_SUGGESTIONS };
+    if (path === "/api/storage/roots" && method === "POST") {
+      const body = JSON.parse(String(init!.body)) as { name: string; path: string };
+      roots.push({ id: `r${roots.length + 1}`, ...body });
+      return { root: roots[roots.length - 1] };
+    }
+    if (path === "/api/storage/roots") return { roots };
+    if (path === "/api/library/gallery-libraries" && method === "POST") {
+      if (server.libraryError) throw new Error(server.libraryError);
+      galleryLibraries = [{ id: "g1", name: "Photos" }];
+      return { library: { id: "g1" } };
+    }
+    if (path.startsWith("/api/library/") && path.endsWith("-libraries?manage=1")) {
+      return { libraries: path.includes("gallery") ? galleryLibraries : [] };
+    }
+    if (path === "/api/backups") return { settings: { retention: { full: 3, minimal: 7, database: 7 } }, backupPath: "/config/backups" };
+    if (path === "/api/scheduled-jobs") {
+      return { jobs: [{ key: "backup_full", enabled: server.backupEnabled ?? false, time: "03:30", dayOfWeek: 0, dayOfMonth: 1 }] };
+    }
+    if (path === "/api/setup/onboarding") return { pending: server.onboardingPending ?? true };
+    if (path === "/api/storage/system-data") return { backups: { sameDiskAsDatabase: false } };
+    return null;
   });
+}
+
+const calls = (path: string, method: string) =>
+  mockApi.mock.calls.filter(([called, init]) => called === path && ((init as RequestInit | undefined)?.method ?? "GET") === method);
+const bodyOf = (call: unknown[]) => JSON.parse(String((call[1] as RequestInit).body)) as Record<string, unknown>;
+
+beforeEach(() => {
+  mockApi.mockReset();
+  resetSections();
+  resetApplicationsCache();
 });
 
-// The Backups step. /api/backups holds a keep-count per kind of backup; the guide's
-// nightly backup is the full one. Reading the whole object as a number once put
-// "keeping the last [object Object]" on the page and an empty Keep the last field.
-describe("the setup guide's Backups step", () => {
-  it("shows and saves the full backup's keep-count", async () => {
+describe("a folder row", () => {
+  it("offers the suggested folder already chosen, and Continue approves it and makes the library", async () => {
     const actor = userEvent.setup();
-    mockApi.mockImplementation(async (path: string) => {
-      if (path === "/api/backups") return { settings: { retention: { full: 7, minimal: 3, database: 2 } }, backupPath: "/config/backups" };
-      if (path === "/api/scheduled-jobs") return { jobs: [{ key: "backup_full", enabled: false, time: "03:30", dayOfWeek: 0, dayOfMonth: 1 }] };
-      return null;
-    });
+    serve({ suggestions: { ...NO_SUGGESTIONS, gallery: ["/media/Photos", "/media/Pictures"] } });
     render(<WelcomePage user={user} onDone={() => {}} />);
 
-    await actor.click(screen.getByRole("button", { name: /^Backups/ }));
-    await actor.click(await screen.findByRole("switch", { name: /Back up automatically/ }));
-    expect(await screen.findByText(/Backing up daily at 03:30, keeping the last 7./)).toBeInTheDocument();
+    await actor.click(await screen.findByRole("button", { name: /^Gallery/ }));
+    const row = await screen.findByRole("group", { name: "Gallery" });
+    expect(await within(row).findByRole("button", { name: "/media/Photos" })).toHaveAttribute("aria-pressed", "true");
+    expect(within(row).getByRole("button", { name: "/media/Pictures" })).toHaveAttribute("aria-pressed", "false");
 
-    const keep = screen.getByRole("spinbutton");
-    expect(keep).toHaveValue(7);
-    await actor.clear(keep);
-    await actor.type(keep, "5");
-    await actor.tab();
-    await waitFor(() => expect(mockApi).toHaveBeenCalledWith("/api/backups/settings", { method: "PATCH", body: JSON.stringify({ retention: { full: 5 } }) }));
+    await actor.click(screen.getByRole("button", { name: /Continue/ }));
+    expect(await screen.findByRole("heading", { name: "A copy to go back to" })).toBeInTheDocument();
+    expect(calls("/api/storage/roots", "POST").map(bodyOf)).toEqual([{ name: "Photos", path: "/media/Photos" }]);
+    expect(calls("/api/library/gallery-libraries", "POST").map(bodyOf)).toEqual([{ name: "Photos", sourcePath: "/media/Photos" }]);
+
+    // Done says what is scanning, and opens the photos just added.
+    await actor.click(screen.getByRole("button", { name: /Next/ }));
+    expect(await screen.findByText("Photos is being scanned: it fills in while you look around.")).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Open Gallery" })).toBeInTheDocument();
+  });
+
+  it("uses the container that already holds the folder", async () => {
+    const actor = userEvent.setup();
+    serve({ roots: [{ id: "r1", name: "Media", path: "/media" }], suggestions: { ...NO_SUGGESTIONS, gallery: ["/media/Photos"] } });
+    render(<WelcomePage user={user} onDone={() => {}} />);
+
+    await actor.click(await screen.findByRole("button", { name: /^Gallery/ }));
+    await screen.findByRole("button", { name: "/media/Photos" });
+    await actor.click(screen.getByRole("button", { name: /Continue/ }));
+    await screen.findByRole("heading", { name: "A copy to go back to" });
+    expect(calls("/api/storage/roots", "POST")).toHaveLength(0);
+    expect(calls("/api/library/gallery-libraries", "POST")).toHaveLength(1);
+  });
+
+  it("makes nothing when the answer is Add later", async () => {
+    const actor = userEvent.setup();
+    serve({ suggestions: { ...NO_SUGGESTIONS, gallery: ["/media/Photos"] } });
+    render(<WelcomePage user={user} onDone={() => {}} />);
+
+    await actor.click(await screen.findByRole("button", { name: /^Gallery/ }));
+    await screen.findByRole("button", { name: "/media/Photos" });
+    await actor.click(screen.getByRole("button", { name: "Add later" }));
+    await actor.click(screen.getByRole("button", { name: /Continue/ }));
+    await screen.findByRole("heading", { name: "A copy to go back to" });
+    expect(calls("/api/library/gallery-libraries", "POST")).toHaveLength(0);
+  });
+
+  it("says why a folder could not be added, on its row, and stays", async () => {
+    const actor = userEvent.setup();
+    serve({ suggestions: { ...NO_SUGGESTIONS, gallery: ["/media/Photos"] }, libraryError: "Library source folder is missing or not accessible: /media/Photos" });
+    render(<WelcomePage user={user} onDone={() => {}} />);
+
+    await actor.click(await screen.findByRole("button", { name: /^Gallery/ }));
+    await screen.findByRole("button", { name: "/media/Photos" });
+    await actor.click(screen.getByRole("button", { name: /Continue/ }));
+    const row = screen.getByRole("group", { name: "Gallery" });
+    expect(await within(row).findByText(/missing or not accessible/)).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "What would you like to use?" })).toBeInTheDocument();
+  });
+});
+
+describe("the Backups screen", () => {
+  it("starts on the first time through — nightly, keeping the last 7 — and Next saves that", async () => {
+    const actor = userEvent.setup();
+    serve();
+    render(<WelcomePage user={user} onDone={() => {}} />);
+
+    await actor.click(await screen.findByRole("button", { name: "Explore first" }));
+    await waitFor(() => expect(screen.getByRole("switch", { name: "Back up every night" })).toHaveAttribute("aria-checked", "true"));
+    expect(screen.getByText(/keeping the last 7/)).toBeInTheDocument();
+
+    await actor.click(screen.getByRole("button", { name: /Next/ }));
+    expect(await screen.findByRole("heading", { name: "You're set", level: 2 })).toBeInTheDocument();
+    expect(calls("/api/scheduled-jobs/backup_full", "PATCH").map(bodyOf)).toEqual([
+      { enabled: true, frequency: "daily", time: "03:30", dayOfWeek: 0, dayOfMonth: 1 }
+    ]);
+    expect(calls("/api/backups/settings", "PATCH").map(bodyOf)).toEqual([{ retention: { full: 7 } }]);
+  });
+
+  it("shows what is set when opened again later, and saves nothing unchanged", async () => {
+    const actor = userEvent.setup();
+    serve({ onboardingPending: false, backupEnabled: false });
+    render(<WelcomePage user={user} onDone={() => {}} />);
+
+    await actor.click(await screen.findByRole("button", { name: "Explore first" }));
+    await waitFor(() => expect(screen.getByRole("switch", { name: "Back up every night" })).toHaveAttribute("aria-checked", "false"));
+    await actor.click(screen.getByRole("button", { name: /Next/ }));
+    await screen.findByRole("heading", { name: "You're set", level: 2 });
+    expect(calls("/api/scheduled-jobs/backup_full", "PATCH")).toHaveLength(0);
+    expect(calls("/api/backups/settings", "PATCH")).toHaveLength(0);
   });
 });

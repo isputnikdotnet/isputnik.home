@@ -11,8 +11,7 @@ const { resetApplicationsCache } = await import("../src/features/control/applica
 const { controlHref } = await import("../src/router");
 const mockApi = vi.mocked(api);
 
-// The setup guide's first and last steps (docs/application-setup-proposal.md,
-// phase 1). Choosing applications is the Sections switches and nothing else; the
+// The first run's first and last screens (docs/application-setup-proposal.md). Choosing applications is the Sections switches and nothing else; the
 // last step lists what was chosen, with each one's status, and leaves for the first
 // that still needs setup.
 
@@ -69,7 +68,7 @@ describe("choosing applications", () => {
     expect(screen.getByRole("button", { name: /Continue/ })).toBeDisabled();
 
     await actor.click(screen.getByRole("button", { name: "Explore first" }));
-    expect(await screen.findByRole("heading", { name: /files/i, level: 2 })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "A copy to go back to", level: 2 })).toBeInTheDocument();
     expect(patches()).toHaveLength(0);
   });
 
@@ -115,27 +114,6 @@ describe("choosing applications", () => {
 });
 
 describe("the steps after the choice", () => {
-  it("says Maps is not needed for Documents, and still shows it on request", async () => {
-    const actor = userEvent.setup();
-    rememberSections({ ...NONE, documents: true });
-    serve();
-    render(<WelcomePage user={user} onDone={() => {}} />);
-
-    const maps = await screen.findByRole("button", { name: /^Maps/ });
-    expect(maps).toHaveTextContent("Not needed for your choice");
-    await actor.click(maps);
-    expect(await screen.findByText("Not needed for Documents")).toBeInTheDocument();
-    await actor.click(screen.getByRole("button", { name: "Show map settings" }));
-    expect(screen.queryByText("Not needed for Documents")).toBeNull();
-  });
-
-  it("asks about Maps as before when an application that uses them is chosen", async () => {
-    rememberSections({ ...NONE, documents: true, stories: true });
-    serve();
-    render(<WelcomePage user={user} onDone={() => {}} />);
-    expect(await screen.findByRole("button", { name: /^Maps/ })).toHaveTextContent("What maps keep here");
-  });
-
   it("ends on the chosen applications, and leaves for the first that needs setup", async () => {
     const actor = userEvent.setup();
     rememberSections({ ...NONE, documents: true, stories: true });
@@ -143,8 +121,8 @@ describe("the steps after the choice", () => {
     const onDone = vi.fn();
     render(<WelcomePage user={user} onDone={onDone} />);
 
-    await actor.click(await screen.findByRole("button", { name: /^Where to start/ }));
-    const list = (await screen.findByRole("heading", { name: "Where to start", level: 2 })).parentElement as HTMLElement;
+    await actor.click(await screen.findByRole("button", { name: /^Done/ }));
+    const list = (await screen.findByRole("heading", { name: "You're set", level: 2 })).parentElement as HTMLElement;
     await waitFor(() => expect(within(list).getAllByRole("button").map((row) => row.textContent)).toEqual([
       expect.stringMatching(/^Documents/), expect.stringMatching(/^Stories/)
     ]));
