@@ -42,6 +42,12 @@
   },
   "overrides": {
     "vite": "^8.0.16",
-    "shell-quote": "^1.8.4"
+    "shell-quote": "^1.8.4",
+    "readdir-glob": {
+      "minimatch": "^11.0.10"
+    },
+    "workbox-build": {
+      "glob": "^14.0.6"
+    }
   }
 }
