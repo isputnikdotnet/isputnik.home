@@ -43,12 +43,18 @@ async function as(who: string, method: "GET" | "POST" | "PATCH" | "DELETE", url:
   return app.inject({ method, url, remoteAddress: HOME, headers: session.headers, ...(payload === undefined ? {} : { payload: payload as Record<string, unknown> }) });
 }
 const catalog = async (q = "") => (await as("admin", "POST", "/api/library/documents/catalog", { q, sort: "title" })).json() as { total: number; documents: { id: string; title: string }[]; locked: boolean };
-async function settle() {
-  for (let i = 0; i < 50; i += 1) {
+/** Run the document queues until no job waits. Another runner (the job worker)
+ *  may hold a queue meanwhile, so this waits on a clock, not a count of rounds,
+ *  and says so when the jobs never finish: giving up quietly let a test go on
+ *  mid-scan under a loaded full run. */
+async function settle(deadlineMs = 10_000) {
+  const until = Date.now() + deadlineMs;
+  for (;;) {
     await processDocumentScanQueue();
     await processDocumentTextQueue();
-    const waiting = db.prepare("SELECT COUNT(*) AS n FROM jobs WHERE status IN ('pending', 'running')").get() as { n: number };
-    if (waiting.n === 0) return;
+    const waiting = db.prepare("SELECT type, status, error FROM jobs WHERE status IN ('pending', 'running')").all() as { type: string; status: string; error: string | null }[];
+    if (waiting.length === 0) return;
+    if (Date.now() > until) throw new Error(`Document jobs never settled: ${JSON.stringify(waiting)}`);
     await new Promise((resolve) => setTimeout(resolve, 10));
   }
 }
