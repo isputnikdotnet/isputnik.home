@@ -247,9 +247,16 @@ export function DocumentsPage() {
                 </a>
               )}
               {waiting !== null && (
-                <a className="library-toolbar-button" href={TO_FILE_HREF} onClick={(event) => followRoute(event, TO_FILE_HREF)}>
+                <a
+                  className="library-toolbar-button"
+                  href={TO_FILE_HREF}
+                  title={t("documents.tray.button", { count: waiting })}
+                  aria-label={t("documents.tray.button", { count: waiting })}
+                  onClick={(event) => followRoute(event, TO_FILE_HREF)}
+                >
                   <Inbox size={16} aria-hidden="true" />
-                  <span>{t("documents.tray.button", { count: waiting })}</span>
+                  <span className="toolbar-label">{t("documents.tray.title")}</span>
+                  {waiting > 0 && <span className="filter-badge" aria-hidden="true">{waiting}</span>}
                 </a>
               )}
               {/* Somewhere to move to: a second library this person may add to. */}
@@ -260,9 +267,9 @@ export function DocumentsPage() {
                 </Button>
               )}
               {uploadable.length > 0 && (
-                <Button variant="toolbar" className="primary" onClick={() => { setNotice(""); setUploading(true); }}>
+                <Button variant="toolbar" className="primary" title={t("documents.upload.button")} aria-label={t("documents.upload.button")} onClick={() => { setNotice(""); setUploading(true); }}>
                   <Upload size={16} aria-hidden="true" />
-                  <span>{t("documents.upload.button")}</span>
+                  <span className="toolbar-label">{t("documents.upload.button")}</span>
                 </Button>
               )}
             </>

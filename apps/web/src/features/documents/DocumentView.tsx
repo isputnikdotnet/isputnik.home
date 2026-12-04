@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
-  Archive, ArchiveRestore, ArrowLeft, CalendarClock, CalendarDays, Download, FileText, FolderInput, FolderOpen, History, Info,
+  Archive, ArchiveRestore, ArrowLeft, CalendarClock, CalendarDays, Download, ExternalLink, FileText, FolderInput, FolderOpen, History, Info,
   Lock, NotebookPen, Pencil, Save, ScanText, ShieldCheck, Tag, Trash2, UserRound, Hourglass
 } from "lucide-react";
 import { api } from "../../api";
@@ -17,6 +17,7 @@ import { formatDate } from "../../shared/dates";
 import { formatBytes } from "../../shared/utils";
 import { SelectField } from "../../shared/SelectField";
 import { SuggestInput } from "../../shared/SuggestInput";
+import { useIsMobile } from "../../shared/useIsMobile";
 import { TagEditor } from "../../shared/tags/TagEditor";
 import { useTagSuggestions } from "../../shared/tags/useTagSuggestions";
 import { DeleteDocuments } from "./DeleteDocuments";
@@ -47,6 +48,7 @@ export function DocumentPage({ id }: { id: string }) {
   const [reload, setReload] = useState(0);
   // What the document says, fetched only when someone asks to see it.
   const [showText, setShowText] = useState(false);
+  const phone = useIsMobile();
   const [text, setText] = useState<DocumentText | null>(null);
 
   useEffect(() => {
@@ -145,10 +147,30 @@ export function DocumentPage({ id }: { id: string }) {
                   </section>
                 ))}
               </div>
+            ) : doc.format === "pdf" && phone ? (
+              // A phone's browser has no PDF viewer of its own (Android's draws a
+              // blank frame): the first page, and the file handed to the phone.
+              <div className="document-view-phone">
+                {doc.coverUrl ? <img src={doc.coverUrl} alt={doc.title} /> : <FileText size={48} aria-hidden="true" />}
+                <div className="document-view-phone-actions">
+                  <a className="primary-button compact-button" href={doc.fileUrl} target="_blank" rel="noopener">
+                    <ExternalLink size={15} aria-hidden="true" /> {t("documents.openFile", { format: formatLabel })}
+                  </a>
+                  <Button variant="secondary" compact onClick={() => setShowText(true)}>
+                    <ScanText size={15} aria-hidden="true" /> {t("documents.text.show")}
+                  </Button>
+                </div>
+              </div>
             ) : doc.format === "pdf" ? (
               <iframe src={doc.fileUrl} title={doc.title} />
             ) : canPreview(doc.format) || doc.previewUrl ? (
               <img src={doc.previewUrl ?? doc.fileUrl} alt={doc.title} />
+            ) : doc.coverUrl ? (
+              // A file no browser shows (TIFF): the first page as read.
+              <figure className="document-view-cover">
+                <img src={doc.coverUrl} alt={doc.title} />
+                <figcaption className="muted">{t("documents.firstPageOnly", { format: formatLabel })}</figcaption>
+              </figure>
             ) : (
               <div className="empty-state library-empty">
                 <FileText size={48} aria-hidden="true" />

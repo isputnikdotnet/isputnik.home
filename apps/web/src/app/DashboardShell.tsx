@@ -22,6 +22,7 @@ import {
   Network,
   Quote,
   Settings,
+  FileText,
   Tag,
   UsersRound,
   UserRound
@@ -40,7 +41,7 @@ import { HelpMenuItems, helpMenuLinks } from "./helpMenu";
 import { Button } from "../shared/Button";
 import { PreviewBanner } from "./PreviewBanner";
 import { usesTopLayout } from "./layoutChoice";
-import { OrbitMediaMenu } from "./OrbitLibraries";
+import { OrbitMediaMenu, useDocumentsReachable } from "./OrbitLibraries";
 import { OrbitTopBar, type OrbitMenuLink, type OrbitNavItem } from "./OrbitTopBar";
 
 
@@ -192,6 +193,7 @@ function MobileNav({
     currentPath.startsWith("/people") ||
     currentPath.startsWith("/categories") ||
     currentPath.startsWith("/tags") ||
+    currentPath.startsWith("/documents") ||
     currentPath.startsWith("/gallery") ||
     currentPath.startsWith("/family") ||
     currentPath.startsWith("/stories") ||
@@ -211,6 +213,7 @@ function MobileNav({
   const close = () => setOpenSheet(null);
   const sections = useSections();
   const videoAvailable = useVideoAvailable();
+  const documentsReachable = useDocumentsReachable();
   // While a sheet is open it is the only lit tab — the page underneath is
   // dimmed, so also lighting the tab you came from reads as two selections.
   const lit = (tab: "home" | "media" | "offline" | "profile", onRoute: boolean) =>
@@ -259,10 +262,14 @@ function MobileNav({
                 <span>{t("nav.stories")}</span>
               </a>
             )}
-            <a className="mobile-media-option" href="/tags" onClick={(event) => { followRoute(event, "/tags"); close(); }}>
-              <Tag size={26} aria-hidden="true" />
-              <span>{t("nav.tags")}</span>
-            </a>
+            {/* Documents where there is a document library to open from here
+                (owner, 2026-12-03: in place of Tags, which pages link to). */}
+            {documentsReachable && (
+              <a className="mobile-media-option" href="/documents" onClick={(event) => { followRoute(event, "/documents"); close(); }}>
+                <FileText size={26} aria-hidden="true" />
+                <span>{t("nav.documents")}</span>
+              </a>
+            )}
             <GamesNavLink className="mobile-media-option" size={26} badgeClassName="mobile-media-badge" />
           </div>
         </div>

@@ -58,6 +58,19 @@ function loadVideoCount(): Promise<number | undefined> {
   return videoCount;
 }
 
+/** Whether Documents has a library to open from here (or one that is locked):
+ *  the same answer the Media cards use, for the phone's Media sheet. */
+export function useDocumentsReachable(): boolean {
+  const sections = useSections();
+  const [known, setKnown] = useState<Counts>({});
+  useEffect(() => {
+    let live = true;
+    void loadOwnCounts().then((own) => { if (live) setKnown(own); });
+    return () => { live = false; };
+  }, []);
+  return sections.documents && (known.documents != null || known.documentsLocked === true);
+}
+
 // The digital libraries this person has, with their pictures and counts. Sections
 // switched off, and apps not set up here, are simply not among them.
 function useLibraryCards(): LibraryCard[] {

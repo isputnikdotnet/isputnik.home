@@ -1951,6 +1951,8 @@
       "failedTitle": "Unable to upload the pages",
       "failed": "The pages could not be uploaded.",
       "unreadable": "\"{{name}}\" is not a picture this browser can open."
-    }
+    },
+    "openFile": "Open {{format}}",
+    "firstPageOnly": "The first page as read. Download the {{format}} file to see all of it."
   }
 }

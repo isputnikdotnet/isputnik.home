@@ -187,6 +187,52 @@
   }
 }
 
+/* A phone: the box fits what it shows (a picture, the text) rather than
+   standing 62vh tall around it; only a PDF frame keeps a height to scroll in. */
+@media (max-width: 740px) {
+  .document-view-page {
+    height: auto;
+    max-height: none;
+  }
+  .document-view-page iframe {
+    height: 70vh;
+  }
+}
+
+/* A PDF on a phone (DocumentView): its first page, then Open and Show text. */
+.document-view-phone,
+.document-view-cover {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  margin: 0;
+  padding: 12px;
+}
+.document-view-phone img,
+.document-view-cover img {
+  width: 100%;
+  max-width: 520px;
+  height: auto;
+  border-radius: 6px;
+  background: var(--surface-raised);
+}
+.document-view-phone-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+.document-view-phone-actions a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  text-decoration: none;
+}
+.document-view-cover figcaption {
+  font-size: 0.82rem;
+  text-align: center;
+}
+
 /* Once a document has been read, its card shows the first page. */
 .document-card-sheet.has-cover {
   position: relative;
