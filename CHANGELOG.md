@@ -3,8 +3,10 @@
 Every release, newest first. Generated from `apps/server/src/changelog.json` (the same
 text the app shows on its About page) by `npm run changelog` — edit that file, not this one.
 
-## 4.93.1 — Security updates
+## 4.93.1 — Documents says why papers aren't read, and security updates
 
+- **Documents says why papers aren't being read, and offers the fix.** When the engine that reads papers is reached over plain HTTP — the usual way on Unraid — Documents waits until an administrator allows that exact address, because the papers would cross the network unencrypted. Until now it waited in silence, with a message that named a settings page to go and find. Now the Documents page asks, with **Trust this connection** right there (from the home network; elsewhere it links to the setting). The Dashboard's Finish setting up lists it, the faces container's pairing page mentions it when its address is HTTP, and the Documents overview says what it is waiting for and links to the switch instead of to Services, where nothing looked wrong.
+- **Papers are read as soon as the connection is allowed.** Allowing it used to leave the papers that had waited unread until the library's next scan; now they are read straight away.
 - **Security updates.** The library that makes a story's text and the help guides safe to show (DOMPurify) is updated past two published weaknesses, one of them high. The file-matching libraries used when making backups and when building the app (minimatch, glob and readdir-glob) move to their fixed versions. Nothing changes in how the app looks or works.
 
 ## 4.93.0 — Documents, photo search by what a picture shows, and a first run in three screens
