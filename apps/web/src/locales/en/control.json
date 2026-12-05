@@ -361,6 +361,8 @@
       "textFailed_other": "{{count}} could not be read",
       "readerTitle": "Reading documents",
       "readerAway": "The text reader is not available",
+      "readerUntrusted": "Waiting for you to trust the engine's connection",
+      "readerUntrustedSub": "The engine is on HTTP, which isn't encrypted. Allow this exact address under OCR connection, or move the engine to HTTPS.",
       "protectionTitle": "Protection",
       "protectionNote": "How every document library is kept. These are not switches.",
       "homeOnly": "Home network only",

@@ -4,6 +4,7 @@ import { logActivity } from "../../../../db.js";
 import { isHomeRequest } from "../../../../core/security.js";
 import { parseBody } from "../../../../core/shared.js";
 import { resolveAppSecret } from "../../../apps/pairing.js";
+import { enqueueDocumentTextScans, processDocumentTextQueue } from "./scanner.js";
 import { documentHttpTrusted, documentTransport, setDocumentHttpTrust } from "./transport.js";
 
 const URL = "/api/library/manage/document-ocr-connection";
@@ -32,6 +33,9 @@ export async function documentTransportRoutesPlugin(app: FastifyInstance) {
       detail: parsed.data.allowHttp ? "HTTP document reading allowed for the current engine address" : "HTTP document reading refused",
       ipAddress: request.ip, userAgent: request.headers["user-agent"]
     });
+    // Reading stopped at the refusal and dropped its waiting jobs, so what was
+    // scanned meanwhile is read now rather than at the next scan.
+    if (parsed.data.allowHttp && enqueueDocumentTextScans().length > 0) void processDocumentTextQueue();
     return view(request);
   });
 }

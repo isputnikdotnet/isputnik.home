@@ -14,6 +14,7 @@ import { MessageBox } from "../../../shared/MessageBox";
 import { Modal } from "../../../shared/Modal";
 import { SelectField } from "../../../shared/SelectField";
 import { formatManagedDate } from "../../../shared/utils";
+import { PairingReadingNote } from "../../documents/ReadingPrompt";
 import { guideHref } from "../../help/catalog";
 import { ControlSectionHead } from "../ControlSectionHead";
 import { backupHref } from "../links";
@@ -397,6 +398,7 @@ export function PairingSection() {
       {appsError && <MessageBox tone="error" title={t("controlAdmin:apps.loadFailed")}>{appsError}</MessageBox>}
       {error && <MessageBox tone="error" title={t("controlAdmin:apps.setup.pairFailed")}>{error}</MessageBox>}
       {tested ? testResult : banner}
+      {current.id === "faces" && <PairingReadingNote upstream={current.url} />}
 
       <dl className="pairing-facts">
         <div>

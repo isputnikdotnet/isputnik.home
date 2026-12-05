@@ -10,6 +10,7 @@ import { MapStatusList, mapsHref } from "./maps/MapStatusList";
 import { CommandRow, GroupedList, InfoRow, NavRow } from "../../../shared/GroupedList";
 import { MessageBox } from "../../../shared/MessageBox";
 import { MemberLibraryDialog, type MemberLibraryMade } from "./MemberLibraryDialog";
+import { ocrConnectionHref, useReadingPaused } from "../../documents/ReadingPrompt";
 import { StatTiles, type StatTile } from "../../../shared/StatTiles";
 import { formatNumber } from "../../../shared/dates";
 import { relativeTime } from "../../../shared/relativeTime";
@@ -284,6 +285,10 @@ export function DocumentsOverviewBody({ state, visibility, side }: OverviewProps
       .catch(() => { if (active) setReading(null); });
     return () => { active = false; };
   }, []);
+  // The reader is "away" most often because its HTTP connection is not trusted
+  // yet: the engine answers, but Documents will not send it papers. That is fixed
+  // in Documents › Settings, not under Services, so say it and link there.
+  const untrusted = useReadingPaused() === true;
   // A library for a member, in one step.
   const [memberLibrary, setMemberLibrary] = useState(false);
   const [madeFor, setMadeFor] = useState<MemberLibraryMade | null>(null);
@@ -314,7 +319,7 @@ export function DocumentsOverviewBody({ state, visibility, side }: OverviewProps
       icon: <ScanText size={19} />, iconTone: reading && !reading.engine.available ? "warn" : "blue",
       label: t("control:appSetup.documents.textRead"),
       value: reading ? t("control:appSetup.documents.textReadValue", { read: formatNumber(reading.read), total: formatNumber(reading.documents) }) : dash,
-      sub: reading && !reading.engine.available ? t("control:appSetup.documents.readerAway")
+      sub: reading && !reading.engine.available ? t(untrusted ? "control:appSetup.documents.readerUntrusted" : "control:appSetup.documents.readerAway")
         : reading && reading.failed > 0 ? t("control:appSetup.documents.textFailed", { count: reading.failed }) : undefined,
       tone: reading && !reading.engine.available ? "warn" : undefined
     }
@@ -323,7 +328,9 @@ export function DocumentsOverviewBody({ state, visibility, side }: OverviewProps
     <OverviewLayout tiles={tiles} visibility={visibility} side={side}>
       {reading && !reading.engine.available && (
         <GroupedList title={t("control:appSetup.documents.readerTitle")}>
-          <NavRow icon={<Link2 size={17} />} label={t("control:appSetup.documents.readerAway")} sub={reading.engine.reason ?? undefined} href={controlHref("services")} />
+          {untrusted
+            ? <NavRow icon={<Link2 size={17} />} label={t("control:appSetup.documents.readerUntrusted")} sub={t("control:appSetup.documents.readerUntrustedSub")} href={ocrConnectionHref()} />
+            : <NavRow icon={<Link2 size={17} />} label={t("control:appSetup.documents.readerAway")} sub={reading.engine.reason ?? undefined} href={controlHref("services")} />}
         </GroupedList>
       )}
       <GroupedList title={t("control:nav.workspace.organize")}>

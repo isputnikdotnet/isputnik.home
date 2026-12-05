@@ -23,6 +23,8 @@ interface Server {
   mailConfigured?: boolean;
   members?: number;
   encryption?: "off" | "locked" | "unlocked";
+  /** The OCR engine's connection; HTTPS (reading) unless a test says otherwise. */
+  ocr?: { transport: "http" | "https"; allowHttp: boolean };
   dismissed?: string[];
 }
 
@@ -40,6 +42,7 @@ function serve(server: Server = {}) {
     if (path === "/api/config/mail") return { configured: server.mailConfigured ?? false };
     if (path === "/api/users") return { users: Array.from({ length: server.members ?? 1 }, (_, index) => ({ id: `u${index}` })) };
     if (path === "/api/library/manage/document-encryption") return { state: server.encryption ?? "off" };
+    if (path === "/api/library/manage/document-ocr-connection") return server.ocr ?? { transport: "https", allowHttp: false };
     if (path === "/api/setup/reminders/dismiss") {
       dismissed = [...dismissed, (JSON.parse(String(init!.body)) as { key: string }).key];
       return { dismissed };
@@ -66,6 +69,25 @@ describe("Finish setting up", () => {
       "Finish setting up Gallery", "Backups are off", "Email isn't set up", "Documents aren't encrypted"
     ]));
     expect(screen.getByText("It has no library yet.")).toBeInTheDocument();
+  });
+
+  it("says when papers aren't being read because the engine's HTTP connection isn't trusted", async () => {
+    rememberSections({ ...NONE, gallery: true, documents: true });
+    serve({ documentsLibrary: true, members: 3, ocr: { transport: "http", allowHttp: false } });
+    render(<FinishSetup />);
+
+    await waitFor(() => expect(screen.getAllByRole("listitem").map((row) => row.querySelector("strong")?.textContent)).toEqual([
+      "Finish setting up Gallery", "Papers aren't being read", "Backups are off", "Email isn't set up", "Documents aren't encrypted"
+    ]));
+    expect(screen.getAllByRole("link", { name: /Set up/ })[1]).toHaveAttribute("href", "/control/apps/documents/settings#document-ocr-connection");
+  });
+
+  it("lists reading only while it is paused", () => {
+    const base = { sections: { ...ALL_SECTIONS_ON }, backupsOn: true, mailConfigured: true, members: 1, documentsEncryption: "unlocked" as const, dismissed: [] };
+    const apps = { sections: { ...ALL_SECTIONS_ON }, containers: [], libraries: { document: [{ id: "d1", name: "Papers" }] } } as never;
+    const keys = (paused: boolean) => setupReminders({ ...base, apps, documentsReadingPaused: paused }).map((item) => item.key);
+    expect(keys(true)).toContain("documentsReading");
+    expect(keys(false)).not.toContain("documentsReading");
   });
 
   it("says nothing once everything is set", async () => {
@@ -97,6 +119,7 @@ describe("setupReminders", () => {
     mailConfigured: false,
     members: 1,
     documentsEncryption: null,
+    documentsReadingPaused: null,
     dismissed: []
   };
 

@@ -995,6 +995,8 @@
     "backupsDetail": "A failed disk would take the catalogue, access and settings with it.",
     "email": "Email isn't set up",
     "emailDetail": "Members can't reset a forgotten password or receive sign-in codes.",
+    "documentsReading": "Papers aren't being read",
+    "documentsReadingDetail": "The engine that reads them is on an unencrypted connection: trust it, or move it to HTTPS.",
     "documentsEncryption": "Documents aren't encrypted",
     "documentsEncryptionDetail": "New papers are kept on disk as they are, readable by anyone with the disk."
   }

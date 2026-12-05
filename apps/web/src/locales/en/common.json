@@ -1910,6 +1910,18 @@
       "title": "Keep new papers encrypted?",
       "body": "Right now papers are kept on disk as they are, readable by anyone with the disk. With encryption, new ones are locked with a passphrase you choose and a recovery key.",
       "action": "Set up encryption"
+    },
+    "readingPrompt": {
+      "title": "Papers aren't being read",
+      "body": "The engine that reads them is on an unencrypted connection (HTTP), so Documents won't send it your papers until you trust it. Trust it only if the engine and the network to it are your own.",
+      "action": "Trust this connection",
+      "settings": "Open the OCR connection",
+      "busy": "Trusting…",
+      "failed": "Unable to trust the connection"
+    },
+    "readingNote": {
+      "title": "Documents won't send papers over this connection yet",
+      "body": "This address is HTTP, so the connection isn't encrypted. Documents sends this engine readable copies of papers to read their text, so it waits until you allow this exact address."
     }
   },
   "setupPrompt": {

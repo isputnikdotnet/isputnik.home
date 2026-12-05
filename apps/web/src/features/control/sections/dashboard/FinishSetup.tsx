@@ -2,7 +2,8 @@
 // (docs/application-setup-proposal.md). The first run asks only what cannot be
 // defaulted; this card holds what is left, read from real settings every time it is
 // drawn: an application chosen but not set up, backups off, email unset once there
-// are members to email, Documents unencrypted. At most five, each one line and one
+// are members to email, Documents not reading (an HTTP engine nobody trusted) or
+// unencrypted. At most five, each one line and one
 // button to the page that sets it. The only thing stored is which ones the admin
 // dismissed (/api/setup/reminders) — their answer, not progress. The card is gone
 // when nothing is left.
@@ -11,6 +12,7 @@ import { useTranslation } from "react-i18next";
 import { ChevronRight, ListTodo, X } from "lucide-react";
 import { api } from "../../../../api";
 import { useSections, type Sections } from "../../../../app/sections";
+import { ocrConnectionHref, readingPaused } from "../../../documents/ReadingPrompt";
 import { appSetupHref, chosenApps } from "../../../../pages/WelcomeApplications";
 import { controlHref, followRoute } from "../../../../router";
 import { Button } from "../../../../shared/Button";
@@ -30,19 +32,21 @@ export interface ReminderFacts {
   mailConfigured: boolean | null;
   members: number | null;
   documentsEncryption: "off" | "locked" | "unlocked" | null;
+  /** Reading paused because the engine is on HTTP and nobody trusted it. */
+  documentsReadingPaused: boolean | null;
   dismissed: string[];
 }
 
 export interface Reminder {
   key: string;
   app?: AppKey;
-  kind: "app" | "backups" | "email" | "documentsEncryption";
+  kind: "app" | "backups" | "email" | "documentsReading" | "documentsEncryption";
   detail: "libraries" | "connection" | null;
   href: string;
 }
 
 /** The items, most important first: the applications chosen and not ready, then
- *  backups, email and encryption. After Explore first nothing was chosen, so no
+ *  Documents not reading, backups, email and encryption. After Explore first nothing was chosen, so no
  *  application is listed — every one of them would be. */
 export function setupReminders(facts: ReminderFacts): Reminder[] {
   const items: Reminder[] = [];
@@ -54,11 +58,14 @@ export function setupReminders(facts: ReminderFacts): Reminder[] {
       items.push({ key: `app:${app}`, app, kind: "app", detail: state.gap === "connection" ? "connection" : "libraries", href: appSetupHref(app) });
     }
   }
+  const documentsInUse = Boolean(facts.sections.documents && facts.apps && applicationState("documents", facts.apps).libraries?.length);
+  if (documentsInUse && facts.documentsReadingPaused) {
+    items.push({ key: "documentsReading", kind: "documentsReading", detail: null, href: ocrConnectionHref() });
+  }
   if (facts.backupsOn === false) items.push({ key: "backups", kind: "backups", detail: null, href: backupHref() });
   if (facts.mailConfigured === false && (facts.members ?? 0) > 1) {
     items.push({ key: "email", kind: "email", detail: null, href: controlHref("email") });
   }
-  const documentsInUse = Boolean(facts.sections.documents && facts.apps && applicationState("documents", facts.apps).libraries?.length);
   if (documentsInUse && facts.documentsEncryption === "off") {
     items.push({ key: "documentsEncryption", kind: "documentsEncryption", detail: null, href: `${controlHref("documentSettings")}#document-encryption` });
   }
@@ -80,8 +87,9 @@ function useReminderFacts(): { facts: ReminderFacts | null; dismiss: (key: strin
       api<{ configured: boolean }>("/api/config/mail").catch(() => null),
       api<{ users: unknown[] }>("/api/users").catch(() => null),
       api<{ state: "off" | "locked" | "unlocked" }>("/api/library/manage/document-encryption").catch(() => null),
+      api<{ transport: "http" | "https" | "unconfigured" | "invalid"; allowHttp: boolean }>("/api/library/manage/document-ocr-connection").catch(() => null),
       api<{ dismissed: string[] }>("/api/setup/reminders").catch(() => null)
-    ]).then(([jobs, mail, users, encryption, reminders]) => {
+    ]).then(([jobs, mail, users, encryption, connection, reminders]) => {
       if (!live) return;
       // Unread, nothing is listed: a card that flashes items the admin dismissed
       // is worse than one that waits.
@@ -92,6 +100,7 @@ function useReminderFacts(): { facts: ReminderFacts | null; dismiss: (key: strin
         mailConfigured: mail ? mail.configured : null,
         members: users ? users.users.length : null,
         documentsEncryption: encryption?.state ?? null,
+        documentsReadingPaused: connection ? readingPaused(connection) : null,
         dismissed: reminders.dismissed
       });
     });

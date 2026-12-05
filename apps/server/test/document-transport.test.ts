@@ -4,6 +4,7 @@ import { config } from "../src/config.js";
 import { db } from "../src/db.js";
 import { createDocumentEngine, NoDocumentEngineError } from "../src/modules/library/document/text/engine-client.js";
 import { OCR_MODEL } from "../src/modules/library/document/text/model-id.js";
+import * as textScanner from "../src/modules/library/document/text/scanner.js";
 import { documentHttpTrusted, setDocumentHttpTrust } from "../src/modules/library/document/text/transport.js";
 import { documentTransportRoutesPlugin } from "../src/modules/library/document/text/transport-routes.js";
 import { bootApp, type BootedApp } from "./helpers/boot.js";
@@ -132,6 +133,16 @@ describe("OCR connection settings", () => {
     const events = db.prepare("SELECT detail FROM activity_logs WHERE event = 'documents.ocr.connection_changed'").all();
     expect(events).toHaveLength(2);
     expect(JSON.stringify(events)).not.toContain(SECRET);
+  });
+
+  it("goes back to reading what waited as soon as HTTP is trusted, and not when it is refused", async () => {
+    const enqueue = vi.spyOn(textScanner, "enqueueDocumentTextScans").mockReturnValue(["job1"]);
+    const process = vi.spyOn(textScanner, "processDocumentTextQueue").mockResolvedValue();
+    await request("admin", "PUT", { upstream: HTTP, allowHttp: false });
+    expect(enqueue).not.toHaveBeenCalled();
+    await request("admin", "PUT", { upstream: HTTP, allowHttp: true });
+    expect(enqueue).toHaveBeenCalledTimes(1);
+    expect(process).toHaveBeenCalledTimes(1);
   });
 
   it("rejects stale address approval and invalid settings", async () => {
