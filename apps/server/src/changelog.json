@@ -1,5 +1,12 @@
 [
   {
+    "version": "4.93.2",
+    "label": "The video page's row editor says what Recently added shows",
+    "changes": [
+      "**A Recently added row on the video page says it keeps to the last 30 days.** Such a row shows only what arrived in the last 30 days, and the page leaves out a row with nothing in it — so a row saved for a library with nothing new seemed not to have been saved at all. The Customize window now describes the order as **Added in the last 30 days**, and when you choose it, says that an empty row is not shown and that its View all still lists everything. To have a row that always shows, choose Title or Year order."
+    ]
+  },
+  {
     "version": "4.93.1",
     "label": "Documents says why papers aren't read, and security updates",
     "changes": [
