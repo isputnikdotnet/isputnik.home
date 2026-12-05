@@ -13,7 +13,7 @@ import {
   VIDEO_HOME_API, VIDEO_ROWS_MAX, kindWord, newRowId, rowName,
   type VideoLayout, type VideoRow, type VideoRowKind, type VideoRowSort, type VideoTitlesRow
 } from "./rows";
-import { VIDEO_API, type VideoLibraryRef } from "./types";
+import { RECENTLY_ADDED_DAYS, VIDEO_API, type VideoLibraryRef } from "./types";
 import { PROFILES_API, VideoProfilesManager, type ProfilesAnswer, type ViewingProfile } from "./VideoProfiles";
 
 type RowType = VideoRow["type"];
@@ -173,7 +173,8 @@ export function VideoRowsEditor({ layout, libraries, onClose, onSaved }: {
     if (row.type === "sets") return t("video.rows.typeSetsHint");
     if (row.type === "mylist") return t("video.rows.typeMyListHint");
     if (row.type === "collection") return t("video.rows.typeCollectionHint");
-    const sort = row.sort === "added" ? t("video.sortAdded") : row.sort === "year" ? t("video.sortYear") : t("video.sortTitle");
+    // The window, not just "Recently added": with nothing that new the page drops the row (VideoRows).
+    const sort = row.sort === "added" ? t("video.rows.sortAddedWindow", { count: RECENTLY_ADDED_DAYS }) : row.sort === "year" ? t("video.sortYear") : t("video.sortTitle");
     const where = row.libraries.length > 0 ? row.libraries.map((id) => libraryNames[id] ?? id).join(", ") : t("video.rows.everyLibrary");
     return [kindWord(row.kind, t), where, sort].join(" · ");
   };
@@ -403,8 +404,9 @@ function RowForm({ row, isNew, libraries, libraryNames, collections, onCancel, o
             label={t("video.rows.fieldSort")}
             value={titles.sort}
             onChange={(sort) => setTitles({ sort })}
+            hint={titles.sort === "added" ? t("video.rows.sortAddedHint", { count: RECENTLY_ADDED_DAYS }) : undefined}
             options={[
-              { value: "added", label: t("video.sortAdded") },
+              { value: "added", label: t("video.rows.sortAddedWindow", { count: RECENTLY_ADDED_DAYS }) },
               { value: "year", label: t("video.sortYear") },
               { value: "title", label: t("video.sortTitle") }
             ]}
