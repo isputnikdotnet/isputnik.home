@@ -3,6 +3,12 @@
 Every release, newest first. Generated from `apps/server/src/changelog.json` (the same
 text the app shows on its About page) by `npm run changelog` — edit that file, not this one.
 
+## 4.95.0 — A clearer document page, and phone backup set up in one click
+
+- **A document's page is easier to read and to work with.** Its name now sits under a short path (Documents › the library), beside a tile saying what kind of file it is and small badges: whether it is encrypted or archived, whether its text has been read, and its size and pages. **Download** is beside the name, and the rest — Move, Read again, Archive, Delete — wait in a **⋯** menu, instead of two rows of buttons above the form. The form has **Details** and, for administrators, **Activity** (what used to open as History in a window of its own); **Save changes** and **Cancel** sit at its foot, always in reach. The date on the paper and the date it is valid until share a line.
+- **Phone backup's server address in one click.** Device Sync needs the address phones use to reach this server at home. The server cannot see it from inside its container, but your browser can — it is the address you have the control panel open at. While none is set, Device Sync now offers it with **Use it**, and the address window offers it beside the field. It is only offered when it is plainly a home-network address (like 192.168.1.20:4000 or tower.local), never a public one, and nothing is saved until you click.
+- **Fixed: a filter you could not untick.** The Filters box listed only what something was in, so a filter still applied — say Expiring soon, once nothing was expiring — vanished from the box while the page kept using it, and only its chip could clear it. Anything ticked now always stays in the box, on every page that has one.
+
 ## 4.94.0 — Document reminders you set on each paper
 
 - **Choose who is reminded when a document expires.** When you give a paper a **Valid until** date, you can now have an email reminder sent: 1 week, 1 month, 3 months or 1 year before, and again on the day if you like. You choose who gets it — people or groups who can open that library. It starts on for you, a month before and on the day, the first time you set a date. Until now the only reminder was one email to everyone who could open the library, 60 days ahead, whether the paper was theirs or not; that has been replaced.
