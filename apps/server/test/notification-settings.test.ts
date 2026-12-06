@@ -1,5 +1,6 @@
 // Notification settings: what the app may email ordinary members about. Two rules
-// carry the whole tab — everything is off until switched on, and nothing can be
+// carry the whole tab — sharing and Send to are off until switched on (document
+// reminders, set per paper by the people who want them, are on), and nothing can be
 // switched on while there is nowhere to send it.
 import { beforeEach, describe, expect, it } from "vitest";
 import fastify, { type FastifyInstance } from "fastify";
@@ -56,11 +57,11 @@ beforeEach(async () => {
 });
 
 describe("notification settings", () => {
-  it("is off on a fresh install, with nothing stored", async () => {
-    expect(getNotificationSettings()).toEqual({ shareNotifications: false, recommendationNotifications: false, documentReminders: false });
+  it("has only document reminders on in a fresh install, with nothing stored", async () => {
+    expect(getNotificationSettings()).toEqual({ shareNotifications: false, recommendationNotifications: false, documentReminders: true });
     const response = await get();
     expect(response.json()).toEqual({
-      notifications: { shareNotifications: false, recommendationNotifications: false, documentReminders: false },
+      notifications: { shareNotifications: false, recommendationNotifications: false, documentReminders: true },
       mailConfigured: false
     });
   });
@@ -85,7 +86,7 @@ describe("notification settings", () => {
 
     const response = await put({ shareNotifications: true });
     expect(response.statusCode).toBe(200);
-    expect(response.json().notifications).toEqual({ shareNotifications: true, recommendationNotifications: false, documentReminders: false });
+    expect(response.json().notifications).toEqual({ shareNotifications: true, recommendationNotifications: false, documentReminders: true });
     expect(shareNotificationsEnabled()).toBe(true);
   });
 
@@ -107,6 +108,14 @@ describe("notification settings", () => {
     const response = await put({ shareNotifications: false });
     expect(response.statusCode).toBe(200);
     expect(getNotificationSettings().shareNotifications).toBe(false);
+  });
+
+  it("refuses turning document reminders back on without a mail server, but not keeping them on", async () => {
+    configureMail();
+    await put({ shareNotifications: false, documentReminders: false });
+    db.prepare("DELETE FROM app_settings WHERE key = 'mail_settings'").run();
+    expect((await put({ shareNotifications: false, documentReminders: true })).statusCode).toBe(400);
+    expect(getNotificationSettings().documentReminders).toBe(false);
   });
 
   it("is admin-only, and records the change", async () => {

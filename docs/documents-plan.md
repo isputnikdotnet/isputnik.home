@@ -1138,6 +1138,9 @@ Answered 2026-12-02 (owner: "Yes, start L1"), from the lifecycle plan:
 2. **Expiry reminders: everyone who can open the document**, on the Documents page
    and the Home card, computed when they look (never stored, so no title reaches the
    main database). Email off unless turned on, and without titles.
+   **Email changed 2026-12-05 (owner):** an email reminder is set on the paper, by
+   whoever gives it a valid-until date, for the people they choose — see "Email
+   reminders" under L1. The in-app line and badge still go to everyone who can open it.
 3. **L1 before the release; L2 and L3 after.**
 
 Open, 2026-12-02:
@@ -1494,12 +1497,24 @@ As planned above, with these details:
 - **Reminders**: `due {expiring, expired}` in the catalog answer, and
   `documentsDue` on `/api/home/libraries` as the Documents card's badge. Both are
   counted per request from what the person may open; nothing is stored.
-- **Email reminders** (built 2026-12-02, after L1): Control panel › Notifications ›
-  "Email reminders for expiring documents", off by default and refused without a
-  mail relay. The lifecycle job emails each person who can open papers expiring
-  within 60 days or expired: counts and a link, never a title
-  (`document/reminders.ts`). Each document is told once per person, kind and
-  valid-until date (`document_reminders_sent`, documents database).
+- **Email reminders — per paper** (owner, 2026-12-05; replaces the 2026-12-02
+  broadcast to everyone who could open a library, which was all-or-nothing and noisy
+  in a shared "Family papers"). Whoever edits a paper's valid-until date sets its
+  reminder beside it:
+  - **When:** 1 week, 1 month, 3 months or 1 year before, and optionally again on the
+    day it expires. A new reminder starts on for the person setting the date, 1 month
+    before, and the day itself.
+  - **Who:** people and groups chosen from those who can open the paper's library. Sent
+    to those who still can, when it goes out; a group is its members on that day.
+  - **What it says:** the library and the date, never a title, file name or sender.
+  - **Where it is kept:** `document_reminders` in the documents database (encrypted
+    with it), what was sent in `document_reminders_sent`, once per paper, person,
+    kind and date. Clearing the date clears the reminder.
+  - **The server's switch** (Control panel › Notifications, "Document reminders") now
+    says whether this server sends them at all; it is on by default, since nothing is
+    sent until someone sets a reminder. Without mail, or with the switch off, the
+    paper's form says so instead of taking a reminder that would never go.
+  Papers that had a date before this get no email until someone sets one.
 
 ### L2 — Recycle bin and deletion protection
 

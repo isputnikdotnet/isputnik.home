@@ -94,7 +94,15 @@ export interface DocumentDetail extends DocumentItem {
   canProtect?: boolean;
   /** What it is kept by, and when a rule sends it to the bin (L3). */
   retention?: RetentionPlan;
+  /** The email reminder set on it; sent only to whoever may edit it, else null. */
+  reminder?: { leadDays: number; onDay: boolean; recipients: ReminderRecipient[] } | null;
+  /** Whether a reminder would go out: "noMail" without a relay, "off" when the
+   *  server's switch is off. Null for someone who may not edit it. */
+  reminderDelivery?: ReminderDelivery | null;
 }
+
+export interface ReminderRecipient { type: "user" | "group"; id: string; name: string }
+export type ReminderDelivery = "ok" | "noMail" | "off";
 
 /** A document waiting in the recycle bin (GET …/documents/bin). */
 export interface BinEntry {

@@ -8,9 +8,12 @@ import type { AppSettingRow } from "../db/rows.js";
 // for security alerts has not thereby agreed to mail the household about routine
 // activity.
 //
-// Every flag defaults OFF. Notifications are the kind of thing that has to be
-// asked for — an upgrade that quietly starts emailing five family members is a
-// worse outcome than one where the admin has to find the switch.
+// Every flag defaults OFF but one. Notifications are the kind of thing that has to
+// be asked for — an upgrade that quietly starts emailing five family members is a
+// worse outcome than one where the admin has to find the switch. Document
+// reminders are the exception (owner, 2026-12-05): each is asked for on the paper,
+// for chosen people, so the switch only says whether this server sends them at
+// all, and nothing goes out until someone sets one.
 //
 // Each is gated on isMailConfigured() as well, so nothing here can be true in a
 // way that matters until there is somewhere to send it. The Control panel greys
@@ -24,15 +27,16 @@ export interface NotificationSettings {
   shareNotifications: boolean;
   /** Email the recipient when a family member sends them something ("Send to"). */
   recommendationNotifications: boolean;
-  /** Email the people who can open them when documents are about to expire, or
-   *  have. Counts and a link only: never a title (docs/documents-plan.md, L1). */
+  /** Send the reminders set on papers about to expire, or expired, to the people
+   *  chosen on each. The library and the date only: never a title
+   *  (docs/documents-plan.md, L1). */
   documentReminders: boolean;
 }
 
 const EMPTY: NotificationSettings = {
   shareNotifications: false,
   recommendationNotifications: false,
-  documentReminders: false
+  documentReminders: true
 };
 
 export function getNotificationSettings(): NotificationSettings {

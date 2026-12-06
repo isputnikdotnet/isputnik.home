@@ -1739,6 +1739,31 @@
       "archived": "Archived",
       "scheduled": "Scheduled for deletion"
     },
+    "reminder": {
+      "toggle": "Email a reminder before it expires",
+      "when": "When",
+      "lead": {
+        "d7": "1 week before",
+        "d30": "1 month before",
+        "d90": "3 months before",
+        "d365": "1 year before"
+      },
+      "onDay": "And again on the day it expires",
+      "who": "Who gets it",
+      "nobody": "Nobody yet: add someone below.",
+      "add": "Add a person or group",
+      "addPlaceholder": "Choose…",
+      "groupOption": "{{name}} (group)",
+      "remove": "Remove {{name}}",
+      "note": "Only people who can open this document can get it. The email names the library and the date, never the document.",
+      "peopleFailed": "Unable to load who can get it",
+      "noMailTitle": "Email isn't set up",
+      "noMailBody": "The reminder is kept, but nothing is sent until the server has an email account.",
+      "noMailAction": "Set up email",
+      "offTitle": "Document reminders are turned off",
+      "offBody": "The reminder is kept, but this server sends none until an administrator turns them on under Notifications.",
+      "offAction": "Open Notifications"
+    },
     "lifecycle": {
       "autoArchive": "Archive it by itself when it expires",
       "archive": "Archive",

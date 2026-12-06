@@ -1,6 +1,7 @@
-// Email reminders about expiring documents (reminders.ts): off until an
-// administrator turns them on, only with a mail relay, never with a title, once
-// per document, person and date, and only to people who may open the document.
+// Email reminders about expiring documents (reminders.ts; docs/documents-plan.md,
+// L1, "per paper"): set on a paper for chosen people, sent when due, only with a
+// mail relay and the server's switch, never with a title, once per paper, person,
+// kind and date, and only to people who can still open the paper.
 import { vi } from "vitest";
 
 // Only the transport is faked; the switch and "is mail set up" stay real.
@@ -49,7 +50,7 @@ beforeEach(async () => {
   dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "documents-reminders-")));
   thumbs = fs.mkdtempSync(path.join(os.tmpdir(), "documents-reminders-thumbs-"));
   resetDb();
-  for (const table of ["document_items", "document_pages", "document_text", "document_item_category", "document_item_correspondent", "document_notes", "activity_logs", "item_model_scans", "jobs", "document_lifecycle", "document_reminders_sent", "document_disposal_notices"]) {
+  for (const table of ["document_items", "document_pages", "document_text", "document_item_category", "document_item_correspondent", "document_notes", "activity_logs", "item_model_scans", "jobs", "document_lifecycle", "document_reminders", "document_reminders_sent", "document_disposal_notices"]) {
     db.prepare(`DELETE FROM ${table}`).run();
   }
   db.prepare("DELETE FROM app_settings WHERE key IN ('documents.categories_seeded', 'documents.tray')").run();
@@ -105,68 +106,111 @@ const configureMail = () => db.prepare("INSERT OR REPLACE INTO app_settings (key
 const switchOn = () => db.prepare("INSERT OR REPLACE INTO app_settings (key, value) VALUES ('notification_settings', ?)").run(JSON.stringify({ documentReminders: true }));
 const sentTo = () => mail.mock.calls.map(([message]) => (message as { to: string }).to).sort();
 
-describe("email reminders about expiring documents", () => {
+describe("email reminders set on a paper", () => {
+  // Seed users' ids are their names.
+  const forUser = (...names: string[]) => names.map((name) => ({ type: "user", id: name }));
+  const remind = (who: string, file: string, reminder: unknown, extra: Record<string, unknown> = {}) => edit(who, file, { ...extra, reminder });
+  const detailOf = async (who: string, file: string) =>
+    ((await as(who, "GET", `/api/library/documents/${idOf(file)}`)).json() as { document: { reminder: { recipients: { name: string }[] } | null; reminderDelivery: string | null } }).document;
+
   beforeEach(async () => {
     mail.mockClear();
     db.prepare("DELETE FROM app_settings WHERE key IN ('mail_settings', 'notification_settings')").run();
-    await edit("mum", "Passport.pdf", { expiresOn: day(20) });
-    await edit("mum", "Tax 2024.pdf", { expiresOn: day(-2) });
-    await edit("guest", "Secret.pdf", { expiresOn: day(5) });
+    db.prepare("DELETE FROM document_reminders").run();
+    configureMail();
   });
 
-  it("are not sent until switched on, and not without a mail relay", () => {
-    configureMail();
+  it("go only to the people chosen on the paper, naming the library and date, never the paper", async () => {
+    expect((await remind("mum", "Passport.pdf", { leadDays: 30, onDay: true, recipients: forUser("mum") }, { expiresOn: day(20) })).statusCode).toBe(200);
+    // A date with no reminder tells nobody, though dad can open it.
+    await edit("mum", "Tax 2024.pdf", { expiresOn: day(5) });
+    expect(sendExpiryReminders()).toBe(1);
+    expect(sentTo()).toEqual(["mum@test.local"]);
+    const message = mail.mock.calls[0][0] as { subject: string; text: string; html: string };
+    expect(message.text).toContain("A document in “papers” expires on");
+    for (const word of ["Passport", "Tax", ".pdf"]) expect(`${message.subject} ${message.text} ${message.html}`).not.toContain(word);
+  });
+
+  it("wait for the lead time, tell once, and again on the day only when asked", async () => {
+    await remind("mum", "Passport.pdf", { leadDays: 7, onDay: false, recipients: forUser("mum", "dad") }, { expiresOn: day(20) });
     expect(sendExpiryReminders()).toBe(0);
-    db.prepare("DELETE FROM app_settings WHERE key = 'mail_settings'").run();
-    switchOn();
+    await edit("mum", "Passport.pdf", { expiresOn: day(5) });
+    expect(sendExpiryReminders()).toBe(2);
     expect(sendExpiryReminders()).toBe(0);
+    // Expiring today with "on the day" off: nothing more.
+    await edit("mum", "Passport.pdf", { expiresOn: day(0) });
+    expect(sendExpiryReminders()).toBe(0);
+    await remind("mum", "Passport.pdf", { leadDays: 7, onDay: true, recipients: forUser("mum") });
+    expect(sendExpiryReminders()).toBe(1);
+    expect((mail.mock.calls.at(-1)![0] as { text: string }).text).toContain("expires today");
+  });
+
+  it("reach a group's members who can open the paper, and nobody who cannot", async () => {
+    db.prepare("INSERT INTO user_groups (id, name, created_by) VALUES ('parents', 'Parents', 'admin')").run();
+    for (const member of ["mum", "dad", "guest"]) db.prepare("INSERT INTO group_members (group_id, user_id) VALUES ('parents', ?)").run(member);
+    await remind("mum", "Passport.pdf", { leadDays: 30, onDay: true, recipients: [{ type: "group", id: "parents" }] }, { expiresOn: day(10) });
+    expect(sendExpiryReminders()).toBe(2);
+    // guest is in the group but cannot open "papers".
+    expect(sentTo()).toEqual(["dad@test.local", "mum@test.local"]);
+  });
+
+  it("refuse someone who cannot open the paper, a reminder with no date, and an odd lead time", async () => {
+    expect((await remind("mum", "Passport.pdf", { leadDays: 30, onDay: true, recipients: forUser("guest") }, { expiresOn: day(10) })).statusCode).toBe(400);
+    expect((await remind("mum", "Tax 2025.pdf", { leadDays: 30, onDay: true, recipients: forUser("mum") })).statusCode).toBe(400);
+    expect((await remind("mum", "Passport.pdf", { leadDays: 12, onDay: true, recipients: forUser("mum") }, { expiresOn: day(10) })).statusCode).toBe(400);
+  });
+
+  it("are told afresh for a new date, cleared with the date, and shown only to editors", async () => {
+    await remind("mum", "Passport.pdf", { leadDays: 30, onDay: true, recipients: forUser("mum") }, { expiresOn: day(10) });
+    const toMum = await detailOf("mum", "Passport.pdf");
+    expect(toMum.reminder!.recipients.map((recipient) => recipient.name)).toEqual(["mum"]);
+    expect(toMum.reminderDelivery).toBe("ok");
+    const toDad = await detailOf("dad", "Passport.pdf");
+    expect(toDad.reminder).toBeNull();
+    expect(toDad.reminderDelivery).toBeNull();
+
+    expect(sendExpiryReminders()).toBe(1);
+    await edit("mum", "Passport.pdf", { expiresOn: day(12) });
+    expect(sendExpiryReminders()).toBe(1);
+    await edit("mum", "Passport.pdf", { expiresOn: null });
+    expect(db.prepare("SELECT COUNT(*) AS n FROM docs.document_reminders").get()).toEqual({ n: 0 });
+  });
+
+  it("are not sent with the server's switch off or without a mail relay, and the form is told", async () => {
+    await remind("mum", "Passport.pdf", { leadDays: 30, onDay: true, recipients: forUser("mum") }, { expiresOn: day(10) });
+    db.prepare("INSERT OR REPLACE INTO app_settings (key, value) VALUES ('notification_settings', ?)").run(JSON.stringify({ documentReminders: false }));
+    expect(sendExpiryReminders()).toBe(0);
+    expect((await detailOf("mum", "Passport.pdf")).reminderDelivery).toBe("off");
+    db.prepare("DELETE FROM app_settings WHERE key IN ('mail_settings', 'notification_settings')").run();
+    expect(sendExpiryReminders()).toBe(0);
+    expect((await detailOf("mum", "Passport.pdf")).reminderDelivery).toBe("noMail");
     expect(mail).not.toHaveBeenCalled();
   });
 
-  it("go to each person who may open the papers, counted, with no title in them", () => {
-    configureMail();
-    switchOn();
-    expect(sendExpiryReminders()).toBe(3);
-    // mum and dad open "papers"; guest opens "other"; admin opens neither here.
-    const users = (db.prepare("SELECT id, email FROM users").all() as { id: string; email: string }[]);
-    const email = (id: string) => users.find((user) => user.id === id)!.email;
-    expect(sentTo()).toEqual([email("dad"), email("guest"), email("mum")].sort());
-    const toMum = mail.mock.calls.find(([message]) => (message as { to: string }).to === email("mum"))![0] as { subject: string; text: string; html: string };
-    expect(toMum.text).toContain("1 document expires within the next 60 days.");
-    expect(toMum.text).toContain("1 document has expired.");
-    for (const word of ["Passport", "Tax 2024", "Secret", ".pdf"]) {
-      expect(`${toMum.subject} ${toMum.text} ${toMum.html}`).not.toContain(word);
-    }
-  });
-
-  it("are sent once per document and date, and again for a new date", async () => {
-    configureMail();
-    switchOn();
-    sendExpiryReminders();
-    mail.mockClear();
+  it("skip archived papers", async () => {
+    await remind("mum", "Passport.pdf", { leadDays: 30, onDay: true, recipients: forUser("mum") }, { expiresOn: day(10) });
+    await as("mum", "POST", `/api/library/documents/${idOf("Passport.pdf")}/archive`, { archived: true });
     expect(sendExpiryReminders()).toBe(0);
-    await edit("mum", "Passport.pdf", { expiresOn: day(25) });
-    expect(sendExpiryReminders()).toBe(2);
-    // What was told is kept in the documents database.
-    expect((db.prepare("SELECT COUNT(*) AS n FROM docs.document_reminders_sent").get() as { n: number }).n).toBeGreaterThan(0);
   });
 
-  it("skip archived documents", async () => {
-    configureMail();
-    switchOn();
-    for (const file of ["Passport.pdf", "Tax 2024.pdf"]) {
-      await as("mum", "POST", `/api/library/documents/${idOf(file)}/archive`, { archived: true });
-    }
-    expect(sendExpiryReminders()).toBe(1);
+  it("list who may get one: the people and groups who can open the paper, for editors", async () => {
+    db.prepare("INSERT INTO user_groups (id, name, created_by) VALUES ('kids', 'Kids', 'admin')").run();
+    db.prepare("INSERT INTO group_members (group_id, user_id) VALUES ('kids', 'guest')").run();
+    const answer = (await as("mum", "GET", `/api/library/documents/${idOf("Passport.pdf")}/reminder-people`)).json() as { users: { id: string }[]; groups: unknown[] };
+    expect(answer.users.map((user) => user.id).sort()).toEqual(["dad", "mum"]);
+    expect(answer.groups).toEqual([]);
+    expect((await as("dad", "GET", `/api/library/documents/${idOf("Passport.pdf")}/reminder-people`)).statusCode).toBe(403);
   });
 
-  it("can be switched on from the Notifications settings only with a relay", async () => {
-    const off = await as("admin", "PUT", "/api/config/notifications", { shareNotifications: false, recommendationNotifications: false, documentReminders: true });
-    expect(off.statusCode).toBe(400);
+  it("are on by default, and the switch can be turned back on only with a relay", async () => {
+    db.prepare("INSERT OR REPLACE INTO app_settings (key, value) VALUES ('notification_settings', ?)").run(JSON.stringify({ documentReminders: false }));
+    db.prepare("DELETE FROM app_settings WHERE key = 'mail_settings'").run();
+    const refused = await as("admin", "PUT", "/api/config/notifications", { shareNotifications: false, recommendationNotifications: false, documentReminders: true });
+    expect(refused.statusCode).toBe(400);
+    db.prepare("DELETE FROM app_settings WHERE key = 'notification_settings'").run();
     configureMail();
-    const on = await as("admin", "PUT", "/api/config/notifications", { shareNotifications: false, recommendationNotifications: false, documentReminders: true });
-    expect(on.statusCode).toBe(200);
-    expect((on.json() as { notifications: { documentReminders: boolean } }).notifications.documentReminders).toBe(true);
+    const read = (await as("admin", "GET", "/api/config/notifications")).json() as { notifications: { documentReminders: boolean } };
+    expect(read.notifications.documentReminders).toBe(true);
   });
 });
 

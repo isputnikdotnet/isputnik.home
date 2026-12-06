@@ -27,7 +27,7 @@ export function NotificationsSection() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [mailConfigured, setMailConfigured] = useState(false);
-  const [settings, setSettings] = useState<NotificationsDto>({ shareNotifications: false, recommendationNotifications: false, documentReminders: false });
+  const [settings, setSettings] = useState<NotificationsDto>({ shareNotifications: false, recommendationNotifications: false, documentReminders: true });
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState("");
 

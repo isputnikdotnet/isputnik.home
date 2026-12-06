@@ -217,6 +217,20 @@ CREATE TABLE IF NOT EXISTS ${schema}.document_disposal_notices (
   PRIMARY KEY (item_id, user_id, dispose_on)
 );
 
+-- An email reminder set on one paper (docs/documents-plan.md, L1, "Email reminders
+-- — per paper"): how many days before its valid-until date, whether again on the
+-- day, and who — a JSON list of {"type": "user"|"group", "id"}. Who is told is
+-- worked out when it goes out: the people still able to open the paper. Here, not
+-- in the main database, for the same reason as the rest of a paper's lifecycle.
+CREATE TABLE IF NOT EXISTS ${schema}.document_reminders (
+  item_id    TEXT PRIMARY KEY,
+  lead_days  INTEGER NOT NULL CHECK (lead_days > 0),
+  on_day     INTEGER NOT NULL DEFAULT 1,
+  recipients TEXT NOT NULL DEFAULT '[]',
+  set_by     TEXT,
+  set_at     TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS ${schema}.document_reminders_sent (
   item_id    TEXT NOT NULL,
   user_id    TEXT NOT NULL,
@@ -245,7 +259,7 @@ CREATE TABLE IF NOT EXISTS ${schema}.document_sealed_covers (
  *  full-text index is copied by its columns: its shadow tables are its own. */
 const PLAIN_TABLES = [
   "document_items", "document_pages", "document_item_category", "document_tags",
-  "document_item_correspondent", "document_notes", "document_auto_filled", "document_lifecycle", "document_reminders_sent", "document_disposal_notices", "document_bin", "document_sealed_files", "document_sealed_covers"
+  "document_item_correspondent", "document_notes", "document_auto_filled", "document_lifecycle", "document_reminders", "document_reminders_sent", "document_disposal_notices", "document_bin", "document_sealed_files", "document_sealed_covers"
 ] as const;
 /** Tables that belong to no one document: copied with the rest, but not
  *  forgotten or swept by document id. */

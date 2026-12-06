@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useContext, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Archive, ArchiveRestore, ArrowLeft, CalendarClock, CalendarDays, Download, ExternalLink, FileText, FolderInput, FolderOpen, History, Info,
@@ -20,6 +20,8 @@ import { SuggestInput } from "../../shared/SuggestInput";
 import { useIsMobile } from "../../shared/useIsMobile";
 import { TagEditor } from "../../shared/tags/TagEditor";
 import { useTagSuggestions } from "../../shared/tags/useTagSuggestions";
+import { SessionContext } from "../../app/SessionContext";
+import { DEFAULT_LEAD_DAYS, ReminderFields, type ReminderDraft } from "./ReminderFields";
 import { DeleteDocuments } from "./DeleteDocuments";
 import { DocumentHistoryDialog } from "./DocumentHistory";
 import { MoveDocuments, type MoveOutcome } from "./MoveDocuments";
@@ -188,7 +190,7 @@ export function DocumentPage({ id }: { id: string }) {
   );
 }
 
-interface Draft {
+interface Draft extends ReminderDraft {
   title: string;
   categoryId: string;
   date: string;
@@ -216,8 +218,19 @@ const draftOf = (doc: DocumentDetail): Draft => ({
   // The document's own rule, when it has one; otherwise a sensible start.
   retentionFrom: doc.retention?.source === "document" && doc.retention.rule ? doc.retention.rule.from : "paper",
   period: doc.retention?.source === "document" && doc.retention.rule ? periodKey(doc.retention.rule.months, doc.retention.rule.days) : "m84",
-  disposeOn: doc.retention?.source === "document" && doc.retention.rule?.disposeOn ? doc.retention.rule.disposeOn : ""
+  disposeOn: doc.retention?.source === "document" && doc.retention.rule?.disposeOn ? doc.retention.rule.disposeOn : "",
+  reminderOn: Boolean(doc.reminder),
+  leadDays: doc.reminder?.leadDays ?? DEFAULT_LEAD_DAYS,
+  onDay: doc.reminder?.onDay ?? true,
+  recipients: doc.reminder?.recipients ?? []
 });
+
+/** The reminder part of a draft as the server takes it: null for none. A reminder
+ *  needs a date and someone to tell. */
+function reminderOf(draft: Draft): Record<string, unknown> | null {
+  if (draft.expiresOn === "" || !draft.reminderOn || draft.recipients.length === 0) return null;
+  return { leadDays: draft.leadDays, onDay: draft.onDay, recipients: draft.recipients.map(({ type, id }) => ({ type, id })) };
+}
 
 /** The rule part of a draft as the server takes it; empty while it is incomplete. */
 function retentionChanges(draft: Draft): Record<string, unknown> {
@@ -238,6 +251,9 @@ function changesOf(saved: Draft, draft: Draft): Record<string, unknown> {
   // Without a date there is nothing to archive on; the server turns it off too.
   const autoArchive = draft.expiresOn !== "" && draft.autoArchive;
   if (autoArchive !== saved.autoArchive) changes.autoArchive = autoArchive;
+  // Clearing the date clears the reminder on the server by itself.
+  const reminder = reminderOf(draft);
+  if (draft.expiresOn !== "" && JSON.stringify(reminder) !== JSON.stringify(reminderOf(saved))) changes.reminder = reminder;
   if (draft.tags.join("\n") !== saved.tags.join("\n")) changes.tags = draft.tags;
   if (draft.correspondent.trim() !== saved.correspondent) changes.correspondent = draft.correspondent.trim() || null;
   if (draft.note.trim() !== saved.note) changes.note = draft.note.trim() || null;
@@ -289,6 +305,7 @@ function DocumentPanel({ doc, formatLabel, showText, onToggleText, onChanged, on
   // Whatever the server says now is what the form starts from again.
   useEffect(() => { setDraft(saved); }, [saved]);
 
+  const me = useContext(SessionContext)?.user ?? null;
   const changes = changesOf(saved, draft);
   const dirty = Object.keys(changes).length > 0;
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) => {
@@ -504,12 +521,34 @@ function DocumentPanel({ doc, formatLabel, showText, onToggleText, onChanged, on
                 />
               </PanelRow>
               <PanelRow icon={<CalendarClock size={17} />}>
-                <Field label={t("documents.field.validUntil")} type="date" value={draft.expiresOn} onChange={(value) => set("expiresOn", value)} required={false} />
+                <Field
+                  label={t("documents.field.validUntil")}
+                  type="date"
+                  value={draft.expiresOn}
+                  onChange={(value) => {
+                    set("expiresOn", value);
+                    // A first date starts a reminder for the person giving it, a
+                    // month before and on the day: most dates are set to be reminded.
+                    if (value !== "" && saved.expiresOn === "" && !saved.reminderOn && draft.recipients.length === 0 && me && doc.reminderDelivery === "ok") {
+                      setDraft((current) => ({ ...current, reminderOn: true, recipients: [{ type: "user", id: me.id, name: me.displayName }] }));
+                    }
+                  }}
+                  required={false}
+                />
                 {draft.expiresOn !== "" && (
                   <label className="field-checkbox document-panel-check">
                     <input type="checkbox" checked={draft.autoArchive} onChange={(event) => set("autoArchive", event.target.checked)} />
                     <span>{t("documents.lifecycle.autoArchive")}</span>
                   </label>
+                )}
+                {draft.expiresOn !== "" && doc.reminderDelivery !== undefined && doc.reminderDelivery !== null && (
+                  <ReminderFields
+                    documentId={doc.id}
+                    value={draft}
+                    delivery={doc.reminderDelivery}
+                    disabled={busy}
+                    onChange={(next) => { setDraft((current) => ({ ...current, ...next })); setJustSaved(false); }}
+                  />
                 )}
               </PanelRow>
               <PanelRow icon={<Tag size={17} />}>

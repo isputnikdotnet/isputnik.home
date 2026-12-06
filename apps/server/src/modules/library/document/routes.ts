@@ -62,6 +62,9 @@ import {
 import { autoFilledFields, clearAutoFilled, documentSuggestions, fillAllFromText, type AutoField } from "./filing.js";
 import { DOCUMENT_STATUSES, NOT_ARCHIVED, documentsDue, setDocumentArchived, setDocumentExpiry, statusCondition, today } from "./lifecycle.js";
 import {
+  MAX_REMINDER_RECIPIENTS, REMINDER_LEAD_DAYS, documentReminder, namedRecipients, reminderCandidates, reminderDelivery, setDocumentReminder
+} from "./reminders.js";
+import {
   RetentionError, addPeriod, autoDisposalOn, categoryRetention, previewCategoryRule, retentionPlan, scheduledDisposals,
   setAutoDisposal, setCategoryRetention, setDocumentRetention
 } from "./retention.js";
@@ -269,6 +272,12 @@ const editSchema = z.object({
   expiresOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
   // Archive it by itself once that date has passed.
   autoArchive: z.boolean().optional(),
+  // An email reminder before that date (L1, "per paper"); null takes it away.
+  reminder: z.object({
+    leadDays: z.number().int().refine((days) => (REMINDER_LEAD_DAYS as readonly number[]).includes(days)),
+    onDay: z.boolean(),
+    recipients: z.array(z.object({ type: z.enum(["user", "group"]), id: z.string().min(1).max(64) })).min(1).max(MAX_REMINDER_RECIPIENTS)
+  }).nullable().optional(),
   // What it is kept by (L3): forever, its category's rule, or its own. Needs the
   // right to delete, since a rule ends in deletion.
   retention: z.enum(["keep", "category", "delete"]).optional(),
@@ -1127,10 +1136,32 @@ export async function documentRoutesPlugin(app: FastifyInstance) {
       canProtect: caps.canDelete,
       // What it is kept by and, worked out now, when a rule sends it to the bin.
       retention: retentionPlan(row.id),
+      // The email reminder set on it, with names, for those who may see who gets
+      // it: whoever may edit it. Whether one would go out at all, beside it.
+      reminder: caps.canEdit ? reminderView(row.id) : null,
+      reminderDelivery: caps.canEdit ? reminderDelivery() : null,
       // Who opened it is the household's record, kept for administrators.
       canSeeHistory: user.role === "admin"
     };
   }
+
+  function reminderView(itemId: string) {
+    const reminder = documentReminder(itemId);
+    return reminder ? { ...reminder, recipients: namedRecipients(reminder.recipients) } : null;
+  }
+
+  // Who a reminder on this document may be for: the people who can open it, and
+  // the groups with one of them. For whoever may edit it.
+  app.get("/api/library/documents/:id/reminder-people", { preHandler: guarded }, async (request, reply) => {
+    const id = (request.params as { id: string }).id;
+    const row = readableDocument(request, id);
+    if (!row) return reply.code(404).send({ error: "Document not found" });
+    const user = request.user!;
+    if (!canUserWriteLibrary({ id: row.library_id }, user.id, user.role)) {
+      return reply.code(403).send({ error: "You can't edit documents in this library." });
+    }
+    return reply.send(reminderCandidates(row.library_id));
+  });
 
   app.get("/api/library/documents/:id", { preHandler: guarded, config: { previewSafe: true } }, async (request, reply) => {
     const row = readableDocument(request, (request.params as { id: string }).id);
@@ -1491,7 +1522,18 @@ export async function documentRoutesPlugin(app: FastifyInstance) {
     if (parsed.error) {
       return reply.code(400).send({ error: "Invalid document details", details: parsed.error });
     }
-    const { title, documentDate, categoryId, tags, correspondent, note, expiresOn, autoArchive, retention, retentionFrom, retentionMonths, retentionDays, disposeOn } = parsed.data;
+    const { title, documentDate, categoryId, tags, correspondent, note, expiresOn, autoArchive, reminder, retention, retentionFrom, retentionMonths, retentionDays, disposeOn } = parsed.data;
+    if (reminder) {
+      // A reminder is for a date: the one being saved, or the one it has.
+      const date = expiresOn !== undefined ? expiresOn : (db.prepare("SELECT expires_on FROM document_lifecycle WHERE item_id = ?").get(id) as { expires_on: string | null } | undefined)?.expires_on ?? null;
+      if (!date) return reply.code(400).send({ error: "Set the date it is valid until before a reminder." });
+      const candidates = reminderCandidates(row.library_id);
+      const allowed = (recipient: { type: "user" | "group"; id: string }) =>
+        (recipient.type === "user" ? candidates.users : candidates.groups).some((candidate) => candidate.id === recipient.id);
+      if (!reminder.recipients.every(allowed)) {
+        return reply.code(400).send({ error: "A reminder can only be for people who can open this document." });
+      }
+    }
     if (retention !== undefined && !libraryCapabilities({ id: row.library_id }, user.id, user.role).canDelete) {
       return reply.code(403).send({ error: "You may not delete documents in this library, so you may not set when they are deleted." });
     }
@@ -1531,6 +1573,12 @@ export async function documentRoutesPlugin(app: FastifyInstance) {
       if (correspondent !== undefined) setDocumentCorrespondent(id, correspondent);
       if (note !== undefined) setDocumentNote(id, note);
       if (expiresOn !== undefined || autoArchive !== undefined) setDocumentExpiry(id, expiresOn, autoArchive);
+      // No date, nothing to remind about.
+      if (expiresOn === null) setDocumentReminder(id, null, user.id);
+      else if (reminder !== undefined) {
+        const unique = reminder ? [...new Map(reminder.recipients.map((recipient) => [`${recipient.type}:${recipient.id}`, recipient])).values()] : [];
+        setDocumentReminder(id, reminder ? { ...reminder, recipients: unique } : null, user.id);
+      }
       if (retention !== undefined) {
         setDocumentRetention(id, retention, retention === "delete" && retentionFrom
           ? { from: retentionFrom, months: retentionMonths ?? 0, days: retentionDays ?? 0, disposeOn: disposeOn ?? null }

@@ -989,7 +989,7 @@
   },
   "notifications": {
     "headDescription": "What the app may email people about, beyond the mail they asked for.",
-    "intro": "These are switched off until you turn them on. Security alerts, sign-in codes and “Send to e-reader” are unaffected either way — those are either asked for or too important to be optional.",
+    "intro": "Sharing and Send to are switched off until you turn them on; document reminders are on, since each one is set on a paper for chosen people. Security alerts, sign-in codes and “Send to e-reader” are unaffected either way — those are either asked for or too important to be optional.",
     "loadFailed": "Unable to load notification settings",
     "saveFailed": "Unable to save notification settings",
     "settingsTitle": "Notification settings",
@@ -1002,8 +1002,8 @@
     "shareLabel": "Email when something is shared",
     "recommendLabel": "Email when a family member sends something",
     "documentsLegend": "Documents",
-    "documentsLabel": "Email reminders about documents",
-    "documentsDesc": "Once a night, email each person who can open documents that expire within 60 days or have expired. The email only counts them and links to Documents: it never names a document, a file or who it is from. Each document is mentioned once per valid-until date; archived ones never. With Delete by retention rules on, each person who may delete in a library is also told two weeks ahead how many of its documents a rule will send to the recycle bin, again without naming them."
+    "documentsLabel": "Send document reminders",
+    "documentsDesc": "Whoever gives a paper a valid-until date can set a reminder on it: how long before, and for whom among those who can open it. Once a night the reminders that are due go out. An email names the library and the date and links to Documents: it never names a document, a file or who it is from. Archived papers are never mentioned. Turned off, no reminder is sent. With Delete by retention rules on, each person who may delete in a library is also told two weeks ahead how many of its documents a rule will send to the recycle bin, again without naming them."
   },
   "opds": {
     "title": "Reader access",

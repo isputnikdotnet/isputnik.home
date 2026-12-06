@@ -363,6 +363,16 @@ export interface DocumentPageRow {
   chars: number;
 }
 
+/** `document_reminders` */
+export interface DocumentReminderRow {
+  item_id: string;
+  lead_days: number;
+  on_day: number;
+  recipients: string;
+  set_by: string | null;
+  set_at: string;
+}
+
 /** `document_reminders_sent` */
 export interface DocumentRemindersSentRow {
   item_id: string;
@@ -1889,6 +1899,7 @@ export interface TableRows {
   document_lifecycle: DocumentLifecycleRow;
   document_notes: DocumentNoteRow;
   document_pages: DocumentPageRow;
+  document_reminders: DocumentReminderRow;
   document_reminders_sent: DocumentRemindersSentRow;
   document_sealed_covers: DocumentSealedCoverRow;
   document_sealed_files: DocumentSealedFileRow;

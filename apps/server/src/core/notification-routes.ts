@@ -14,7 +14,7 @@ const notificationSchema = z.object({
   shareNotifications: z.boolean(),
   recommendationNotifications: z.boolean(),
   // Optional so a page from before it existed can still save the other two.
-  documentReminders: z.boolean().default(false)
+  documentReminders: z.boolean().default(true)
 });
 
 export async function notificationsPlugin(app: FastifyInstance) {
@@ -31,17 +31,23 @@ export async function notificationsPlugin(app: FastifyInstance) {
       return reply.code(400).send({ error: "Invalid notification settings", details: parsed.error });
     }
 
-    // Refused rather than quietly stored. A flag that is on while nothing can be
-    // delivered is a promise the server can't keep, and it would start mailing
-    // the moment someone unrelated configured SMTP months later.
-    if ((parsed.data.shareNotifications || parsed.data.recommendationNotifications || parsed.data.documentReminders) && !isMailConfigured()) {
+    // Switching something ON with nowhere to send it is refused rather than quietly
+    // stored: a promise the server can't keep, which would start mailing the moment
+    // someone configured SMTP months later. Only what changes from off to on counts —
+    // document reminders are on by default, and a save that turns sharing OFF while
+    // they stay on must still go through.
+    const before = getNotificationSettings();
+    const switchedOn = (parsed.data.shareNotifications && !before.shareNotifications)
+      || (parsed.data.recommendationNotifications && !before.recommendationNotifications)
+      || ((parsed.data.documentReminders ?? true) && !before.documentReminders);
+    if (switchedOn && !isMailConfigured()) {
       return reply.code(400).send({ error: "Set up an email server first — there is nowhere to send notifications." });
     }
 
     const next: NotificationSettings = {
       shareNotifications: parsed.data.shareNotifications,
       recommendationNotifications: parsed.data.recommendationNotifications,
-      documentReminders: parsed.data.documentReminders ?? false
+      documentReminders: parsed.data.documentReminders ?? true
     };
     setNotificationSettings(next, request.user!.id);
 
