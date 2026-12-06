@@ -3,6 +3,11 @@
 Every release, newest first. Generated from `apps/server/src/changelog.json` (the same
 text the app shows on its About page) by `npm run changelog` — edit that file, not this one.
 
+## 4.97.1 — Lost photos come back from the phone
+
+- **A photo whose file went missing can be backed up again.** If a phone’s backed-up photo disappeared from the server outside iSputnik — a folder moved or deleted by hand — and a rescan marked it missing, sending it again from PhotoSync was answered “already backed up” and nothing was stored. Now it is stored again. PhotoSync normally sends only new photos, so you may need to choose the photo for transfer by hand.
+- **A photo you deleted on purpose still stays deleted.** Deleting a photo in iSputnik, by hand or through Duplicate cleanup, is remembered: the phone sending it again does not bring it back, even after the Recycle Bin is emptied. An edited version of it is still backed up as new.
+
 ## 4.97.0 — Phone backup, set up step by step
 
 - **Set up phone backup in five steps.** While phone backup is off, **Applications › Gallery › Device Sync** now opens with **Phone backup is off** and a **Set up phone backup** button. A window walks you through how it works, where members’ photos go (the storage location already holding your libraries is picked for you, with a size limit for each member), which networks may send photos (the one your browser is on now is already ticked, and your trusted networks are offered), and what phones are told. Nothing is saved until the last step, **Turn on and add my phone**, which turns it all on and opens **Add a phone** on your Profile so you can try it on your own phone first. Every setting stays on Device Sync afterwards.

@@ -1,5 +1,13 @@
 [
   {
+    "version": "4.97.1",
+    "label": "Lost photos come back from the phone",
+    "changes": [
+      "**A photo whose file went missing can be backed up again.** If a phone’s backed-up photo disappeared from the server outside iSputnik — a folder moved or deleted by hand — and a rescan marked it missing, sending it again from PhotoSync was answered “already backed up” and nothing was stored. Now it is stored again. PhotoSync normally sends only new photos, so you may need to choose the photo for transfer by hand.",
+      "**A photo you deleted on purpose still stays deleted.** Deleting a photo in iSputnik, by hand or through Duplicate cleanup, is remembered: the phone sending it again does not bring it back, even after the Recycle Bin is emptied. An edited version of it is still backed up as new."
+    ]
+  },
+  {
     "version": "4.97.0",
     "label": "Phone backup, set up step by step",
     "changes": [
