@@ -1,12 +1,10 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Archive, ArchiveRestore, Download, Eye, FilePlus2, FolderInput, History, Pencil, ScanText } from "lucide-react";
+import { Archive, ArchiveRestore, Download, Eye, FilePlus2, FolderInput, Pencil, ScanText } from "lucide-react";
 import { api } from "../../api";
-import { Button } from "../../shared/Button";
 import { MessageBox } from "../../shared/MessageBox";
-import { Modal } from "../../shared/Modal";
 import { formatDateTime } from "../../shared/dates";
-import type { DocumentDetail, DocumentHistory } from "./types";
+import type { DocumentHistory } from "./types";
 
 const ICONS: Record<string, typeof Eye> = {
   viewed: Eye,
@@ -47,23 +45,22 @@ function collapseRepeats(events: HistoryEvent[]): { event: HistoryEvent; times: 
 // (and whether from outside the home network), edited, moved or had it read
 // again — and, last, how it came into the library. Administrators only; the
 // server keeps the record (activity_logs) and never says what the paper is.
-export function DocumentHistoryDialog({ doc, onClose }: { doc: DocumentDetail; onClose: () => void }) {
+// Drawn in the details panel's Activity tab, asked for when the tab opens.
+export function DocumentHistoryList({ documentId }: { documentId: string }) {
   const { t } = useTranslation();
   const [history, setHistory] = useState<DocumentHistory | null>(null);
   const [error, setError] = useState("");
 
   useEffect(() => {
     let live = true;
-    api<DocumentHistory>(`/api/library/documents/${encodeURIComponent(doc.id)}/history`)
+    api<DocumentHistory>(`/api/library/documents/${encodeURIComponent(documentId)}/history`)
       .then((answer) => { if (live) setHistory(answer); })
       .catch((err: unknown) => { if (live) setError(err instanceof Error ? err.message : t("documents.history.loadFailed")); });
     return () => { live = false; };
-  }, [doc.id, t]);
+  }, [documentId, t]);
 
   return (
-    <Modal variant="panel" title={t("documents.history.title")} subtitle={doc.title} icon={<History size={20} />} onClose={onClose} className="document-history-modal">
-      {/* One block: a panel dialog lays its children out in a grid of its own. */}
-      <div className="document-history-body">
+    <div className="document-history-body">
       {error && <MessageBox tone="error" title={t("documents.history.loadFailed")}>{error}</MessageBox>}
       {!history && !error && <p className="muted">{t("documents.history.loading")}</p>}
       {history && (
@@ -102,10 +99,6 @@ export function DocumentHistoryDialog({ doc, onClose }: { doc: DocumentDetail; o
       )}
       {history?.events.length === 0 && <p className="muted">{t("documents.history.empty")}</p>}
       {history?.more && <p className="muted">{t("documents.history.more", { count: history.events.length })}</p>}
-      <div className="modal-actions">
-        <Button variant="secondary" onClick={onClose}>{t("common.close")}</Button>
-      </div>
-      </div>
-    </Modal>
+    </div>
   );
 }

@@ -60,7 +60,7 @@ describe("a document's retention rule", () => {
     expect(screen.getByLabelText("Counted from")).toHaveValue("paper");
     expect(screen.getByLabelText("After")).toHaveValue("m84");
     expect(screen.getByText("Save to see when this rule sends it to the recycle bin.")).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    await userEvent.click(screen.getByRole("button", { name: "Save changes" }));
     await waitFor(() => expect(mockApi).toHaveBeenCalledWith("/api/library/documents/d1", {
       method: "PATCH", body: JSON.stringify({ retention: "delete", retentionFrom: "paper", retentionMonths: 84, retentionDays: 0 })
     }));

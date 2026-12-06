@@ -48,8 +48,9 @@ export function SelectField<T extends string>({
   /** Options under their own headings, after the loose ones. */
   groups?: SelectFieldGroup<T>[];
   onChange: (value: T) => void;
-  /** What the field is for — a library, a span of time. Decorative: it never changes
-   *  with the selection, so the label still carries the meaning. */
+  /** What the field is for — a library, a span of time — or, where each choice has
+   *  an icon of its own (a document category), the chosen one's. Decorative either
+   *  way: the label still carries the meaning. */
   icon?: ReactNode;
   /** A line under the control, for what the label has no room to say. */
   hint?: ReactNode;

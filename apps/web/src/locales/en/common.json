@@ -1540,6 +1540,12 @@
     "loadingMore": "Loading…",
     "addedOn": "Added {{date}}",
     "opening": "Opening…",
+    "page": {
+      "where": "Where this document is",
+      "about": "About this document",
+      "ocr": "OCR",
+      "more": "More actions"
+    },
     "openFailedTitle": "Unable to open this document",
     "noPreviewTitle": "No preview in the browser",
     "noPreviewBody": "{{format}} files cannot be shown here. Download the file to open it.",
@@ -1706,7 +1712,9 @@
       "readAgain": "Read again",
       "readingAgain": "Queuing…",
       "readAgainQueued": "It will be read again in the background.",
-      "readAgainFailed": "Unable to read it again"
+      "readAgainFailed": "Unable to read it again",
+      "detailsTab": "Details",
+      "activityTab": "Activity"
     },
     "history": {
       "title": "History",
@@ -1951,7 +1959,8 @@
     "readingNote": {
       "title": "Documents won't send papers over this connection yet",
       "body": "This address is HTTP, so the connection isn't encrypted. Documents sends this engine readable copies of papers to read their text, so it waits until you allow this exact address."
-    }
+    },
+    "saveChanges": "Save changes"
   },
   "setupPrompt": {
     "notNow": "Not now"

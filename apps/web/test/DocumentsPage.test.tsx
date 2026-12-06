@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -20,6 +20,23 @@ const paper = (over: Partial<DocumentItem>): DocumentItem => ({
   addedAt: "2026-11-20T10:00:00.000Z", fileUrl: "/api/library/documents/d1/file", previewUrl: null, coverUrl: null, match: null, category: null, tags: [], correspondent: null,
   expiresOn: null, autoArchive: false, archivedAt: null, archivedBy: null, ...over
 });
+
+/** Opens the header's ⋯ menu and finds one of its actions. */
+async function action(name: string): Promise<HTMLElement> {
+  await userEvent.click(await screen.findByRole("button", { name: "More actions" }));
+  return screen.findByRole("menuitem", { name });
+}
+
+/** What the header's ⋯ menu offers: nothing when there is no menu. */
+async function actions(): Promise<string[]> {
+  await screen.findByRole("heading", { level: 1, name: "Passport" });
+  const more = screen.queryByRole("button", { name: "More actions" });
+  if (!more) return [];
+  await userEvent.click(more);
+  const names = screen.getAllByRole("menuitem").map((item) => item.textContent ?? "");
+  await userEvent.keyboard("{Escape}");
+  return names;
+}
 
 let catalog: DocumentCatalog;
 let detail: DocumentDetail;
@@ -114,6 +131,22 @@ describe("the Documents page", () => {
     await waitFor(() => expect(lastQuery).toMatchObject({ sort: "expires" }));
   });
 
+  it("keeps a ticked status in the Filters box when nothing is in it any more, so it can be unticked", async () => {
+    // Kept from earlier in the session; nothing is expiring or expired now.
+    sessionStorage.setItem("documents.list", JSON.stringify({ filters: { status: ["expiring", "expired"] } }));
+    catalog = { ...catalog, documents: [], total: 0 };
+    render(<DocumentsPage />);
+    await userEvent.click(await screen.findByRole("button", { name: "Filters" }));
+    await userEvent.click(await screen.findByRole("button", { name: /^Status/ }));
+    const expiring = await screen.findByRole("checkbox", { name: "Expiring soon" });
+    expect(expiring).toBeChecked();
+    expect(screen.getByRole("checkbox", { name: "Expired" })).toBeChecked();
+    // Archived is in nothing and not ticked: still left out.
+    expect(screen.queryByRole("checkbox", { name: "Archived" })).toBeNull();
+    await userEvent.click(expiring);
+    await waitFor(() => expect(lastQuery).toMatchObject({ filters: { status: ["expired"] } }));
+  });
+
   it("asks the server again when the search changes", async () => {
     render(<DocumentsPage />);
     await screen.findByRole("link", { name: /Passport/ });
@@ -157,7 +190,7 @@ describe("the Documents page", () => {
     render(<DocumentPage id="d1" />);
     expect(await screen.findByText("No preview in the browser")).toBeInTheDocument();
     // Someone who may only read sees the details as text, and nothing to save.
-    expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Save changes" })).toBeNull();
     expect(screen.queryByLabelText("Title")).toBeNull();
   });
 
@@ -165,17 +198,28 @@ describe("the Documents page", () => {
     render(<DocumentPage id="d1" />);
     const title = await screen.findByLabelText("Title");
     // Nothing changed yet: nothing to save.
-    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Save changes" })).toBeDisabled();
     await userEvent.clear(title);
     await userEvent.type(title, "Mum's passport");
     await userEvent.type(screen.getByLabelText("Date on the paper"), "2019-06-03");
-    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    await userEvent.click(screen.getByRole("button", { name: "Save changes" }));
     await waitFor(() => expect(mockApi).toHaveBeenCalledWith("/api/library/documents/d1", {
       method: "PATCH", body: JSON.stringify({ title: "Mum's passport", documentDate: "2019-06-03" })
     }));
     expect(await screen.findByRole("heading", { name: "Mum's passport" })).toBeInTheDocument();
     expect(screen.getByText("Saved")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Save changes" })).toBeDisabled();
+  });
+  it("puts back what is saved on Cancel, without sending anything", async () => {
+    render(<DocumentPage id="d1" />);
+    const title = await screen.findByLabelText("Title");
+    expect(screen.getByRole("button", { name: "Cancel" })).toBeDisabled();
+    await userEvent.type(title, " (old)");
+    expect(screen.getByText("Unsaved changes")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(title).toHaveValue("Passport");
+    expect(screen.getByRole("button", { name: "Save changes" })).toBeDisabled();
+    expect(mockApi).not.toHaveBeenCalledWith("/api/library/documents/d1", expect.objectContaining({ method: "PATCH" }));
   });
 });
 
@@ -193,7 +237,7 @@ describe("categories and tags on documents", () => {
     render(<DocumentPage id="d1" />);
     await screen.findByRole("option", { name: "Medical" });
     await userEvent.selectOptions(screen.getByLabelText("Category"), "c-tax");
-    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    await userEvent.click(screen.getByRole("button", { name: "Save changes" }));
     await waitFor(() => expect(mockApi).toHaveBeenCalledWith("/api/library/documents/d1", {
       method: "PATCH", body: JSON.stringify({ categoryId: "c-tax" })
     }));
@@ -261,7 +305,7 @@ describe("encrypted libraries", () => {
   it("says of a document that it is kept encrypted", async () => {
     detail = { ...detail, encrypted: true };
     render(<DocumentPage id="d1" />);
-    expect(await screen.findByText("Encrypted")).toBeInTheDocument();
+    expect(within(await screen.findByRole("list", { name: "About this document" })).getByText("Encrypted")).toBeInTheDocument();
   });
 });
 
@@ -304,14 +348,13 @@ describe("moving documents to another library", () => {
 
   it("offers Move in the viewer only to someone who may take the document out", async () => {
     render(<DocumentPage id="d1" />);
-    await screen.findByRole("heading", { name: "Passport" });
-    expect(screen.queryByRole("button", { name: "Move" })).toBeNull();
+    expect(await actions()).not.toContain("Move");
   });
 
   it("moves the open document from the viewer", async () => {
     detail = { ...detail, canMove: true };
     render(<DocumentPage id="d1" />);
-    await userEvent.click(await screen.findByRole("button", { name: "Move" }));
+    await userEvent.click(await action("Move"));
     await screen.findByRole("dialog", { name: "Move this document" });
     await userEvent.click(screen.getByRole("button", { name: "Move document" }));
     expect(await screen.findByText("1 document moved to Vault.")).toBeInTheDocument();
@@ -356,7 +399,7 @@ describe("deleting documents", () => {
   it("does not offer Delete on a protected document, and says why", async () => {
     detail = { ...detail, canDelete: true, protected: true, canProtect: true };
     render(<DocumentPage id="d1" />);
-    const remove = await screen.findByRole("button", { name: "Delete" });
+    const remove = await action("Delete");
     expect(remove).toBeDisabled();
     expect(remove).toHaveAttribute("title", expect.stringContaining("Protected from deletion"));
   });
@@ -371,19 +414,19 @@ describe("deleting documents", () => {
     render(<DocumentPage id="d1" />);
     await userEvent.click(await screen.findByRole("switch", { name: "Protect from deletion" }));
     expect(mockApi).toHaveBeenCalledWith("/api/library/documents/d1/protect", { method: "POST", body: JSON.stringify({ protected: true }) });
-    await waitFor(() => expect(screen.getByRole("button", { name: "Delete" })).toBeDisabled());
+    await waitFor(() => expect(screen.getByRole("switch", { name: "Protect from deletion" })).toBeChecked());
+    expect(await action("Delete")).toBeDisabled();
   });
 
   it("offers Delete in the viewer only to someone who may delete there, and names the document", async () => {
     render(<DocumentPage id="d1" />);
-    await screen.findByRole("heading", { name: "Passport" });
-    expect(screen.queryByRole("button", { name: "Delete" })).toBeNull();
+    expect(await actions()).not.toContain("Delete");
   });
 
   it("names the document it is about to delete", async () => {
     detail = { ...detail, canDelete: true };
     render(<DocumentPage id="d1" />);
-    await userEvent.click(await screen.findByRole("button", { name: "Delete" }));
+    await userEvent.click(await action("Delete"));
     expect(screen.getByText("Delete \"Passport\"?")).toBeInTheDocument();
   });
 });
@@ -445,7 +488,7 @@ describe("a document's correspondent, note, history and text", () => {
     await userEvent.click(await screen.findByRole("button", { name: "Passport Office" }));
     await userEvent.type(screen.getByLabelText("Note"), "Renew in 2030");
     expect(screen.getByText("Unsaved changes")).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    await userEvent.click(screen.getByRole("button", { name: "Save changes" }));
     await waitFor(() => expect(mockApi).toHaveBeenCalledWith("/api/library/documents/d1", {
       method: "PATCH", body: JSON.stringify({ correspondent: "Passport Office", note: "Renew in 2030" })
     }));
@@ -457,20 +500,20 @@ describe("a document's correspondent, note, history and text", () => {
     render(<DocumentPage id="d1" />);
     expect(await screen.findByText("Tax Office")).toBeInTheDocument();
     expect(screen.getByText("Paid")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Read again" })).toBeNull();
+    expect(await actions()).not.toContain("Read again");
   });
 
   it("offers History to an administrator only", async () => {
     render(<DocumentPage id="d1" />);
     await screen.findByRole("heading", { name: "Passport" });
-    expect(screen.queryByRole("button", { name: "History" })).toBeNull();
+    expect(screen.queryByRole("tab", { name: "Activity" })).toBeNull();
   });
 
   it("opens the history: newest first, from outside said, and how it came in last", async () => {
     detail = { ...detail, canSeeHistory: true };
     render(<DocumentPage id="d1" />);
-    await userEvent.click(await screen.findByRole("button", { name: "History" }));
-    const dialog = await screen.findByRole("dialog", { name: "History" });
+    await userEvent.click(await screen.findByRole("tab", { name: "Activity" }));
+    const dialog = document.querySelector(".document-panel") as HTMLElement;
     await waitFor(() => expect(dialog.querySelectorAll(".document-history li")).toHaveLength(3));
     expect([...dialog.querySelectorAll(".document-history strong")].map((row) => row.textContent)).toEqual(["Downloaded", "Opened", "Uploaded"]);
     expect(dialog).toHaveTextContent("from outside the home network");
@@ -496,8 +539,8 @@ describe("a document's correspondent, note, history and text", () => {
       return serve(path, options);
     });
     render(<DocumentPage id="d1" />);
-    await userEvent.click(await screen.findByRole("button", { name: "History" }));
-    const dialog = await screen.findByRole("dialog", { name: "History" });
+    await userEvent.click(await screen.findByRole("tab", { name: "Activity" }));
+    const dialog = document.querySelector(".document-panel") as HTMLElement;
     await waitFor(() => expect(dialog.querySelectorAll(".document-history li")).toHaveLength(3));
     expect([...dialog.querySelectorAll(".document-history strong")].map((row) => row.textContent))
       .toEqual(["Opened · 3 times", "Opened", "Filed from To file"]);
@@ -505,10 +548,10 @@ describe("a document's correspondent, note, history and text", () => {
 
   it("sends it to be read again and says so", async () => {
     render(<DocumentPage id="d1" />);
-    await userEvent.click(await screen.findByRole("button", { name: "Read again" }));
+    await userEvent.click(await action("Read again"));
     expect(mockApi).toHaveBeenCalledWith("/api/library/documents/d1/read-text", { method: "POST" });
     expect(await screen.findByText("It will be read again in the background.")).toBeInTheDocument();
-    expect(screen.getByText("Waiting")).toBeInTheDocument();
+    expect(within(document.querySelector(".document-panel") as HTMLElement).getByText("Waiting")).toBeInTheDocument();
   });
 });
 
@@ -525,7 +568,7 @@ describe("expiry and archiving (lifecycle L1)", () => {
     expect(screen.queryByLabelText("Archive it by itself when it expires")).toBeNull();
     await userEvent.type(screen.getByLabelText("Valid until"), "2030-05-01");
     await userEvent.click(screen.getByLabelText("Archive it by itself when it expires"));
-    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    await userEvent.click(screen.getByRole("button", { name: "Save changes" }));
     await waitFor(() => expect(mockApi).toHaveBeenCalledWith("/api/library/documents/d1", {
       method: "PATCH", body: JSON.stringify({ expiresOn: "2030-05-01", autoArchive: true })
     }));
@@ -533,18 +576,17 @@ describe("expiry and archiving (lifecycle L1)", () => {
 
   it("archives the open document and says so, and restores it", async () => {
     render(<DocumentPage id="d1" />);
-    await userEvent.click(await screen.findByRole("button", { name: "Archive" }));
+    await userEvent.click(await action("Archive"));
     expect(mockApi).toHaveBeenCalledWith("/api/library/documents/d1/archive", { method: "POST", body: JSON.stringify({ archived: true }) });
     expect(await screen.findByText(/Archived on .* by Mum\./)).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Restore" }));
+    await userEvent.click(await action("Restore"));
     await waitFor(() => expect(screen.queryByText(/Archived on/)).toBeNull());
   });
 
   it("does not offer Archive to someone who may only read", async () => {
     detail = { ...detail, canEdit: false, expiresOn: "2031-01-02" };
     render(<DocumentPage id="d1" />);
-    await screen.findByRole("heading", { name: "Passport" });
-    expect(screen.queryByRole("button", { name: "Archive" })).toBeNull();
+    expect(await actions()).not.toContain("Archive");
     expect(screen.getByText("Valid until")).toBeInTheDocument();
   });
 

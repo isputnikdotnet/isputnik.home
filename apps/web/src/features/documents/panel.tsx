@@ -6,7 +6,7 @@ import { api } from "../../api";
 import type { DocumentCatalog, DocumentCategory } from "./types";
 
 // The pieces of a details panel that a document's page and a scan waiting in the
-// tray share: a field with its icon in a column of its own, and a folded part.
+// tray share: a field, and a folded part.
 
 /** Under a detail: that the app filled it in from the text (until someone saves
  *  it), and what else the paper offers for it, one click each (D5, filing.ts). */
@@ -40,14 +40,9 @@ export function FromTheText({ field, auto, offers, onPick }: {
   );
 }
 
-/** One field of the details, with its icon in a column of its own. */
-export function PanelRow({ icon, children }: { icon: ReactNode; children: ReactNode }) {
-  return (
-    <div className="document-panel-row">
-      <span className="document-panel-icon" aria-hidden="true">{icon}</span>
-      <div className="document-panel-control">{children}</div>
-    </div>
-  );
+/** One field of the details, with what the paper offers for it under it. */
+export function PanelRow({ children }: { children: ReactNode }) {
+  return <div className="document-panel-row">{children}</div>;
 }
 
 /** A folded part of the panel: its name and what it comes to, opened for the rest. */

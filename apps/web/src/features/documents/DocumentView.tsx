@@ -1,15 +1,17 @@
 import { useContext, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
+import type { TFunction } from "i18next";
 import {
-  Archive, ArchiveRestore, ArrowLeft, CalendarClock, CalendarDays, Download, ExternalLink, FileText, FolderInput, FolderOpen, History, Info,
-  Lock, NotebookPen, Pencil, Save, ScanText, ShieldCheck, Tag, Trash2, UserRound, Hourglass
+  AlertTriangle, Archive, ArchiveRestore, Check, ChevronRight, Clock, Download, ExternalLink, FileText, FolderInput, FolderOpen, History, Info,
+  Lock, ScanText, ShieldCheck, Trash2, Hourglass
 } from "lucide-react";
 import { api } from "../../api";
 import { DocumentCategoryIcon } from "../audiobooks/categoryIcons";
 import { DashboardShell } from "../../app/DashboardShell";
-import { LibraryPageHeader } from "../../shared/LibraryPageHeader";
 import { followRoute, navigate } from "../../router";
+import { ActionMenu, type ActionMenuItem } from "../../shared/ActionMenu";
 import { Button } from "../../shared/Button";
+import { TabStrip } from "../../shared/TabStrip";
 import { ToggleSwitch } from "../../shared/ToggleSwitch";
 import { Field } from "../../shared/Field";
 import { MessageBox } from "../../shared/MessageBox";
@@ -23,7 +25,7 @@ import { useTagSuggestions } from "../../shared/tags/useTagSuggestions";
 import { SessionContext } from "../../app/SessionContext";
 import { DEFAULT_LEAD_DAYS, ReminderFields, type ReminderDraft } from "./ReminderFields";
 import { DeleteDocuments } from "./DeleteDocuments";
-import { DocumentHistoryDialog } from "./DocumentHistory";
+import { DocumentHistoryList } from "./DocumentHistory";
 import { MoveDocuments, type MoveOutcome } from "./MoveDocuments";
 import { moveSummary } from "./moveSummary";
 import { FromTheText, PanelRow, PanelSection, usePanelChoices } from "./panel";
@@ -33,8 +35,9 @@ import {
 } from "./types";
 import "../../styles/documents.css";
 
-// One paper on a page of its own: what is known about it on the left, edited in
-// place and saved with one Save, and the page itself on the right. The file comes
+// One paper on a page of its own: its name, what it is and what can be done with
+// it across the top; what is known about it on the left, edited in place and saved
+// with one Save at the foot of the form; and the page itself on the right. The file comes
 // straight from the server each time (it is never cached), in a frame for a PDF
 // and as a picture for a scan; a kind a browser cannot show is offered as a
 // download instead.
@@ -46,8 +49,12 @@ export function DocumentPage({ id }: { id: string }) {
   const [moveTo, setMoveTo] = useState<DocumentLibrary[] | null>(null);
   const [moved, setMoved] = useState<MoveOutcome | null>(null);
   const [deleting, setDeleting] = useState(false);
-  const [history, setHistory] = useState(false);
   const [reload, setReload] = useState(0);
+  // The actions in the header's menu that run in place.
+  const [reading, setReading] = useState<"idle" | "busy" | "queued">("idle");
+  const [readError, setReadError] = useState("");
+  const [archiving, setArchiving] = useState(false);
+  const [archiveError, setArchiveError] = useState("");
   // What the document says, fetched only when someone asks to see it.
   const [showText, setShowText] = useState(false);
   const phone = useIsMobile();
@@ -74,7 +81,12 @@ export function DocumentPage({ id }: { id: string }) {
     return () => { live = false; };
   }, [id, t, reload]);
 
-  useEffect(() => { setMoved(null); }, [id]);
+  useEffect(() => {
+    setMoved(null);
+    setReading("idle");
+    setReadError("");
+    setArchiveError("");
+  }, [id]);
   const openMove = () => {
     api<{ libraries: DocumentLibrary[] }>("/api/library/document-libraries")
       .then((answer) => setMoveTo(answer.libraries))
@@ -83,17 +95,113 @@ export function DocumentPage({ id }: { id: string }) {
 
   const close = () => navigate(DOCUMENTS_HREF);
   const formatLabel = doc ? t(`documents.format.${doc.format}`, { defaultValue: doc.format.toUpperCase() }) : "";
+  const archived = doc ? doc.archivedAt !== null : false;
+
+  const toggleArchive = async () => {
+    if (!doc) return;
+    setArchiving(true);
+    setArchiveError("");
+    try {
+      const answer = await api<{ document: DocumentDetail }>(`/api/library/documents/${encodeURIComponent(doc.id)}/archive`, {
+        method: "POST",
+        body: JSON.stringify({ archived: !archived })
+      });
+      // Only the archive state: an edit in progress stays (the form is keyed by value).
+      setDoc((current) => current && {
+        ...current, archivedAt: answer.document.archivedAt, archivedBy: answer.document.archivedBy, archivedAutomatically: answer.document.archivedAutomatically
+      });
+    } catch (err) {
+      setArchiveError(err instanceof Error ? err.message : t(archived ? "documents.lifecycle.restoreFailed" : "documents.lifecycle.archiveFailed"));
+    } finally {
+      setArchiving(false);
+    }
+  };
+
+  const readAgain = async () => {
+    if (!doc) return;
+    setReading("busy");
+    setReadError("");
+    try {
+      const answer = await api<{ document: DocumentDetail }>(`/api/library/documents/${encodeURIComponent(doc.id)}/read-text`, { method: "POST" });
+      // Only what the server knows about reading: an edit in progress stays.
+      setDoc((current) => current && { ...current, textState: answer.document.textState });
+      if (showText) setText(null);
+      setReading("queued");
+    } catch (err) {
+      setReadError(err instanceof Error ? err.message : t("documents.panel.readAgainFailed"));
+      setReading("idle");
+    }
+  };
+
+  // Download stays a button of its own; the rest of what can be done waits in ⋯.
+  const readLabel = reading === "busy" ? t("documents.panel.readingAgain") : t("documents.panel.readAgain");
+  const archiveLabel = archiving
+    ? t(archived ? "documents.lifecycle.restoring" : "documents.lifecycle.archiving")
+    : t(archived ? "documents.lifecycle.restore" : "documents.lifecycle.archive");
+  const menu: ActionMenuItem[] = !doc ? [] : [
+    ...(doc.canMove ? [{ key: "move", label: t("documents.panel.moveShort"), icon: <FolderInput size={16} />, onSelect: openMove }] : []),
+    ...(doc.canEdit ? [
+      { key: "read", label: readLabel, icon: <ScanText size={16} />, disabledReason: reading === "busy" ? readLabel : undefined, onSelect: () => void readAgain() },
+      {
+        key: "archive", label: archiveLabel, icon: archived ? <ArchiveRestore size={16} /> : <Archive size={16} />,
+        disabledReason: archiving ? archiveLabel : undefined, onSelect: () => void toggleArchive()
+      }
+    ] : []),
+    ...(doc.canDelete ? [{
+      key: "delete", label: t("documents.delete.button"), icon: <Trash2 size={16} />, danger: true,
+      // Protected: nothing deletes it until the protection is taken off.
+      disabledReason: doc.protected ? t("documents.lifecycle.protectedHint") : undefined,
+      onSelect: () => setDeleting(true)
+    }] : [])
+  ];
+  const textStateLabel = doc ? t(`documents.panel.textState.${doc.textState}`) : "";
 
   return (
     <DashboardShell active="documents">
       <section className="audiobook-main-page documents-page document-page">
-      <div className="document-page-head">
-        <a className="document-back" href={DOCUMENTS_HREF} onClick={(event) => followRoute(event, DOCUMENTS_HREF)}>
-          <ArrowLeft size={15} aria-hidden="true" />
-          <span>{t("nav.documents")}</span>
-        </a>
-        <LibraryPageHeader title={doc?.title ?? (error ? t("documents.openFailedTitle") : t("documents.opening"))} subtitle={doc?.libraryName} />
-      </div>
+      <header className="document-page-head">
+        <nav className="document-crumbs" aria-label={t("documents.page.where")}>
+          <a href={DOCUMENTS_HREF} onClick={(event) => followRoute(event, DOCUMENTS_HREF)}>{t("nav.documents")}</a>
+          {doc && (
+            <>
+              <ChevronRight size={14} aria-hidden="true" />
+              <span>{doc.libraryName}</span>
+            </>
+          )}
+        </nav>
+        <div className="document-title-row">
+          <div className="document-title">
+            {doc && <span className={`document-format-mark is-${doc.format}`} aria-hidden="true">{formatLabel}</span>}
+            <h1>{doc?.title ?? (error ? t("documents.openFailedTitle") : t("documents.opening"))}</h1>
+          </div>
+          {doc && (
+            <ul className="document-badges" aria-label={t("documents.page.about")}>
+              {doc.encrypted && <li className="is-good"><Lock size={13} aria-hidden="true" />{t("documents.panel.encrypted")}</li>}
+              {archived && <li><Archive size={13} aria-hidden="true" />{t("documents.status.archived")}</li>}
+              <li className={doc.textState === "read" ? "is-good" : doc.textState === "failed" ? "is-bad" : undefined} title={`${t("documents.panel.text")}: ${textStateLabel}`}>
+                <ScanText size={13} aria-hidden="true" />
+                {t("documents.page.ocr")}
+                {doc.textState === "read" ? <Check size={13} aria-hidden="true" />
+                  : doc.textState === "failed" ? <AlertTriangle size={13} aria-hidden="true" />
+                  : <Clock size={13} aria-hidden="true" />}
+                <span className="sr-only">{textStateLabel}</span>
+              </li>
+              <li>{fileSummaryOf(t, doc, formatLabel)}</li>
+            </ul>
+          )}
+          {doc && (doc.canDownload || menu.length > 0) && (
+            <div className="document-head-actions">
+              {doc.canDownload && (
+                <a className="secondary-button" href={`${doc.fileUrl}?download=1`} download>
+                  <Download size={16} aria-hidden="true" />
+                  {t("documents.download")}
+                </a>
+              )}
+              {menu.length > 0 && <ActionMenu label={t("documents.page.more")} trigger="icon" items={menu} />}
+            </div>
+          )}
+        </div>
+      </header>
       {error && <MessageBox tone="error" title={t("documents.openFailedTitle")}>{error}</MessageBox>}
       {doc && deleting && (
         <DeleteDocuments
@@ -114,7 +222,9 @@ export function DocumentPage({ id }: { id: string }) {
           onMoved={(outcome) => { setMoveTo(null); setMoved(outcome); setReload((n) => n + 1); }}
         />
       )}
-      {doc && history && <DocumentHistoryDialog doc={doc} onClose={() => setHistory(false)} />}
+      {reading === "queued" && <MessageBox tone="success" title={t("documents.panel.readAgain")}>{t("documents.panel.readAgainQueued")}</MessageBox>}
+      {readError && <MessageBox tone="error" title={t("documents.panel.readAgainFailed")}>{readError}</MessageBox>}
+      {archiveError && <MessageBox tone="error" title={t(archived ? "documents.lifecycle.restoreFailed" : "documents.lifecycle.archiveFailed")}>{archiveError}</MessageBox>}
       {moved && (
         <MessageBox tone={moved.failed + moved.forbidden > 0 ? "warning" : "success"} title={t("documents.move.doneTitle")}>{moveSummary(t, moved)}</MessageBox>
       )}
@@ -128,9 +238,6 @@ export function DocumentPage({ id }: { id: string }) {
             showText={showText}
             onToggleText={() => setShowText((on) => !on)}
             onChanged={(next) => { setDoc(next); if (showText) setText(null); }}
-            onMove={openMove}
-            onDelete={() => setDeleting(true)}
-            onHistory={() => setHistory(true)}
           />
           <div className="document-view-page">
             {showText ? (
@@ -188,6 +295,11 @@ export function DocumentPage({ id }: { id: string }) {
       </section>
     </DashboardShell>
   );
+}
+
+/** "PDF · 266 KB · 2 pages": said in the header and in File information. */
+function fileSummaryOf(t: TFunction, doc: DocumentDetail, formatLabel: string): string {
+  return `${formatLabel} · ${formatBytes(doc.sizeBytes)}${doc.pageCount ? ` · ${t("documents.pages", { count: doc.pageCount })}` : ""}`;
 }
 
 interface Draft extends ReminderDraft {
@@ -262,17 +374,17 @@ function changesOf(saved: Draft, draft: Draft): Record<string, unknown> {
   return changes;
 }
 
-function DocumentPanel({ doc, formatLabel, showText, onToggleText, onChanged, onMove, onDelete, onHistory }: {
+function DocumentPanel({ doc, formatLabel, showText, onToggleText, onChanged }: {
   doc: DocumentDetail;
   formatLabel: string;
   showText: boolean;
   onToggleText: () => void;
   onChanged: (doc: DocumentDetail) => void;
-  onMove: () => void;
-  onDelete: () => void;
-  onHistory: () => void;
 }) {
   const { t } = useTranslation();
+  // Details, and for an administrator what has happened to it (asked for when opened).
+  const [tab, setTab] = useState<"details" | "activity">("details");
+  const showTabs = doc.canSeeHistory === true;
   // Keyed by value: a change that is not a detail (the text being queued) must
   // not reset a form someone is in the middle of.
   const savedKey = JSON.stringify(draftOf(doc));
@@ -281,8 +393,6 @@ function DocumentPanel({ doc, formatLabel, showText, onToggleText, onChanged, on
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [justSaved, setJustSaved] = useState(false);
-  const [reading, setReading] = useState<"idle" | "busy" | "queued">("idle");
-  const [readError, setReadError] = useState("");
   // The category it is in stays offered until the list comes.
   const { categories, correspondents } = usePanelChoices(doc.canEdit, doc.category ? [doc.category] : []);
   const tagSuggestions = useTagSuggestions("document");
@@ -332,8 +442,6 @@ function DocumentPanel({ doc, formatLabel, showText, onToggleText, onChanged, on
     }
   };
 
-  const [archiving, setArchiving] = useState(false);
-  const [archiveError, setArchiveError] = useState("");
   const archived = doc.archivedAt !== null;
   const [protecting, setProtecting] = useState(false);
   const [protectError, setProtectError] = useState("");
@@ -353,37 +461,6 @@ function DocumentPanel({ doc, formatLabel, showText, onToggleText, onChanged, on
     }
   };
 
-  const toggleArchive = async () => {
-    setArchiving(true);
-    setArchiveError("");
-    try {
-      const answer = await api<{ document: DocumentDetail }>(`/api/library/documents/${encodeURIComponent(doc.id)}/archive`, {
-        method: "POST",
-        body: JSON.stringify({ archived: !archived })
-      });
-      // Only the archive state: an edit in progress stays (the form is keyed by value).
-      onChanged({ ...doc, archivedAt: answer.document.archivedAt, archivedBy: answer.document.archivedBy, archivedAutomatically: answer.document.archivedAutomatically });
-    } catch (err) {
-      setArchiveError(err instanceof Error ? err.message : t(archived ? "documents.lifecycle.restoreFailed" : "documents.lifecycle.archiveFailed"));
-    } finally {
-      setArchiving(false);
-    }
-  };
-
-  const readAgain = async () => {
-    setReading("busy");
-    setReadError("");
-    try {
-      const answer = await api<{ document: DocumentDetail }>(`/api/library/documents/${encodeURIComponent(doc.id)}/read-text`, { method: "POST" });
-      // Only what the server knows about reading: an edit in progress stays.
-      onChanged({ ...doc, textState: answer.document.textState });
-      setReading("queued");
-    } catch (err) {
-      setReadError(err instanceof Error ? err.message : t("documents.panel.readAgainFailed"));
-      setReading("idle");
-    }
-  };
-
   // What the rule in force comes to, in words. While the rule is being changed,
   // the date is the server's to work out: say so rather than guess.
   const ruleChanged = JSON.stringify(retentionChanges(draft)) !== JSON.stringify(retentionChanges(saved));
@@ -396,71 +473,31 @@ function DocumentPanel({ doc, formatLabel, showText, onToggleText, onChanged, on
     : plan.disposeDate ? t(plan.source === "category" ? "documents.retention.binOnCategory" : "documents.retention.binOn", { date: formatDate(plan.disposeDate, "long", { utc: true }) })
     : t("documents.retention.never");
 
-  const fileSummary = `${formatLabel} · ${formatBytes(doc.sizeBytes)}${doc.pageCount ? ` · ${t("documents.pages", { count: doc.pageCount })}` : ""}`;
+  const fileSummary = fileSummaryOf(t, doc, formatLabel);
   const notSet = <span className="muted">{t("documents.notSet")}</span>;
 
   return (
     <form className="document-panel" onSubmit={(event) => void save(event)} aria-label={t("documents.panel.title")}>
-      <div className="document-actions" role="toolbar" aria-label={t("documents.panel.title")}>
-        {doc.canEdit && (
-          <Button variant="bare" type="submit" className="document-action is-primary" disabled={!dirty || busy || draft.title.trim() === ""}>
-            <Save size={19} aria-hidden="true" />
-            <span>{busy ? t("documents.saving") : t("documents.save")}</span>
-          </Button>
-        )}
-        {doc.canDownload && (
-          <a className="document-action" href={`${doc.fileUrl}?download=1`} download>
-            <Download size={19} aria-hidden="true" />
-            <span>{t("documents.download")}</span>
-          </a>
-        )}
-        {doc.canMove && (
-          <Button variant="bare" className="document-action" onClick={onMove}>
-            <FolderInput size={19} aria-hidden="true" />
-            <span>{t("documents.panel.moveShort")}</span>
-          </Button>
-        )}
-        {doc.canEdit && (
-          <Button variant="bare" className="document-action" disabled={reading === "busy"} onClick={() => void readAgain()}>
-            <ScanText size={19} aria-hidden="true" />
-            <span>{reading === "busy" ? t("documents.panel.readingAgain") : t("documents.panel.readAgain")}</span>
-          </Button>
-        )}
-        {doc.canEdit && (
-          <Button variant="bare" className="document-action" disabled={archiving} onClick={() => void toggleArchive()}>
-            {archived ? <ArchiveRestore size={19} aria-hidden="true" /> : <Archive size={19} aria-hidden="true" />}
-            <span>
-              {archiving
-                ? t(archived ? "documents.lifecycle.restoring" : "documents.lifecycle.archiving")
-                : t(archived ? "documents.lifecycle.restore" : "documents.lifecycle.archive")}
-            </span>
-          </Button>
-        )}
-        {doc.canSeeHistory && (
-          <Button variant="bare" className="document-action" onClick={onHistory}>
-            <History size={19} aria-hidden="true" />
-            <span>{t("documents.panel.history")}</span>
-          </Button>
-        )}
-        {doc.canDelete && (
-          <Button
-            variant="bare"
-            className="document-action is-danger"
-            onClick={onDelete}
-            // Protected: nothing deletes it until the protection is taken off.
-            disabled={doc.protected === true}
-            title={doc.protected ? t("documents.lifecycle.protectedHint") : undefined}
-          >
-            <Trash2 size={19} aria-hidden="true" />
-            <span>{t("documents.delete.button")}</span>
-          </Button>
-        )}
-      </div>
+      {showTabs && (
+        <div className="document-panel-tabs">
+          <TabStrip
+            ariaLabel={t("documents.panel.title")}
+            active={tab}
+            onChange={setTab}
+            items={[
+              { key: "details", label: t("documents.panel.detailsTab"), icon: FileText },
+              { key: "activity", label: t("documents.panel.activityTab"), icon: History }
+            ]}
+          />
+        </div>
+      )}
 
+      {tab === "activity" ? (
+        <div className="document-panel-body">
+          <DocumentHistoryList documentId={doc.id} />
+        </div>
+      ) : (
       <div className="document-panel-body">
-        {reading === "queued" && <MessageBox tone="success" title={t("documents.panel.readAgain")}>{t("documents.panel.readAgainQueued")}</MessageBox>}
-        {readError && <MessageBox tone="error" title={t("documents.panel.readAgainFailed")}>{readError}</MessageBox>}
-        {archiveError && <MessageBox tone="error" title={t(archived ? "documents.lifecycle.restoreFailed" : "documents.lifecycle.archiveFailed")}>{archiveError}</MessageBox>}
         {archived && (
           <MessageBox tone="info" title={t("documents.lifecycle.archivedTitle")}>
             {doc.archivedAutomatically
@@ -473,25 +510,25 @@ function DocumentPanel({ doc, formatLabel, showText, onToggleText, onChanged, on
           </MessageBox>
         )}
         <section className="document-panel-details">
-          <header className="document-panel-head">
-            <FileText size={18} aria-hidden="true" />
-            <h2>{t("documents.panel.title")}</h2>
-            {doc.canEdit && (dirty || justSaved) && (
-              <span className={`document-panel-state${dirty ? " is-dirty" : ""}`} role="status">
-                {dirty ? t("documents.panel.unsaved") : t("documents.panel.saved")}
-              </span>
-            )}
-          </header>
+          {!showTabs && (
+            <header className="document-panel-head">
+              <FileText size={18} aria-hidden="true" />
+              <h2>{t("documents.panel.title")}</h2>
+            </header>
+          )}
           {error && <MessageBox tone="error" title={t("errors.unableToSave")}>{error}</MessageBox>}
 
           {doc.canEdit ? (
             <>
-              <PanelRow icon={<Pencil size={17} />}>
+              <PanelRow>
                 <Field label={t("documents.field.title")} value={draft.title} onChange={(value) => set("title", value)} />
               </PanelRow>
-              <PanelRow icon={<FolderOpen size={17} />}>
+              <PanelRow>
                 <SelectField
                   label={t("documents.field.category")}
+                  icon={draft.categoryId
+                    ? <DocumentCategoryIcon icon={categories.find((category) => category.id === draft.categoryId)?.icon} size={16} />
+                    : <FolderOpen size={16} aria-hidden="true" />}
                   value={draft.categoryId}
                   onChange={(value) => set("categoryId", value)}
                   disabled={busy}
@@ -508,8 +545,24 @@ function DocumentPanel({ doc, formatLabel, showText, onToggleText, onChanged, on
                   onPick={(value) => set("categoryId", value)}
                 />
               </PanelRow>
-              <PanelRow icon={<CalendarDays size={17} />}>
-                <Field label={t("documents.field.dateOnPaper")} type="date" value={draft.date} onChange={(value) => set("date", value)} required={false} />
+              <PanelRow>
+                <div className="document-panel-pair">
+                  <Field label={t("documents.field.dateOnPaper")} type="date" value={draft.date} onChange={(value) => set("date", value)} required={false} />
+                  <Field
+                    label={t("documents.field.validUntil")}
+                    type="date"
+                    value={draft.expiresOn}
+                    onChange={(value) => {
+                      set("expiresOn", value);
+                      // A first date starts a reminder for the person giving it, a
+                      // month before and on the day: most dates are set to be reminded.
+                      if (value !== "" && saved.expiresOn === "" && !saved.reminderOn && draft.recipients.length === 0 && me && doc.reminderDelivery === "ok") {
+                        setDraft((current) => ({ ...current, reminderOn: true, recipients: [{ type: "user", id: me.id, name: me.displayName }] }));
+                      }
+                    }}
+                    required={false}
+                  />
+                </div>
                 <FromTheText
                   field={t("documents.field.dateOnPaper")}
                   auto={autoShown("date", "date")}
@@ -518,22 +571,6 @@ function DocumentPanel({ doc, formatLabel, showText, onToggleText, onChanged, on
                     return { value: date, name, label: name };
                   })}
                   onPick={(value) => set("date", value)}
-                />
-              </PanelRow>
-              <PanelRow icon={<CalendarClock size={17} />}>
-                <Field
-                  label={t("documents.field.validUntil")}
-                  type="date"
-                  value={draft.expiresOn}
-                  onChange={(value) => {
-                    set("expiresOn", value);
-                    // A first date starts a reminder for the person giving it, a
-                    // month before and on the day: most dates are set to be reminded.
-                    if (value !== "" && saved.expiresOn === "" && !saved.reminderOn && draft.recipients.length === 0 && me && doc.reminderDelivery === "ok") {
-                      setDraft((current) => ({ ...current, reminderOn: true, recipients: [{ type: "user", id: me.id, name: me.displayName }] }));
-                    }
-                  }}
-                  required={false}
                 />
                 {draft.expiresOn !== "" && (
                   <label className="field-checkbox document-panel-check">
@@ -551,7 +588,7 @@ function DocumentPanel({ doc, formatLabel, showText, onToggleText, onChanged, on
                   />
                 )}
               </PanelRow>
-              <PanelRow icon={<Tag size={17} />}>
+              <PanelRow>
                 <div className="field">
                   <span>{t("documents.field.tags")}</span>
                   <TagEditor
@@ -570,7 +607,7 @@ function DocumentPanel({ doc, formatLabel, showText, onToggleText, onChanged, on
                   onPick={(value) => set("tags", [...draft.tags, value])}
                 />
               </PanelRow>
-              <PanelRow icon={<UserRound size={17} />}>
+              <PanelRow>
                 <div className="field">
                   <span>{t("documents.field.correspondent")}</span>
                   <SuggestInput
@@ -589,7 +626,7 @@ function DocumentPanel({ doc, formatLabel, showText, onToggleText, onChanged, on
                   onPick={(value) => set("correspondent", value)}
                 />
               </PanelRow>
-              <PanelRow icon={<NotebookPen size={17} />}>
+              <PanelRow>
                 <label className="field">
                   <span>{t("documents.field.note")}</span>
                   <textarea
@@ -731,6 +768,24 @@ function DocumentPanel({ doc, formatLabel, showText, onToggleText, onChanged, on
           </div>
         </PanelSection>
       </div>
+      )}
+
+      {doc.canEdit && tab === "details" && (
+        <div className="document-panel-foot">
+          <Button variant="secondary" disabled={!dirty || busy} onClick={() => { setDraft(saved); setError(""); }}>
+            {t("common.cancel")}
+          </Button>
+          {(dirty || justSaved) && (
+            <span className={`document-panel-state${dirty ? " is-dirty" : ""}`} role="status">
+              {dirty ? t("documents.panel.unsaved") : t("documents.panel.saved")}
+            </span>
+          )}
+          <Button variant="primary" type="submit" disabled={!dirty || busy || draft.title.trim() === ""}>
+            <Check size={16} aria-hidden="true" />
+            {busy ? t("documents.saving") : t("documents.saveChanges")}
+          </Button>
+        </div>
+      )}
     </form>
   );
 }

@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
-  ArrowLeft, CalendarClock, CalendarDays, ExternalLink, FileImage, FileText, FileWarning, FolderInput, FolderOpen, Inbox, Info,
-  LibraryBig, NotebookPen, Pencil, Tag, Trash2, UserRound
+  ArrowLeft, ExternalLink, FileImage, FileText, FileWarning, FolderInput, Inbox, Info,
+  Trash2
 } from "lucide-react";
 import { api } from "../../api";
 import { DashboardShell } from "../../app/DashboardShell";
@@ -318,7 +318,7 @@ function TrayPanel({ item, libraries, onDone }: {
               <FolderInput size={18} aria-hidden="true" />
               <h2>{t("documents.tray.detailsTitle")}</h2>
             </header>
-            <PanelRow icon={<LibraryBig size={17} />}>
+            <PanelRow>
               <SelectField
                 label={t("documents.tray.fileInto")}
                 value={libraryId}
@@ -327,10 +327,10 @@ function TrayPanel({ item, libraries, onDone }: {
                 options={libraries.map((library) => ({ value: library.id, label: library.name }))}
               />
             </PanelRow>
-            <PanelRow icon={<Pencil size={17} />}>
+            <PanelRow>
               <Field label={t("documents.tray.titleLabel")} value={title} onChange={setTitle} placeholder={item.fileName.replace(/\.[^.]+$/, "")} required={false} disabled={busy} />
             </PanelRow>
-            <PanelRow icon={<FolderOpen size={17} />}>
+            <PanelRow>
               <SelectField
                 label={t("documents.field.category")}
                 value={categoryId}
@@ -339,10 +339,10 @@ function TrayPanel({ item, libraries, onDone }: {
                 options={[{ value: "", label: t("documents.noCategory") }, ...categories.map((category) => ({ value: category.id, label: category.name }))]}
               />
             </PanelRow>
-            <PanelRow icon={<CalendarDays size={17} />}>
+            <PanelRow>
               <Field label={t("documents.field.dateOnPaper")} type="date" value={date} onChange={setDate} required={false} disabled={busy} />
             </PanelRow>
-            <PanelRow icon={<CalendarClock size={17} />}>
+            <PanelRow>
               <Field label={t("documents.field.validUntil")} type="date" value={expiresOn} onChange={setExpiresOn} required={false} disabled={busy} />
               {expiresOn !== "" && (
                 <label className="field-checkbox document-panel-check">
@@ -351,7 +351,7 @@ function TrayPanel({ item, libraries, onDone }: {
                 </label>
               )}
             </PanelRow>
-            <PanelRow icon={<Tag size={17} />}>
+            <PanelRow>
               <div className="field">
                 <span>{t("documents.field.tags")}</span>
                 <TagEditor
@@ -362,7 +362,7 @@ function TrayPanel({ item, libraries, onDone }: {
                 />
               </div>
             </PanelRow>
-            <PanelRow icon={<UserRound size={17} />}>
+            <PanelRow>
               <div className="field">
                 <span>{t("documents.field.correspondent")}</span>
                 <SuggestInput
@@ -375,7 +375,7 @@ function TrayPanel({ item, libraries, onDone }: {
                 />
               </div>
             </PanelRow>
-            <PanelRow icon={<NotebookPen size={17} />}>
+            <PanelRow>
               <label className="field">
                 <span>{t("documents.field.note")}</span>
                 <textarea value={note} rows={3} maxLength={4000} placeholder={t("documents.panel.notePlaceholder")} onChange={(event) => setNote(event.target.value)} />

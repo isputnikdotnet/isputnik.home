@@ -60,7 +60,7 @@ describe("filing help in a document's details", () => {
     await userEvent.click(within(screen.getByRole("group", { name: "Found on the paper: Tags" })).getByRole("button", { name: "Use Flat on Linden St" }));
     expect(screen.queryByRole("group", { name: "Found on the paper: Tags" })).toBeNull();
 
-    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    await userEvent.click(screen.getByRole("button", { name: "Save changes" }));
     await waitFor(() => expect(mockApi).toHaveBeenCalledWith("/api/library/documents/d1", {
       method: "PATCH", body: JSON.stringify({ documentDate: "2024-03-20", tags: ["Flat on Linden St"] })
     }));

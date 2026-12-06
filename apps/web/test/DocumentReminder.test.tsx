@@ -59,7 +59,7 @@ describe("a paper's email reminder", () => {
     expect(screen.queryByLabelText("Email a reminder before it expires")).toBeNull();
     fireEvent.change(await screen.findByLabelText("Valid until"), { target: { value: "2027-03-01" } });
 
-    expect(screen.getByLabelText("Email a reminder before it expires")).toBeChecked();
+    expect(await screen.findByLabelText("Email a reminder before it expires")).toBeChecked();
     expect(screen.getByLabelText("When")).toHaveValue("30");
     expect(screen.getByLabelText("And again on the day it expires")).toBeChecked();
     expect(screen.getByRole("button", { name: "Remove Mum" })).toBeInTheDocument();
@@ -70,7 +70,7 @@ describe("a paper's email reminder", () => {
     await userEvent.selectOptions(add, "group:parents");
     await userEvent.selectOptions(screen.getByLabelText("When"), "7");
 
-    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    await userEvent.click(screen.getByRole("button", { name: "Save changes" }));
     await waitFor(() => expect(saved).toEqual({
       expiresOn: "2027-03-01",
       reminder: { leadDays: 7, onDay: true, recipients: [{ type: "user", id: "mum" }, { type: "group", id: "parents" }] }
@@ -81,7 +81,7 @@ describe("a paper's email reminder", () => {
     detail = { ...detail, expiresOn: "2027-03-01", reminder: { leadDays: 30, onDay: true, recipients: [{ type: "user", id: "mum", name: "Mum" }] } };
     renderPage();
     await userEvent.click(await screen.findByLabelText("Email a reminder before it expires"));
-    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    await userEvent.click(screen.getByRole("button", { name: "Save changes" }));
     await waitFor(() => expect(saved).toEqual({ reminder: null }));
   });
 
@@ -89,7 +89,7 @@ describe("a paper's email reminder", () => {
     detail = { ...detail, reminderDelivery: "noMail" };
     renderPage();
     fireEvent.change(await screen.findByLabelText("Valid until"), { target: { value: "2027-03-01" } });
-    const toggle = screen.getByLabelText("Email a reminder before it expires");
+    const toggle = await screen.findByLabelText("Email a reminder before it expires");
     expect(toggle).not.toBeChecked();
     await userEvent.click(toggle);
     expect(screen.getByText("Email isn't set up")).toBeInTheDocument();

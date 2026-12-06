@@ -37,6 +37,12 @@ function experimentalSeen(): boolean {
 const SORTS: DocumentSort[] = ["recent", "date", "title", "size", "expires"];
 
 /** How the list was last being looked at in this tab, or the defaults. */
+/** The options something is in, plus any already chosen, in the facet's order. */
+function inUseOrChosen(options: { id: string; count: number }[] | undefined, chosen: string[]): string[] {
+  const ids = (options ?? []).filter((option) => option.count > 0 || chosen.includes(option.id)).map((option) => option.id);
+  return [...ids, ...chosen.filter((id) => !ids.includes(id))];
+}
+
 function readListState(): { search: string; sort: DocumentSort; filters: DocumentFilters } {
   try {
     const kept = JSON.parse(sessionStorage.getItem(LIST_STATE) ?? "null") as { search?: unknown; sort?: unknown; filters?: Record<string, unknown> } | null;
@@ -214,10 +220,11 @@ export function DocumentsPage() {
               <FacetFilterButton
                 order={order}
                 facets={{
-                  // Only the statuses something is in.
-                  status: (facets?.status ?? []).filter((status) => status.count > 0).map((status) => status.id),
-                  // Only categories that hold something of this person's.
-                  categories: (facets?.categories ?? []).filter((category) => category.count > 0).map((category) => category.id),
+                  // Only the statuses something is in, and categories that hold something of
+                  // this person's — but what is ticked always stays, even at none, or the
+                  // box could no longer untick a filter the page is still applying.
+                  status: inUseOrChosen(facets?.status, filters.status),
+                  categories: inUseOrChosen(facets?.categories, filters.categories),
                   tags: (facets?.tags ?? []).map((tag) => tag.name),
                   correspondents: (facets?.correspondents ?? []).map((correspondent) => correspondent.name),
                   libraries: (facets?.libraries ?? []).map((library) => library.id),

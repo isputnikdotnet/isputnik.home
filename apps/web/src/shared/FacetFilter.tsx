@@ -27,6 +27,15 @@ export interface FacetDef<K extends string> {
   type?: "list" | "daterange";
 }
 
+/** A facet's options, plus anything ticked that they no longer include: a filter
+ *  the page still applies must stay in the box, or it could not be unticked there
+ *  (only from its chip). Happens when a page lists only what something is in, or
+ *  when what was chosen is gone (a tag no longer used, a library removed). */
+export function withChosen(options: FacetOption[], selected: string[], label: (value: string) => string): FacetOption[] {
+  const missing = selected.filter((value) => !options.some((option) => option.value === value));
+  return missing.length === 0 ? options : [...options, ...missing.map((value) => ({ value, label: label(value) }))];
+}
+
 export function countActiveFilters<K extends string>(value: Record<K, string[]>): number {
   return (Object.values(value) as string[][]).reduce((sum, list) => sum + list.length, 0);
 }
@@ -184,7 +193,12 @@ export function FacetFilterButton<K extends string>({
                     />
                   );
                 }
-                const options = facet.fixed ?? (facets[facet.key] ?? []).map((v) => ({ value: v, label: labels?.[facet.key]?.[v] ?? v }));
+                const labelOf = (v: string) => labels?.[facet.key]?.[v] ?? v;
+                const options = withChosen(
+                  facet.fixed ?? (facets[facet.key] ?? []).map((v) => ({ value: v, label: labelOf(v) })),
+                  value[facet.key],
+                  labelOf
+                );
                 return (
                   <FacetSection
                     key={facet.key}
