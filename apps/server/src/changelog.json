@@ -1,5 +1,13 @@
 [
   {
+    "version": "4.96.0",
+    "label": "Relatives who wrote books",
+    "changes": [
+      "**Link a relative in the family tree to the books they wrote.** A person’s profile has a new **Books** tab. An administrator chooses **Link an author** and picks the name their books are under — someone who wrote under two names, in two alphabets or a pen name, can be linked to both. Their books then show on the tab, each once, and only the ones in libraries the reader can open: the link opens nothing new to anyone. Readers see the tab only for a relative who has books.",
+      "**The author’s page names the relative.** An author linked to someone in the tree now says **In the family tree:** with a link to their profile, to everyone the tree is shared with. Administrators can also make the link from the author’s page with the new tree button, **Link to family tree**. Merging two authors keeps the link."
+    ]
+  },
+  {
     "version": "4.95.0",
     "label": "A clearer document page, and phone backup set up in one click",
     "changes": [

@@ -3,6 +3,11 @@
 Every release, newest first. Generated from `apps/server/src/changelog.json` (the same
 text the app shows on its About page) by `npm run changelog` — edit that file, not this one.
 
+## 4.96.0 — Relatives who wrote books
+
+- **Link a relative in the family tree to the books they wrote.** A person’s profile has a new **Books** tab. An administrator chooses **Link an author** and picks the name their books are under — someone who wrote under two names, in two alphabets or a pen name, can be linked to both. Their books then show on the tab, each once, and only the ones in libraries the reader can open: the link opens nothing new to anyone. Readers see the tab only for a relative who has books.
+- **The author’s page names the relative.** An author linked to someone in the tree now says **In the family tree:** with a link to their profile, to everyone the tree is shared with. Administrators can also make the link from the author’s page with the new tree button, **Link to family tree**. Merging two authors keeps the link.
+
 ## 4.95.0 — A clearer document page, and phone backup set up in one click
 
 - **A document's page is easier to read and to work with.** Its name now sits under a short path (Documents › the library), beside a tile saying what kind of file it is and small badges: whether it is encrypted or archived, whether its text has been read, and its size and pages. **Download** is beside the name, and the rest — Move, Read again, Archive, Delete — wait in a **⋯** menu, instead of two rows of buttons above the form. The form has **Details** and, for administrators, **Activity** (what used to open as History in a window of its own); **Save changes** and **Cancel** sit at its foot, always in reach. The date on the paper and the date it is valid until share a line.
