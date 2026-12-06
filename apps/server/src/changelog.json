@@ -1,5 +1,12 @@
 [
   {
+    "version": "4.96.1",
+    "label": "A security update",
+    "changes": [
+      "**Security update.** The library the server uses to match file patterns (minimatch) is updated past a published weakness, in which options built from untrusted input could change how a pattern matches for other callers. isputnik.home never builds those options from anything a visitor sends, so it could not be reached here; the update closes it anyway."
+    ]
+  },
+  {
     "version": "4.96.0",
     "label": "Relatives who wrote books",
     "changes": [

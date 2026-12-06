@@ -27,7 +27,10 @@ Beta means your data is looked after: the database migrates itself forward on ev
 
   <Date>1796558400</Date>
   <Changes>
-### 2026.12.06 — 4.96.0 Relatives who wrote books
+### 2026.12.06 — 4.96.1 A security update
+- **Security update.** The library the server uses to match file patterns (minimatch) is updated past a published weakness, in which options built from untrusted input could change how a pattern matches for other callers. isputnik.home never builds those options from anything a visitor sends, so it could not be reached here; the update closes it anyway.
+
+### 2026.12.05 — 4.96.0 Relatives who wrote books
 - **Link a relative in the family tree to the books they wrote.** A person’s profile has a new **Books** tab. An administrator chooses **Link an author** and picks the name their books are under — someone who wrote under two names, in two alphabets or a pen name, can be linked to both. Their books then show on the tab, each once, and only the ones in libraries the reader can open: the link opens nothing new to anyone. Readers see the tab only for a relative who has books.
 - **The author’s page names the relative.** An author linked to someone in the tree now says **In the family tree:** with a link to their profile, to everyone the tree is shared with. Administrators can also make the link from the author’s page with the new tree button, **Link to family tree**. Merging two authors keeps the link.
 
@@ -44,11 +47,6 @@ Beta means your data is looked after: the database migrates itself forward on ev
 
 ### 2026.12.04 — 4.93.2 The video page's row editor says what Recently added shows
 - **A Recently added row on the video page says it keeps to the last 30 days.** Such a row shows only what arrived in the last 30 days, and the page leaves out a row with nothing in it — so a row saved for a library with nothing new seemed not to have been saved at all. The Customize window now describes the order as **Added in the last 30 days**, and when you choose it, says that an empty row is not shown and that its View all still lists everything. To have a row that always shows, choose Title or Year order.
-
-### 2026.12.04 — 4.93.1 Documents says why papers aren't read, and security updates
-- **Documents says why papers aren't being read, and offers the fix.** When the engine that reads papers is reached over plain HTTP — the usual way on Unraid — Documents waits until an administrator allows that exact address, because the papers would cross the network unencrypted. Until now it waited in silence, with a message that named a settings page to go and find. Now the Documents page asks, with **Trust this connection** right there (from the home network; elsewhere it links to the setting). The Dashboard's Finish setting up lists it, the faces container's pairing page mentions it when its address is HTTP, and the Documents overview says what it is waiting for and links to the switch instead of to Services, where nothing looked wrong.
-- **Papers are read as soon as the connection is allowed.** Allowing it used to leave the papers that had waited unread until the library's next scan; now they are read straight away.
-- **Security updates.** The library that makes a story's text and the help guides safe to show (DOMPurify) is updated past two published weaknesses, one of them high. The file-matching libraries used when making backups and when building the app (minimatch, glob and readdir-glob) move to their fixed versions. Nothing changes in how the app looks or works.
   </Changes>
 
   <Category>MediaApp:Books MediaServer:Books MediaApp:Other</Category>

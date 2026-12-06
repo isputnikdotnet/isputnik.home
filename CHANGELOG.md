@@ -3,6 +3,10 @@
 Every release, newest first. Generated from `apps/server/src/changelog.json` (the same
 text the app shows on its About page) by `npm run changelog` — edit that file, not this one.
 
+## 4.96.1 — A security update
+
+- **Security update.** The library the server uses to match file patterns (minimatch) is updated past a published weakness, in which options built from untrusted input could change how a pattern matches for other callers. isputnik.home never builds those options from anything a visitor sends, so it could not be reached here; the update closes it anyway.
+
 ## 4.96.0 — Relatives who wrote books
 
 - **Link a relative in the family tree to the books they wrote.** A person’s profile has a new **Books** tab. An administrator chooses **Link an author** and picks the name their books are under — someone who wrote under two names, in two alphabets or a pen name, can be linked to both. Their books then show on the tab, each once, and only the ones in libraries the reader can open: the link opens nothing new to anyone. Readers see the tab only for a relative who has books.
