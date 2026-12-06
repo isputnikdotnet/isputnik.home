@@ -14,6 +14,9 @@ import type { DocumentDetail } from "../src/features/documents/types";
 vi.mock("../src/api", async (original) => ({ ...(await original<typeof import("../src/api")>()), api: vi.fn() }));
 vi.mock("../src/app/DashboardShell", () => ({ DashboardShell: ({ children }: { children: ReactNode }) => <div>{children}</div> }));
 const mockApi = vi.mocked(api);
+// The reminder appears once a date is typed and the people are fetched: past a
+// second on a busy CI runner (the 4.97.0 image build), so these waits get longer.
+const SLOW = { timeout: 5000 };
 
 const me = { id: "mum", displayName: "Mum", email: "mum@test.local", role: "member" } as PublicUser;
 let detail: DocumentDetail;
@@ -59,13 +62,13 @@ describe("a paper's email reminder", () => {
     expect(screen.queryByLabelText("Email a reminder before it expires")).toBeNull();
     fireEvent.change(await screen.findByLabelText("Valid until"), { target: { value: "2027-03-01" } });
 
-    expect(await screen.findByLabelText("Email a reminder before it expires")).toBeChecked();
+    expect(await screen.findByLabelText("Email a reminder before it expires", undefined, SLOW)).toBeChecked();
     expect(screen.getByLabelText("When")).toHaveValue("30");
     expect(screen.getByLabelText("And again on the day it expires")).toBeChecked();
     expect(screen.getByRole("button", { name: "Remove Mum" })).toBeInTheDocument();
 
     // Others can be added; someone with no email address is not offered.
-    const add = await screen.findByLabelText("Add a person or group");
+    const add = await screen.findByLabelText("Add a person or group", undefined, SLOW);
     expect([...(add as HTMLSelectElement).options].map((option) => option.text)).toEqual(["Choose…", "Parents (group)", "Dad"]);
     await userEvent.selectOptions(add, "group:parents");
     await userEvent.selectOptions(screen.getByLabelText("When"), "7");
@@ -89,7 +92,7 @@ describe("a paper's email reminder", () => {
     detail = { ...detail, reminderDelivery: "noMail" };
     renderPage();
     fireEvent.change(await screen.findByLabelText("Valid until"), { target: { value: "2027-03-01" } });
-    const toggle = await screen.findByLabelText("Email a reminder before it expires");
+    const toggle = await screen.findByLabelText("Email a reminder before it expires", undefined, SLOW);
     expect(toggle).not.toBeChecked();
     await userEvent.click(toggle);
     expect(screen.getByText("Email isn't set up")).toBeInTheDocument();
