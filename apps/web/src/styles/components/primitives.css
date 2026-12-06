@@ -761,6 +761,27 @@ a.icon-button svg {
   cursor: not-allowed;
 }
 
+/* A tag on the card's right ("Recommended", "Found"): the card grows a column for it. */
+.choice:has(> .choice-badge) {
+  grid-template-columns: 18px minmax(0, 1fr) auto;
+}
+
+.choice:has(.choice-icon):has(> .choice-badge) {
+  grid-template-columns: 18px 34px minmax(0, 1fr) auto;
+}
+
+.choice-badge {
+  align-self: center;
+  padding: 3px 9px;
+  border-radius: 999px;
+  color: var(--control-primary-button, var(--mint));
+  background: color-mix(in srgb, var(--control-primary-button, var(--mint)) 14%, transparent);
+  font-size: 0.78rem;
+  font-weight: 750;
+  white-space: nowrap;
+}
+
+.choice input[type="checkbox"],
 .choice input[type="radio"] {
   width: 18px;
   height: 18px;

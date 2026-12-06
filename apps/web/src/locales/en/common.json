@@ -502,8 +502,8 @@
       "username": "User name",
       "password": "Password",
       "copy": "Copy {{label}}",
-      "noAddressTitle": "Server address not set yet",
-      "noAddressBody": "Your administrator hasn't set the address phones use yet. Keep this password safe and ask them for the address.",
+      "noAddressTitle": "No server address to show",
+      "noAddressBody": "Open iSputnik at the address you use at home (not localhost) and the server to type shows here — or ask your administrator for it. Keep this password safe meanwhile.",
       "homeOnly": "Backups only work from your home network or a VPN your administrator has listed.",
       "guide": "Step-by-step setup is in the <guide>guide</guide>.",
       "sslOn": "On",
@@ -543,7 +543,11 @@
         "receivedTitle": "First photo received",
         "receivedBody": "Backup works. Photos go into your library as they arrive — you can close this now.",
         "problemTitle": "The phone connected, but something is wrong"
-      }
+      },
+      "awayTitle": "Open this at home to see the server",
+      "awayBody": "Phones back up only on your home network. Open this page on your home Wi-Fi or VPN and the server and port to type show here, under Phones, whenever you need them. Keep this password safe meanwhile.",
+      "serverLine": "PhotoSync server: {{server}}, port {{port}}, SSL off.",
+      "serverLineSsl": "PhotoSync server: {{server}}, port {{port}}, SSL on."
     }
   },
   "languageNames": {

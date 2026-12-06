@@ -2,8 +2,9 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-// The address phones use, offered from where the control panel is open — only when
-// that is plainly a home-network address — and never saved without a click.
+// The address phones use is optional (members are shown the one they open the app at,
+// from home); an override can be typed, with this page's address offered in the window
+// when it is plainly a home-network one — and never saved without a click.
 
 vi.mock("../src/api", async (original) => ({ ...(await original<typeof import("../src/api")>()), api: vi.fn() }));
 let here: string | null = "http://192.168.2.10:4000";
@@ -54,27 +55,22 @@ describe("which address is offered", () => {
 });
 
 describe("Device Sync's address card", () => {
-  it("saves the address this page is open at with one click", async () => {
+  it("is optional: phone backup is on with a network alone, and members are shown their own address", async () => {
     render(<PhoneSyncSection />);
-    await userEvent.click(await screen.findByRole("button", { name: /http:\/\/192\.168\.2\.10:4000.*Use it/ }));
-    await waitFor(() => expect(address).toBe("http://192.168.2.10:4000"));
-    expect(mockApi).toHaveBeenCalledWith("/api/photo-sync/address", { method: "PUT", body: JSON.stringify({ address: "http://192.168.2.10:4000" }) });
+    expect(await screen.findByRole("button", { name: /The address each member uses.*Set address/ })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Use it/ })).toBeNull();
+    expect(screen.getByText("On")).toBeInTheDocument();
   });
 
-  it("still lets another address be typed, offering this one in the window too", async () => {
+  it("still lets an override be typed, offering this page's address in the window", async () => {
     render(<PhoneSyncSection />);
-    await userEvent.click(await screen.findByRole("button", { name: /Use a different address/ }));
+    await userEvent.click(await screen.findByRole("button", { name: /Set address/ }));
     const field = await screen.findByLabelText("Address");
     await userEvent.click(screen.getByRole("button", { name: "Use http://192.168.2.10:4000" }));
     expect(field).toHaveValue("http://192.168.2.10:4000");
     // Filled, not saved.
     expect(address).toBeNull();
-  });
-
-  it("asks as before when the page is open at a public name", async () => {
-    here = null;
-    render(<PhoneSyncSection />);
-    expect(await screen.findByRole("button", { name: /Not set.*Set address/ })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /Use it/ })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Save address" }));
+    await waitFor(() => expect(address).toBe("http://192.168.2.10:4000"));
   });
 });

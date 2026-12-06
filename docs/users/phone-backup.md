@@ -70,8 +70,10 @@ The card watches for the phone while it is open: it says **Waiting for the phone
 PhotoSync signs in with these details, then **Connected**, and **First photo received** once
 the first one lands. If the phone is refused, the card says why.
 
-If the screen says the server address isn't set yet, your administrator still has to fill it
-in; keep the password and ask them for the address. If **Phones** says phone backup is
+The server and port are the address you have iSputnik open at, unless your administrator set
+another one for phones. They are only shown when you are at home: away, the screen says to open
+it on your home Wi-Fi or VPN, and they show under **Phones** from then on. Keep the password
+meanwhile. If **Phones** says phone backup is
 unavailable, no network has been listed for phone backups yet.
 
 ## Setting up PhotoSync

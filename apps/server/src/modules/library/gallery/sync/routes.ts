@@ -5,6 +5,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { logActivity } from "../../../../db.js";
 import { parseBody } from "../../../../core/shared.js";
+import { isHomeRequest, listTrustedNetworks } from "../../../../core/security.js";
 import { personalLibraryIdOf } from "../personal/personal-libraries.js";
 import {
   addSyncNetwork, copyTrustedNetworks, getSavedSyncAddress, isPhoneSyncOn, listSyncNetworks, parseSyncAddress,
@@ -54,6 +55,21 @@ function adminView() {
     address: getSavedSyncAddress(),
     // A warning, never a block: the address is an IP outside every listed network.
     addressOutsideNetworks: syncAddressOutsideNetworks()
+  };
+}
+
+/** For the setup wizard (Device Sync): where the admin is now — their address and its
+ *  /24, offered as "your home network" — when the request provably comes from home
+ *  (core/security.ts), and the trusted networks it may copy. Never a guess from away. */
+function setupHints(request: FastifyRequest) {
+  const seen = request.ip.replace(/^::ffff:/, "");
+  // On the server itself (127.x, ::1) is no network a phone is on.
+  const loopback = /^127\./.test(seen) || seen === "::1";
+  const ip = isHomeRequest(request) && !loopback ? seen : null;
+  const range = suggestedRangeOf(ip);
+  return {
+    here: ip && range ? { ip, range, listed: syncNetworkOf(ip) != null } : null,
+    trusted: listTrustedNetworks().map((network) => ({ cidr: network.cidr, label: network.label }))
   };
 }
 
@@ -141,26 +157,34 @@ function phonesView(request: FastifyRequest) {
     maxPhones: MAX_PHONES,
     // Phase 5: how full the library is, so each phone can warn before the limit.
     usage: usageOf(personalLibraryIdOf(user.id)),
-    phones: ownPhones(user.id)
+    phones: ownPhones(user.id),
+    // What a phone is told, minus its password — nothing here is secret, so the page
+    // can show the address whenever it is known, not only once on the setup card.
+    setup: setupDetails(request)
   };
 }
 
 function setupDetails(request: FastifyRequest) {
   const address = phoneSyncAddress();
   return {
-    // null: the admin hasn't set "Address phones use" yet — the card says so.
+    // The admin's "Address phones use", when one is set: an override. Without it the
+    // page offers the address the member has it open at — but only from home
+    // (`atHome`), where that address is one a phone on the same network can use.
+    // Home never guesses its own LAN address (docs/photo-sync-plan.md, decision 2).
     address: address?.url ?? null,
     host: address?.host ?? null,
     port: address?.port ?? null,
     path: DAV_PATH,
     ssl: address?.ssl ?? false,
-    username: request.user!.email
+    username: request.user!.email,
+    // Trusted zone or a private address, believed by the proxy rule (core/security.ts).
+    atHome: isHomeRequest(request)
   };
 }
 
 export async function photoSyncRoutesPlugin(app: FastifyInstance) {
   // ── The admin: phone-sync networks ──
-  app.get("/api/photo-sync/networks", { preHandler: app.requireAdmin }, async () => adminView());
+  app.get("/api/photo-sync/networks", { preHandler: app.requireAdmin }, async (request) => ({ ...adminView(), ...setupHints(request) }));
 
   app.post("/api/photo-sync/networks", { preHandler: app.requireAdmin }, async (request, reply) => {
     const parsed = parseBody(networkSchema, request.body);

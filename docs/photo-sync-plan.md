@@ -69,6 +69,14 @@ so that a retry or a reinstall never makes a second copy.
      IPv4 or unique-local IPv6 address, a bare machine name, or a `.local`/`.lan`/`.home.arpa`
      name (`features/control/sections/homeAddress.ts`); never localhost or a public name, and
      never saved without that click. The server still validates and warns as below.
+     **Optional since 4.96.2** *(owner, 2026-12-06)*: the member's own browser knows a working
+     address too — it reached the server — so without an admin address the setup card (and a
+     line under Phones) shows the address the member has the page open at, but only when the
+     server judges the request to come from home (`isHomeRequest`, the rule that skips MFA on a
+     trusted network; `atHome` in the phones view) and never for localhost
+     (`features/profile/phoneAddress.ts`). That covers a domain behind a reverse proxy, which
+     the host-name rule above never offered. The admin address became an override, and phone
+     backup is **On** with a network alone. Away from home the card says to open it at home.
      While it is empty the setup card says the admin hasn't set it yet; adding a
      phone still works and its token is still shown once. The admin is warned (never blocked)
      when its host is an IP outside every listed network. The security rule is unchanged: a
@@ -601,6 +609,20 @@ liblary, I think it should be done by administrator from liblary control panel")
 - Tests: `photo-sync-links.test.ts`.
 - Docs: `users/phone-backup.md` (*Photos you already have*, the admin's step 3),
   `users/libraries.md`, `users/control-panel.md`.
+
+### Setup wizard *(4.97.0)*
+
+- While no phone-sync network is listed, Device Sync shows **Phone backup is off** with
+  **Set up phone backup**: `control/sections/DeviceSyncSetup.tsx`, five steps (how it works ·
+  where photos go · which networks · the address · done), mockup in
+  `docs/mockups/device-sync-setup/`. Nothing is saved before the last step; it then PUTs the
+  personal-library settings, POSTs each ticked range, sets or clears the address override,
+  and opens `/profile/library?add=phone` (Add a phone opens).
+- `GET /api/photo-sync/networks` also returns `here` (the admin's IP, its /24, whether it is
+  listed — only when `isHomeRequest` and not loopback) and `trusted` (the trusted networks),
+  so the wizard can tick the home network and offer the trusted ones.
+- No free-space figure is shown for a storage location (the roots API has none); the one
+  holding the most libraries is tagged *Found*.
 
 ### Later (only when asked)
 

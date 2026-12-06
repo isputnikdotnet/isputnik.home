@@ -649,9 +649,13 @@ step has [its own guide](phone-sync-setup.md).
   each check is where a "No" leads. A check turns amber when it is stopping a phone now,
   with how many, and its way out becomes a button to that phone or to adding a network.
   It never counts what a phone sent.
+- **While phone backup is off**, a **Phone backup is off** card with **Set up phone
+  backup** takes the place of that picture: a window of five steps that asks where photos
+  go, which networks may send them and what phones are told, saves at the end, and opens
+  Add a phone on your Profile ([details](phone-sync-setup.md)).
 - **Under it**, one line says whether phone backup is on — how many phones, and when
   the last backup came in. While it is off, that line is the steps that turn it on: a
-  network, the address phones use, then a phone.
+  network, then a phone.
 - **Phones** — every member's phones, whose they are, and one word for each: backed up
   when, waiting for first contact, not seen for some days, a library nearly full, or
   *Needs attention*. A phone opens its own page: its member, last contact, the network
@@ -666,9 +670,10 @@ step has [its own guide](phone-sync-setup.md).
   (with its size, `192.168.12.0/24` — a bare address would mean that one address) and a
   name, or **Copy trusted networks** in one go; after that the two lists are kept apart.
   A network opens its range, name and **Remove network**.
-- **Server address** — this server's address on your home network with its port
-  (`http://192.168.2.10:4000`), typed once; the phone setup card in Profile › My
-  library shows it to members. The row warns if it is outside the networks on the list.
+- **Server address** — optional. Without one, a member setting up a phone at home is
+  shown the address they have iSputnik open at. Set one (`http://192.168.2.10:4000`)
+  when every phone should be told the same address instead. The row warns if it is
+  outside the networks on the list.
 - **Personal libraries** — whether members may have a private photo library, and each
   one with its size. The first row opens who may have one, which library location holds
   them and how big each may grow.

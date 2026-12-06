@@ -3706,3 +3706,382 @@ tr.control-anchor-flash > td {
   margin: 8px 0;
 }
 
+
+/* ── Device Sync setup wizard (control/sections/DeviceSyncSetup.tsx) ───────────
+   One window: the title and a rail of the five steps on the left, the step on the
+   right with its actions at the foot (mockup: docs/mockups/device-sync-setup/). */
+
+.sync-setup-banner {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-4);
+  padding: 18px 20px;
+  border: 1px solid color-mix(in srgb, var(--control-primary-button, var(--mint)) 45%, var(--line));
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--control-primary-button, var(--mint)) 8%, var(--surface-raised));
+}
+
+.sync-setup-banner > div {
+  display: grid;
+  gap: 4px;
+}
+
+.sync-setup-banner strong {
+  font-size: 1.02rem;
+}
+
+.sync-setup-banner span {
+  color: var(--muted);
+}
+
+.sync-setup-banner-icon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  color: var(--control-primary-button, var(--mint));
+  background: color-mix(in srgb, var(--control-primary-button, var(--mint)) 14%, transparent);
+}
+
+.sync-setup {
+  display: grid;
+  grid-template-columns: 250px minmax(0, 1fr);
+  grid-template-rows: auto 1fr;
+  width: min(100%, 1000px);
+  max-height: calc(100vh - 48px);
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface-raised);
+  box-shadow: 0 22px 52px var(--shadow);
+}
+
+.sync-setup > .modal-title-row,
+.sync-setup > h2 {
+  grid-column: 1;
+  grid-row: 1;
+  padding: 26px 22px 10px;
+  background: var(--surface);
+}
+
+.sync-setup > .modal-title-row h2 {
+  font-size: 1.08rem;
+}
+
+.sync-setup .modal-title-heading {
+  gap: 10px;
+}
+
+.sync-setup-rail {
+  grid-column: 1;
+  grid-row: 2;
+  display: grid;
+  align-content: start;
+  gap: var(--space-5);
+  padding: 8px 16px 24px;
+  border-right: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.sync-setup > .modal-title-row {
+  border-right: 1px solid var(--line);
+}
+
+.sync-setup-rail ol {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sync-setup-rail li {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr);
+  gap: 12px;
+  padding: 10px;
+  border-radius: 10px;
+}
+
+.sync-setup-rail li > span:last-child {
+  display: grid;
+  gap: 2px;
+}
+
+.sync-setup-rail li strong {
+  font-size: 0.92rem;
+}
+
+.sync-setup-rail li small {
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.sync-setup-rail li.is-current {
+  background: color-mix(in srgb, var(--control-primary-button, var(--mint)) 12%, transparent);
+}
+
+.sync-setup-dot {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 1.5px solid var(--muted);
+  border-radius: 50%;
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.sync-setup-rail li.is-current .sync-setup-dot {
+  border-color: var(--control-primary-button, var(--mint));
+  color: var(--control-primary-button, var(--mint));
+}
+
+.sync-setup-rail li.is-done .sync-setup-dot {
+  border-color: transparent;
+  color: var(--surface);
+  background: var(--control-primary-button, var(--mint));
+}
+
+.sync-setup-rail > p {
+  margin: 0;
+  padding: 0 10px;
+  color: var(--muted);
+  font-size: 0.8rem;
+  line-height: var(--leading-snug);
+}
+
+.sync-setup-main {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-height: 0;
+  padding: 28px 30px 22px;
+  overflow-y: auto;
+}
+
+.sync-setup-main > h3 {
+  margin: -8px 0 0;
+  font-size: 1.45rem;
+}
+
+.sync-setup-step {
+  margin: 0;
+  color: var(--control-primary-button, var(--mint));
+  font-size: 0.78rem;
+  font-weight: 750;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.sync-setup-lead {
+  margin: -6px 0 4px;
+  color: var(--muted);
+  line-height: var(--leading-snug);
+}
+
+.sync-setup-hint {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.sync-setup-hint code {
+  overflow-wrap: anywhere;
+}
+
+.sync-setup-label {
+  font-size: 0.88rem;
+  font-weight: 700;
+}
+
+.sync-setup-limit,
+.sync-setup-group {
+  display: grid;
+  gap: 10px;
+}
+
+.sync-setup-limit .segmented {
+  justify-self: start;
+}
+
+.sync-setup-flow {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 26px;
+}
+
+.sync-setup-flow-box {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding: 18px 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  text-align: center;
+}
+
+.sync-setup-flow-box > svg:not(.sync-setup-flow-arrow) {
+  color: var(--control-primary-button, var(--mint));
+}
+
+.sync-setup-flow-box span {
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+
+.sync-setup-flow-box.is-lock {
+  border-color: color-mix(in srgb, var(--control-primary-button, var(--mint)) 55%, var(--line));
+  background: color-mix(in srgb, var(--control-primary-button, var(--mint)) 8%, transparent);
+}
+
+.sync-setup-flow-arrow {
+  position: absolute;
+  top: 50%;
+  left: -21px;
+  color: var(--muted);
+  transform: translateY(-50%);
+}
+
+.sync-setup-facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.sync-setup-facts > div,
+.sync-setup-next {
+  display: grid;
+  gap: 6px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.sync-setup-facts span {
+  color: var(--muted);
+  font-size: 0.88rem;
+  line-height: var(--leading-snug);
+}
+
+.sync-setup-preview {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 6px 40px;
+  margin: 0;
+  padding: 12px 16px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.sync-setup-preview dt {
+  color: var(--muted);
+}
+
+.sync-setup-preview dd {
+  margin: 0;
+}
+
+.sync-setup-summary {
+  display: grid;
+  margin: 0;
+  padding: 4px 18px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  list-style: none;
+}
+
+.sync-setup-summary li {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr);
+  gap: 2px 10px;
+  padding: 12px 0;
+}
+
+.sync-setup-summary li + li {
+  border-top: 1px solid var(--line);
+}
+
+.sync-setup-summary svg {
+  grid-row: span 2;
+  margin-top: 1px;
+  color: var(--control-primary-button, var(--mint));
+}
+
+.sync-setup-summary span {
+  color: var(--muted);
+  font-size: 0.86rem;
+  overflow-wrap: anywhere;
+}
+
+.sync-setup-next {
+  border-color: color-mix(in srgb, var(--success, var(--mint)) 45%, var(--line));
+  background: color-mix(in srgb, var(--success, var(--mint)) 10%, transparent);
+}
+
+.sync-setup-next strong {
+  font-size: 1.1rem;
+}
+
+.sync-setup-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: auto;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+}
+
+.sync-setup-spacer {
+  flex: 1;
+}
+
+@media (max-width: 740px) {
+  .sync-setup {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto 1fr;
+  }
+
+  .sync-setup-rail {
+    display: none;
+  }
+
+  .sync-setup-main {
+    grid-column: 1;
+    grid-row: 2 / span 2;
+    padding: 18px;
+  }
+
+  .sync-setup-flow,
+  .sync-setup-facts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .sync-setup-flow-arrow {
+    display: none;
+  }
+
+  .sync-setup-banner {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .sync-setup-banner-icon {
+    display: none;
+  }
+}
+
+.sync-setup .modal-title-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+}
+
+.sync-setup .choice-detail > .sync-setup-hint {
+  margin-bottom: 6px;
+}

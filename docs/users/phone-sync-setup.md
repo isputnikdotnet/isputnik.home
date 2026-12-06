@@ -32,6 +32,23 @@ own phones, and you see how each phone is doing, never what it sent.
 </div>
 </div>
 
+## The quick way: Set up phone backup
+
+While phone backup is off, Device Sync opens with **Phone backup is off** and a **Set up
+phone backup** button. It opens a window that walks through everything below in five
+steps — how it works, where photos go, which networks, the address, done — and explains
+each as it asks. It already knows two of the answers:
+
+- **Where photos go** picks the storage location that already holds your libraries
+  (tagged *Found*), and offers a size limit for each member's library.
+- **Which networks** ticks the network your browser is on now (*You are here*), worked
+  out by the server, and offers your trusted networks as extra ticks. Opened on the
+  server itself or from away, it asks you to type the range instead.
+
+Nothing is saved until the last step, **Turn on and add my phone**, which saves the three
+answers and opens **Profile › My library** with **Add a phone**, so you can try it on your
+own phone first. Every answer stays on Device Sync afterwards, as described below.
+
 ## Allowing personal libraries
 
 Device Sync is one page. On a computer's screen it opens with **How phone backup works**:
@@ -70,10 +87,16 @@ Phones are refused unless they come from a **phone-backup network**.
 1. Open **Applications › Gallery › Device Sync**.
 2. Under **Allowed networks**, press **Add network** and add your home network, for example
    `192.168.2.0/24`. **Copy trusted networks**, in the same window, is a starting point.
-3. Under **Server address**, press **Set address** and type the address phones on that network
-   reach the server at, such as `http://192.168.2.10:4000`. Members are shown it when they add a
-   phone. Until both are set, a note at the top of the page says phone backup is off and what it
-   still needs; the **Phone backup** card says **On** once it is.
+3. That is all phone backup needs: the **Phone backup** card says **On** once a network is
+   listed. You don't have to set the **Server address**. A member adding a phone at home is
+   shown the address they have iSputnik open at, since their browser just reached the server
+   with it, so a phone on the same network can too. Set one (**Set address**, such as
+   `http://192.168.2.10:4000`) only when every phone should use the same address instead:
+   say, the server's IP rather than the domain name you open it at.
+
+If you open iSputnik by a domain name through a reverse proxy, phones are told that name. It
+has to reach the proxy from inside the house (local DNS, or a router that loops it back), and
+the proxy has to pass on the phone's own address so the network check can see it.
 
 The list is separate from Trusted networks, so adding a VPN range for phones does not relax
 sign-in for it.

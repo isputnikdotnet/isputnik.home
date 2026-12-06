@@ -290,6 +290,20 @@ describe("through the API", () => {
     expect(add.json().code).toBe("sync_off");
   });
 
+  it("tells the setup wizard where the admin is, only from home, and the trusted networks", async () => {
+    addTrustedNetwork("10.8.0.0/24", "VPN", "admin");
+    const home = await app.inject({ method: "GET", url: "/api/photo-sync/networks", headers: await as("admin"), remoteAddress: "192.168.2.37" });
+    expect(home.json()).toMatchObject({ here: { ip: "192.168.2.37", range: "192.168.2.0/24", listed: false }, trusted: [{ cidr: "10.8.0.0/24", label: "VPN" }] });
+    addSyncNetwork("192.168.2.0/24", null, "admin");
+    const listed = await app.inject({ method: "GET", url: "/api/photo-sync/networks", headers: await as("admin"), remoteAddress: "192.168.2.37" });
+    expect(listed.json().here).toMatchObject({ listed: true });
+    const away = await app.inject({ method: "GET", url: "/api/photo-sync/networks", headers: await as("admin"), remoteAddress: "203.0.113.9" });
+    expect(away.json().here).toBeNull();
+    // On the server itself: no network a phone is on.
+    const local = await app.inject({ method: "GET", url: "/api/photo-sync/networks", headers: await as("admin"), remoteAddress: "127.0.0.1" });
+    expect(local.json().here).toBeNull();
+  });
+
   it("adds a phone, shows its token and setup once, lists it without the secret, revokes it", async () => {
     addSyncNetwork("192.168.1.0/24", null, "admin");
     expect((await app.inject({ method: "GET", url: "/api/profile/phones", headers: await as("olga") })).json().unavailable).toBe("no_library");
@@ -300,16 +314,20 @@ describe("through the API", () => {
     expect(add.statusCode).toBe(201);
     const body = add.json();
     expect(body.added.token).toMatch(/^isp_photo-sync_/);
-    // No address set: the phone is still added and the token still shown once; the card
-    // says the admin hasn't set the address. The browser's Host is never used.
+    // No address set: the phone is still added and the token still shown once. The
+    // server never guesses one (not from Host); it says whether the member is at home,
+    // where the page offers the address it is open at.
     expect(body.added.setup).toEqual({
-      address: null, host: null, port: null, path: "/dav/", ssl: false, username: "mia@test.local"
+      address: null, host: null, port: null, path: "/dav/", ssl: false, username: "mia@test.local", atHome: true
     });
+    const away = await app.inject({ method: "GET", url: "/api/profile/phones", headers: await as("mia"), remoteAddress: "203.0.113.9" });
+    expect(away.json().setup).toMatchObject({ address: null, atHome: false });
     saveSyncAddress("http://192.168.1.10:4000", "admin");
     const second = await app.inject({ method: "POST", url: "/api/profile/phones", headers: await as("mia"), payload: { label: "Tablet" } });
     expect(second.json().added.setup).toMatchObject({ address: "http://192.168.1.10:4000", host: "192.168.1.10", port: 4000, ssl: false });
     const list = await app.inject({ method: "GET", url: "/api/profile/phones", headers: await as("mia") });
     expect(list.json().unavailable).toBeNull();
+    expect(list.json().setup).toMatchObject({ address: "http://192.168.1.10:4000", host: "192.168.1.10", port: 4000, atHome: true });
     expect(list.json().phones).toEqual([
       expect.objectContaining({ label: "Tablet" }),
       expect.objectContaining({ id: body.added.id, label: "Galaxy S25", lastSeen: null })

@@ -129,8 +129,9 @@ PhotoSync app. Your administrator first has to say which networks phones may bac
 
 1. Press **Add a phone** and give it a name ("My Galaxy").
 2. The next screen shows what to type into PhotoSync's WebDAV target: server, port, path
-   (`/dav/`), SSL, your user name, and a password made for this phone alone. If your
-   administrator hasn't set the server address yet, the screen says so — ask them for it. **The
+   (`/dav/`), SSL, your user name, and a password made for this phone alone. The server is
+   the address you have iSputnik open at, shown only when you are at home (away, the screen
+   says to open it there). **The
    password is shown only this once** — copy it now.
 3. The phone appears in the list, with when it last connected.
 

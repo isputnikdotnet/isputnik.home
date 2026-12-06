@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
-import { BarChart3, BookOpen, ImageUp, Link2, Pencil, Plus, ScrollText, Smartphone, UserRoundCheck, Wifi } from "lucide-react";
+import { BarChart3, BookOpen, ImageUp, Link2, Plus, ScrollText, Smartphone, UserRoundCheck, Wifi } from "lucide-react";
 import { api } from "../../../api";
 import { libraryManageHref, memberHref } from "../../../router";
 import { Button } from "../../../shared/Button";
@@ -18,6 +18,7 @@ import { ControlBackBar } from "../ControlBackBar";
 import { CheckChain } from "../CheckChain";
 import { ControlSectionHead } from "../ControlSectionHead";
 import { logsHref } from "../links";
+import { DeviceSyncSetup } from "./DeviceSyncSetup";
 import { DeviceSyncStats } from "./DeviceSyncStats";
 import { homeNetworkAddress } from "./homeAddress";
 import { PersonalLibrariesPanel } from "./storage/PersonalLibrariesPanel";
@@ -124,6 +125,8 @@ export function PhoneSyncSection() {
   const [confirmRemove, setConfirmRemove] = useState<OverviewPhone | null>(null);
   // Set by the "need attention" link: Statistics opens scrolled to its devices.
   const [focusDevices, setFocusDevices] = useState(false);
+  // The setup wizard (DeviceSyncSetup), offered while phone backup is off.
+  const [settingUp, setSettingUp] = useState(false);
 
   const load = useCallback(async () => {
     const [phoneView, networkView, personalView] = await Promise.all([
@@ -224,7 +227,9 @@ export function PhoneSyncSection() {
     );
   }
 
-  const on = networks.networks.length > 0 && Boolean(networks.address);
+  // On once a network is listed: the address is optional (members are shown the one
+  // they open the app at, from home — profile/phoneAddress.ts).
+  const on = networks.networks.length > 0;
 
   // ── A phone ────────────────────────────────────────────────────────────────
   if (show.page === "phone") {
@@ -390,6 +395,19 @@ export function PhoneSyncSection() {
       {head}
       <div className="device-sync device-sync-overview">
         {errors}
+        {settingUp && <DeviceSyncSetup onClose={() => { setSettingUp(false); void loadQuietly(); }} />}
+        {noNetworks ? (
+          // While phone backup is off, the way in is the wizard; every setting it asks
+          // about stays on this page too.
+          <div className="sync-setup-banner">
+            <span className="sync-setup-banner-icon" aria-hidden="true"><Smartphone size={22} /></span>
+            <div>
+              <strong>{t("controlAdmin:deviceSync.setup.bannerTitle")}</strong>
+              <span>{t("controlAdmin:deviceSync.setup.bannerBody")}</span>
+            </div>
+            <Button variant="primary" onClick={() => setSettingUp(true)}>{t("controlAdmin:deviceSync.setup.bannerAction")}</Button>
+          </div>
+        ) : (
         <CheckChain
           icon={<Smartphone size={22} />}
           title={t("controlAdmin:deviceSync.flow.title")}
@@ -437,6 +455,7 @@ export function PhoneSyncSection() {
             }
           ]}
         />
+        )}
         <StatTiles
           label={t("controlAdmin:deviceSync.statsLabel")}
           tiles={[
@@ -460,8 +479,7 @@ export function PhoneSyncSection() {
             {
               label: t("controlAdmin:deviceSync.backupTile"),
               value: on ? t("controlAdmin:deviceSync.on") : t("controlAdmin:deviceSync.off"),
-              sub: on ? undefined : t(networks.networks.length === 0 && !networks.address ? "controlAdmin:deviceSync.offShort"
-                : networks.networks.length === 0 ? "controlAdmin:deviceSync.offShortNetwork" : "controlAdmin:deviceSync.offShortAddress"),
+              sub: on ? undefined : t("controlAdmin:deviceSync.offShortNetwork"),
               tone: on ? undefined : "warn"
             }
           ]}
@@ -488,30 +506,18 @@ export function PhoneSyncSection() {
             </GroupedList>
 
             <GroupedList title={t("controlAdmin:deviceSync.cardAddress")} note={t("controlAdmin:deviceSync.addressNote")}>
-              {!networks.address && here ? (
-                // Not set yet, and this page is open at a home-network address: one click.
-                <>
-                  <CommandRow
-                    icon={<Link2 size={17} />}
-                    iconTone="warn"
-                    label={here}
-                    sub={t("controlAdmin:deviceSync.suggestedSub")}
-                    value={t("controlAdmin:deviceSync.useAddress")}
-                    disabled={busy}
-                    onClick={() => void saveAddress(here)}
-                  />
-                  <NavRow icon={<Pencil size={17} />} label={t("controlAdmin:deviceSync.otherAddress")} onClick={() => go({ page: "address" })} />
-                </>
-              ) : (
+              {/* Optional: without one, each member is shown the address they open
+                  the app at, from home. Set, it is what every phone is told. */}
               <CommandRow
                 icon={<Link2 size={17} />}
-                iconTone={!networks.address || networks.addressOutsideNetworks ? "warn" : "ok"}
-                label={networks.address ?? t("controlAdmin:deviceSync.notSet")}
-                sub={networks.address && networks.addressOutsideNetworks ? t("controlAdmin:phoneSync.outsideTitle") : t("controlAdmin:phoneSync.addressHeading")}
+                iconTone={networks.address && networks.addressOutsideNetworks ? "warn" : "ok"}
+                label={networks.address ?? t("controlAdmin:deviceSync.addressAuto")}
+                sub={networks.address
+                  ? (networks.addressOutsideNetworks ? t("controlAdmin:phoneSync.outsideTitle") : t("controlAdmin:phoneSync.addressHeading"))
+                  : t("controlAdmin:deviceSync.addressAutoSub")}
                 value={networks.address ? t("controlAdmin:personalLibraries.change") : t("controlAdmin:deviceSync.setAddress")}
                 onClick={() => go({ page: "address" })}
               />
-              )}
             </GroupedList>
           </div>
 

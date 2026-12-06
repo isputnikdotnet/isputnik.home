@@ -26,7 +26,7 @@ type Phone = { lastSeen: string | null; stale: boolean; atLimit: boolean; proble
 /** What the features rows say; each part null until (or unless) it answers. */
 interface Features {
   phones: Phone[] | null;
-  /** Phone backup is on once phones have a network and an address to use. */
+  /** Phone backup is on once a network is listed (the address is optional). */
   phoneBackup: { on: boolean } | null;
   personal: { on: boolean; count: number } | null;
   maps: { offline: boolean; places: boolean } | null;
@@ -43,7 +43,7 @@ function useFeatures(): Features {
     // An answer not of the shape expected is as unknown as a failed one.
     void Promise.all([
       soft(api<{ phones?: Phone[] }>("/api/photo-sync/phones")),
-      soft(api<{ networks?: unknown[]; address?: string | null }>("/api/photo-sync/networks")),
+      soft(api<{ networks?: unknown[] }>("/api/photo-sync/networks")),
       soft(api<{ settings?: { enabled: boolean }; libraries?: unknown[] }>("/api/storage/personal-libraries")),
       soft(api<{ settings?: { cache: boolean }; places?: { present: boolean } }>("/api/map/settings")),
       soft(api<{ enabled?: boolean; libraries?: { photos: number; described: number }[] }>("/api/library/gallery/scene/settings"))
@@ -51,7 +51,7 @@ function useFeatures(): Features {
       if (!active) return;
       setFeatures({
         phones: phones?.phones ?? null,
-        phoneBackup: networks?.networks ? { on: networks.networks.length > 0 && Boolean(networks.address) } : null,
+        phoneBackup: networks?.networks ? { on: networks.networks.length > 0 } : null,
         personal: personal?.settings ? { on: personal.settings.enabled, count: personal.libraries?.length ?? 0 } : null,
         maps: maps?.settings ? { offline: maps.settings.cache, places: Boolean(maps.places?.present) } : null,
         scene: typeof scene?.enabled === "boolean" && Array.isArray(scene.libraries)

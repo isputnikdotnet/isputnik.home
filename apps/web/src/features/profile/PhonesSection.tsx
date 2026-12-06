@@ -3,7 +3,7 @@ import type { TFunction } from "i18next";
 import { Trans, useTranslation } from "react-i18next";
 import { Check, Copy, Plus, Smartphone, Trash2 } from "lucide-react";
 import { api } from "../../api";
-import { followRoute } from "../../router";
+import { followRoute, queryParam, replaceQuery } from "../../router";
 import { Button } from "../../shared/Button";
 import { ConfirmDialog } from "../../shared/ConfirmDialog";
 import { formatDate, formatDateTime } from "../../shared/dates";
@@ -11,6 +11,7 @@ import { Field } from "../../shared/Field";
 import { MessageBox } from "../../shared/MessageBox";
 import { Modal } from "../../shared/Modal";
 import { formatBytes } from "../../shared/utils";
+import { phoneAddress } from "./phoneAddress";
 
 /** What went wrong last (server: sync/status.ts). The detail is never a file name. */
 type ProblemCode = "not_listed" | "proxy" | "type" | "too_large" | "quota" | "disk_full" | "incomplete" | "checksum" | "library_unavailable" | "server_error";
@@ -53,16 +54,20 @@ interface PhonesView {
   maxPhones: number;
   usage?: LibraryUsage | null;
   phones: Phone[];
+  /** What a phone is told, without its password. */
+  setup?: SetupDetails;
 }
 
 interface SetupDetails {
-  /** The admin's "Address phones use"; null when not set yet. */
+  /** The admin's "Address phones use" (an override); null when not set. */
   address: string | null;
   host: string | null;
   port: number | null;
   path: string;
   ssl: boolean;
   username: string;
+  /** The request came from home (a trusted or private network), as the server judges it. */
+  atHome?: boolean;
 }
 
 interface AddedPhone {
@@ -198,7 +203,9 @@ export function PhonesSection() {
   const [view, setView] = useState<PhonesView | null>(null);
   const [error, setError] = useState("");
 
-  const [addOpen, setAddOpen] = useState(false);
+  // Device Sync's setup wizard ends here with ?add=phone: Add a phone opens at once.
+  const [addOpen, setAddOpen] = useState(() => queryParam("add") === "phone");
+  useEffect(() => { if (queryParam("add") === "phone") replaceQuery("add", null); }, []);
   const [label, setLabel] = useState("");
   const [adding, setAdding] = useState(false);
   const [addError, setAddError] = useState("");
@@ -290,6 +297,11 @@ export function PhonesSection() {
   const phones = view.phones;
   const nameOf = (phone: Phone) => phone.label || t("profile.phones.unnamed");
   const setup = added?.setup;
+  // The address phones are told: the admin's, else this page's own from home (phoneAddress.ts).
+  const address = phoneAddress(setup ?? view.setup);
+  const missingAddress = (atHome: boolean | undefined) => atHome
+    ? <MessageBox tone="warning" title={t("profile.phones.noAddressTitle")}>{t("profile.phones.noAddressBody")}</MessageBox>
+    : <MessageBox tone="info" title={t("profile.phones.awayTitle")}>{t("profile.phones.awayBody")}</MessageBox>;
 
   return (
     <section className="my-library-phones" aria-labelledby="my-library-phones-heading">
@@ -339,6 +351,13 @@ export function PhonesSection() {
 
       {view.unavailable === null && phones.length === 0 && <p className="opds-intro">{t("profile.phones.none")}</p>}
 
+      {/* The server to type, whenever it is known — not only once on the setup card. */}
+      {view.unavailable === null && address && !added && (
+        <p className="opds-intro">
+          {t(address.ssl ? "profile.phones.serverLineSsl" : "profile.phones.serverLine", { server: address.host, port: address.port })}
+        </p>
+      )}
+
       {addOpen && (
         <Modal
           variant="card"
@@ -353,18 +372,16 @@ export function PhonesSection() {
             <div className="opds-created">
               <MessageBox tone="success" title={t("profile.phones.copyNowTitle")}>{t("profile.phones.copyNowBody")}</MessageBox>
               <p className="opds-intro">{t("profile.phones.setupIntro")}</p>
-              {setup.host && setup.port ? (
+              {address ? (
                 <>
-                  <CopyRow label={t("profile.phones.server")} value={setup.host} copied={copied === "host"} onCopy={() => copy("host", setup.host!)} />
-                  <CopyRow label={t("profile.phones.port")} value={String(setup.port)} copied={copied === "port"} onCopy={() => copy("port", String(setup.port))} />
+                  <CopyRow label={t("profile.phones.server")} value={address.host} copied={copied === "host"} onCopy={() => copy("host", address.host)} />
+                  <CopyRow label={t("profile.phones.port")} value={String(address.port)} copied={copied === "port"} onCopy={() => copy("port", String(address.port))} />
                 </>
-              ) : (
-                <MessageBox tone="warning" title={t("profile.phones.noAddressTitle")}>{t("profile.phones.noAddressBody")}</MessageBox>
-              )}
+              ) : missingAddress(setup.atHome)}
               <CopyRow label={t("profile.phones.path")} value={setup.path} copied={copied === "path"} onCopy={() => copy("path", setup.path)} />
               <div className="opds-copy-row">
                 <span className="opds-copy-label">{t("profile.phones.ssl")}</span>
-                <code className="opds-copy-value">{setup.ssl ? t("profile.phones.sslOn") : t("profile.phones.sslOff")}</code>
+                <code className="opds-copy-value">{(address?.ssl ?? setup.ssl) ? t("profile.phones.sslOn") : t("profile.phones.sslOff")}</code>
               </div>
               <CopyRow label={t("profile.phones.username")} value={setup.username} copied={copied === "user"} onCopy={() => copy("user", setup.username)} />
               <CopyRow label={t("profile.phones.password")} value={added.token} copied={copied === "token"} onCopy={() => copy("token", added.token)} />

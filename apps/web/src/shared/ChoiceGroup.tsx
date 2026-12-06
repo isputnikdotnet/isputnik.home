@@ -13,6 +13,8 @@ export interface Choice<T extends string> {
   /** Renders the option but blocks selecting it; explain why in `note`. */
   disabled?: boolean;
   note?: string;
+  /** A short tag on the card's right: "Recommended", "Found", "You are here". */
+  badge?: string;
   /**
    * A control the option needs once it is picked (a folder name, an amount) —
    * shown under the card while it is selected. It sits outside the card's
@@ -60,6 +62,7 @@ export function ChoiceGroup<T extends string>({
               {option.description && <span className="choice-description">{option.description}</span>}
               {option.note && <span className="choice-note">{option.note}</span>}
             </span>
+            {option.badge && <span className="choice-badge">{option.badge}</span>}
           </label>
           {option.detail && value === option.value && (
             <div className="choice-detail">{option.detail}</div>
@@ -67,5 +70,35 @@ export function ChoiceGroup<T extends string>({
         </Fragment>
       ))}
     </fieldset>
+  );
+}
+
+/**
+ * One on/off choice drawn as the same card — for a setting a wizard asks about
+ * ("Members may have a personal library") or each of a few things to include (which
+ * networks). Several in a row make a pick-any list; the caller keeps the values.
+ */
+export function CheckChoice({ label, description, badge, checked, onChange, disabled = false, children }: {
+  label: string;
+  description?: ReactNode;
+  badge?: string;
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+  disabled?: boolean;
+  /** Shown under the card while it is ticked, as a ChoiceGroup option's `detail`. */
+  children?: ReactNode;
+}) {
+  return (
+    <>
+      <label className={`choice choice-check${checked ? " is-selected" : ""}${disabled ? " is-disabled" : ""}`}>
+        <input type="checkbox" checked={checked} disabled={disabled} onChange={(event) => onChange(event.target.checked)} />
+        <span className="choice-body">
+          <span className="choice-label">{label}</span>
+          {description && <span className="choice-description">{description}</span>}
+        </span>
+        {badge && <span className="choice-badge">{badge}</span>}
+      </label>
+      {children && checked && <div className="choice-detail">{children}</div>}
+    </>
   );
 }
