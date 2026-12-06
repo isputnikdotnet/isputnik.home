@@ -25,9 +25,15 @@ Private self-hosted family media library, now in Beta (4.0.0 and later). Audiobo
 Beta means your data is looked after: the database migrates itself forward on every upgrade, a copy of it is saved before each new version starts, and backups can be scheduled from the Control panel. Features are still moving. On first run, open the web UI on your home network to create the administrator account.
   </Overview>
 
-  <Date>1796472000</Date>
+  <Date>1796558400</Date>
   <Changes>
-### 2026.12.05 — 4.93.2 The video page's row editor says what Recently added shows
+### 2026.12.06 — 4.94.0 Document reminders you set on each paper
+- **Choose who is reminded when a document expires.** When you give a paper a **Valid until** date, you can now have an email reminder sent: 1 week, 1 month, 3 months or 1 year before, and again on the day if you like. You choose who gets it — people or groups who can open that library. It starts on for you, a month before and on the day, the first time you set a date. Until now the only reminder was one email to everyone who could open the library, 60 days ahead, whether the paper was theirs or not; that has been replaced.
+- **The email stays private.** It names the library and the date, never the document itself, so nothing sensitive sits in an inbox. Each reminder is sent once; a new date starts it afresh, and clearing the date removes it. Archived papers are left alone.
+- **Document reminders are on unless an administrator turns them off.** The switch under Notifications is now called **Send document reminders** and is on by default, since nobody is emailed until they are picked on a paper. If the server has no email set up, or the switch is off, the paper's form says so and links to the place to fix it. Papers that already had a date get no email until someone sets a reminder on them.
+- **Fixed:** with no email server, saving the Notifications page could be refused even when you were turning something off.
+
+### 2026.12.04 — 4.93.2 The video page's row editor says what Recently added shows
 - **A Recently added row on the video page says it keeps to the last 30 days.** Such a row shows only what arrived in the last 30 days, and the page leaves out a row with nothing in it — so a row saved for a library with nothing new seemed not to have been saved at all. The Customize window now describes the order as **Added in the last 30 days**, and when you choose it, says that an empty row is not shown and that its View all still lists everything. To have a row that always shows, choose Title or Year order.
 
 ### 2026.12.04 — 4.93.1 Documents says why papers aren't read, and security updates
@@ -51,10 +57,6 @@ Beta means your data is looked after: the database migrates itself forward on ev
 ### 2026.12.03 — 4.92.2 Maps draw again
 - **Maps show the map again, not a black square.** Photo, story and family-tree maps showed their dots over a black background. The map service changed the name of the tile set its styles point at, and this server did not recognise the new name, so it left out everything drawn from it — roads, water, land and labels. It now accepts both names; they serve the same map.
 - **Private libraries say who can open them.** The visibility option read "owner and admins only", but an administrator who is neither the owner nor added cannot open a private library until they take ownership. The option and the access dialog now say who can open it and where an administrator takes ownership.
-
-### 2026.11.24 — 4.92.1 The setup guide's backup count, and page titles on one line
-- **The setup guide says how many backups it keeps.** Switching the nightly backup on in the guide's Backups step said "keeping the last [object Object]" and left **Keep the last** empty, because the guide still read one number where the server has kept a count for each kind of backup. It now shows and saves the count for the full backup, the one the guide switches on.
-- **A browse page's title stays on one line.** On windows between about 1500 and 1700 pixels wide, where the title, the search box and the tools share a line, a title such as **Authors** was squeezed until it broke across two lines. The title keeps its width and the search box gives way instead.
   </Changes>
 
   <Category>MediaApp:Books MediaServer:Books MediaApp:Other</Category>

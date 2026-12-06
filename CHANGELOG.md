@@ -3,6 +3,13 @@
 Every release, newest first. Generated from `apps/server/src/changelog.json` (the same
 text the app shows on its About page) by `npm run changelog` — edit that file, not this one.
 
+## 4.94.0 — Document reminders you set on each paper
+
+- **Choose who is reminded when a document expires.** When you give a paper a **Valid until** date, you can now have an email reminder sent: 1 week, 1 month, 3 months or 1 year before, and again on the day if you like. You choose who gets it — people or groups who can open that library. It starts on for you, a month before and on the day, the first time you set a date. Until now the only reminder was one email to everyone who could open the library, 60 days ahead, whether the paper was theirs or not; that has been replaced.
+- **The email stays private.** It names the library and the date, never the document itself, so nothing sensitive sits in an inbox. Each reminder is sent once; a new date starts it afresh, and clearing the date removes it. Archived papers are left alone.
+- **Document reminders are on unless an administrator turns them off.** The switch under Notifications is now called **Send document reminders** and is on by default, since nobody is emailed until they are picked on a paper. If the server has no email set up, or the switch is off, the paper's form says so and links to the place to fix it. Papers that already had a date get no email until someone sets a reminder on them.
+- **Fixed:** with no email server, saving the Notifications page could be refused even when you were turning something off.
+
 ## 4.93.2 — The video page's row editor says what Recently added shows
 
 - **A Recently added row on the video page says it keeps to the last 30 days.** Such a row shows only what arrived in the last 30 days, and the page leaves out a row with nothing in it — so a row saved for a library with nothing new seemed not to have been saved at all. The Customize window now describes the order as **Added in the last 30 days**, and when you choose it, says that an empty row is not shown and that its View all still lists everything. To have a row that always shows, choose Title or Year order.

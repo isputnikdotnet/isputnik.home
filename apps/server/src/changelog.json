@@ -1,5 +1,15 @@
 [
   {
+    "version": "4.94.0",
+    "label": "Document reminders you set on each paper",
+    "changes": [
+      "**Choose who is reminded when a document expires.** When you give a paper a **Valid until** date, you can now have an email reminder sent: 1 week, 1 month, 3 months or 1 year before, and again on the day if you like. You choose who gets it — people or groups who can open that library. It starts on for you, a month before and on the day, the first time you set a date. Until now the only reminder was one email to everyone who could open the library, 60 days ahead, whether the paper was theirs or not; that has been replaced.",
+      "**The email stays private.** It names the library and the date, never the document itself, so nothing sensitive sits in an inbox. Each reminder is sent once; a new date starts it afresh, and clearing the date removes it. Archived papers are left alone.",
+      "**Document reminders are on unless an administrator turns them off.** The switch under Notifications is now called **Send document reminders** and is on by default, since nobody is emailed until they are picked on a paper. If the server has no email set up, or the switch is off, the paper's form says so and links to the place to fix it. Papers that already had a date get no email until someone sets a reminder on them.",
+      "**Fixed:** with no email server, saving the Notifications page could be refused even when you were turning something off."
+    ]
+  },
+  {
     "version": "4.93.2",
     "label": "The video page's row editor says what Recently added shows",
     "changes": [
