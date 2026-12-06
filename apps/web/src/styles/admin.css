@@ -3469,6 +3469,8 @@ tr.control-anchor-flash > td {
 .device-sync-actions { display: flex; justify-content: flex-end; }
 /* Add network's second way in: every trusted network at once, quieter than Add. */
 .device-sync-copy { justify-self: start; }
+/* The address this page is open at, offered under the field with one click. */
+.device-sync-here { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; font-size: 0.88rem; }
 /* A popup's destructive extra (Clear address) sits apart, at the start of the row. */
 .modal-actions > .modal-actions-start { margin-right: auto; }
 /* The pager under a card's table; empty (and so gone) while it all fits on one page. */

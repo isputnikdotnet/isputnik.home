@@ -62,7 +62,14 @@ so that a retry or a reinstall never makes a second copy.
      `http://192.168.2.10:4000`, beside the phone-sync networks list. Home **never guesses** it —
      not from `APP_URL`, not from the request's Host header, not from its network interfaces
      (inside Docker home can't see the host's LAN address or the mapped port) — and never shows a
-     public address. While it is empty the setup card says the admin hasn't set it yet; adding a
+     public address. **Offered from the browser** *(owner, 2026-12-06)*: the administrator's
+     browser knows what the container cannot — the address it opened the control panel at — so
+     while none is saved, Device Sync offers that one with **Use it** (and the address window
+     offers it beside the field), only when its host is plainly a home-network one: a private
+     IPv4 or unique-local IPv6 address, a bare machine name, or a `.local`/`.lan`/`.home.arpa`
+     name (`features/control/sections/homeAddress.ts`); never localhost or a public name, and
+     never saved without that click. The server still validates and warns as below.
+     While it is empty the setup card says the admin hasn't set it yet; adding a
      phone still works and its token is still shown once. The admin is warned (never blocked)
      when its host is an IP outside every listed network. The security rule is unchanged: a
      request is refused unless it comes from a listed network **and** carries a live token.

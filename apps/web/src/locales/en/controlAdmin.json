@@ -2151,7 +2151,9 @@
     "clearAddress": "Clear",
     "addressLabel": "Address",
     "outsideTitle": "This address is outside the phone-backup networks",
-    "outsideBody": "Phones on the listed networks may not reach it, and backups are only accepted from those networks. Check the address, or add its network to the list."
+    "outsideBody": "Phones on the listed networks may not reach it, and backups are only accepted from those networks. Check the address, or add its network to the list.",
+    "useHereNote": "The address you have this page open at:",
+    "useHere": "Use {{address}}"
   },
   "storage": {
     "headDescription": "Which folders libraries may use, and where the app keeps its own files.",
@@ -2828,7 +2830,10 @@
     "offShort": "needs a network and the address",
     "offShortNetwork": "needs a network",
     "offShortAddress": "needs the address",
-    "noNetworks": "No network yet: phones can't back up from anywhere"
+    "noNetworks": "No network yet: phones can't back up from anywhere",
+    "suggestedSub": "The address you have this page open at, on your home network",
+    "useAddress": "Use it",
+    "otherAddress": "Use a different address"
   },
   "diagnostics": {
     "description": "How each part of iSputnik is, what needs a look, and a report to attach to a bug report.",

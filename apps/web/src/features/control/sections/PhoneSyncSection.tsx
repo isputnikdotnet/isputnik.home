@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
-import { BarChart3, BookOpen, ImageUp, Link2, Plus, ScrollText, Smartphone, UserRoundCheck, Wifi } from "lucide-react";
+import { BarChart3, BookOpen, ImageUp, Link2, Pencil, Plus, ScrollText, Smartphone, UserRoundCheck, Wifi } from "lucide-react";
 import { api } from "../../../api";
 import { libraryManageHref, memberHref } from "../../../router";
 import { Button } from "../../../shared/Button";
@@ -19,6 +19,7 @@ import { CheckChain } from "../CheckChain";
 import { ControlSectionHead } from "../ControlSectionHead";
 import { logsHref } from "../links";
 import { DeviceSyncStats } from "./DeviceSyncStats";
+import { homeNetworkAddress } from "./homeAddress";
 import { PersonalLibrariesPanel } from "./storage/PersonalLibrariesPanel";
 import type { StorageRoot } from "../types";
 
@@ -154,6 +155,11 @@ export function PhoneSyncSection() {
   }, [storageRoots, t]);
 
   /** A change: made, the page read again, and back where it was asked for. */
+  // Where this page is open, when phones at home could use it: offered, not saved.
+  const here = useMemo(() => homeNetworkAddress(), []);
+  const saveAddress = (address: string | null) =>
+    act(() => api("/api/photo-sync/address", { method: "PUT", body: JSON.stringify({ address }) }), { page: "list" });
+
   const act = async (work: () => Promise<unknown>, after?: Show) => {
     setBusy(true);
     setError("");
@@ -482,6 +488,21 @@ export function PhoneSyncSection() {
             </GroupedList>
 
             <GroupedList title={t("controlAdmin:deviceSync.cardAddress")} note={t("controlAdmin:deviceSync.addressNote")}>
+              {!networks.address && here ? (
+                // Not set yet, and this page is open at a home-network address: one click.
+                <>
+                  <CommandRow
+                    icon={<Link2 size={17} />}
+                    iconTone="warn"
+                    label={here}
+                    sub={t("controlAdmin:deviceSync.suggestedSub")}
+                    value={t("controlAdmin:deviceSync.useAddress")}
+                    disabled={busy}
+                    onClick={() => void saveAddress(here)}
+                  />
+                  <NavRow icon={<Pencil size={17} />} label={t("controlAdmin:deviceSync.otherAddress")} onClick={() => go({ page: "address" })} />
+                </>
+              ) : (
               <CommandRow
                 icon={<Link2 size={17} />}
                 iconTone={!networks.address || networks.addressOutsideNetworks ? "warn" : "ok"}
@@ -490,6 +511,7 @@ export function PhoneSyncSection() {
                 value={networks.address ? t("controlAdmin:personalLibraries.change") : t("controlAdmin:deviceSync.setAddress")}
                 onClick={() => go({ page: "address" })}
               />
+              )}
             </GroupedList>
           </div>
 
@@ -524,8 +546,9 @@ export function PhoneSyncSection() {
           errors={errors}
           busy={busy}
           view={networks}
+          here={here}
           onClose={() => go({ page: "list" })}
-          onSave={(address) => act(() => api("/api/photo-sync/address", { method: "PUT", body: JSON.stringify({ address }) }), { page: "list" })}
+          onSave={saveAddress}
         />
       )}
 
@@ -580,10 +603,12 @@ function AddNetworkDialog({ errors, busy, onAdd, onCopy, onClose }: {
 
 /** The address phones use: a popup over Device Sync (owner, 2026-11-16) — the URL,
  *  a warning while it is outside the allowed networks, Save, and Clear. */
-function AddressDialog({ errors, busy, view, onSave, onClose }: {
+function AddressDialog({ errors, busy, view, here, onSave, onClose }: {
   errors: React.ReactNode;
   busy: boolean;
   view: NetworksView;
+  /** The home-network address this page is open at, offered with one click. */
+  here: string | null;
   onSave: (address: string | null) => Promise<unknown>;
   onClose: () => void;
 }) {
@@ -603,7 +628,13 @@ function AddressDialog({ errors, busy, view, onSave, onClose }: {
       {view.address && view.addressOutsideNetworks && (
         <MessageBox tone="warning" title={t("controlAdmin:phoneSync.outsideTitle")}>{t("controlAdmin:phoneSync.outsideBody")}</MessageBox>
       )}
-      <Field label={t("controlAdmin:phoneSync.addressLabel")} value={address} onChange={setAddress} placeholder="http://192.168.2.10:4000" required={false} />
+      <Field label={t("controlAdmin:phoneSync.addressLabel")} value={address} onChange={setAddress} placeholder={here ?? "http://192.168.2.10:4000"} required={false} />
+      {here && address.trim() !== here && (
+        <div className="device-sync-here">
+          <span className="muted">{t("controlAdmin:phoneSync.useHereNote")}</span>
+          <Button variant="chip" disabled={busy} onClick={() => setAddress(here)}>{t("controlAdmin:phoneSync.useHere", { address: here })}</Button>
+        </div>
+      )}
       <div className="modal-actions">
         {view.address && (
           <Button variant="secondary" danger className="modal-actions-start" disabled={busy} onClick={() => void onSave(null)}>
