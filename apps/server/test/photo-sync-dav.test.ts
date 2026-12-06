@@ -10,7 +10,7 @@ import os from "node:os";
 import path from "node:path";
 import sharp from "sharp";
 import type { FastifyInstance, InjectOptions } from "fastify";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { db } from "../src/db.js";
 import { addSyncNetwork, removeSyncNetwork, listSyncNetworks } from "../src/modules/library/gallery/sync/networks.js";
 import { addPhone, revokePhone } from "../src/modules/library/gallery/sync/devices.js";
@@ -21,6 +21,8 @@ import {
 } from "../src/modules/library/gallery/sync/put.js";
 import { getPersonalSettings, savePersonalSettings } from "../src/modules/library/gallery/personal/settings.js";
 import { thumbnailPathSettingKey } from "../src/modules/library/shared/thumbnail.js";
+import { purgeCataloguedItem, purgeTrashedItem, trashBook } from "../src/modules/library/shared/trash.js";
+import { scanGalleryLibrary } from "../src/modules/library/gallery/scanner.js";
 import { bootApp } from "./helpers/boot.js";
 import { makeLibrary, makeUser, resetDb } from "./helpers/seed.js";
 import "./helpers/media-types.js";
@@ -378,13 +380,79 @@ describe("a backup, the way PhotoSync sends it", () => {
     expect(items()).toHaveLength(2);
   });
 
-  it("keeps the record when the item is deleted at home, so the phone doesn't send it again", async () => {
+  it.each(["manual", "duplicate_cleanup"] as const)("keeps intentional deletion records after emptying the bin (%s)", async (source) => {
     const body = await jpeg(1);
     await dav("PUT", "/dav/Camera/a.jpg", { payload: body });
-    db.prepare("DELETE FROM library_items").run();
+    trashBook(items()[0]!.id, "mia", { source });
+    purgeTrashedItem((db.prepare("SELECT id FROM trashed_items").get() as { id: string }).id);
     const listing = await dav("PROPFIND", "/dav/Camera/", { headers: { depth: "1" } });
     expect(hrefsOf(listing.body)).toContain("/dav/Camera/a.jpg");
+    expect((await dav("HEAD", "/dav/Camera/a.jpg")).statusCode).toBe(200);
     expect((await dav("PUT", "/dav/Camera/a.jpg", { payload: body })).statusCode).toBe(204);
+    expect(filesOnDisk()).toEqual([]);
+    // A new edit at the same phone path is new content, not a suppressed deletion.
+    expect((await dav("PUT", "/dav/Camera/a.jpg", { payload: await jpeg(2) })).statusCode).toBe(201);
+    expect((db.prepare("SELECT intentionally_deleted_at FROM photo_sync_files WHERE device_id = ?").get(deviceId) as { intentionally_deleted_at: string | null }).intentionally_deleted_at).toBeNull();
+  });
+
+  it("does not record deletion intent when the bin transaction fails", async () => {
+    const body = await jpeg(1);
+    await dav("PUT", "/dav/Camera/a.jpg", { payload: body });
+    const item = items()[0]!;
+    db.exec("CREATE TEMP TRIGGER refuse_review_trash BEFORE INSERT ON trashed_items BEGIN SELECT RAISE(ABORT, 'test failure'); END");
+    try {
+      expect(() => trashBook(item.id, "mia")).toThrow("test failure");
+    } finally {
+      db.exec("DROP TRIGGER refuse_review_trash");
+    }
+    expect((db.prepare("SELECT item_id, intentionally_deleted_at FROM photo_sync_files WHERE device_id = ?").get(deviceId)))
+      .toEqual({ item_id: item.id, intentionally_deleted_at: null });
+    expect(fs.readFileSync(path.join(root, item.relative_path))).toEqual(body);
+  });
+
+  it.each([false, true])("recovers an original lost outside the app after a rescan (purged catalogue: %s)", async (purge) => {
+    const body = await jpeg(1);
+    expect((await dav("PUT", "/dav/Camera/lost.jpg", { payload: body })).statusCode).toBe(201);
+    const originalItem = items()[0]!;
+    const stored = path.resolve(root, originalItem.relative_path);
+    if (!stored.startsWith(path.resolve(base) + path.sep)) throw new Error("Outside test sandbox");
+    fs.unlinkSync(stored);
+    await scanGalleryLibrary("mine");
+    if (purge) expect(purgeCataloguedItem(originalItem.id)).toBe(true);
+
+    // PhotoSync lists before sending: the stale receipt must not make it skip recovery.
+    const listing = await dav("PROPFIND", "/dav/Camera/", { headers: { depth: "1" } });
+    expect(listing.statusCode).toBe(207);
+    expect(hrefsOf(listing.body)).not.toContain("/dav/Camera/lost.jpg");
+    expect((await dav("PROPFIND", "/dav/Camera/lost.jpg", { headers: { depth: "0" } })).statusCode).toBe(404);
+    expect((await dav("HEAD", "/dav/Camera/lost.jpg")).statusCode).toBe(404);
+
+    expect((await dav("PUT", "/dav/Camera/lost.jpg", { payload: body })).statusCode).toBe(201);
+    expect(filesOnDisk()).toHaveLength(1);
+    expect(fs.readFileSync(path.join(root, filesOnDisk()[0]!))).toEqual(body);
+    expect(items()).toHaveLength(1);
+    expect((await dav("HEAD", "/dav/Camera/lost.jpg")).statusCode).toBe(200);
+    expect((await dav("PUT", "/dav/Camera/lost.jpg", { payload: body })).statusCode).toBe(204);
+  });
+
+  it("does not mistake an indexing failure for an intentional deletion", async () => {
+    const body = await jpeg(1);
+    const scanner = await import("../src/modules/library/gallery/scanner.js");
+    const fail = vi.spyOn(scanner, "scanSingleGalleryFile").mockRejectedValueOnce(new Error("test indexing failure"));
+    try {
+      expect((await dav("PUT", "/dav/Camera/unindexed.jpg", { payload: body })).statusCode).toBe(201);
+    } finally {
+      fail.mockRestore();
+    }
+    expect(db.prepare("SELECT item_id, intentionally_deleted_at FROM photo_sync_files WHERE device_id = ?").get(deviceId))
+      .toEqual({ item_id: null, intentionally_deleted_at: null });
+    expect((await dav("HEAD", "/dav/Camera/unindexed.jpg")).statusCode).toBe(404);
+    const stored = path.resolve(root, filesOnDisk()[0]!);
+    if (!stored.startsWith(path.resolve(base) + path.sep)) throw new Error("Outside test sandbox");
+    fs.unlinkSync(stored);
+    expect((await dav("PUT", "/dav/Camera/unindexed.jpg", { payload: body })).statusCode).toBe(201);
+    expect(filesOnDisk()).toHaveLength(1);
+    expect(fs.readFileSync(path.join(root, filesOnDisk()[0]!))).toEqual(body);
   });
 
   it("re-dates a file when the date only comes with PROPPATCH", async () => {

@@ -345,13 +345,14 @@ async function fileHas(target: Pick<SyncTarget, "root">, row: HashedFile, sha: s
  *  told nothing changed), or the item's file still has these bytes. An item whose file
  *  was replaced in place no longer holds them, so the phone's copy is taken again. */
 async function stillHeld(phone: PhoneIdentity, target: SyncTarget, sent: SyncFile, sha: string, size: number): Promise<boolean> {
-  if (!sent.item_id) return true;
+  if (sent.intentionally_deleted_at) return true;
+  if (!sent.item_id) return false;
   const row = db.prepare(`
     SELECT gd.item_id, gd.relative_path, gd.content_hash, gd.content_hash_at, li.library_id FROM gallery_details gd
     JOIN library_items li ON li.id = gd.item_id
     WHERE gd.item_id = ? AND li.deleted_at IS NULL
   `).get(sent.item_id) as (HashedFile & { library_id: string }) | undefined;
-  if (!row) return true;
+  if (!row) return false;
   const holder = row.library_id === target.libraryId
     ? target
     : linkedTargetsOf(phone.deviceId, phone.user).find((linked) => linked.libraryId === row.library_id);

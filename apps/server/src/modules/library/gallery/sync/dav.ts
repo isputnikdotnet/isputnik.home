@@ -20,7 +20,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { sha256 } from "../../../../crypto.js";
 import { authenticatePhone, basicPassword, type PhoneIdentity } from "./devices.js";
 import {
-  DAV_PREFIX, davPathOf, destinationPathOf, fileAt, folderCreatedAt, folderExists, hrefFor, listChildren, makeFolder,
+  DAV_PREFIX, davPathOf, destinationPathOf, fileAt, heldFileAt, folderCreatedAt, folderExists, hrefFor, listChildren, makeFolder,
   moveInNamespace, parentOf, setClientMtime, type ListedEntry, type SyncFile
 } from "./namespace.js";
 import { parseClientDate, PutRefused, receivePut, redateFromClient, sweepStaleSyncStaging } from "./put.js";
@@ -124,7 +124,7 @@ function rateKey(request: FastifyRequest): string {
 }
 
 function entryAt(phone: PhoneIdentity, davPath: string): ListedEntry | null {
-  const file = fileAt(phone.deviceId, davPath);
+  const file = heldFileAt(phone.deviceId, davPath);
   if (file) return { path: davPath, folder: false, file };
   if (folderExists(phone.deviceId, davPath)) return { path: davPath, folder: true, createdAt: folderCreatedAt(phone.deviceId, davPath) };
   return null;

@@ -14,7 +14,8 @@ import { addPhone } from "../src/modules/library/gallery/sync/devices.js";
 import { photoSyncDavPlugin } from "../src/modules/library/gallery/sync/dav.js";
 import { photoSyncRoutesPlugin } from "../src/modules/library/gallery/sync/routes.js";
 import { linkedTargetsOf, PhoneLinkError, phonesForLibrary, setLibraryPhones } from "../src/modules/library/gallery/sync/links.js";
-import { scanSingleGalleryFile } from "../src/modules/library/gallery/scanner.js";
+import { scanGalleryLibrary, scanSingleGalleryFile } from "../src/modules/library/gallery/scanner.js";
+import { trashBook } from "../src/modules/library/shared/trash.js";
 import { thumbnailPathSettingKey } from "../src/modules/library/shared/thumbnail.js";
 import { bootApp, type BootedApp } from "./helpers/boot.js";
 import { grant, makeLibrary, makeUser, resetDb } from "./helpers/seed.js";
@@ -128,9 +129,25 @@ describe("a phone linked to a library its photos are already in", () => {
     const familyItem = await inFamily("IMG_0001.jpg", body);
     setLibraryPhones("family", [deviceId], { id: "admin" }, null);
     await put("/dav/Camera/IMG_0001.jpg", body);
-    db.prepare("UPDATE library_items SET deleted_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = ?").run(familyItem);
+    trashBook(familyItem, "admin");
     expect((await put("/dav/Camera/IMG_0001.jpg", body)).statusCode).toBe(204);
     expect(filesIn(mine)).toEqual([]);
+  });
+
+  it("recovers a photo lost from a linked library into the phone's personal library", async () => {
+    const body = await jpeg(1);
+    await inFamily("lost.jpg", body);
+    setLibraryPhones("family", [deviceId], { id: "admin" }, null);
+    await put("/dav/Camera/lost.jpg", body);
+    fs.unlinkSync(path.join(family, "2025", "lost.jpg"));
+    await scanGalleryLibrary("family");
+    const listing = await app.inject({ method: "PROPFIND" as InjectOptions["method"], url: "/dav/Camera/",
+      headers: { authorization: basic(token), depth: "1" }, remoteAddress: PHONE_IP });
+    expect(listing.body).not.toContain("lost.jpg");
+    expect((await put("/dav/Camera/lost.jpg", body)).statusCode).toBe(201);
+    const files = filesIn(mine);
+    expect(files).toHaveLength(1);
+    expect(fs.readFileSync(path.join(mine, files[0]!))).toEqual(body);
   });
 
   it("finds a Live Photo's clip, which rides on its still", async () => {

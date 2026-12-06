@@ -1268,6 +1268,7 @@ export interface PhotoSyncFileRow {
   sha256: string;
   item_id: string | null;
   received_at: string;
+  intentionally_deleted_at: string | null;
 }
 
 /** `photo_sync_folders` */

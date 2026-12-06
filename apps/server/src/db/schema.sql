@@ -272,9 +272,10 @@ CREATE TABLE IF NOT EXISTS sync_networks (
 -- while the library files every photo by date under the phone's folder; PROPFIND
 -- answers from these rows, so PhotoSync (which lists a folder before each file and
 -- skips names already there) never sends a photo twice. device_id is the phone's
--- photo-sync token. item_id goes NULL when the item is purged at home, and the row
--- stays, so the phone is not asked for it again. Folders the phone made with MKCOL
--- are in photo_sync_folders; nothing is made on disk for them.
+-- photo-sync token. An intentional deletion is recorded before item_id goes NULL;
+-- missing files must remain eligible for upload, even after catalogue cleanup.
+-- Folders the phone made with MKCOL are in photo_sync_folders; nothing is made
+-- on disk for them.
 CREATE TABLE IF NOT EXISTS photo_sync_files (
   id           TEXT PRIMARY KEY,
   device_id    TEXT NOT NULL REFERENCES api_tokens(id) ON DELETE CASCADE,
@@ -284,6 +285,7 @@ CREATE TABLE IF NOT EXISTS photo_sync_files (
   sha256       TEXT NOT NULL,
   item_id      TEXT REFERENCES library_items(id) ON DELETE SET NULL,
   received_at  TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+  intentionally_deleted_at TEXT,
   UNIQUE(device_id, client_path)
 );
 CREATE INDEX IF NOT EXISTS idx_photo_sync_files_sha ON photo_sync_files(sha256);

@@ -15,6 +15,7 @@ import { enqueueTranscodeBatch, unplayableBacklogCount } from "./transcode.js";
 import { repointMovedFolder } from "./folder-move.js";
 import { backSidesForTrash, seedRestoredBackSide } from "./back-side-files.js";
 import { MOTION_EXTENSIONS, motionForTrash, seedRestoredMotion } from "./live-photos.js";
+import { markSyncFilesDeleted } from "./sync/namespace.js";
 import path from "node:path";
 
 // How many videos the weekly "convert unplayable videos" job queues per run — bounded so
@@ -30,6 +31,7 @@ export function registerGalleryMediaType(): void {
     // files, so the bin snapshots their keys and removes the files afterwards.
     cropKeysForItem: faceCropKeysForItem,
     removeCropFiles: removeFaceCropFiles,
+    beforeTrashItem: markSyncFilesDeleted,
     // A photo's back side goes into the bin with it — or to its Epson twin when
     // one stays behind (docs/back-sides-proposal.md, decision 6).
     // A Live Photo's clip goes the same way when there is no back (the bin keeps

@@ -250,6 +250,7 @@ export function trashBook(
   try {
     db.transaction(() => {
       deleteBookCovers(row.library_id, row.id, row.cover_storage_key, coverKey);
+      mediaType?.beforeTrashItem?.(row.id);
       deleteBookRecord(row.id, row.library_type);
       db.prepare(`
         INSERT INTO trashed_items

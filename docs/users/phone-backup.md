@@ -28,6 +28,11 @@ comes back the other way. A photo you delete on the phone stays at home.
 - **You lose the phone.** Revoke it on the Phones list. It stops at once; what it sent stays.
 - **You send an album again.** The photos travel again, but none is stored twice.
 - **You edit a photo on the phone.** It is new to the server, so it is backed up again.
+- **A server file goes missing outside iSputnik.** After a library rescan marks it missing,
+  sending that photo again from PhotoSync stores a new copy. You may need to select it for
+  transfer manually; automatic backup normally sends only new photos.
+- **You deliberately delete a photo in iSputnik.** Sending the same photo again from that
+  phone does not bring it back, even after the Recycle Bin is emptied.
 
 </div>
 </div>

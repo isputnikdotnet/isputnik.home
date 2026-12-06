@@ -60,6 +60,9 @@ export interface MediaType {
    *  the move; a type may hand such a file to another item instead and return
    *  nothing. */
   companionsForTrash?: (itemId: string) => string[];
+  /** Record intentional removal inside the bin transaction, before the item's
+   *  row is deleted. Not called when purging a missing catalogue entry. */
+  beforeTrashItem?: (itemId: string) => void;
   /** After a restore put the files back: record that `companionPath` belongs to
    *  the item at `itemPath` again, before the scan that re-catalogues it runs. */
   seedRestoredCompanion?: (libraryId: string, itemPath: string, companionPath: string) => void;

@@ -78,6 +78,23 @@ export function fileAt(deviceId: string, davPath: string): SyncFile | null {
     .get(deviceId, davPath) as SyncFile | undefined) ?? null;
 }
 
+/** Only deliberate deletion suppresses a future upload. Called by the gallery's
+ *  trash hook, in the same transaction that removes the item. */
+export function markSyncFilesDeleted(itemId: string): void {
+  db.prepare("UPDATE photo_sync_files SET intentionally_deleted_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE item_id = ?")
+    .run(itemId);
+}
+
+// Listings remain database-only: once a scan marks a file missing, do not tell
+// PhotoSync to skip it. Keep the receipt for PUT/recovery and device history.
+const recordedAsHeld = `(f.intentionally_deleted_at IS NOT NULL OR (li.id IS NOT NULL AND li.deleted_at IS NULL))`;
+
+export function heldFileAt(deviceId: string, davPath: string): SyncFile | null {
+  return (db.prepare(`SELECT f.* FROM photo_sync_files f LEFT JOIN library_items li ON li.id = f.item_id
+    WHERE f.device_id = ? AND f.client_path = ? AND ${recordedAsHeld}`)
+    .get(deviceId, davPath) as SyncFile | undefined) ?? null;
+}
+
 /** Whether a folder exists in the phone's namespace: the root, one it made, or one
  *  implied by something it sent beneath it. */
 export function folderExists(deviceId: string, davPath: string): boolean {
@@ -141,7 +158,8 @@ export function listChildren(deviceId: string, folder: string): ListedEntry[] {
     const child = childOf(row.client_path);
     if (child) addFolder(child, null); else addFolder(row.client_path, row.created_at);
   }
-  for (const row of db.prepare("SELECT * FROM photo_sync_files WHERE device_id = ? AND client_path >= ? AND client_path < ?")
+  for (const row of db.prepare(`SELECT f.* FROM photo_sync_files f LEFT JOIN library_items li ON li.id = f.item_id
+    WHERE f.device_id = ? AND f.client_path >= ? AND f.client_path < ? AND ${recordedAsHeld}`)
     .all(deviceId, prefix, to) as SyncFile[]) {
     const child = childOf(row.client_path);
     if (child) addFolder(child, null); else files.push({ path: row.client_path, folder: false, file: row });
@@ -162,7 +180,7 @@ export function recordFile(input: {
     VALUES (?, ?, ?, ?, ?, ?, ?)
     ON CONFLICT(device_id, client_path) DO UPDATE SET
       size = excluded.size, client_mtime = excluded.client_mtime, sha256 = excluded.sha256,
-      item_id = excluded.item_id, received_at = strftime('%Y-%m-%dT%H:%M:%fZ','now')
+      item_id = excluded.item_id, intentionally_deleted_at = NULL, received_at = strftime('%Y-%m-%dT%H:%M:%fZ','now')
   `).run(nanoid(), input.deviceId, input.davPath, input.size, input.clientMtime, input.sha256, input.itemId);
 }
 
