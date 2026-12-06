@@ -6,7 +6,8 @@
 //
 // One file per domain file, as the rest of the module is laid out: persons-routes,
 // unions-routes (relations.ts), events-routes, sources-routes, photos-routes,
-// gedcom-routes, settings-routes, and editors-routes for branch access (access.ts).
+// gedcom-routes, settings-routes, editors-routes for branch access (access.ts), and
+// authors-routes for relatives who wrote books (authors.ts).
 import type { FastifyInstance } from "fastify";
 import { registerPersonRoutes } from "./persons-routes.js";
 import { registerSettingsRoutes } from "./settings-routes.js";
@@ -17,6 +18,7 @@ import { registerEventRoutes } from "./events-routes.js";
 import { registerSourceRoutes } from "./sources-routes.js";
 import { registerEditorRoutes } from "./editors-routes.js";
 import { registerPackageRoutes } from "./package/routes.js";
+import { registerAuthorRoutes } from "./authors-routes.js";
 
 export async function familyTreeRoutesPlugin(app: FastifyInstance) {
   // Raw image bodies for the portrait upload (parsers are plugin-scoped).
@@ -35,4 +37,5 @@ export async function familyTreeRoutesPlugin(app: FastifyInstance) {
   registerEventRoutes(app);
   registerSourceRoutes(app);
   registerEditorRoutes(app);
+  registerAuthorRoutes(app);
 }

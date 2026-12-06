@@ -156,6 +156,14 @@ export interface FamilyPersonProfile extends FamilyPerson {
   events: FamilyEvent[];
   citations: FamilyCitation[];
   galleryPerson: { id: string; name: string } | null;
+  /** The authors they are, when they wrote books in the library (Books tab). */
+  authors: LinkedAuthor[];
+}
+
+/** An author (a name books credit) a relative is linked to. */
+export interface LinkedAuthor {
+  id: string;
+  name: string;
 }
 
 // A profile photo: a gallery asset plus whether it was explicitly attached

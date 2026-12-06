@@ -20,6 +20,7 @@ import { removeStoredPhotos, writePersonPhoto } from "./person-photo.js";
 import { MetadataLinkError } from "./providers/types.js";
 import { sortTitle } from "./scan/folder-parse.js";
 import { partialDateSchema } from "../../familytree/persons.js";
+import { carryAuthorLink } from "../../familytree/authors.js";
 import {
   listAuthorLibraries,
   listAuthors,
@@ -505,6 +506,8 @@ export async function audiobookPeoplePlugin(app: FastifyInstance) {
           SELECT item_id, ?, role, sort_order FROM item_people WHERE person_id = ?
         `).run(intoRow.id, fromRow.id);
         db.prepare("DELETE FROM item_people WHERE person_id = ?").run(fromRow.id);
+        // A relative in the family tree stays linked to the author kept.
+        carryAuthorLink(fromRow.id, intoRow.id);
         db.prepare("DELETE FROM people WHERE id = ?").run(fromRow.id);
       }
     })();

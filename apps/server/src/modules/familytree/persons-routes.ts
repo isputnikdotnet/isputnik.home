@@ -12,6 +12,7 @@ import {
   expandToRelatives, applyFamilyPersonTags
 } from "./persons.js";
 import { getFamilyEventPhotos } from "./photos.js";
+import { authorsOfTreePerson } from "./authors.js";
 import {
   canUsePortraitPhoto, discardPortraitFile, portraitCropSchema, portraitFileItemId, PortraitError, portraitSourcePhoto,
   setPortraitFromPhoto, setUploadedPortraitFile
@@ -156,6 +157,9 @@ export function registerPersonRoutes(app: FastifyInstance) {
         ...person,
         parents: decoratePersons(user, profile.parents),
         unions,
+        // The authors they are, for the Books tab (authors.ts); the books
+        // themselves come with each library's own access.
+        authors: authorsOfTreePerson(profile.id),
         events: person.restricted ? [] : profile.events.map((event) => ({ ...event, photos: eventPhotos.get(event.id) ?? [] })),
         // A marriage's citations go with the marriage: redacted on the card,
         // redacted on the Sources tab of the other spouse too.

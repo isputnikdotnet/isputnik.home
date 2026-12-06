@@ -612,6 +612,14 @@ export interface FamilyTreeOriginRow {
   imported_at: string;
 }
 
+/** `family_tree_person_authors` */
+export interface FamilyTreePersonAuthorRow {
+  person_id: string;
+  author_id: string;
+  linked_by: string | null;
+  linked_at: string;
+}
+
 /** `family_tree_person_names` */
 export interface FamilyTreePersonNameRow {
   person_id: string;
@@ -1924,6 +1932,7 @@ export interface TableRows {
   family_tree_event_photos: FamilyTreeEventPhotoRow;
   family_tree_events: FamilyTreeEventRow;
   family_tree_origins: FamilyTreeOriginRow;
+  family_tree_person_authors: FamilyTreePersonAuthorRow;
   family_tree_person_names: FamilyTreePersonNameRow;
   family_tree_persons: FamilyTreePersonRow;
   family_tree_photos: FamilyTreePhotoRow;

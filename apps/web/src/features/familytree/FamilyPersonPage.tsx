@@ -20,6 +20,7 @@ import { SendToSheet } from "../social/SendToSheet";
 import { NotesSection } from "../social/NotesSection";
 import { RelatedStories } from "../stories/RelatedStories";
 import { PersonQuotes } from "./PersonQuotes";
+import { PersonBooks } from "./PersonBooks";
 import { RelationshipTree } from "./RelationshipTree";
 import { GalleryLightbox } from "../gallery/GalleryLightbox";
 import type { GalleryAsset } from "../gallery/types";
@@ -51,7 +52,7 @@ const PHOTO_PAGE = 40;
 // to the person's full photos page. Photos still open in a lightbox in place —
 // clicking one must never strand the reader in the gallery.
 const PHOTO_PREVIEW = 12;
-const PERSON_DETAIL_TAB_IDS = ["family", "timeline", "photos", "sources", "biography", "quotes"] as const;
+const PERSON_DETAIL_TAB_IDS = ["family", "timeline", "photos", "sources", "biography", "books", "quotes"] as const;
 
 type PersonDetailTabId = typeof PERSON_DETAIL_TAB_IDS[number];
 
@@ -695,7 +696,9 @@ export function FamilyPersonPage({ id }: { id: string }) {
 
               <section className="book-detail-tabs-section ft-person-detail-tabs-section">
                 <nav className="book-detail-tabs" role="tablist" aria-label={t("family:person.detailSectionsAria")}>
-                  {PERSON_DETAIL_TAB_IDS.map((tabId) => (
+                  {/* Books only for a relative who wrote some, and for an
+                      administrator, who links them (PersonBooks). */}
+                  {PERSON_DETAIL_TAB_IDS.filter((tabId) => tabId !== "books" || isAdmin || profile.authors.length > 0).map((tabId) => (
                     <Button
                       variant="tab"
                       key={tabId}
@@ -759,6 +762,14 @@ export function FamilyPersonPage({ id }: { id: string }) {
                         onRemoveChild={(unionId, childId) => void removeChildLink(unionId, childId)}
                       />
                     </section>
+                  )}
+
+                  {activeDetailTab === "books" && (
+                    <PersonBooks
+                      person={profile}
+                      isAdmin={isAdmin}
+                      onAuthorsChanged={(authors) => setProfile((prev) => (prev ? { ...prev, authors } : prev))}
+                    />
                   )}
 
                   {activeDetailTab === "quotes" && (

@@ -124,6 +124,7 @@ function profile(over: Partial<FamilyPersonProfile> = {}): FamilyPersonProfile {
       { id: "c-work", sourceId: "s2", sourceTitle: "Work book", sourceUrl: null, personId: "me", eventId: "e-work", unionId: null, fact: null, detail: null, url: null, note: null }
     ],
     galleryPerson: null,
+    authors: [],
     ...over
   };
 }
@@ -166,11 +167,23 @@ function mount({
     if (path.startsWith(`/api/family-tree/persons/${id}/photos`)) return { assets: photos, total: photoTotal } as never;
     if (path === "/api/family-tree/settings") return { galleryLibrary: null, uploadFolder: null, canUpload: false, isAdmin: false } as never;
     if (path.startsWith("/api/library/quotes?")) return { quotes: [] } as never;
+    if (path.startsWith("/api/library/people/by-name/items?")) return { items: booksOf(new URLSearchParams(path.split("?")[1]).get("name")!) } as never;
+    if (path === "/api/library/people/authors") return { authors: [{ name: "Maria Ivanova", audiobookCount: 1, ebookCount: 2 }, { name: "M. Ivanova", audiobookCount: 0, ebookCount: 1 }] } as never;
+    if (path === `/api/family-tree/persons/${id}/authors` && options?.method === "POST") {
+      return { authors: [{ id: "a1", name: JSON.parse(String(options.body)).authorName }] } as never;
+    }
     throw new Error(`unexpected ${path}`);
   });
   const view = renderSignedIn(<FamilyPersonPage id={id} />, { user });
   return { calls, view };
 }
+
+// The titles each author name is credited on, as the author page lists them.
+const book = (id: string, title: string, role = "author") =>
+  ({ id, type: "ebook", role, title, authors: ["Maria Ivanova"], narrators: [], durationSeconds: null, yearPublished: 1990, coverUrl: null });
+const booksOf = (name: string) => name === "Maria Ivanova"
+  ? [book("b1", "School Days"), book("b2", "Letters", "editor")]
+  : [book("b2", "Letters"), book("b3", "Under a pen name")];
 
 const tabs = () => within(screen.getByRole("tablist", { name: "Person detail sections" }));
 const openTab = async (name: string) => {
@@ -548,6 +561,39 @@ describe("FamilyPersonPage — Photos, Sources, Biography, Quotes", () => {
     await openTab("Quotes");
     expect(await screen.findByText("Nothing recorded that Maria Ivanova said yet.")).toBeInTheDocument();
     expect(calls).toContainEqual({ path: "/api/library/quotes?personId=me", method: "GET" });
+  });
+});
+
+describe("FamilyPersonPage — Books", () => {
+  it("is not shown to a reader when they wrote nothing", async () => {
+    mount();
+    await screen.findByRole("heading", { level: 1, name: "Maria Ivanova" });
+    expect(tabs().queryByRole("tab", { name: "Books" })).toBeNull();
+  });
+
+  it("lists every title under each name they wrote as, once each", async () => {
+    mount({ person: profile({ authors: [{ id: "a1", name: "Maria Ivanova" }, { id: "a2", name: "M. Ivanova" }] }) });
+    await screen.findByRole("heading", { level: 1, name: "Maria Ivanova" });
+    await openTab("Books");
+    expect(await screen.findByText("Under a pen name")).toBeInTheDocument();
+    expect(screen.getAllByText("Letters")).toHaveLength(1);
+    expect(screen.getByText("School Days")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "M. Ivanova" })).toHaveAttribute("href", "/people/M.%20Ivanova");
+    // Unlinking is an administrator's.
+    expect(screen.queryByRole("button", { name: "Unlink M. Ivanova" })).toBeNull();
+  });
+
+  it("lets an administrator link an author, and the books follow", async () => {
+    const { calls } = mount({ user: admin });
+    await screen.findByRole("heading", { level: 1, name: "Maria Ivanova" });
+    await openTab("Books");
+    expect(screen.getByText("Not linked to an author")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Link an author" }));
+    const dialog = await screen.findByRole("dialog", { name: "Link Maria Ivanova to an author" });
+    await userEvent.click(await within(dialog).findByRole("button", { name: /^Maria Ivanova/ }));
+    expect(calls).toContainEqual({ path: "/api/family-tree/persons/me/authors", method: "POST" });
+    expect(await screen.findByText("School Days")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Unlink Maria Ivanova" })).toBeInTheDocument();
   });
 });
 

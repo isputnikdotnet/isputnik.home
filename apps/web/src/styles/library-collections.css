@@ -598,6 +598,27 @@
   font-weight: 560;
 }
 
+/* "In the family tree: Vladimir Posse" — a relative who wrote these books. */
+.person-detail-tree {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 0.92rem;
+}
+
+.person-detail-tree a {
+  color: var(--blue);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.person-detail-tree a:hover,
+.person-detail-tree a:focus-visible {
+  text-decoration: underline;
+}
+
 .person-detail-tabs button {
   display: inline-flex;
   align-items: center;

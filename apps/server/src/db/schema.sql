@@ -2334,6 +2334,20 @@ CREATE TABLE IF NOT EXISTS user_family_person (
   linked_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
 );
 
+-- A relative who wrote books: the tree person and the author (people, the books'
+-- contributors) are the same human (docs/family-tree.md, "Relatives who wrote
+-- books"). An author is one person at most; a person may be several authors (a
+-- name in Cyrillic and in Latin letters, a pen name). Merging two authors carries
+-- the link to the one kept (people-routes.ts). Linked by an administrator, as the
+-- Gallery face link is; it grants nothing — the books keep their libraries' access.
+CREATE TABLE IF NOT EXISTS family_tree_person_authors (
+  person_id TEXT NOT NULL REFERENCES family_tree_persons(id) ON DELETE CASCADE,
+  author_id TEXT NOT NULL UNIQUE REFERENCES people(id) ON DELETE CASCADE,
+  linked_by TEXT REFERENCES users(id) ON DELETE SET NULL,
+  linked_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+  PRIMARY KEY (person_id, author_id)
+);
+
 -- ════════════════════════════════════════════════════════════════════════════
 --  Stories (modules/stories)
 -- ════════════════════════════════════════════════════════════════════════════

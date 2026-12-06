@@ -397,6 +397,22 @@
       "default": "Import failed"
     }
   },
+  "authorLink": {
+    "modalTitle": "Link {{name}} to an author",
+    "hint": "Choose the name their books are under. Someone who wrote under two names — in two alphabets, or a pen name — can be linked to both.",
+    "searchAria": "Search authors",
+    "searchPlaceholder": "Search authors…",
+    "linked": "Linked",
+    "titles_one": "{{count}} title",
+    "titles_other": "{{count}} titles",
+    "noAuthors": "No authors yet — add books to a library first.",
+    "errors": {
+      "load": "Unable to load authors",
+      "link": "Unable to link the author",
+      "unlink": "Unable to unlink the author",
+      "title": "Unable to link"
+    }
+  },
   "galleryLink": {
     "modalTitle": "Link {{name}} to a gallery person",
     "hint": "Photos where the linked gallery person is tagged (or recognised) will appear on this profile automatically.",
@@ -503,6 +519,7 @@
       "photos": "Photos",
       "sources": "Sources",
       "biography": "Biography",
+      "books": "Books",
       "quotes": "Quotes"
     },
     "detailSectionsAria": "Person detail sections",
@@ -568,6 +585,18 @@
       "married": "Married {{name}}",
       "divorced": "Divorced {{name}}",
       "childBirth": "Birth of {{noun}} {{name}}"
+    },
+    "booksTab": {
+      "linkAuthor": "Link an author",
+      "writesAs": "Author:",
+      "unlinkAuthor": "Unlink {{name}}",
+      "noAuthorTitle": "Not linked to an author",
+      "noAuthorHint": "If they wrote books that are in the library, link them to the author and their books show here.",
+      "noBooks": "None of their books are in a library you can open.",
+      "errors": {
+        "load": "Unable to load their books",
+        "title": "Unable to show books"
+      }
     },
     "photosTab": {
       "linkedGalleryPerson": "Linked: {{name}}",

@@ -676,6 +676,10 @@
     "slideshowLabel": "Slideshow"
   },
   "personPage": {
+    "inFamilyTree": "In the family tree:",
+    "linkToTree": "Link to family tree",
+    "linkToTreeTitle": "Who is {{name}} in the family tree?",
+    "linkToTreeFailed": "Unable to link to the family tree",
     "roleAuthor": "Author",
     "roleNarrator": "Narrator",
     "roleEditor": "Editor",

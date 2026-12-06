@@ -77,7 +77,7 @@ person — from search, All people, or a bookmark — still opens on them.
 
 ![A person's profile on its Relationships tab: parents, partner and children](images/41-family-person.png)
 
-Six tabs:
+Six tabs, and a seventh for a relative who wrote books:
 
 - **Relationships** — the person's close family drawn as a small tree: each
   parent under their own parents, the parents joined by a line down to this
@@ -101,6 +101,13 @@ Six tabs:
   headings, lists, quotes and links.
 - **Quotes** — the things they said, whenever anyone recorded one against their
   name. See [Quotes](quotes.md).
+- **Books** — when they wrote books that are in your library. An administrator
+  opens the tab, chooses **Link an author** and picks the name the books are
+  under; someone who wrote under two names (in two alphabets, or a pen name) can
+  be linked to both. Their books then show here — only the ones in libraries you
+  can open — and the author's page says **In the family tree:** with a link back
+  to them. An administrator can also make the link from the author's page with
+  the tree button, **Link to family tree**.
 
 ## Photos
 

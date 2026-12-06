@@ -24,8 +24,34 @@ The app has three unrelated person concepts. Confusing them is the classic bug:
 | `family_tree_persons` | Family members |
 
 `family_tree_persons.gallery_person_id` bridges the third to the second, so a
-member's face-cluster photos surface on their profile. (The dormant
-`gallery_people.linked_person_id` points at *contributors* — not this.)
+member's face-cluster photos surface on their profile. `family_tree_person_authors`
+bridges the third to the first — see "Relatives who wrote books" below. (The
+dormant `gallery_people.linked_person_id` points from faces at *contributors*;
+nothing sets or reads it.)
+
+## Relatives who wrote books
+
+A relative whose books are in the library is linked to the author (`people`) they
+are: `family_tree_person_authors (person_id, author_id UNIQUE)`, in
+`modules/familytree/authors.ts` + `authors-routes.ts` (owner, 2026-12-05).
+
+- **One person, several authors.** An author is one person at most (linking it
+  again moves it); a person may be several authors — a name in Cyrillic and in
+  Latin letters, a pen name. Names match as the library matches them, so case is
+  folded only for Latin letters.
+- **Linked by an administrator**, as the Gallery face link is: from the profile's
+  **Books** tab (`AuthorLinkModal`, over `/api/library/people/authors`), or from
+  the author page's **Link to family tree** (`PersonPickerModal`).
+- **Grants nothing.** The Books tab (`PersonBooks`) lists each linked name's titles
+  through the author page's own `/api/library/people/by-name/items`, so a reader
+  sees only books in libraries they may open; one row per title. The tab shows to
+  a reader only when the person is linked. The author page asks
+  `GET /api/family-tree/authors/by-name`, which answers `null` (not 403) to
+  someone the tree is blocked for, and names the relative with a link to them.
+- **Merging two authors** carries the link to the one kept (`carryAuthorLink`,
+  called from the merge in `people-routes.ts`); deleting either side drops it.
+  GEDCOM and server-to-server packages do not carry it: author ids are this
+  server's own.
 
 ## Data model
 
@@ -346,6 +372,8 @@ table above.
 | `GET/POST/DELETE /api/family-tree/tags/:tagId/editors[...]` | Branch access (admin) |
 | `GET/PUT /api/family-tree/settings` | Upload library + starting person; PUT is admin |
 | `GET /api/family-tree/export`, `POST /api/family-tree/import` | GEDCOM |
+| `POST /api/family-tree/persons/:id/authors`, `DELETE .../authors/:authorId` | Relatives who wrote books (admin); the profile carries `authors` |
+| `GET /api/family-tree/authors/by-name?name=` | The author page's "In the family tree"; `null` to a reader without the tree |
 
 ## Code map
 

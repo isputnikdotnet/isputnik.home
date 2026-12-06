@@ -1,38 +1,23 @@
 import { useCallback, useEffect, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
-import { ArrowLeft, BookOpen, ExternalLink, Flag, Globe, Headphones, MapPin, Merge, Pencil, Search, UserRound, type LucideIcon } from "lucide-react";
+import { ArrowLeft, BookOpen, ExternalLink, Flag, Globe, Headphones, MapPin, Merge, Network, Pencil, Search, UserRound, type LucideIcon } from "lucide-react";
 import { api } from "../../api";
 import i18n from "../../i18n";
 import { DashboardShell } from "../../app/DashboardShell";
-import { getReferrer, goBack, navigate, queryParam, replaceQuery } from "../../router";
+import { followRoute, getReferrer, goBack, navigate, queryParam, replaceQuery } from "../../router";
 import { MessageBox } from "../../shared/MessageBox";
 import { Modal } from "../../shared/Modal";
 import { Button } from "../../shared/Button";
 import { SectionNav } from "../../shared/SectionNav";
-import { formatDuration } from "../../shared/utils";
 import { sectionFromHref, sectionNavProps } from "./sectionNavItems";
 import { formatLifespan } from "./types";
 import { PersonProfileModal } from "./PersonProfileModal";
+import { PersonTitleRow, type PersonItem } from "./PersonTitleRow";
+import { PersonPickerModal } from "../familytree/PersonPickerModal";
+import type { FamilyPerson } from "../familytree/types";
 import { useSession } from "../../app/SessionContext";
 // The person edit dialogs' stylesheet: it loads with this page, not on every route (docs/css-map.md).
 import "../../styles/person-edit.css";
-
-// One item this person is credited on, in any media type / any accessible
-// library. `role` is how they're credited on this specific item. narrators is
-// audiobook credits only (empty for ebooks); like `authors`, it lists everyone
-// in that role on the item, including this person themself when that's the
-// role being shown.
-type PersonItem = {
-  id: string;
-  type: "audiobook" | "ebook";
-  role: string;
-  title: string;
-  authors: string[];
-  narrators: string[];
-  durationSeconds: number | null;
-  yearPublished: number | null;
-  coverUrl: string | null;
-};
 
 type PersonProfileInfo = {
   bio: string | null;
@@ -69,17 +54,6 @@ const roleLabel = (role: string) => {
   const key = ROLE_KEYS[role];
   return key ? i18n.t(`book:personPage.${key}`) : role.charAt(0).toUpperCase() + role.slice(1);
 };
-const typeLabel = (type: string) => (type === "ebook" ? i18n.t("common:mediaKind.ebook") : i18n.t("common:mediaKind.audiobook"));
-// A component, not a function that hands back a component: picking the icon
-// during render makes every row a fresh component type to React.
-function TypeIcon({ type, size }: { type: string; size: number }) {
-  return type === "ebook"
-    ? <BookOpen size={size} aria-hidden="true" />
-    : <Headphones size={size} aria-hidden="true" />;
-}
-const bookHref = (item: PersonItem) =>
-  item.type === "ebook" ? `/ebooks/books/${item.id}` : `/audiobooks/books/${item.id}`;
-
 type PersonTab = "overview" | "books" | "audiobooks";
 
 function personTabs(): { id: PersonTab; label: string; icon: LucideIcon }[] {
@@ -106,6 +80,11 @@ export function PersonPage({
   const [profile, setProfile] = useState<PersonProfileInfo | null>(null);
   const [profileModalOpen, setProfileModalOpen] = useState(false);
   const [mergeOpen, setMergeOpen] = useState(false);
+  // Who in the family tree this author is (familytree/authors.ts): null for
+  // nobody, or for a reader the tree is not shared with.
+  const [treePerson, setTreePerson] = useState<{ id: string; name: string } | null>(null);
+  const [canLinkTree, setCanLinkTree] = useState(false);
+  const [treePickerOpen, setTreePickerOpen] = useState(false);
   const [mergeNames, setMergeNames] = useState<string[]>([]);
   const [mergeTarget, setMergeTarget] = useState("");
   const [mergeQuery, setMergeQuery] = useState("");
@@ -157,6 +136,11 @@ export function PersonPage({
       .then((payload) => setItems(payload.items))
       .catch((err) => setError(err instanceof Error ? err.message : t("book:catalog.unableLoadData")));
     void loadProfile();
+    setTreePerson(null);
+    setCanLinkTree(false);
+    api<{ person: { id: string; name: string } | null; canLink: boolean }>(`/api/family-tree/authors/by-name?name=${encodeURIComponent(personName)}`)
+      .then((payload) => { setTreePerson(payload.person); setCanLinkTree(payload.canLink); })
+      .catch(() => {}); // the line just stays away
     // Merge candidates come from the global people list (admins only need it).
     if (user.role === "admin") {
       api<{ names: string[] }>("/api/library/people/names")
@@ -255,6 +239,16 @@ export function PersonPage({
             >
               <Pencil size={18} aria-hidden="true" />
             </Button>
+            {canLinkTree && !treePerson && (
+              <Button
+                variant="icon"
+                onClick={() => setTreePickerOpen(true)}
+                title={t("book:personPage.linkToTree")}
+                aria-label={t("book:personPage.linkToTree")}
+              >
+                <Network size={18} aria-hidden="true" />
+              </Button>
+            )}
             {user.role === "admin" && mergeCandidates.length > 0 && (
               <Button
                 variant="icon"
@@ -297,6 +291,15 @@ export function PersonPage({
               <p className="person-detail-lifeline" title={fullDates || undefined}>{lifeLine}</p>
             )}
             {subtitle && <p className="book-detail-author person-detail-subtitle">{subtitle}</p>}
+            {treePerson && (
+              <p className="person-detail-tree">
+                <Network size={15} aria-hidden="true" />
+                {t("book:personPage.inFamilyTree")}{" "}
+                <a href={`/family/people/${treePerson.id}`} onClick={(event) => followRoute(event, `/family/people/${treePerson.id}`)}>
+                  {treePerson.name}
+                </a>
+              </p>
+            )}
             {profile?.bio && <p className="person-bio">{profile.bio}</p>}
 
             {(profile?.website || profile?.location || profile?.country || profile?.wikipediaUrl) && (
@@ -389,6 +392,20 @@ export function PersonPage({
         />
       )}
 
+      {treePickerOpen && (
+        <PersonPickerModal
+          title={t("book:personPage.linkToTreeTitle", { name: personName })}
+          allowCreate={false}
+          onClose={() => setTreePickerOpen(false)}
+          onPick={(person: FamilyPerson) => {
+            setTreePickerOpen(false);
+            api(`/api/family-tree/persons/${person.id}/authors`, { method: "POST", body: JSON.stringify({ authorName: personName }) })
+              .then(() => setTreePerson({ id: person.id, name: person.name }))
+              .catch((err) => setError(err instanceof Error ? err.message : t("book:personPage.linkToTreeFailed")));
+          }}
+        />
+      )}
+
       {mergeOpen && (
         <Modal title={t("book:personPage.mergeModalTitle", { name: personName })} className="merge-modal" busy={merging} onClose={() => setMergeOpen(false)}>
           <p>
@@ -432,44 +449,5 @@ export function PersonPage({
         </Modal>
       )}
     </DashboardShell>
-  );
-}
-
-// One row in the Titles grid: cover, title, then whichever of the item's OTHER
-// credits and facts are worth showing — the credited people this person page's
-// own name would just repeat are left out (the author on an author's own rows,
-// the narrator on a narrator's own rows).
-function PersonTitleRow({ item }: { item: PersonItem }) {
-  const { t } = useTranslation(["common", "book"]);
-  const creditLine = item.role === "narrator"
-    ? (item.authors.length > 0 ? t("book:metadata.byAuthors", { authors: item.authors.join(", ") }) : null)
-    : item.type === "audiobook" && item.narrators.length > 0
-      ? t("book:personPage.narratedByPrefix", { narrators: item.narrators.join(", ") })
-      : (item.role !== "author" && item.authors.length > 0 ? t("book:metadata.byAuthors", { authors: item.authors.join(", ") }) : null);
-  const durationText = item.type === "audiobook" && item.durationSeconds != null
-    ? formatDuration(item.durationSeconds)
-    : null;
-
-  return (
-    <Button variant="bare" className="person-title-row" onClick={() => navigate(bookHref(item))}>
-      <div className="person-title-cover" aria-hidden="true">
-        {item.coverUrl ? <img src={item.coverUrl} alt="" /> : <TypeIcon type={item.type} size={26} />}
-      </div>
-      <div className="person-title-info">
-        <strong>{item.title}</strong>
-        <span className="person-title-meta">
-          <TypeIcon type={item.type} size={16} />
-          {typeLabel(item.type)}
-        </span>
-        {(creditLine || durationText) && (
-          <span className="person-title-meta">
-            {creditLine}
-            {creditLine && durationText && <i className="person-title-sep" aria-hidden="true" />}
-            {durationText}
-          </span>
-        )}
-        {item.yearPublished != null && <span className="person-title-meta">{t("book:personPage.publishedYear", { year: item.yearPublished })}</span>}
-      </div>
-    </Button>
   );
 }

@@ -759,6 +759,10 @@
     "slideshowLabel": "Слайд-шоу"
   },
   "personPage": {
+    "inFamilyTree": "В семейном древе:",
+    "linkToTree": "Связать с семейным древом",
+    "linkToTreeTitle": "Кто {{name}} в семейном древе?",
+    "linkToTreeFailed": "Не удалось связать с семейным древом",
     "roleAuthor": "Автор",
     "roleNarrator": "Чтец",
     "roleEditor": "Редактор",
