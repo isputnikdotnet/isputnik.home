@@ -27,7 +27,11 @@ Beta means your data is looked after: the database migrates itself forward on ev
 
   <Date>1796558400</Date>
   <Changes>
-### 2026.12.06 — 4.96.1 A security update
+### 2026.12.06 — 4.97.0 Phone backup, set up step by step
+- **Set up phone backup in five steps.** While phone backup is off, **Applications › Gallery › Device Sync** now opens with **Phone backup is off** and a **Set up phone backup** button. A window walks you through how it works, where members’ photos go (the storage location already holding your libraries is picked for you, with a size limit for each member), which networks may send photos (the one your browser is on now is already ticked, and your trusted networks are offered), and what phones are told. Nothing is saved until the last step, **Turn on and add my phone**, which turns it all on and opens **Add a phone** on your Profile so you can try it on your own phone first. Every setting stays on Device Sync afterwards.
+- **The server address is optional now.** A member’s setup card shows the address they opened iSputnik at, when they open it from home, so most homes don’t need to type one. **Address phones use** on Device Sync is now an override, for when phones should use another address — the server’s own IP rather than a domain name, say. Phone backup counts as on as soon as a network is listed.
+
+### 2026.12.05 — 4.96.1 A security update
 - **Security update.** The library the server uses to match file patterns (minimatch) is updated past a published weakness, in which options built from untrusted input could change how a pattern matches for other callers. isputnik.home never builds those options from anything a visitor sends, so it could not be reached here; the update closes it anyway.
 
 ### 2026.12.05 — 4.96.0 Relatives who wrote books
@@ -44,9 +48,6 @@ Beta means your data is looked after: the database migrates itself forward on ev
 - **The email stays private.** It names the library and the date, never the document itself, so nothing sensitive sits in an inbox. Each reminder is sent once; a new date starts it afresh, and clearing the date removes it. Archived papers are left alone.
 - **Document reminders are on unless an administrator turns them off.** The switch under Notifications is now called **Send document reminders** and is on by default, since nobody is emailed until they are picked on a paper. If the server has no email set up, or the switch is off, the paper's form says so and links to the place to fix it. Papers that already had a date get no email until someone sets a reminder on them.
 - **Fixed:** with no email server, saving the Notifications page could be refused even when you were turning something off.
-
-### 2026.12.04 — 4.93.2 The video page's row editor says what Recently added shows
-- **A Recently added row on the video page says it keeps to the last 30 days.** Such a row shows only what arrived in the last 30 days, and the page leaves out a row with nothing in it — so a row saved for a library with nothing new seemed not to have been saved at all. The Customize window now describes the order as **Added in the last 30 days**, and when you choose it, says that an empty row is not shown and that its View all still lists everything. To have a row that always shows, choose Title or Year order.
   </Changes>
 
   <Category>MediaApp:Books MediaServer:Books MediaApp:Other</Category>

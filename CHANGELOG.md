@@ -3,6 +3,11 @@
 Every release, newest first. Generated from `apps/server/src/changelog.json` (the same
 text the app shows on its About page) by `npm run changelog` — edit that file, not this one.
 
+## 4.97.0 — Phone backup, set up step by step
+
+- **Set up phone backup in five steps.** While phone backup is off, **Applications › Gallery › Device Sync** now opens with **Phone backup is off** and a **Set up phone backup** button. A window walks you through how it works, where members’ photos go (the storage location already holding your libraries is picked for you, with a size limit for each member), which networks may send photos (the one your browser is on now is already ticked, and your trusted networks are offered), and what phones are told. Nothing is saved until the last step, **Turn on and add my phone**, which turns it all on and opens **Add a phone** on your Profile so you can try it on your own phone first. Every setting stays on Device Sync afterwards.
+- **The server address is optional now.** A member’s setup card shows the address they opened iSputnik at, when they open it from home, so most homes don’t need to type one. **Address phones use** on Device Sync is now an override, for when phones should use another address — the server’s own IP rather than a domain name, say. Phone backup counts as on as soon as a network is listed.
+
 ## 4.96.1 — A security update
 
 - **Security update.** The library the server uses to match file patterns (minimatch) is updated past a published weakness, in which options built from untrusted input could change how a pattern matches for other callers. isputnik.home never builds those options from anything a visitor sends, so it could not be reached here; the update closes it anyway.
