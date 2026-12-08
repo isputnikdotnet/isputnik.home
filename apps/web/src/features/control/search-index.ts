@@ -108,7 +108,7 @@ const TAB_KEYWORDS: Partial<Record<ControlSection, string>> = {
     "блокировка перебор порог попытки пароль минимальная длина сложность оповещения о входе почта репутация угрозы только чтение удаление доверенная сеть защита удалений",
   securityTrusted: "cidr subnet allowlist lan home network exempt whitelist " +
     "подсеть белый список локальная сеть домашняя сеть исключение",
-  phoneSync: "device sync phone sync phone backups backup photosync foldersync webdav dav mobile android iphone tablet vpn wireguard tailscale unifi network cidr range refused stale no contact last contact full limit phones members personal libraries " +
+  phoneSync: "backup health user health successful transfer состояние копирования успешная передача device sync phone sync phone backups backup photosync foldersync webdav dav mobile android iphone tablet vpn wireguard tailscale unifi network cidr range refused stale no contact last contact full limit phones members personal libraries " +
     "синхронизация устройств синхронизация телефонов резервная копия телефона фото сеть подсеть диапазон впн отказ нет связи последняя связь заполнена предел телефоны участники личные библиотеки",
   securityBlocked:
     "banned ip block unblock auto-block ban permanent never expires forever make permanent reputation abuseipdb abuse score check " +

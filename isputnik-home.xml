@@ -25,9 +25,14 @@ Private self-hosted family media library, now in Beta (4.0.0 and later). Audiobo
 Beta means your data is looked after: the database migrates itself forward on every upgrade, a copy of it is saved before each new version starts, and backups can be scheduled from the Control panel. Features are still moving. On first run, open the web UI on your home network to create the administrator account.
   </Overview>
 
-  <Date>1796558400</Date>
+  <Date>1796731200</Date>
   <Changes>
-### 2026.12.06 — 4.97.1 Lost photos come back from the phone
+### 2026.12.08 — 4.98.0 See what your phone backed up
+- **Backup activity, on your Profile.** **Profile › My library › Backup activity** shows what your phones actually sent: when the last transfer succeeded (apart from when a phone last made contact), how many files were stored and how many were already there in the last 24 hours, your library’s space, a daily chart for 7, 30 or 90 days, and a list of every attempt that can be narrowed to one phone or one result. Failed attempts are flagged with what went wrong. Only you see it: it never names a file, and an administrator previewing your account cannot open it. Activity is kept for 90 days and starts with this version.
+- **Backup health, for administrators.** **Applications › Gallery › Device Sync › Backup health** lists every member with the state of their phone backup — working, waiting for a first transfer, needing attention, off — with their last successful transfer, last contact and library space, and opens on one member from their page. It shows when backups work, never what was sent: counts, sizes and files stay private to the owner. Device Sync’s **Last backup** is now called **Last contact**, which is what it always measured.
+- **No second copy of a photo the library could not take in at once.** When a phone’s photo was stored but could not be added to the library straight away, the phone was asked for it again and each new send left another copy on disk. Now the stored file is recognised, and the photo joins the library on the next send or scan.
+
+### 2026.12.05 — 4.97.1 Lost photos come back from the phone
 - **A photo whose file went missing can be backed up again.** If a phone’s backed-up photo disappeared from the server outside iSputnik — a folder moved or deleted by hand — and a rescan marked it missing, sending it again from PhotoSync was answered “already backed up” and nothing was stored. Now it is stored again. PhotoSync normally sends only new photos, so you may need to choose the photo for transfer by hand.
 - **A photo you deleted on purpose still stays deleted.** Deleting a photo in iSputnik, by hand or through Duplicate cleanup, is remembered: the phone sending it again does not bring it back, even after the Recycle Bin is emptied. An edited version of it is still backed up as new.
 
@@ -41,11 +46,6 @@ Beta means your data is looked after: the database migrates itself forward on ev
 ### 2026.12.05 — 4.96.0 Relatives who wrote books
 - **Link a relative in the family tree to the books they wrote.** A person’s profile has a new **Books** tab. An administrator chooses **Link an author** and picks the name their books are under — someone who wrote under two names, in two alphabets or a pen name, can be linked to both. Their books then show on the tab, each once, and only the ones in libraries the reader can open: the link opens nothing new to anyone. Readers see the tab only for a relative who has books.
 - **The author’s page names the relative.** An author linked to someone in the tree now says **In the family tree:** with a link to their profile, to everyone the tree is shared with. Administrators can also make the link from the author’s page with the new tree button, **Link to family tree**. Merging two authors keeps the link.
-
-### 2026.12.05 — 4.95.0 A clearer document page, and phone backup set up in one click
-- **A document's page is easier to read and to work with.** Its name now sits under a short path (Documents › the library), beside a tile saying what kind of file it is and small badges: whether it is encrypted or archived, whether its text has been read, and its size and pages. **Download** is beside the name, and the rest — Move, Read again, Archive, Delete — wait in a **⋯** menu, instead of two rows of buttons above the form. The form has **Details** and, for administrators, **Activity** (what used to open as History in a window of its own); **Save changes** and **Cancel** sit at its foot, always in reach. The date on the paper and the date it is valid until share a line.
-- **Phone backup's server address in one click.** Device Sync needs the address phones use to reach this server at home. The server cannot see it from inside its container, but your browser can — it is the address you have the control panel open at. While none is set, Device Sync now offers it with **Use it**, and the address window offers it beside the field. It is only offered when it is plainly a home-network address (like 192.168.1.20:4000 or tower.local), never a public one, and nothing is saved until you click.
-- **Fixed: a filter you could not untick.** The Filters box listed only what something was in, so a filter still applied — say Expiring soon, once nothing was expiring — vanished from the box while the page kept using it, and only its chip could clear it. Anything ticked now always stays in the box, on every page that has one.
   </Changes>
 
   <Category>MediaApp:Books MediaServer:Books MediaApp:Other</Category>

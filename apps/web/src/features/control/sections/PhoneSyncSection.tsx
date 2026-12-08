@@ -21,6 +21,7 @@ import { logsHref } from "../links";
 import { DeviceSyncSetup } from "./DeviceSyncSetup";
 import { DeviceSyncStats } from "./DeviceSyncStats";
 import { homeNetworkAddress } from "./homeAddress";
+import { BackupHealth } from "./BackupHealth";
 import { PersonalLibrariesPanel } from "./storage/PersonalLibrariesPanel";
 import type { StorageRoot } from "../types";
 
@@ -78,9 +79,12 @@ type Show =
   | { page: "addNetwork" }
   | { page: "address" }
   | { page: "stats" }
+  | { page: "health"; userId?: string }
   | { page: "adopt" };
 
 function parseShow(value: string): Show {
+  if (value === "health") return { page: "health" };
+  if (value.startsWith("health:")) return { page: "health", userId: value.slice(7) };
   if (value.startsWith("phone:")) return { page: "phone", id: value.slice(6) };
   if (value.startsWith("network:")) return { page: "network", id: value.slice(8) };
   if (value === "add-network") return { page: "addNetwork" };
@@ -92,6 +96,7 @@ function parseShow(value: string): Show {
 
 function showParam(show: Show): string | null {
   switch (show.page) {
+    case "health": return show.userId ? `health:${show.userId}` : "health";
     case "phone": return `phone:${show.id}`;
     case "network": return `network:${show.id}`;
     case "addNetwork": return "add-network";
@@ -147,15 +152,15 @@ export function PhoneSyncSection() {
       setError(err instanceof Error ? err.message : t("controlAdmin:phoneSyncPage.loadFailed"));
     }
   }, [load, t]);
-  useEffect(() => { void loadQuietly(); }, [loadQuietly]);
+  useEffect(() => { if (show.page !== "health") void loadQuietly(); }, [loadQuietly, show.page]);
 
   // The personal-library settings pick their folder from the library locations.
   useEffect(() => {
-    if (storageRoots) return;
+    if (storageRoots || show.page === "health") return;
     api<{ roots: StorageRoot[] }>("/api/storage/roots")
       .then((payload) => setStorageRoots(payload.roots))
       .catch((err) => setError(err instanceof Error ? err.message : t("controlAdmin:phoneSyncPage.loadFailed")));
-  }, [storageRoots, t]);
+  }, [storageRoots, t, show.page]);
 
   /** A change: made, the page read again, and back where it was asked for. */
   // Where this page is open, when phones at home could use it: offered, not saved.
@@ -217,6 +222,8 @@ export function PhoneSyncSection() {
   );
 
   const errors = error && <MessageBox tone="error" title={t("controlAdmin:phoneSync.updateFailed")}>{error}</MessageBox>;
+
+  if (show.page === "health") return <BackupHealth userId={show.userId} />;
 
   if (!phones || !networks) {
     return (
@@ -374,7 +381,7 @@ export function PhoneSyncSection() {
   // personal libraries) and where to read more (Log, Activity, the guide). Set up
   // or not, the page looks the same (owner, 2026-11-18): while phone backup is off,
   // its tile says so and what it waits for, and the rows that set it wear a warning.
-  const lastBackup = phones.map((phone) => phone.lastSeen).filter((value): value is string => Boolean(value)).sort().pop() ?? null;
+  const lastContact = phones.map((phone) => phone.lastSeen).filter((value): value is string => Boolean(value)).sort().pop() ?? null;
   const warnCount = phones.filter((phone) => shortState(phone).warn).length;
   const personalBytes = (personal?.libraries ?? []).reduce((sum, library) => sum + library.sizeBytes, 0);
 
@@ -473,8 +480,8 @@ export function PhoneSyncSection() {
               sub: personal && personal.libraries.length > 0 ? formatBytes(personalBytes) : undefined
             },
             {
-              label: t("controlAdmin:deviceSync.lastBackup"),
-              value: lastBackup ? relativeTime(lastBackup) : t("controlAdmin:phoneSyncPage.never")
+              label: t("controlAdmin:deviceSync.lastContact"),
+              value: lastContact ? relativeTime(lastContact) : t("controlAdmin:phoneSyncPage.never")
             },
             {
               label: t("controlAdmin:deviceSync.backupTile"),
@@ -523,6 +530,7 @@ export function PhoneSyncSection() {
 
           <aside className="device-sync-aside" aria-label={t("controlAdmin:deviceSync.moreTitle")}>
             <GroupedList title={t("controlAdmin:deviceSync.moreTitle")}>
+              <NavRow icon={<Smartphone size={17} />} label={t("controlAdmin:backupHealth.title")} sub={t("controlAdmin:backupHealth.linkSub")} onClick={() => go({ page: "health" })} />
               {/* One way to the events: the Logs page, filtered to phone backup. */}
               <NavRow
                 icon={<BarChart3 size={17} />}

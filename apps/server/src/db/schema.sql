@@ -274,6 +274,8 @@ CREATE TABLE IF NOT EXISTS sync_networks (
 -- skips names already there) never sends a photo twice. device_id is the phone's
 -- photo-sync token. An intentional deletion is recorded before item_id goes NULL;
 -- missing files must remain eligible for upload, even after catalogue cleanup.
+-- stored_path is where a PUT put bytes the scanner could not catalogue yet (item_id
+-- NULL); a later PUT checks that file and adopts its item instead of storing a copy.
 -- Folders the phone made with MKCOL are in photo_sync_folders; nothing is made
 -- on disk for them.
 CREATE TABLE IF NOT EXISTS photo_sync_files (
@@ -286,10 +288,37 @@ CREATE TABLE IF NOT EXISTS photo_sync_files (
   item_id      TEXT REFERENCES library_items(id) ON DELETE SET NULL,
   received_at  TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
   intentionally_deleted_at TEXT,
+  stored_path  TEXT,
   UNIQUE(device_id, client_path)
 );
 CREATE INDEX IF NOT EXISTS idx_photo_sync_files_sha ON photo_sync_files(sha256);
 CREATE INDEX IF NOT EXISTS idx_photo_sync_files_item ON photo_sync_files(item_id) WHERE item_id IS NOT NULL;
+
+-- Owner-only transfer history. Receipts above describe the latest bytes at a
+-- client path; these events describe actual PUT attempts and never name files.
+CREATE TABLE IF NOT EXISTS photo_sync_activity (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  library_id TEXT NOT NULL REFERENCES libraries(id) ON DELETE CASCADE,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  device_id TEXT NOT NULL REFERENCES api_tokens(id) ON DELETE CASCADE,
+  outcome TEXT NOT NULL CHECK(outcome IN ('stored', 'present', 'failed', 'suppressed')),
+  bytes INTEGER NOT NULL DEFAULT 0 CHECK(bytes >= 0),
+  problem TEXT,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_photo_sync_activity_owner ON photo_sync_activity(user_id, library_id, created_at);
+CREATE INDEX IF NOT EXISTS idx_photo_sync_activity_device ON photo_sync_activity(device_id, created_at);
+CREATE INDEX IF NOT EXISTS idx_photo_sync_activity_age ON photo_sync_activity(created_at);
+
+-- First observation and last verified success survive the 90-day event retention.
+CREATE TABLE IF NOT EXISTS photo_sync_activity_devices (
+  library_id TEXT NOT NULL REFERENCES libraries(id) ON DELETE CASCADE,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  device_id TEXT NOT NULL REFERENCES api_tokens(id) ON DELETE CASCADE,
+  started_at TEXT NOT NULL,
+  last_success_at TEXT,
+  PRIMARY KEY(library_id, user_id, device_id)
+);
 
 CREATE TABLE IF NOT EXISTS photo_sync_folders (
   device_id    TEXT NOT NULL REFERENCES api_tokens(id) ON DELETE CASCADE,

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { FolderOpen, Plus } from "lucide-react";
+import { BarChart3, FolderOpen, Plus } from "lucide-react";
 import { api } from "../../api";
 import { galleryLibraryHref, navigate } from "../../router";
 import { useSession } from "../../app/SessionContext";
@@ -9,6 +9,8 @@ import { formatDate } from "../../shared/dates";
 import { MessageBox } from "../../shared/MessageBox";
 import { formatBytes } from "../../shared/utils";
 import { PhonesSection } from "./PhonesSection";
+import { BackupActivity } from "./BackupActivity";
+import { useQueryPage } from "../../shared/useQueryPage";
 
 /** Warn this full, before phones are refused at the limit (server: sync/routes.ts NEAR_LIMIT). */
 const NEAR_LIMIT = 0.9;
@@ -27,6 +29,7 @@ interface MyLibraryView {
 export function MyLibrarySection() {
   const { t } = useTranslation();
   const { user } = useSession();
+  const [page, go] = useQueryPage();
   const [view, setView] = useState<MyLibraryView | null>(null);
   const [error, setError] = useState("");
   const [turningOn, setTurningOn] = useState(false);
@@ -40,7 +43,7 @@ export function MyLibrarySection() {
     }
   }, [t]);
 
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => { if (page !== "backup") void load(); }, [load, page]);
 
   async function turnOn() {
     setTurningOn(true);
@@ -59,6 +62,8 @@ export function MyLibrarySection() {
 
   const library = view?.library ?? null;
   const limit = view?.sizeLimitBytes ?? null;
+
+  if (page === "backup") return <BackupActivity onBack={() => go(null)} />;
 
   return (
     <section className="opds-access" aria-labelledby="my-library-heading">
@@ -100,6 +105,10 @@ export function MyLibrarySection() {
             <Button variant="primary" onClick={() => navigate(galleryLibraryHref(library.id))}>
               <FolderOpen size={16} aria-hidden="true" />
               {t("profile.myLibrary.open")}
+            </Button>
+            <Button variant="secondary" onClick={() => go("backup")}>
+              <BarChart3 size={16} aria-hidden="true" />
+              {t("profile.backupActivity.title")}
             </Button>
           </div>
           <PhonesSection />

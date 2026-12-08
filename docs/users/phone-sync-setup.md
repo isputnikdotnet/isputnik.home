@@ -121,7 +121,7 @@ page offers **Allow 192.168.12.0/24 for phone backup** (the /24 it came from).
 ## Watching the phones
 
 **Applications › Gallery › Device Sync** lists every member's phones, with one word each for how it
-stands: backed up when, not seen for some days, a library nearly full, or *Needs attention*. A
+stands: last contact, not seen for some days, a library nearly full, or *Needs attention*. A
 phone opens its own page: its member, last contact, the address and network it last came from,
 what is wrong now, the libraries it is linked to, **This phone's history** in the logs, and
 **Remove this phone**.
@@ -135,6 +135,28 @@ what is wrong now, the libraries it is linked to, **This phone's history** in th
   revoked, a phone's first contact and each move to another network (home Wi-Fi to the VPN),
   refusals (an unlisted network, a revoked or unknown password), a full disk or library, and
   "backing up again" afterwards. At most once an hour per phone and problem, never a file name.
+
+### Checking an individual user's backup health
+
+Open **Applications › Gallery › Device Sync › Backup health** for a searchable,
+paged list of users. **Needs attention** narrows it to connection, library or storage
+warnings. Users without a personal library or phone are listed too, with their setup
+state. Disabled accounts are labelled separately.
+
+Select a user to see their current phones, last contact, last successful transfer,
+library storage usage and operational problems. Each phone links to its existing
+management page. A user's **Personal library and phones** card also links directly
+to their Backup health page.
+
+Last contact may just be a folder check. Last successful transfer means a file was
+stored or verified as already present; intentionally deleted files do not count.
+Success timestamps start with the activity feature and cover current phone
+connections only. Revoked connections are excluded. **No operational alerts** does
+not mean every photo on the phone has been backed up: check PhotoSync for that.
+
+Administrators see connection and storage health, not transfer counts, individual
+transfer history, filenames or file-type errors. The detailed graphs remain in the
+owner's **Profile › My library › Backup activity**.
 
 ## Photos already on the server
 

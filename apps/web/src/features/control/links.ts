@@ -23,6 +23,11 @@ export function backupHref(app?: string): string {
   return withQuery(controlHref("backup"), { show: app ? `app:${app}` : undefined });
 }
 
+/** Gallery › Device Sync: administrative backup health, optionally one user. */
+export function backupHealthHref(userId?: string): string {
+  return withQuery(controlHref("phoneSync"), { show: userId ? `health:${userId}` : "health" });
+}
+
 /** Security › App access or Infrastructure › Services, opened on one container (`?app=`). */
 export function appPageHref(section: "appsAccess" | "appsSetup", app: string): string {
   return withQuery(controlHref(section), { app });

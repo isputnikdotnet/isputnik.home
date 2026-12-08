@@ -167,7 +167,7 @@ export function DeviceSyncStats<P extends StatsPhone>({ phones, phoneName, phone
               <th>{t("controlAdmin:deviceSync.colMember")}</th>
               <th>{limitBytes ? t("controlAdmin:deviceSync.colUsedOf", { size: personal?.settings.sizeLimitGB }) : t("controlAdmin:deviceSync.colSize")}</th>
               <th className="col-num">{t("controlAdmin:phoneSyncPage.phonesHeading")}</th>
-              <th>{t("controlAdmin:deviceSync.lastBackup")}</th>
+              <th>{t("controlAdmin:deviceSync.lastContact")}</th>
             </tr>
           </thead>
           <tbody>

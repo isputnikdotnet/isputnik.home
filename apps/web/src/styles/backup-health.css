@@ -1,0 +1,12 @@
+.backup-health { display: grid; gap: 18px; }
+.backup-health-head, .backup-health-tools { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 16px; }
+.backup-health-tools { align-items: end; justify-content: flex-start; }
+.backup-health-tools .field { flex: 1; min-width: 0; }
+.backup-health h2, .backup-health p { margin: 0; }
+.backup-health .stat-tile strong { font-size: 1.15rem; overflow-wrap: anywhere; }
+.backup-health-warning { color: var(--warning); }
+.backup-health td small { display: block; margin-top: 6px; }
+.backup-health td { overflow-wrap: anywhere; }
+@media (max-width: 740px) {
+  .backup-health-tools .field { flex-basis: 100%; }
+}

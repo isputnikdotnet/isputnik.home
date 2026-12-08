@@ -16,6 +16,8 @@ import { addPhone, listAllPhones, listPhones, MAX_PHONES, PhoneError, revokePhon
 import { phoneStatuses, type PhoneStatus } from "./status.js";
 import { librarySize, personalQuota } from "../personal/service.js";
 import { linkableLibrary, linksOfPhones, phonesForLibrary, PhoneLinkError, setLibraryPhones, type PhoneLink } from "./links.js";
+import { activityPhones, backupActivity } from "./activity.js";
+import { backupHealth } from "./health.js";
 
 /** Where phones send to (dav.ts serves it). */
 export const DAV_PATH = "/dav/";
@@ -41,6 +43,12 @@ const networkSchema = z.object({
 const addressSchema = z.object({ address: z.string().trim().max(300).nullable() });
 const phoneSchema = z.object({ label: z.string().trim().min(1).max(60) });
 const linksSchema = z.object({ deviceIds: z.array(z.string().min(1).max(64)).max(500) });
+const activityQuery = z.object({
+  days: z.coerce.number().refine((days) => [7, 30, 90].includes(days)).default(30),
+  phone: z.string().min(1).max(64).optional(),
+  page: z.coerce.number().int().min(1).max(100000).default(1),
+  result: z.enum(["stored", "present", "failed", "suppressed"]).optional()
+}).strict();
 
 function sendError(reply: FastifyReply, err: unknown) {
   if (err instanceof SyncNetworkError || err instanceof PhoneError || err instanceof PhoneLinkError) {
@@ -183,6 +191,21 @@ function setupDetails(request: FastifyRequest) {
 }
 
 export async function photoSyncRoutesPlugin(app: FastifyInstance) {
+  app.get("/api/photo-sync/health", { preHandler: app.requireAdmin }, async () => backupHealth());
+  app.get("/api/profile/backup-activity", { preHandler: app.authenticate }, async (request, reply) => {
+    // A previewing administrator must not gain access to another member's
+    // private transfer counts, even when the UI impersonates that member.
+    if (request.previewBy) return reply.code(403).send({ error: "Backup activity is private to its owner." });
+    const libraryId = personalLibraryIdOf(request.user!.id);
+    if (!libraryId) return reply.code(404).send({ error: "Personal library not found." });
+    const parsed = activityQuery.safeParse(request.query);
+    if (!parsed.success) return reply.code(400).send({ error: "Invalid activity filters." });
+    if (parsed.data.phone && !activityPhones(request.user!.id, libraryId).some((phone) => phone.id === parsed.data.phone)) {
+      return reply.code(404).send({ error: "Phone not found." });
+    }
+    return backupActivity(request.user!.id, libraryId, parsed.data);
+  });
+
   // ── The admin: phone-sync networks ──
   app.get("/api/photo-sync/networks", { preHandler: app.requireAdmin }, async (request) => ({ ...adminView(), ...setupHints(request) }));
 

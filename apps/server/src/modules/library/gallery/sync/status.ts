@@ -228,7 +228,10 @@ export function phoneStatuses(phones: Array<{ id: string; last_seen_at: string |
   `);
   const problems = db.prepare("SELECT last_error_code, last_error_detail, last_error_at, resolved_at FROM photo_sync_device_status WHERE device_id = ?");
   for (const phone of phones) {
-    const c = counts.get(since, since, phone.id) as { files: number; bytes: number; day_files: number; day_bytes: number; last_received: string | null };
+    // Health pages poll regularly. Admins never use private receipt aggregates,
+    // so do not scan an entire backup history to answer a health-only request.
+    const c = (forAdmin ? { files: 0, bytes: 0, day_files: 0, day_bytes: 0, last_received: null } : counts.get(since, since, phone.id)) as
+      { files: number; bytes: number; day_files: number; day_bytes: number; last_received: string | null };
     const p = problems.get(phone.id) as { last_error_code: PhoneProblem; last_error_detail: string | null; last_error_at: string; resolved_at: string | null } | undefined;
     const shown = p && (!forAdmin || ADMIN_PROBLEMS.has(p.last_error_code));
     out.set(phone.id, {

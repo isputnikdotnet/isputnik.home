@@ -46,7 +46,7 @@ import { dateFromFileName } from "../filename-date.js";
 import { uniqueGalleryFileName } from "../files.js";
 import { MOTION_EXTENSIONS, STILL_EXTENSIONS } from "../live-photos.js";
 import { personalQuota } from "../personal/service.js";
-import { baseNameOf, ensureParents, fileAt, recordFile, type SyncFile } from "./namespace.js";
+import { adoptStoredFile, baseNameOf, ensureParents, fileAt, recordFile, type SyncFile } from "./namespace.js";
 import { linkedTargetsOf } from "./links.js";
 import type { PhoneIdentity } from "./devices.js";
 import type { PhoneProblem } from "./status.js";
@@ -233,7 +233,8 @@ export interface PutOutcome {
   status: 201 | 204;
   sha256: string;
   /** Which branch it took — for the tests and the log. */
-  result: "unchanged" | "known" | "stored";
+  result: "unchanged" | "known" | "stored" | "suppressed";
+  bytes: number;
   itemId: string | null;
 }
 
@@ -346,7 +347,7 @@ async function fileHas(target: Pick<SyncTarget, "root">, row: HashedFile, sha: s
  *  was replaced in place no longer holds them, so the phone's copy is taken again. */
 async function stillHeld(phone: PhoneIdentity, target: SyncTarget, sent: SyncFile, sha: string, size: number): Promise<boolean> {
   if (sent.intentionally_deleted_at) return true;
-  if (!sent.item_id) return false;
+  if (!sent.item_id) return sent.stored_path ? storedFileHeld(target, sent, sha, size) : false;
   const row = db.prepare(`
     SELECT gd.item_id, gd.relative_path, gd.content_hash, gd.content_hash_at, li.library_id FROM gallery_details gd
     JOIN library_items li ON li.id = gd.item_id
@@ -357,6 +358,28 @@ async function stillHeld(phone: PhoneIdentity, target: SyncTarget, sent: SyncFil
     ? target
     : linkedTargetsOf(phone.deviceId, phone.user).find((linked) => linked.libraryId === row.library_id);
   return holder ? fileHas(holder, row, sha, size) : false;
+}
+
+/** A file this PUT path stored before the scanner could catalogue it: still held while
+ *  it has these bytes, so the phone sending it again adds no copy. The receipt takes the
+ *  file's item once there is one (a scan since, or one tried now), so a later deletion
+ *  at home is recognised as deliberate. A file lost meanwhile is taken again. */
+async function storedFileHeld(target: SyncTarget, sent: SyncFile, sha: string, size: number): Promise<boolean> {
+  const relativePath = sent.stored_path!;
+  const abs = path.resolve(target.root, ...relativePath.split("/"));
+  if (!pathIsInside(abs, target.root)) return false;
+  let stat: fs.Stats;
+  try { stat = fs.statSync(abs); } catch { return false; }
+  if (stat.size !== size || await sha256OfFile(abs) !== sha) return false;
+  let itemId = (db.prepare(`
+    SELECT gd.item_id FROM gallery_details gd JOIN library_items li ON li.id = gd.item_id
+    WHERE li.library_id = ? AND gd.relative_path = ? AND li.deleted_at IS NULL
+  `).get(target.libraryId, relativePath) as { item_id: string } | undefined)?.item_id ?? null;
+  if (!itemId) {
+    try { itemId = await scanSingleGalleryFile(target.libraryId, relativePath); } catch { /* a full scan will */ }
+  }
+  if (itemId) adoptStoredFile(sent.id, itemId);
+  return true;
 }
 
 async function sha256OfFile(abs: string): Promise<string | null> {
@@ -441,20 +464,20 @@ export async function receivePut(request: FastifyRequest, phone: PhoneIdentity, 
     return await inTurn(target.libraryId, async () => {
       const existing = fileAt(phone.deviceId, davPath);
       if (existing && existing.sha256 === digest && await stillHeld(phone, target, existing, digest, bytes)) {
-        return { status: 204, sha256: digest, result: "unchanged", itemId: existing.item_id } as const;
+        return { status: 204, sha256: digest, result: existing.intentionally_deleted_at ? "suppressed" : "unchanged", bytes, itemId: existing.item_id } as const;
       }
-      const record = (itemId: string | null) => {
+      const record = (itemId: string | null, storedPath: string | null = null) => {
         ensureParents(phone.deviceId, davPath);
         recordFile({
           deviceId: phone.deviceId, davPath, size: bytes, sha256: digest,
-          clientMtime: clientDate?.toISOString() ?? null, itemId
+          clientMtime: clientDate?.toISOString() ?? null, itemId, storedPath
         });
       };
 
       const known = await sameContentAnywhere(phone, target, digest, bytes);
       if (known) {
         record(known);
-        return { status: 201, sha256: digest, result: "known", itemId: known } as const;
+        return { status: 201, sha256: digest, result: "known", bytes, itemId: known } as const;
       }
 
       // New bytes to keep: the limit again, against what the catalogue holds by now.
@@ -486,8 +509,9 @@ export async function receivePut(request: FastifyRequest, phone: PhoneIdentity, 
         // The file is safe under its final name; a full scan will catalogue it.
         request.log.warn({ err, relativePath }, "Photo sync: stored a file the scanner could not catalogue yet");
       }
-      record(itemId);
-      return { status: 201, sha256: digest, result: "stored", itemId } as const;
+      // Not catalogued yet: the receipt keeps where the bytes went (storedFileHeld).
+      record(itemId, relativePath);
+      return { status: 201, sha256: digest, result: "stored", bytes, itemId } as const;
     });
   } finally {
     release(target.libraryId, held);

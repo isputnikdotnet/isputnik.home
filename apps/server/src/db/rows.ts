@@ -1249,6 +1249,27 @@ export interface PersonAliasRow {
   created_at: string;
 }
 
+/** `photo_sync_activity` */
+export interface PhotoSyncActivityRow {
+  id: number;
+  library_id: string;
+  user_id: string;
+  device_id: string;
+  outcome: "stored" | "present" | "failed" | "suppressed";
+  bytes: number;
+  problem: string | null;
+  created_at: string;
+}
+
+/** `photo_sync_activity_devices` */
+export interface PhotoSyncActivityDeviceRow {
+  library_id: string;
+  user_id: string;
+  device_id: string;
+  started_at: string;
+  last_success_at: string | null;
+}
+
 /** `photo_sync_device_status` */
 export interface PhotoSyncDeviceStatusRow {
   device_id: string;
@@ -1269,6 +1290,7 @@ export interface PhotoSyncFileRow {
   item_id: string | null;
   received_at: string;
   intentionally_deleted_at: string | null;
+  stored_path: string | null;
 }
 
 /** `photo_sync_folders` */
@@ -1982,6 +2004,8 @@ export interface TableRows {
   notes: NoteRow;
   people: PersonRow;
   person_aliases: PersonAliasRow;
+  photo_sync_activity: PhotoSyncActivityRow;
+  photo_sync_activity_devices: PhotoSyncActivityDeviceRow;
   photo_sync_device_status: PhotoSyncDeviceStatusRow;
   photo_sync_files: PhotoSyncFileRow;
   photo_sync_folders: PhotoSyncFolderRow;

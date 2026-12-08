@@ -23,11 +23,11 @@ export interface StatTile {
   href?: string;
 }
 
-export function StatTiles({ tiles, label }: { tiles: StatTile[]; /** The row's accessible name. */ label?: string }) {
+export function StatTiles({ tiles, label, layout = "compact" }: { tiles: StatTile[]; /** The row's accessible name. */ label?: string; /** Give longer values the full width beneath their label and icon. */ layout?: "compact" | "stacked" }) {
   return (
     <dl className="stat-tiles" aria-label={label}>
       {tiles.map((tile, index) => (
-        <div className={`stat-tile${tile.tone ? ` is-${tile.tone}` : ""}${tile.icon ? " has-icon" : ""}${tile.href ? " is-link" : ""}`} key={index}>
+        <div className={`stat-tile${layout === "stacked" ? " is-stacked" : ""}${tile.tone ? ` is-${tile.tone}` : ""}${tile.icon ? " has-icon" : ""}${tile.href ? " is-link" : ""}`} key={index}>
           {tile.icon && (
             <span className={`stat-tile-icon is-${tile.tone === "warn" ? "warn" : tile.iconTone ?? "blue"}`} aria-hidden="true">{tile.icon}</span>
           )}

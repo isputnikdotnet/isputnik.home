@@ -83,6 +83,21 @@ export function fileAt(deviceId: string, davPath: string): SyncFile | null {
 export function markSyncFilesDeleted(itemId: string): void {
   db.prepare("UPDATE photo_sync_files SET intentionally_deleted_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE item_id = ?")
     .run(itemId);
+  // A receipt for a file stored before it could be catalogued names the file, not the
+  // item: one later catalogued and now binned is just as deliberately gone.
+  const file = db.prepare(`SELECT li.library_id, gd.relative_path FROM library_items li
+    JOIN gallery_details gd ON gd.item_id = li.id WHERE li.id = ?`).get(itemId) as { library_id: string; relative_path: string } | undefined;
+  if (file) {
+    db.prepare(`UPDATE photo_sync_files SET item_id = NULL, stored_path = NULL,
+        intentionally_deleted_at = strftime('%Y-%m-%dT%H:%M:%fZ','now')
+      WHERE stored_path = ? AND item_id IS NULL AND device_id IN (SELECT id FROM api_tokens WHERE library_id = ?)`)
+      .run(file.relative_path, file.library_id);
+  }
+}
+
+/** A receipt stored before the scanner could catalogue it now names its item. */
+export function adoptStoredFile(fileId: string, itemId: string): void {
+  db.prepare("UPDATE photo_sync_files SET item_id = ?, stored_path = NULL WHERE id = ?").run(itemId, fileId);
 }
 
 // Listings remain database-only: once a scan marks a file missing, do not tell
@@ -174,14 +189,18 @@ export function listChildren(deviceId: string, folder: string): ListedEntry[] {
 /** Records (or re-points) what the phone sent at a path. */
 export function recordFile(input: {
   deviceId: string; davPath: string; size: number; sha256: string; clientMtime: string | null; itemId: string | null;
+  /** Where the bytes were put when the scanner could not catalogue them (itemId null). */
+  storedPath?: string | null;
 }): void {
+  const storedPath = input.itemId ? null : input.storedPath ?? null;
   db.prepare(`
-    INSERT INTO photo_sync_files (id, device_id, client_path, size, client_mtime, sha256, item_id)
-    VALUES (?, ?, ?, ?, ?, ?, ?)
+    INSERT INTO photo_sync_files (id, device_id, client_path, size, client_mtime, sha256, item_id, stored_path)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
     ON CONFLICT(device_id, client_path) DO UPDATE SET
       size = excluded.size, client_mtime = excluded.client_mtime, sha256 = excluded.sha256,
-      item_id = excluded.item_id, intentionally_deleted_at = NULL, received_at = strftime('%Y-%m-%dT%H:%M:%fZ','now')
-  `).run(nanoid(), input.deviceId, input.davPath, input.size, input.clientMtime, input.sha256, input.itemId);
+      item_id = excluded.item_id, stored_path = excluded.stored_path, intentionally_deleted_at = NULL,
+      received_at = strftime('%Y-%m-%dT%H:%M:%fZ','now')
+  `).run(nanoid(), input.deviceId, input.davPath, input.size, input.clientMtime, input.sha256, input.itemId, storedPath);
 }
 
 export function setClientMtime(fileId: string, iso: string): void {

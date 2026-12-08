@@ -25,6 +25,7 @@ import {
 } from "./namespace.js";
 import { parseClientDate, PutRefused, receivePut, redateFromClient, sweepStaleSyncStaging } from "./put.js";
 import { recordPhoneProblem, resolvePhoneProblem } from "./status.js";
+import { recordPhoneActivity } from "./activity.js";
 
 const DAV_METHODS = ["PROPFIND", "PROPPATCH", "MKCOL", "COPY", "MOVE", "LOCK", "UNLOCK"] as const;
 const ALL_METHODS = ["OPTIONS", "GET", "HEAD", "PUT", "DELETE", ...DAV_METHODS];
@@ -158,13 +159,15 @@ async function handle(request: FastifyRequest, reply: FastifyReply, phone: Phone
       }
       try {
         const outcome = await receivePut(request, phone, davPath);
+        recordPhoneActivity(phone, outcome.result === "stored" ? "stored" : outcome.result === "suppressed" ? "suppressed" : "present", outcome.bytes);
         // Stored, or already held: backing up works — any problem it had is over.
-        resolvePhoneProblem({ deviceId: phone.deviceId, userId: phone.user.id, label: phone.label }, "file", request.ip ?? null);
+        if (outcome.result !== "suppressed") resolvePhoneProblem({ deviceId: phone.deviceId, userId: phone.user.id, label: phone.label }, "file", request.ip ?? null);
         reply.header("ETag", `"${outcome.sha256}"`);
         reply.header("OC-ETag", `"${outcome.sha256}"`);
         if (request.headers["x-oc-mtime"] !== undefined) reply.header("X-OC-MTime", "accepted");
         return reply.code(outcome.status).send();
       } catch (err) {
+        recordPhoneActivity(phone, "failed", 0, err instanceof PutRefused ? err.problem : "server_error");
         const problemOf = { deviceId: phone.deviceId, userId: phone.user.id, label: phone.label };
         if (!(err instanceof PutRefused)) {
           recordPhoneProblem(problemOf, "server_error", null, request.ip ?? null);

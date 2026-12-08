@@ -455,6 +455,52 @@ describe("a backup, the way PhotoSync sends it", () => {
     expect(fs.readFileSync(path.join(root, filesOnDisk()[0]!))).toEqual(body);
   });
 
+  const receipt = () => db.prepare("SELECT item_id, stored_path, intentionally_deleted_at FROM photo_sync_files WHERE device_id = ?").get(deviceId) as
+    { item_id: string | null; stored_path: string | null; intentionally_deleted_at: string | null };
+  const putUncatalogued = async (body: Buffer, failures = 1) => {
+    const scanner = await import("../src/modules/library/gallery/scanner.js");
+    const fail = vi.spyOn(scanner, "scanSingleGalleryFile");
+    for (let i = 0; i < failures; i++) fail.mockRejectedValueOnce(new Error("test indexing failure"));
+    try {
+      return await dav("PUT", "/dav/Camera/unindexed.jpg", { payload: body });
+    } finally {
+      fail.mockRestore();
+    }
+  };
+
+  it("never stores a second copy of a file the scanner could not catalogue, and adopts its item later", async () => {
+    const body = await jpeg(1);
+    expect((await putUncatalogued(body)).statusCode).toBe(201);
+    const [stored] = filesOnDisk();
+    expect(receipt()).toEqual({ item_id: null, stored_path: stored, intentionally_deleted_at: null });
+
+    // Sent again while cataloguing still fails: the file on disk answers, nothing is added.
+    expect((await putUncatalogued(body, 2)).statusCode).toBe(204);
+    expect(filesOnDisk()).toEqual([stored]);
+    expect(receipt().stored_path).toBe(stored);
+
+    // Sent again once the scanner takes it: the receipt adopts the item, and lists as held.
+    expect((await dav("PUT", "/dav/Camera/unindexed.jpg", { payload: body })).statusCode).toBe(204);
+    expect(filesOnDisk()).toEqual([stored]);
+    expect(items()).toHaveLength(1);
+    expect(receipt()).toEqual({ item_id: items()[0]!.id, stored_path: null, intentionally_deleted_at: null });
+    expect((await dav("HEAD", "/dav/Camera/unindexed.jpg")).statusCode).toBe(200);
+  });
+
+  it("treats binning a catalogued-later upload as deliberate, though the receipt never named the item", async () => {
+    const body = await jpeg(1);
+    expect((await putUncatalogued(body)).statusCode).toBe(201);
+    await scanGalleryLibrary("mine");
+    expect(items()).toHaveLength(1);
+    expect(receipt().item_id).toBeNull();
+    trashBook(items()[0]!.id, "mia");
+    purgeTrashedItem((db.prepare("SELECT id FROM trashed_items").get() as { id: string }).id);
+    expect(receipt()).toMatchObject({ item_id: null, stored_path: null });
+    expect(receipt().intentionally_deleted_at).not.toBeNull();
+    expect((await dav("PUT", "/dav/Camera/unindexed.jpg", { payload: body })).statusCode).toBe(204);
+    expect(filesOnDisk()).toEqual([]);
+  });
+
   it("re-dates a file when the date only comes with PROPPATCH", async () => {
     await dav("PUT", "/dav/WhatsApp/IMG-WA0002.jpg", { payload: await jpeg(5) });
     const patch = await dav("PROPPATCH", "/dav/WhatsApp/IMG-WA0002.jpg", {

@@ -181,6 +181,36 @@ Each phone on **Profile › My library › Phones** shows how it is doing:
 - **Your library is 90% full**, when your library is close to the size limit your administrator
   set. Phones are refused once it is full, so make room before then.
 
+### Backup activity
+
+Open **Profile › My library › Backup activity** for your library's graphs and
+transfer history. Choose all phones or one phone, and the last **7, 30 or 90 days**.
+Revoked phones remain available in the history filter.
+
+- **Last successful transfer** is a file stored or verified as already present.
+  **Last contact** can simply be the phone checking the server.
+- **Stored** and **Already present** have separate counts for the last 24 hours.
+  The daily chart switches between file counts and data sizes. Days use **UTC**;
+  the summary cards cover a rolling 24 hours.
+- **Failed attempts** have separate chart markers and a recent-history filter. A
+  failure stays in history even if a later retry succeeds. Current phone problems
+  are shown separately.
+- **Kept deleted** means a file you intentionally deleted here was sent again and
+  was not restored. It does not count as a successful transfer.
+- **Library storage** includes existing files, such as an adopted Immich library.
+  It is the library's current usage, even when the graph is filtered to one phone.
+
+History starts with the first transfer recorded by this feature; earlier uploads
+are not reconstructed. Up to 90 days are shown, and the last successful transfer
+remains visible after its detailed history expires. Counts represent transfer
+attempts, so repeated sends count again; they are not a count of unique photos.
+These details are private to the owner, including when an administrator uses
+**Preview as**.
+
+The server cannot see photos that PhotoSync has not sent or that your start-date
+filter excludes. Check PhotoSync on the phone before deciding its backup is
+complete or deleting anything from it.
+
 The problems you may see:
 
 | Problem | What to do |

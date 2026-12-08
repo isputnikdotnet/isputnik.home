@@ -3,6 +3,12 @@
 Every release, newest first. Generated from `apps/server/src/changelog.json` (the same
 text the app shows on its About page) by `npm run changelog` — edit that file, not this one.
 
+## 4.98.0 — See what your phone backed up
+
+- **Backup activity, on your Profile.** **Profile › My library › Backup activity** shows what your phones actually sent: when the last transfer succeeded (apart from when a phone last made contact), how many files were stored and how many were already there in the last 24 hours, your library’s space, a daily chart for 7, 30 or 90 days, and a list of every attempt that can be narrowed to one phone or one result. Failed attempts are flagged with what went wrong. Only you see it: it never names a file, and an administrator previewing your account cannot open it. Activity is kept for 90 days and starts with this version.
+- **Backup health, for administrators.** **Applications › Gallery › Device Sync › Backup health** lists every member with the state of their phone backup — working, waiting for a first transfer, needing attention, off — with their last successful transfer, last contact and library space, and opens on one member from their page. It shows when backups work, never what was sent: counts, sizes and files stay private to the owner. Device Sync’s **Last backup** is now called **Last contact**, which is what it always measured.
+- **No second copy of a photo the library could not take in at once.** When a phone’s photo was stored but could not be added to the library straight away, the phone was asked for it again and each new send left another copy on disk. Now the stored file is recognised, and the photo joins the library on the next send or scan.
+
 ## 4.97.1 — Lost photos come back from the phone
 
 - **A photo whose file went missing can be backed up again.** If a phone’s backed-up photo disappeared from the server outside iSputnik — a folder moved or deleted by hand — and a rescan marked it missing, sending it again from PhotoSync was answered “already backed up” and nothing was stored. Now it is stored again. PhotoSync normally sends only new photos, so you may need to choose the photo for transfer by hand.

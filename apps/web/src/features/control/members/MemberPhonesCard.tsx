@@ -6,6 +6,8 @@ import { Button } from "../../../shared/Button";
 import { ConfirmDialog } from "../../../shared/ConfirmDialog";
 import { MessageBox } from "../../../shared/MessageBox";
 import { formatBytes, formatManagedDate } from "../../../shared/utils";
+import { GroupedList, NavRow } from "../../../shared/GroupedList";
+import { backupHealthHref } from "../links";
 
 /** Only problems about the phone or the server reach an admin (server: ADMIN_PROBLEMS). */
 type AdminProblem = "not_listed" | "proxy" | "quota" | "disk_full" | "library_unavailable";
@@ -88,6 +90,7 @@ export function MemberPhonesCard({ userId, name }: { userId: string; name: strin
         {t("controlAdmin:member.phones.title")}
       </h2>
       <p className="access-muted">{t("controlAdmin:member.phones.hint")}</p>
+      <GroupedList><NavRow label={t("controlAdmin:backupHealth.title")} href={backupHealthHref(userId)} /></GroupedList>
       {error && <MessageBox tone="error" title={t("controlAdmin:member.phones.loadFailed")}>{error}</MessageBox>}
       {view === null && !error && <p className="access-muted">{t("controlAdmin:access.loading")}</p>}
       {view && (
