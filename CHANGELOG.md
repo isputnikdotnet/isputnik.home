@@ -3,6 +3,13 @@
 Every release, newest first. Generated from `apps/server/src/changelog.json` (the same
 text the app shows on its About page) by `npm run changelog` — edit that file, not this one.
 
+## 4.99.0 — A Christmas theme, and tidier phone networks
+
+- **A new theme, Christmas:** deep evergreen with candlelight-gold accents, serif headings and a snowy lakeside cabin behind Home and the sign-in page. Pick it in **Profile → Appearance**. The games and the TV app show their usual colours with it for now.
+- **The same network can no longer be added twice for phone backup.** Setting up phone backup offered your home network and, again, a trusted network that was the same range written another way, and a network that sat inside one already chosen could be ticked as well; each made a second row letting in the same phones. Now a network already covered by one you ticked, or one already on the list, shows as included and is not added again, and the server refuses a range a listed network already covers. A wider range is still taken.
+- **Other networks, with names.** The single “Another range” field in the setup becomes a small list: type a range and a name you will recognise, **Add** it, and remove any you change your mind about. A range that is already covered is refused with the network that covers it.
+- **Phone backup setup fits tablets and phones.** On a tablet the network fields were too narrow for a longer range, and on a phone the **Continue** button ran past the edge of the window. The fields now stack when there is little room, and the step’s main button takes a full-width row of its own.
+
 ## 4.98.0 — See what your phone backed up
 
 - **Backup activity, on your Profile.** **Profile › My library › Backup activity** shows what your phones actually sent: when the last transfer succeeded (apart from when a phone last made contact), how many files were stored and how many were already there in the last 24 hours, your library’s space, a daily chart for 7, 30 or 90 days, and a list of every attempt that can be narrowed to one phone or one result. Failed attempts are flagged with what went wrong. Only you see it: it never names a file, and an administrator previewing your account cannot open it. Activity is kept for 90 days and starts with this version.
