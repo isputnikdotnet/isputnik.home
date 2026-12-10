@@ -76,6 +76,7 @@ import * as m094 from "./094-signin-event-device.js";
 import * as m095 from "./095-network-rule-session-factor.js";
 import * as m096 from "./096-photo-sync-deletion-intent.js";
 import * as m097 from "./097-photo-sync-stored-path.js";
+import * as m098 from "./098-personal-library-paused.js";
 
 export interface Migration {
   readonly version: number;
@@ -88,5 +89,5 @@ export const migrations: readonly Migration[] = [
   m053, m054, m055, m056, m057, m058, m059, m060, m061, m062,
   m063, m064, m065, m066, m067, m068, m069, m070, m071, m072,
   m073, m074, m075, m076, m077, m078, m079, m080,
-  m081, m082, m083, m084, m085, m086, m087, m088, m089, m090, m091, m092, m093, m094, m095, m096, m097
+  m081, m082, m083, m084, m085, m086, m087, m088, m089, m090, m091, m092, m093, m094, m095, m096, m097, m098
 ];

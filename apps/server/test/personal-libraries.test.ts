@@ -282,35 +282,63 @@ describe("through the API", () => {
     expect(JSON.stringify(res.json())).not.toContain("Secret");
   });
 
-  it("lets a member turn one on only once the admin allows it", async () => {
+  it("lets only an admin turn one on, pause it and bring it back as it was", async () => {
     const olgaH = await as("olga");
-    expect((await app.inject({ method: "GET", url: "/api/profile/personal-library", headers: olgaH })).json())
-      .toMatchObject({ library: null, canTurnOn: false, unavailable: "off" });
-
     const adminH = await as("admin");
+    const turn = (userId: string, on: boolean, headers = adminH) =>
+      app.inject({ method: "PUT", url: `/api/storage/personal-libraries/members/${userId}`, headers, payload: { on } });
+
+    expect((await app.inject({ method: "GET", url: "/api/profile/personal-library", headers: olgaH })).json())
+      .toMatchObject({ library: null, unavailable: "off" });
+    // Not set up yet: the admin is told so.
+    expect((await turn("olga", true)).statusCode).toBe(409);
+
     const saved = await app.inject({
       method: "PUT", url: "/api/storage/personal-libraries/settings", headers: adminH,
-      payload: { enabled: true, storageRootId: "r1", folder: "Personal", who: "chosen", subjects: [{ type: "user", id: "olga" }], sizeLimitGB: null }
+      payload: { enabled: true, storageRootId: "r1", folder: "Personal", sizeLimitGB: null }
     });
-    expect(saved.statusCode).toBe(200);
+    expect(saved.statusCode, saved.body).toBe(200);
+    expect((await app.inject({ method: "GET", url: "/api/profile/personal-library", headers: olgaH })).json())
+      .toMatchObject({ library: null, unavailable: "ask_admin" });
 
-    const on = await app.inject({ method: "POST", url: "/api/profile/personal-library", headers: olgaH, payload: { name: "Olga's photos" } });
-    expect(on.statusCode, on.body).toBe(201);
-    expect(on.json().library).toMatchObject({ name: "Olga's photos", sizeBytes: 0 });
+    // The member can't turn it on themselves, and can't use the admin's route.
+    expect((await app.inject({ method: "POST", url: "/api/profile/personal-library", headers: olgaH, payload: {} })).statusCode).toBe(403);
+    expect((await turn("olga", true, olgaH)).statusCode).toBe(403);
+
+    const on = await turn("olga", true);
+    expect(on.statusCode, on.body).toBe(200);
+    const id = personalLibraryIdOf("olga")!;
+    expect(id).toBeTruthy();
     expect(fs.existsSync(path.join(root, "Personal", "olga"))).toBe(true);
-    const again = await app.inject({ method: "POST", url: "/api/profile/personal-library", headers: olgaH, payload: {} });
-    expect(again.statusCode).toBe(409);
-    // Not on the list: refused.
-    db.prepare("DELETE FROM libraries WHERE id = 'mine'").run();
-    const miaTry = await app.inject({ method: "POST", url: "/api/profile/personal-library", headers: await as("mia"), payload: {} });
-    expect(miaTry.statusCode).toBe(403);
+    expect((await app.inject({ method: "GET", url: "/api/profile/personal-library", headers: olgaH })).json().library).toMatchObject({ id });
+    // On again while on: nothing changes.
+    expect((await turn("olga", true)).statusCode).toBe(200);
+    expect(personalLibraryIdOf("olga")).toBe(id);
+    // An admin's own, by "me".
+    expect((await turn("me", true)).statusCode).toBe(200);
+    expect(personalLibraryIdOf("admin")).toBeTruthy();
+
+    // Paused: kept, but out of her reach.
+    expect((await turn("olga", false)).statusCode).toBe(200);
+    expect(personalLibraryIdOf("olga")).toBeNull();
+    expect(canUserAccessLibrary({ id }, olga.id, olga.role)).toBe(false);
+    expect(db.prepare("SELECT COUNT(*) AS n FROM libraries WHERE id = ?").get(id)).toEqual({ n: 1 });
+    expect((await app.inject({ method: "GET", url: "/api/profile/personal-library", headers: olgaH })).json())
+      .toMatchObject({ library: null, unavailable: "paused" });
+    expect((await app.inject({ method: "GET", url: `/api/library/libraries/${id}/members`, headers: olgaH })).statusCode).toBe(404);
+
+    // On again: the same library comes back, not a second one.
+    expect((await turn("olga", true)).statusCode).toBe(200);
+    expect(personalLibraryIdOf("olga")).toBe(id);
+    expect(canUserAccessLibrary({ id }, olga.id, olga.role)).toBe(true);
+    expect(db.prepare("SELECT COUNT(*) AS n FROM libraries WHERE personal_user_id = 'olga'").get()).toEqual({ n: 1 });
   });
 
   it("refuses a personal folder inside another library", async () => {
     db.prepare("UPDATE libraries SET source_path = ? WHERE id = 'fam'").run(path.join(fs.realpathSync(root), "Family"));
     const res = await app.inject({
       method: "PUT", url: "/api/storage/personal-libraries/settings", headers: await as("admin"),
-      payload: { enabled: true, storageRootId: "r1", folder: "Family/Personal", who: "everyone", subjects: [], sizeLimitGB: 5 }
+      payload: { enabled: true, storageRootId: "r1", folder: "Family/Personal", sizeLimitGB: 5 }
     });
     expect(res.statusCode).toBe(409);
     expect(savePersonalSettings).toBeTypeOf("function");

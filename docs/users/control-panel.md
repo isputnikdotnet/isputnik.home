@@ -670,13 +670,14 @@ step has [its own guide](phone-sync-setup.md).
   (with its size, `192.168.12.0/24` — a bare address would mean that one address) and a
   name, or **Copy trusted networks** in one go; after that the two lists are kept apart.
   A network opens its range, name and **Remove network**.
-- **Server address** — optional. Without one, a member setting up a phone at home is
-  shown the address they have iSputnik open at. Set one (`http://192.168.2.10:4000`)
-  when every phone should be told the same address instead. The row warns if it is
-  outside the networks on the list.
-- **Personal libraries** — whether members may have a private photo library, and each
-  one with its size. The first row opens who may have one, which library location holds
-  them and how big each may grow.
+- **Server address** — the one address every phone is told, shown on the row
+  (`http://192.168.2.10:4000`), or *Not set*. **Change** offers the address you opened
+  iSputnik at (recommended) or another you type. The row warns if it is outside the
+  networks on the list.
+- **Personal libraries** — whether members may have a private photo library, which
+  library location holds them and how big each may grow, and each one with its size.
+  Who has one isn't set here: you turn a member's library on, pause it, or make an
+  existing library theirs on their page under **Users**, and each library's row leads there.
 - **All phone backup history** opens Infrastructure › Logs on the *photo_sync* event.
 
 What a phone sent — files, counts, types — stays with its owner.
@@ -869,15 +870,32 @@ under the group. Who signed in, and from where, is on the Dashboard's **Sign-ins
 
 
 Three tabs: the people, the groups you gather them into, and the invite links
-that bring new ones in.
+you have sent.
 
 ![User Management › Users, with the first administrator carrying its Protected badge](images/65-members.png)
 
 - **Users** — one row per person, with a search above the list: their initials,
-  name, any marks (**Current**, **Protected**, **Locked**), address and role, and
-  **New user** at the end. A row opens the person's page, which is where you change
-  their role and password, and reset their two-factor when they've lost both their
-  phone and their backup codes.
+  name, any marks (**Current**, **Protected**, **Locked**), address and role.
+  **Add person** comes first. It sends an **invite link** by default: you get a link to
+  send, they choose their own name and password, and they arrive in the groups you
+  tick. Pick **Create the account myself** instead to type their name, address, a first
+  password and their role.
+
+  A row opens the person's page, on four tabs:
+  - **Overview** — their name, address and role (**Save changes**); their **personal
+    library and phones**, with the switch that turns their library on or pauses it;
+    a summary of their access; their groups; who they are in the family tree and the
+    Gallery; and **Delete account**. Pausing keeps the library and every photo in
+    it, but they can't open it and their phones' backups are refused until you turn
+    it on again.
+  - **Access** — everything they can open, section by section: libraries, photos of
+    people, the family tree, stories, and what was sent to them, under **Where their
+    access comes from**.
+  - **Sign-in & security** — a new password, resetting two-step verification (when
+    they've lost both their phone and their backup codes), removing passkeys,
+    clearing a lockout, and an hour to link a device from outside home; and where
+    they are signed in.
+  - **Activity** — what they did and what was done to their account.
 
   **"Delete user" doesn't delete anything but the sign-in.** It deactivates the
   account and signs that person out everywhere; their libraries, groups, activity
@@ -896,12 +914,10 @@ that bring new ones in.
   lives — a library's **Members**, a person's **Share photos of**, a collection's
   **Access** — and each member's page says what they get from it under **Where
   their access comes from**.
-- **Invite links** — sign-up links, so you don't have to hand out passwords.
-  **New invite** at the end of the list makes one; tick **Joins these groups** and the
-  person arrives already in them, with everything the groups are given. Each link is
-  a row saying who made it and whether it is active, used or expired, and opens a
-  page of its own with **Delete link** for when it's been used or you've changed your
-  mind.
+- **Invite links** — the sign-up links made with **Add person**. Each link is a row
+  saying who made it, the groups it joins and whether it is active, used or expired,
+  and opens a page of its own with **Delete link** for when it's been used or you've
+  changed your mind.
 
 ![The Groups tab, each group listing how many people and libraries it covers](images/66-groups.png)
 

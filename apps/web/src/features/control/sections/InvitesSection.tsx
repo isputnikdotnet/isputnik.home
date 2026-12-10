@@ -1,13 +1,12 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { useTranslation } from "react-i18next";
-import { Copy, Link2, Trash2, UserPlus } from "lucide-react";
+import { Link2, Trash2, UserPlus } from "lucide-react";
 import { api } from "../../../api";
 import { MessageBox } from "../../../shared/MessageBox";
 import { ConfirmDialog } from "../../../shared/ConfirmDialog";
-import { Modal } from "../../../shared/Modal";
-import { Button } from "../../../shared/Button";
 import { RefreshButton } from "../../../shared/RefreshButton";
-import { ActionRow, AddRow, GroupedList, GroupedSearch, InfoRow, NavRow } from "../../../shared/GroupedList";
+import { ActionRow, GroupedList, GroupedSearch, InfoRow, NavRow } from "../../../shared/GroupedList";
+import { controlHref } from "../../../router";
 import { queryPageHref, useQueryPage } from "../../../shared/useQueryPage";
 import { formatManagedDate } from "../../../shared/utils";
 import type { ManagedInvite } from "../types";
@@ -35,7 +34,8 @@ const statusTone = (status: ManagedInvite["status"]) => (status === "active" ? "
 
 // Members › Invite links as rows (control panel v2): a search field over the
 // invites, each row saying who made it, what it joins and its state, and opening a
-// page of its own; "New invite" ends the list.
+// page of its own, where it can be revoked. New links are made with Users › Add person
+// (owner, 2026-12-10), so there is one way to add someone; this tab is for the links.
 export function InvitesSection() {
   const { t } = useTranslation(["common", "control"]);
   // Guests asked into one game match are invites too, of a narrower kind; their
@@ -45,14 +45,8 @@ export function InvitesSection() {
   const [error, setError] = useState("");
   const [modalError, setModalError] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
-  const [createOpen, setCreateOpen] = useState(false);
-  const [inviteUrl, setInviteUrl] = useState("");
-  const [creating, setCreating] = useState(false);
   const [pendingDelete, setPendingDelete] = useState<ManagedInvite | null>(null);
   const [deleting, setDeleting] = useState(false);
-  // Groups the invite's person joins on sign-up, so they arrive with access (D19).
-  const [groups, setGroups] = useState<{ id: string; name: string }[]>([]);
-  const [joinGroups, setJoinGroups] = useState<Set<string>>(new Set());
 
   const loadInvites = useCallback(async () => {
     const payload = await api<{ invites: ManagedInvite[] }>("/api/invites");
@@ -77,34 +71,6 @@ export function InvitesSection() {
       invite.usedByName ?? ""
     ].some((value) => value.toLowerCase().includes(query)));
   }, [invites, searchQuery]);
-
-  const openCreate = () => {
-    setInviteUrl("");
-    setError("");
-    setModalError("");
-    setJoinGroups(new Set());
-    setCreateOpen(true);
-    api<{ groups: { id: string; name: string }[] }>("/api/groups")
-      .then((payload) => setGroups(payload.groups.filter((group) => group.id !== "grp-everyone" && group.id !== "grp-system-admins")))
-      .catch(() => setGroups([]));
-  };
-
-  const createInvite = async () => {
-    setCreating(true);
-    setModalError("");
-    try {
-      const payload = await api<{ invite: { url: string } }>("/api/invites", {
-        method: "POST",
-        body: JSON.stringify({ role: "member", expiresInDays: 7, groupIds: [...joinGroups] })
-      });
-      setInviteUrl(payload.invite.url);
-      await loadInvites();
-    } catch (err) {
-      setModalError(err instanceof Error ? err.message : t("control:invites.unableToCreate"));
-    } finally {
-      setCreating(false);
-    }
-  };
 
   const deleteInvite = async () => {
     if (!pendingDelete) return;
@@ -185,7 +151,7 @@ export function InvitesSection() {
             <GroupedSearch value={searchQuery} onChange={setSearchQuery} label={t("control:invites.searchAria")} placeholder={t("control:invites.searchPlaceholder")} />
             <GroupedList note={visibleInvites.length === 0 ? (invites.length === 0 ? t("control:invites.emptyNone") : t("control:invites.emptyFiltered")) : undefined}>
               {!searchQuery.trim() && (
-                <AddRow icon={<UserPlus size={17} />} label={t("control:invites.newInvite")} onClick={openCreate} />
+                <NavRow icon={<UserPlus size={17} />} label={t("control:invites.addPerson")} sub={t("control:invites.addPersonSub")} href={controlHref("users")} />
               )}
               {visibleInvites.map((invite) => (
                 <NavRow
@@ -207,66 +173,6 @@ export function InvitesSection() {
           </>
         )}
       </div>
-
-      {createOpen && (
-        <Modal
-          title={t("control:invites.createTitle")}
-          className="create-invite-modal"
-          busy={creating}
-          onClose={() => setCreateOpen(false)}
-        >
-          {!inviteUrl ? (
-            <>
-              <p>{t("control:invites.createIntro")}</p>
-              <fieldset className="invite-groups">
-                <legend>{t("control:invites.joinsGroups")}</legend>
-                <small>{groups.length > 0 ? t("control:invites.joinsHint") : t("control:invites.noGroups")}</small>
-                {groups.map((group) => (
-                  <label key={group.id} className="invite-group-option">
-                    <input
-                      type="checkbox"
-                      checked={joinGroups.has(group.id)}
-                      onChange={(event) => setJoinGroups((current) => {
-                        const next = new Set(current);
-                        if (event.target.checked) next.add(group.id); else next.delete(group.id);
-                        return next;
-                      })}
-                    />
-                    <span>{group.name}</span>
-                  </label>
-                ))}
-              </fieldset>
-            </>
-          ) : (
-            <section className="created-invite" aria-label={t("control:invites.newInviteLinkAria")}>
-              <strong>{t("control:invites.newInviteLinkLabel")}</strong>
-              <div className="invite-box">
-                <input value={inviteUrl} readOnly />
-                <Button variant="icon" onClick={() => navigator.clipboard.writeText(inviteUrl)} title={t("control:invites.copyTitle")} aria-label={t("control:invites.copyAria")}>
-                  <Copy size={18} />
-                </Button>
-              </div>
-            </section>
-          )}
-          {modalError && !inviteUrl && <MessageBox tone="error" title={t("control:invites.unableToCreateTitle")}>{modalError}</MessageBox>}
-          <div className="modal-actions">
-            {!inviteUrl && (
-              <Button variant="secondary" onClick={() => setCreateOpen(false)} disabled={creating} autoFocus>
-                {t("control:ui.cancel")}
-              </Button>
-            )}
-            {inviteUrl ? (
-              <Button variant="primary" onClick={() => setCreateOpen(false)} autoFocus>
-                {t("control:ui.done")}
-              </Button>
-            ) : (
-              <Button variant="primary" onClick={createInvite} disabled={creating}>
-                {creating ? t("control:invites.creating") : t("control:invites.createLink")}
-              </Button>
-            )}
-          </div>
-        </Modal>
-      )}
 
       {pendingDelete && (
         <ConfirmDialog

@@ -6,7 +6,8 @@ import { z } from "zod";
 import { logActivity } from "../../../../db.js";
 import { parseBody } from "../../../../core/shared.js";
 import { isHomeRequest, listTrustedNetworks } from "../../../../core/security.js";
-import { personalLibraryIdOf } from "../personal/personal-libraries.js";
+import { personalLibraryIdOf, personalLibraryOf } from "../personal/personal-libraries.js";
+import { getPersonalSettings, personalParentFolder } from "../personal/settings.js";
 import {
   addSyncNetwork, copyTrustedNetworks, getSavedSyncAddress, isPhoneSyncOn, listSyncNetworks, parseSyncAddress,
   phoneSyncAddress, removeSyncNetwork, saveSyncAddress, suggestedRangeOf, syncAddressOutsideNetworks, SyncNetworkError,
@@ -135,12 +136,17 @@ function ownPhones(userId: string) {
  *  name, added, last contact, and a problem only when it is about the phone or the
  *  server (not reached, disk full). Never counts of what was sent, never a file. */
 function memberView(userId: string) {
-  const libraryId = personalLibraryIdOf(userId);
+  // Live or paused: the admin turns it on and off from here, so a paused one is shown.
+  const own = personalLibraryOf(userId);
+  const libraryId = own?.id ?? null;
   const phones = listPhones(userId);
   const statuses = phoneStatuses(phones, true);
   const links = linksOfPhones(phones.map((phone) => phone.id));
+  const settings = getPersonalSettings();
   return {
-    library: libraryId ? { id: libraryId, sizeBytes: librarySize(libraryId).bytes } : null,
+    library: own ? { id: own.id, sizeBytes: librarySize(own.id).bytes, paused: own.paused } : null,
+    // Why a new one can't be turned on yet: personal libraries aren't set up.
+    cannotTurnOn: own ? null : !settings.enabled ? "off" : !personalParentFolder(settings) ? "no_folder" : null,
     usage: usageOf(libraryId),
     phones: phones.map((phone) => ({
       id: phone.id,

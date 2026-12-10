@@ -515,12 +515,6 @@
       "intro": "A private photo library of your own. Only you can open it — not other members, and not the administrators. Nothing in it shows anywhere else unless you move or share it.",
       "loadFailed": "Unable to load your library.",
       "errorTitle": "Unable to turn on your library",
-      "turnOnFailed": "Unable to turn on your library.",
-      "defaultName": "{{name}}'s library",
-      "turnOnIntro": "Turn it on to get a library only you can see. You can upload to it by hand, and back up your phone to it.",
-      "limitNote": "It can hold up to {{limit}}.",
-      "turnOn": "Turn on my library",
-      "turningOn": "Turning on…",
       "nameLabel": "Library",
       "sizeLabel": "Size",
       "sizeOfLimit": "{{used}} of {{limit}}",
@@ -535,11 +529,15 @@
       "unavailableTitle": "Personal libraries are not available",
       "unavailable": {
         "off": "Your administrator has not turned on personal libraries.",
-        "not_allowed": "Your administrator has not made a personal library available to you.",
-        "no_folder": "Your administrator has not chosen where personal libraries are kept yet."
+        "no_folder": "Your administrator has not chosen where personal libraries are kept yet.",
+        "ask_admin": "A personal library is yours alone: you can upload to it by hand and back up your phone to it. Ask an administrator to turn one on for you.",
+        "paused": "An administrator paused your personal library. Nothing in it was deleted — ask them to turn it back on."
       },
       "nearLimitTitle": "Your library is {{percent}}% full",
-      "nearLimitBody": "{{left}} left before the size limit your administrator set. Once it is reached, phones can't back up — move or delete something, or ask for more room."
+      "nearLimitBody": "{{left}} left before the size limit your administrator set. Once it is reached, phones can't back up — move or delete something, or ask for more room.",
+      "askAdminTitle": "You don't have a personal library yet",
+      "pausedTitle": "Your library is paused",
+      "turnOnAsAdmin": "Turn it on from your page under Users"
     },
     "phones": {
       "heading": "Phones",

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
-import { BarChart3, BookOpen, ImageUp, Link2, Plus, ScrollText, Smartphone, UserRoundCheck, Wifi } from "lucide-react";
+import { BarChart3, BookOpen, ImageUp, Link2, Plus, ScrollText, Smartphone, Wifi } from "lucide-react";
 import { api } from "../../../api";
 import { libraryManageHref, memberHref } from "../../../router";
 import { Button } from "../../../shared/Button";
@@ -21,6 +21,7 @@ import { logsHref } from "../links";
 import { DeviceSyncSetup } from "./DeviceSyncSetup";
 import { DeviceSyncStats } from "./DeviceSyncStats";
 import { homeNetworkAddress } from "./homeAddress";
+import { chosenAddress, initialAddressAnswer, ServerAddressChoice } from "./ServerAddressChoice";
 import { BackupHealth } from "./BackupHealth";
 import { PersonalLibrariesPanel } from "./storage/PersonalLibrariesPanel";
 import type { StorageRoot } from "../types";
@@ -79,8 +80,7 @@ type Show =
   | { page: "addNetwork" }
   | { page: "address" }
   | { page: "stats" }
-  | { page: "health"; userId?: string }
-  | { page: "adopt" };
+  | { page: "health"; userId?: string };
 
 function parseShow(value: string): Show {
   if (value === "health") return { page: "health" };
@@ -90,7 +90,6 @@ function parseShow(value: string): Show {
   if (value === "add-network") return { page: "addNetwork" };
   if (value === "address") return { page: "address" };
   if (value === "stats" || value === "activity") return { page: "stats" };
-  if (value === "personal-library") return { page: "adopt" };
   return { page: "list" };
 }
 
@@ -102,7 +101,6 @@ function showParam(show: Show): string | null {
     case "addNetwork": return "add-network";
     case "address": return "address";
     case "stats": return "stats";
-    case "adopt": return "personal-library";
     default: return null;
   }
 }
@@ -357,23 +355,6 @@ export function PhoneSyncSection() {
     );
   }
 
-  // ── Make a library personal ────────────────────────────────────────────────
-  // A page of the tab (owner, 2026-11-16): which gallery library, whose — chosen in
-  // the page, then confirmed — and, while there are any, the libraries of removed
-  // members, to hand over or delete.
-  if (show.page === "adopt") {
-    return (
-      <div className="device-sync">
-        {backToList}
-        <div className="device-sync-title"><h1>{t("controlAdmin:personalLibraries.adopt")}</h1></div>
-        {errors}
-        {storageRoots
-          ? <PersonalLibrariesPanel part="actions" storageRoots={storageRoots} onChanged={() => void loadQuietly()} />
-          : <p className="access-muted">{t("controlAdmin:access.loading")}</p>}
-      </div>
-    );
-  }
-
   // ── The page ───────────────────────────────────────────────────────────────
   // Stats across the top, then two columns, the diagnostics detail page's shape
   // (owner, 2026-11-16): the settings in the main one — personal libraries, allowed
@@ -512,17 +493,17 @@ export function PhoneSyncSection() {
               ))}
             </GroupedList>
 
-            <GroupedList title={t("controlAdmin:deviceSync.cardAddress")} note={t("controlAdmin:deviceSync.addressNote")}>
-              {/* Optional: without one, each member is shown the address they open
-                  the app at, from home. Set, it is what every phone is told. */}
+            <GroupedList title={t("controlAdmin:deviceSync.cardAddress")}>
+              {/* ONE saved address, shown as itself (owner, 2026-12-10). Until one is
+                  saved, members are shown the address they open iSputnik at. */}
               <CommandRow
                 icon={<Link2 size={17} />}
-                iconTone={networks.address && networks.addressOutsideNetworks ? "warn" : "ok"}
-                label={networks.address ?? t("controlAdmin:deviceSync.addressAuto")}
-                sub={networks.address
-                  ? (networks.addressOutsideNetworks ? t("controlAdmin:phoneSync.outsideTitle") : t("controlAdmin:phoneSync.addressHeading"))
-                  : t("controlAdmin:deviceSync.addressAutoSub")}
-                value={networks.address ? t("controlAdmin:personalLibraries.change") : t("controlAdmin:deviceSync.setAddress")}
+                iconTone={!networks.address || networks.addressOutsideNetworks ? "warn" : "ok"}
+                label={networks.address ?? t("controlAdmin:deviceSync.address.notSet")}
+                sub={!networks.address
+                  ? t("controlAdmin:deviceSync.address.notSetSub")
+                  : networks.addressOutsideNetworks ? t("controlAdmin:phoneSync.outsideTitle") : t("controlAdmin:deviceSync.address.savedSub")}
+                value={networks.address ? t("controlAdmin:personalLibraries.change") : t("controlAdmin:deviceSync.address.set")}
                 onClick={() => go({ page: "address" })}
               />
             </GroupedList>
@@ -540,12 +521,6 @@ export function PhoneSyncSection() {
                   libraries: t("controlAdmin:personalLibraries.librariesCount", { count: personal?.libraries.length ?? 0 })
                 })}
                 onClick={() => go({ page: "stats" })}
-              />
-              <NavRow
-                icon={<UserRoundCheck size={17} />}
-                label={t("controlAdmin:personalLibraries.adopt")}
-                sub={t("controlAdmin:deviceSync.adoptSub")}
-                onClick={() => go({ page: "adopt" })}
               />
               <NavRow icon={<ScrollText size={17} />} label={t("controlAdmin:diagnostics.page.logs.log")} sub={t("controlAdmin:deviceSync.logSub")} href={logsHref({ event: "photo_sync" })} />
               <NavRow icon={<BookOpen size={17} />} label={t("controlAdmin:deviceSync.guide")} sub={t("controlAdmin:deviceSync.guideSub")} href="/help/phone-sync-setup" />
@@ -615,8 +590,9 @@ function AddNetworkDialog({ errors, busy, onAdd, onCopy, onClose }: {
   );
 }
 
-/** The address phones use: a popup over Device Sync (owner, 2026-11-16) — the URL,
- *  a warning while it is outside the allowed networks, Save, and Clear. */
+/** The address phones use: a popup over Device Sync (owner, 2026-11-16) with the
+ *  wizard's choice (2026-12-10) — this page's address, or another typed — and a
+ *  warning while the saved one is outside the allowed networks. */
 function AddressDialog({ errors, busy, view, here, onSave, onClose }: {
   errors: React.ReactNode;
   busy: boolean;
@@ -627,36 +603,27 @@ function AddressDialog({ errors, busy, view, here, onSave, onClose }: {
   onClose: () => void;
 }) {
   const { t } = useTranslation(["controlAdmin", "control", "common"]);
-  const [address, setAddress] = useState(view.address ?? "");
-  // The server validates it properly; this only keeps Save off for an obvious non-URL.
-  const valid = /^https?:\/\//i.test(address.trim());
+  const [answer, setAnswer] = useState(() => initialAddressAnswer(view.address, here));
+  const address = chosenAddress(answer, here);
   return (
     <Modal
-      title={t("controlAdmin:phoneSync.addressHeading")}
+      title={t("controlAdmin:deviceSync.cardAddress")}
+      className="device-sync-address-modal"
       busy={busy}
       onClose={onClose}
-      onSubmit={(event) => { event.preventDefault(); if (valid) void onSave(address.trim()); }}
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (address) void onSave(address);
+      }}
     >
-      <p className="muted">{t("controlAdmin:phoneSync.addressDesc")}</p>
       {errors}
-      {view.address && view.addressOutsideNetworks && (
+      <ServerAddressChoice here={here} value={answer} onChange={setAnswer} disabled={busy} className="device-sync-address-choices" />
+      {view.address && view.addressOutsideNetworks && address === view.address && (
         <MessageBox tone="warning" title={t("controlAdmin:phoneSync.outsideTitle")}>{t("controlAdmin:phoneSync.outsideBody")}</MessageBox>
       )}
-      <Field label={t("controlAdmin:phoneSync.addressLabel")} value={address} onChange={setAddress} placeholder={here ?? "http://192.168.2.10:4000"} required={false} />
-      {here && address.trim() !== here && (
-        <div className="device-sync-here">
-          <span className="muted">{t("controlAdmin:phoneSync.useHereNote")}</span>
-          <Button variant="chip" disabled={busy} onClick={() => setAddress(here)}>{t("controlAdmin:phoneSync.useHere", { address: here })}</Button>
-        </div>
-      )}
       <div className="modal-actions">
-        {view.address && (
-          <Button variant="secondary" danger className="modal-actions-start" disabled={busy} onClick={() => void onSave(null)}>
-            {t("controlAdmin:phoneSync.clearAddress")}
-          </Button>
-        )}
         <Button variant="secondary" onClick={onClose} disabled={busy}>{t("common:common.cancel")}</Button>
-        <Button variant="primary" type="submit" disabled={busy || !valid}>
+        <Button variant="primary" type="submit" disabled={busy || !address || address === view.address}>
           {busy ? t("controlAdmin:phoneSync.saving") : t("controlAdmin:phoneSync.saveAddress")}
         </Button>
       </div>

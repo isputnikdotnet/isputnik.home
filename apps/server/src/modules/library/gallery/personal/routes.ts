@@ -15,7 +15,7 @@ import {
 } from "./settings.js";
 import {
   adoptPersonalLibrary, handOverPersonalLibrary, myLibraryView, personalLibrariesForAdmin,
-  PersonalLibraryError, turnOnPersonalLibrary
+  PersonalLibraryError, pausePersonalLibraryOf, turnOnPersonalLibraryFor
 } from "./service.js";
 import type { LibraryRow, StorageRootRow } from "../../../../db/rows.js";
 
@@ -29,7 +29,7 @@ function adminView() {
   return { settings, parentFolder: personalParentFolder(settings), libraries: personalLibrariesForAdmin() };
 }
 
-const turnOnSchema = z.object({ name: z.string().trim().max(120).optional() });
+const switchSchema = z.object({ on: z.boolean() });
 const adoptSchema = z.object({ libraryId: z.string().trim().min(1).max(64), userId: z.string().trim().min(1).max(64) });
 const handOverSchema = z.object({ userId: z.string().trim().min(1).max(64) });
 
@@ -37,18 +37,29 @@ export async function personalLibraryRoutesPlugin(app: FastifyInstance) {
   // ── The member ──
   app.get("/api/profile/personal-library", { preHandler: app.authenticate }, async (request) => myLibraryView(request.user!));
 
-  app.post("/api/profile/personal-library", { preHandler: app.authenticate }, async (request, reply) => {
-    const parsed = parseBody(turnOnSchema, request.body ?? {});
+  // Owner, 2026-12-10: an admin turns personal libraries on, never the member. Kept as a
+  // route so an older app that still offers the button is told why.
+  app.post("/api/profile/personal-library", { preHandler: app.authenticate }, async (_request, reply) =>
+    reply.code(403).send({ error: "Ask an administrator to turn on your personal library.", code: "ask_admin" }));
+
+  // ── The admin ──
+  // A member's page › Overview: turn their personal library on (new, or back from
+  // paused) or pause it.
+  app.put("/api/storage/personal-libraries/members/:userId", { preHandler: app.requireAdmin }, async (request, reply) => {
+    const parsed = parseBody(switchSchema, request.body);
     if (parsed.error) return reply.code(400).send({ error: "Invalid request", details: parsed.error });
+    // "me": the admin's own (the Device Sync wizard ends on the admin's own phone).
+    const param = (request.params as { userId: string }).userId;
+    const userId = param === "me" ? request.user!.id : param;
     try {
-      turnOnPersonalLibrary(request.user!, parsed.data.name, request.ip);
+      if (parsed.data.on) turnOnPersonalLibraryFor(userId, request.user!.id, request.ip);
+      else pausePersonalLibraryOf(userId, request.user!.id, request.ip);
     } catch (err) {
       return sendError(reply, err);
     }
-    return reply.code(201).send(myLibraryView(request.user!));
+    return { ok: true };
   });
 
-  // ── The admin ──
   app.get("/api/storage/personal-libraries", { preHandler: app.requireAdmin }, async () => adminView());
 
   app.put("/api/storage/personal-libraries/settings", { preHandler: app.requireAdmin }, async (request, reply) => {
@@ -81,7 +92,7 @@ export async function personalLibraryRoutesPlugin(app: FastifyInstance) {
       actorUserId: request.user!.id,
       targetType: "setting",
       targetId: "personal_libraries",
-      detail: `Personal libraries ${settings.enabled ? "allowed" : "not allowed"}${settings.enabled && settings.who === "chosen" ? ` for ${settings.subjects.length} member(s) or group(s)` : ""}.`,
+      detail: `Personal libraries ${settings.enabled ? "allowed" : "not allowed"}.`,
       ipAddress: request.ip
     });
     return reply.send(adminView());

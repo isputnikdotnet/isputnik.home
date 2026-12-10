@@ -47,13 +47,12 @@ comes back the other way. A photo you delete on the phone stays at home.
 > **One copy, not a backup.** Your library lives on the server's disks. If they fail, it goes
 > with them. Keep another copy somewhere else.
 
-## Turning on My library
+## Getting My library
 
-1. Open **Profile › My library**.
-2. Press **Turn on my library**. A library named after you is made, empty.
-
-If the page says personal libraries are not available, your administrator hasn't allowed them
-yet (or not for you): ask them. More about the library itself is in
+An administrator turns your library on for you, on your page in the control panel. Until then
+**Profile › My library** says to ask them. Once it is on, a library named after you is there,
+empty. If an administrator pauses it, your photos are kept but you can't open it and your
+phones' backups are refused until it is turned on again. More about the library itself is in
 [Your account](your-account.md#my-library).
 
 ## Adding a phone

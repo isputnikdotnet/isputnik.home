@@ -15,7 +15,7 @@
 // override (system-library-access.ts), which already answers "nothing" for anyone
 // but the owner.
 import type { FastifyInstance, FastifyReply, FastifyRequest, RouteOptions } from "fastify";
-import { personalMarkerOf } from "./personal-libraries.js";
+import { isLivePersonal, personalMarkerOf } from "./personal-libraries.js";
 
 const GUARDED = /^\/api\/library\/(libraries|gallery-libraries)\/:id(\/|$)/;
 
@@ -42,7 +42,8 @@ function guardFor(route: RouteOptions): Handler {
 
     const marker = personalMarkerOf(id);
     if (marker) {
-      const isOwner = !marker.personal_orphaned_at && marker.personal_user_id === user.id && request.previewBy == null;
+      // Paused by an admin: the owner can't reach it either, until it is turned on again.
+      const isOwner = isLivePersonal(marker, user.id) && request.previewBy == null;
       if (!isOwner) {
         if (isDelete && marker.personal_orphaned_at && user.role === "admin") return;
         return reply.code(404).send({ error: "Library not found" });
@@ -63,7 +64,7 @@ function guardFor(route: RouteOptions): Handler {
       const target = (request.body as { targetLibraryId?: unknown } | undefined)?.targetLibraryId;
       if (typeof target === "string") {
         const targetMarker = personalMarkerOf(target);
-        if (targetMarker && (targetMarker.personal_orphaned_at || targetMarker.personal_user_id !== user.id)) {
+        if (targetMarker && !isLivePersonal(targetMarker, user.id)) {
           return reply.code(404).send({ error: "Library not found" });
         }
       }

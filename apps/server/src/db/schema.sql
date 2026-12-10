@@ -467,6 +467,9 @@ CREATE TABLE IF NOT EXISTS libraries (
   personal_user_id     TEXT REFERENCES users(id),
   personal_orphaned_at TEXT,
   personal_adopted_at  TEXT,
+  -- Paused by an admin (migration 98): kept, but neither the member nor their phones
+  -- can reach it until it is turned on again.
+  personal_paused_at   TEXT,
   -- Where the library answers from (docs/documents-plan.md, R2; migration 95):
   -- 'home' = only a trusted zone or a private address; from anywhere else it is
   -- not there for anyone, admins included (modules/library/shared/library-network.ts).

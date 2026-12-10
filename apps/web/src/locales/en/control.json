@@ -964,7 +964,6 @@
     "description": "Create and retire sign-up links for new accounts.",
     "unableToLoad": "Unable to load invite links",
     "unableToRefresh": "Unable to refresh invite links",
-    "newInvite": "New invite",
     "errorTitle": "Invite links error",
     "searchAria": "Search invite links",
     "searchPlaceholder": "Search invite links...",
@@ -979,8 +978,6 @@
     "usedOnByName": "{{date}} by {{name}}",
     "unableToCreate": "Unable to create invite link",
     "unableToDelete": "Unable to delete invite link",
-    "createTitle": "Create invite link",
-    "createIntro": "A member invite link will be created and will expire in 7 days.",
     "newInviteLinkLabel": "New invite link",
     "newInviteLinkAria": "New invite link",
     "copyTitle": "Copy invite",
@@ -994,8 +991,9 @@
     "deleteBody2": "Existing user accounts and accepted invites are not changed.",
     "joinsGroups": "Joins these groups",
     "joinsHint": "When they sign up they are added to these groups, and get everything the groups are given.",
-    "noGroups": "No groups yet. Create one in Security & Members → Groups to give an invite access.",
-    "joinsRow": "Joins {{names}}"
+    "joinsRow": "Joins {{names}}",
+    "addPerson": "Invite someone",
+    "addPersonSub": "New links are made with Add person on Users."
   },
   "libraries": {
     "typeAudiobooks": "Audiobooks",

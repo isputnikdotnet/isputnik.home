@@ -192,9 +192,12 @@ export interface SyncTarget {
 
 /** The phone's personal library, ready to write into, or a refusal. */
 export function syncTargetOf(phone: PhoneIdentity): SyncTarget {
-  const library = db.prepare("SELECT id, source_path, settings_json, policy_json FROM libraries WHERE id = ? AND type = 'gallery' AND personal_user_id = ?")
-    .get(phone.libraryId, phone.user.id) as Pick<LibraryRow, "id" | "source_path" | "settings_json" | "policy_json"> | undefined;
+  const library = db.prepare("SELECT id, source_path, settings_json, policy_json, personal_paused_at FROM libraries WHERE id = ? AND type = 'gallery' AND personal_user_id = ?")
+    .get(phone.libraryId, phone.user.id) as Pick<LibraryRow, "id" | "source_path" | "settings_json" | "policy_json" | "personal_paused_at"> | undefined;
   if (!library) throw new PutRefused(403, "This phone's library is unavailable.", "library_unavailable");
+  // Paused by an admin: the phone keeps its sign-in (so PhotoSync doesn't ask for a new
+  // password) and every upload is refused until the library is turned on again.
+  if (library.personal_paused_at) throw new PutRefused(403, "This phone's library is paused by an administrator.", "library_unavailable");
   let root: string;
   try {
     root = validateLibrarySource(library.source_path);

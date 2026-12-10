@@ -1137,6 +1137,7 @@ export interface LibraryRow {
   personal_user_id: string | null;
   personal_orphaned_at: string | null;
   personal_adopted_at: string | null;
+  personal_paused_at: string | null;
   network_rule: "anywhere" | "home";
   created_by: string;
   created_at: string;

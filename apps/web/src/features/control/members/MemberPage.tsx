@@ -1,14 +1,16 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { AlertTriangle, ArrowLeft, Clock, Eye, KeyRound, Save, Share2, Shield, Trash2, UserRound, UsersRound } from "lucide-react";
+import { AlertTriangle, ArrowLeft, Clock, Eye, Fingerprint, KeyRound, LockOpen, MonitorSmartphone, Save, Share2, Shield, ShieldCheck, Trash2, UserRound, UsersRound } from "lucide-react";
 import { api, type PublicUser } from "../../../api";
-import { controlHref, followRoute, memberHref, navigate, type MemberPageTab } from "../../../router";
+import { controlHref, followRoute, memberHref, navigate, type MemberAccessSection, type MemberPageTab } from "../../../router";
 import { Button } from "../../../shared/Button";
-import { ActionMenu } from "../../../shared/ActionMenu";
+import type { ActionMenuItem } from "../../../shared/ActionMenu";
+import { CommandRow, GroupedList, NavRow } from "../../../shared/GroupedList";
 import { Field } from "../../../shared/Field";
 import { MessageBox } from "../../../shared/MessageBox";
 import { SelectField } from "../../../shared/SelectField";
 import { avatarHue, avatarInitials, formatManagedDate } from "../../../shared/utils";
+import { signInsHref } from "../sections/dashboard/SignInsView";
 import { clearCachedUser } from "../../../offline/downloads";
 import type { LogEvent, ManagedUser } from "../types";
 import { groupAccessHref, logsHref } from "../links";
@@ -22,20 +24,24 @@ import { MemberSharedTab } from "./MemberSharedTab";
 import { MemberPhonesCard } from "./MemberPhonesCard";
 import { RouteTab } from "../../../shared/RouteTab";
 
-// One member, one page: Members › Users › <name>. The header carries who they
-// are and the things done to the account (Preview as, the ⋮ menu); the
-// tabs are real addresses (memberHref). Account is the profile and the summary
-// of everything the other tabs give; those tabs are the same rows a group's
-// Access dialog shows (access/AccessTabs).
+// One member, one page: Members › Users › <name>, on four tabs that are real
+// addresses (memberHref; owner, 2026-12-10):
+//   • Overview — the profile, their personal library and phones (with its on/off),
+//     a summary of their access, groups, who they are, and Delete;
+//   • Access — what they can open, section by section (libraries, photos of people,
+//     the family tree, stories, what was sent to them); the old tab addresses
+//     (…/photos and so on) open it at that section;
+//   • Sign-in & security — password, two-step, passkeys, lockout, device linking;
+//   • Activity — what they did and what was done to the account.
 //
 // Two ways of saving: the profile (name, email, role) waits for Save changes
 // in its own card, like every edit form; access — groups, who they are, libraries, people, the
 // tree — saves as each choice is made, since each one is its own grant.
 
 type UserRole = "admin" | "member";
-const TABS: MemberPageTab[] = ["account", "libraries", "photos", "family", "stories", "shared"];
+const TABS: MemberPageTab[] = ["overview", "access", "security", "activity"];
 
-export function MemberPage({ userId, tab, currentUser }: { userId: string; tab: MemberPageTab; currentUser: PublicUser }) {
+export function MemberPage({ userId, tab, section, currentUser }: { userId: string; tab: MemberPageTab; section?: MemberAccessSection; currentUser: PublicUser }) {
   const { t } = useTranslation(["common", "controlAdmin", "control"]);
   const subject = useMemo(() => ({ subjectType: "user" as const, subjectId: userId }), [userId]);
   const state = useAccessSubject(subject);
@@ -122,16 +128,13 @@ export function MemberPage({ userId, tab, currentUser }: { userId: string; tab: 
   const del = { method: "DELETE" };
   const name = account?.displayName ?? overview?.subject.name ?? "";
 
-  const tabLabel = (id: MemberPageTab): string => {
-    switch (id) {
-      case "account": return t("controlAdmin:access.tabs.account");
-      case "libraries": return t("controlAdmin:access.tabs.libraries");
-      case "photos": return t("controlAdmin:access.tabs.photos");
-      case "family": return t("controlAdmin:access.family.tree");
-      case "stories": return t("controlAdmin:access.family.collections");
-      case "shared": return t("controlAdmin:access.tabs.sharedWith");
-    }
-  };
+  const tabLabel = (id: MemberPageTab): string => t(`controlAdmin:member.tabs.${id}`);
+
+  // An old tab address (…/photos) opens Access at that section.
+  useEffect(() => {
+    if (tab !== "access" || !section || !overview) return;
+    document.getElementById(`member-access-${section}`)?.scrollIntoView({ block: "start" });
+  }, [tab, section, overview]);
 
   const usersHref = controlHref("users");
 
@@ -172,11 +175,6 @@ export function MemberPage({ userId, tab, currentUser }: { userId: string; tab: 
                   {t("controlAdmin:access.previewAs", { name })}
                 </Button>
               )}
-              <ActionMenu
-                trigger="icon"
-                label={t("controlAdmin:users.manageAria", { name })}
-                items={actions.menuItems(account, { withDelete: false })}
-              />
             </div>
           )}
         </div>
@@ -198,12 +196,9 @@ export function MemberPage({ userId, tab, currentUser }: { userId: string; tab: 
       {missing && <MessageBox tone="warning" title={t("controlAdmin:member.notFoundTitle")}>{t("controlAdmin:member.notFoundBody")}</MessageBox>}
       {!overview && !error && !missing && <p className="access-muted">{t("controlAdmin:access.loading")}</p>}
 
-      {tab === "account" && account && overview && people && (
+      {tab === "overview" && account && overview && people && (
         <div className="member-page-grid">
           <div className="member-page-column">
-            {/* First: how far their access reaches, each tile the way to the tab that sets it. */}
-            <AccessSummary state={state} userId={userId} />
-
             <section className="member-card" aria-labelledby="member-profile-title">
               <h2 id="member-profile-title">{t("controlAdmin:access.account.profile")}</h2>
               <form className="access-profile-grid" onSubmit={saveProfile}>
@@ -245,6 +240,11 @@ export function MemberPage({ userId, tab, currentUser }: { userId: string; tab: 
               <p className="member-card-note">{t("controlAdmin:member.profileNote")}</p>
             </section>
 
+            <MemberPhonesCard userId={userId} name={name} />
+
+            {/* How far their access reaches, each tile the way to its section on Access. */}
+            <AccessSummary state={state} userId={userId} />
+
             <section className="member-card" aria-labelledby="member-groups-title">
               <h2 id="member-groups-title">{t("controlAdmin:access.groups.title")}</h2>
               <p className="access-muted">{t("controlAdmin:access.groups.hint")}</p>
@@ -275,12 +275,6 @@ export function MemberPage({ userId, tab, currentUser }: { userId: string; tab: 
               />
             </section>
 
-          </div>
-
-          <div className="member-page-column">
-            <RecentActivity userId={userId} />
-            <MemberPhonesCard userId={userId} name={name} />
-            <EffectivePermissions state={state} />
 
             <section className="member-card member-card-danger" aria-labelledby="member-danger-title">
               <h2 id="member-danger-title">
@@ -305,33 +299,43 @@ export function MemberPage({ userId, tab, currentUser }: { userId: string; tab: 
         </div>
       )}
 
-      {overview && tab === "libraries" && (
+      {overview && tab === "access" && (
         <div className="member-page-grid">
-          <MemberLibrariesTab state={state} name={name} />
+          <p className="access-muted">{t("controlAdmin:member.accessHint", { name })}</p>
+          <EffectivePermissions state={state} />
+          <div id="member-access-libraries" className="member-access-section">
+            <MemberLibrariesTab state={state} name={name} />
+          </div>
+          <div id="member-access-photos" className="member-access-section">
+            <MemberPhotosTab
+              state={state}
+              name={name}
+              onOpenAccount={() => navigate(memberHref(userId))}
+              onReview={(person) => setReviewing(person)}
+              onOpenGroup={(groupId) => navigate(groupAccessHref(groupId, "photos"))}
+            />
+          </div>
+          <div id="member-access-family" className="member-access-section">
+            <MemberFamilyTab state={state} part="tree" />
+          </div>
+          <div id="member-access-stories" className="member-access-section">
+            <MemberFamilyTab state={state} part="stories" />
+          </div>
+          <div id="member-access-shared" className="member-access-section">
+            <MemberSharedTab state={state} name={name} />
+          </div>
         </div>
       )}
 
-      {overview && tab === "photos" && (
+      {tab === "security" && account && (
         <div className="member-page-grid">
-          <MemberPhotosTab
-            state={state}
-            name={name}
-            onOpenAccount={() => navigate(memberHref(userId, "account"))}
-            onReview={(person) => setReviewing(person)}
-            onOpenGroup={(groupId) => navigate(groupAccessHref(groupId, "photos"))}
-          />
+          <SignInCard account={account} name={name} items={actions.menuItems(account, { withDelete: false })} />
         </div>
       )}
 
-      {overview && (tab === "family" || tab === "stories") && (
+      {tab === "activity" && (
         <div className="member-page-grid">
-          <MemberFamilyTab state={state} part={tab === "family" ? "tree" : "stories"} />
-        </div>
-      )}
-
-      {overview && tab === "shared" && (
-        <div className="member-page-grid">
-          <MemberSharedTab state={state} name={name} />
+          <RecentActivity userId={userId} name={name} />
         </div>
       )}
 
@@ -355,7 +359,7 @@ function AccessSummary({ state, userId }: { state: ReturnType<typeof useAccessSu
   if (!overview || !people) return null;
   const libraries = overview.libraries.filter((library) => library.effective != null).length;
   const reach = people.people.length + people.branches.length;
-  const tiles: { tab: MemberPageTab; icon: ReactNode; value: string; label: string }[] = [
+  const tiles: { tab: MemberAccessSection; icon: ReactNode; value: string; label: string }[] = [
     { tab: "libraries", icon: <KeyRound size={18} aria-hidden="true" />, value: String(libraries), label: t("controlAdmin:member.summary.libraries", { count: libraries }) },
     { tab: "photos", icon: <UsersRound size={18} aria-hidden="true" />, value: String(reach), label: t("controlAdmin:member.summary.people", { count: reach }) },
     { tab: "family", icon: <Shield size={18} aria-hidden="true" />, value: t("controlAdmin:access.family.tree"), label: overview.tree.canSee ? t("controlAdmin:access.family.canSee") : t("controlAdmin:access.family.cannotSee") },
@@ -382,15 +386,14 @@ function AccessSummary({ state, userId }: { state: ReturnType<typeof useAccessSu
   );
 }
 
-// The last five things they did or that were done to them (the log's `about`
-// filter), and the way to everything they did.
-function RecentActivity({ userId }: { userId: string }) {
+// Activity: the latest things they did or that were done to them (the log's `about`
+// filter), and the way to everything in Logs.
+function RecentActivity({ userId, name }: { userId: string; name: string }) {
   const { t } = useTranslation(["controlAdmin"]);
   const [events, setEvents] = useState<LogEvent[] | null>(null);
   useEffect(() => {
-    // The log pages by ten at the least; the card shows the first five.
-    api<{ logs: LogEvent[] }>(`/api/logs?about=${encodeURIComponent(userId)}&pageSize=10`)
-      .then((payload) => setEvents(payload.logs.slice(0, 5)))
+    api<{ logs: LogEvent[] }>(`/api/logs?about=${encodeURIComponent(userId)}&pageSize=25`)
+      .then((payload) => setEvents(payload.logs))
       .catch(() => setEvents([]));
   }, [userId]);
   const allHref = logsHref({ user: userId });
@@ -403,6 +406,7 @@ function RecentActivity({ userId }: { userId: string }) {
         </h2>
         <a className="text-button member-card-link" href={allHref} onClick={(event) => followRoute(event, allHref)}>{t("controlAdmin:member.activityAll")}</a>
       </div>
+      <p className="access-muted">{t("controlAdmin:member.activityHint", { name })}</p>
       {events === null && <p className="access-muted">{t("controlAdmin:access.loading")}</p>}
       {events && events.length === 0 && <p className="access-muted">{t("controlAdmin:member.activityNone")}</p>}
       {events && events.length > 0 && (
@@ -493,6 +497,64 @@ function EffectivePermissions({ state }: { state: ReturnType<typeof useAccessSub
           ))}
         </tbody>
       </table>
+    </section>
+  );
+}
+
+// Sign-in & security: how they sign in, each row with the one thing an admin can do
+// about it. The verbs are the same actions (and dialogs) the Users list offers.
+function SignInCard({ account, name, items }: { account: ManagedUser; name: string; items: ActionMenuItem[] }) {
+  const { t } = useTranslation(["controlAdmin"]);
+  const item = (key: string) => items.find((entry) => entry.key === key);
+  const row = (key: string) => {
+    const entry = item(key);
+    return { onClick: () => entry?.onSelect(), disabled: !entry || Boolean(entry.disabledReason) };
+  };
+  const mfa = !account.mfaEnabled
+    ? t("controlAdmin:member.security.mfaOff")
+    : account.mfaMethod === "email" ? t("controlAdmin:member.security.mfaEmail") : t("controlAdmin:member.security.mfaApp");
+  const windowOpen = account.deviceLinkWindowExpiresAt;
+  const sessionsHref = signInsHref({ user: account.id });
+  return (
+    <section className="member-card" aria-labelledby="member-security-title">
+      <h2 id="member-security-title">
+        <ShieldCheck size={17} aria-hidden="true" />
+        {t("controlAdmin:member.security.title")}
+      </h2>
+      <p className="access-muted">{t("controlAdmin:member.security.hint", { name })}</p>
+      <GroupedList>
+        <CommandRow icon={<KeyRound size={16} />} label={t("controlAdmin:member.security.password")} sub={t("controlAdmin:member.security.passwordSub")} value={t("controlAdmin:member.security.passwordVerb")} {...row("password")} />
+        <CommandRow icon={<Shield size={16} />} label={t("controlAdmin:member.security.mfa")} sub={mfa} value={t("controlAdmin:member.security.mfaVerb")} {...row("mfa")} />
+        <CommandRow
+          icon={<Fingerprint size={16} />}
+          label={t("controlAdmin:member.security.passkeys")}
+          sub={account.passkeyCount > 0 ? t("controlAdmin:member.security.passkeysCount", { count: account.passkeyCount }) : t("controlAdmin:member.security.passkeysNone")}
+          value={t("controlAdmin:member.security.passkeysVerb")}
+          {...row("passkeys")}
+        />
+        <CommandRow
+          icon={<LockOpen size={16} />}
+          label={t("controlAdmin:member.security.lockout")}
+          sub={account.locked ? t("controlAdmin:member.security.locked") : t("controlAdmin:member.security.notLocked")}
+          value={t("controlAdmin:member.security.lockoutVerb")}
+          {...row("unlock")}
+        />
+        <CommandRow
+          icon={<MonitorSmartphone size={16} />}
+          label={t("controlAdmin:member.security.linking")}
+          sub={windowOpen ? t("controlAdmin:member.security.linkingOpen", { time: formatManagedDate(windowOpen) }) : t("controlAdmin:member.security.linkingClosed")}
+          value={windowOpen ? t("controlAdmin:member.security.linkingCancel") : t("controlAdmin:member.security.linkingAllow")}
+          {...row("device-window")}
+        />
+      </GroupedList>
+      <GroupedList title={t("controlAdmin:member.security.sessionsTitle")}>
+        <NavRow
+          icon={<MonitorSmartphone size={16} />}
+          label={t("controlAdmin:member.security.sessionsAll")}
+          value={account.activeSessions > 0 ? t("controlAdmin:member.security.sessions", { count: account.activeSessions }) : t("controlAdmin:member.security.sessionsNone")}
+          href={sessionsHref}
+        />
+      </GroupedList>
     </section>
   );
 }

@@ -4,11 +4,22 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // Device Sync's setup wizard (control/sections/DeviceSyncSetup.tsx): offered while
 // phone backup is off, saves nothing until its last step, then saves the three
-// answers and opens Add a phone on the admin's own Profile.
+// answers — the server address always a real one — and opens the admin's own page
+// under Users, the one place a member's library is turned on (owner, 2026-12-10).
 
 vi.mock("../src/api", async (original) => ({ ...(await original<typeof import("../src/api")>()), api: vi.fn() }));
+// The page is open at a home-network address, so it is offered as the server's.
+let pageAddress: string | null = "http://192.168.2.10:4000";
+vi.mock("../src/features/control/sections/homeAddress", async (original) => ({
+  ...(await original<typeof import("../src/features/control/sections/homeAddress")>()),
+  homeNetworkAddress: () => pageAddress
+}));
 const { api } = await import("../src/api");
 const { PhoneSyncSection } = await import("../src/features/control/sections/PhoneSyncSection");
+const { SessionContext } = await import("../src/app/SessionContext");
+const asAdmin = (node: React.ReactNode) => (
+  <SessionContext.Provider value={{ user: { id: "admin-1" } as never, logout: async () => {}, isAdminSession: true }}>{node}</SessionContext.Provider>
+);
 const mockApi = vi.mocked(api);
 
 let networks: Array<{ id: string; cidr: string; label: string | null }>;
@@ -21,6 +32,7 @@ beforeEach(() => {
   here = { ip: "192.168.2.37", range: "192.168.2.0/24", listed: false };
   trusted = [{ cidr: "10.8.0.0/24", label: "WireGuard" }];
   writes = [];
+  pageAddress = "http://192.168.2.10:4000";
   window.history.replaceState({}, "", "/control/apps/gallery/device-sync");
   mockApi.mockReset();
   mockApi.mockImplementation(async (path, options) => {
@@ -33,7 +45,7 @@ beforeEach(() => {
       return { networks, address: null, addressOutsideNetworks: false, here, trusted };
     }
     if (path === "/api/storage/personal-libraries") {
-      return { settings: { enabled: false, storageRootId: null, folder: "Personal", who: "everyone", subjects: [], sizeLimitGB: null }, libraries: [] };
+      return { settings: { enabled: false, storageRootId: null, folder: "Personal", sizeLimitGB: null }, libraries: [] };
     }
     if (path === "/api/storage/roots") {
       return { roots: [
@@ -67,7 +79,7 @@ describe("the phone backup setup wizard", () => {
   });
 
   it("walks the five steps and saves the answers only at the end", async () => {
-    render(<PhoneSyncSection />);
+    render(asAdmin(<PhoneSyncSection />));
     await userEvent.click(await screen.findByRole("button", { name: "Set up phone backup" }));
     expect(await screen.findByText("How phone backup works")).toBeInTheDocument();
     await proceed();
@@ -85,20 +97,36 @@ describe("the phone backup setup wizard", () => {
     await userEvent.click(screen.getByLabelText(/WireGuard/));
     await proceed();
 
-    // The address: each member's own, the default.
-    expect(screen.getByLabelText(/The address each member opens iSputnik at/)).toBeChecked();
+    // The address: the one this page is open at, shown and recommended.
+    expect(screen.getByRole("radio", { name: /http:\/\/192\.168\.2\.10:4000/ })).toBeChecked();
     await proceed();
 
     expect(screen.getByText("Ready to turn on")).toBeInTheDocument();
+    expect(screen.getAllByText("http://192.168.2.10:4000").length).toBeGreaterThan(0);
     expect(writes).toEqual([]);
-    await userEvent.click(screen.getByRole("button", { name: "Turn on and add my phone" }));
+    await userEvent.click(screen.getByRole("button", { name: "Turn on phone backup" }));
 
-    await waitFor(() => expect(window.location.pathname + window.location.search).toBe("/profile/library?add=phone"));
+    await waitFor(() => expect(window.location.pathname).toBe("/control/members/admin-1"));
     expect(writes).toEqual([
       { path: "/api/storage/personal-libraries/settings", method: "PUT", body: expect.objectContaining({ enabled: true, storageRootId: "r2", sizeLimitGB: 250, folder: "Personal" }) },
       { path: "/api/photo-sync/networks", method: "POST", body: { cidr: "192.168.2.0/24", label: "Home network" } },
-      { path: "/api/photo-sync/networks", method: "POST", body: { cidr: "10.8.0.0/24", label: "WireGuard" } }
+      { path: "/api/photo-sync/networks", method: "POST", body: { cidr: "10.8.0.0/24", label: "WireGuard" } },
+      // Saved, always: the address phones are told is a real one.
+      { path: "/api/photo-sync/address", method: "PUT", body: { address: "http://192.168.2.10:4000" } }
     ]);
+  });
+
+  it("asks for the address when the page isn't open at a home-network one", async () => {
+    pageAddress = null;
+    await openNetworks();
+    await proceed();
+    expect(screen.getByRole("radio", { name: /The address you opened iSputnik at/ })).toBeDisabled();
+    await proceed();
+    expect(screen.getByText(/Choose or type the address phones use/)).toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText("Address"), "http://10.0.0.5:4000");
+    await proceed();
+    await userEvent.click(screen.getByRole("button", { name: "Turn on phone backup" }));
+    await waitFor(() => expect(writes).toContainEqual({ path: "/api/photo-sync/address", method: "PUT", body: { address: "http://10.0.0.5:4000" } }));
   });
 
   it("asks for a network when the server can't tell the home network", async () => {
@@ -133,7 +161,7 @@ describe("the phone backup setup wizard", () => {
     expect(screen.queryByText("Cabin")).toBeNull();
     await proceed();
     await proceed();
-    await userEvent.click(screen.getByRole("button", { name: "Turn on and add my phone" }));
+    await userEvent.click(screen.getByRole("button", { name: "Turn on phone backup" }));
     await waitFor(() => expect(writes.filter((write) => write.path === "/api/photo-sync/networks")).toEqual([
       { path: "/api/photo-sync/networks", method: "POST", body: { cidr: "192.168.2.0/24", label: "Home network" } },
       { path: "/api/photo-sync/networks", method: "POST", body: { cidr: "10.20.0.0/24", label: "VPN" } }
@@ -172,7 +200,7 @@ describe("the phone backup setup wizard", () => {
     expect(screen.getByLabelText(/Your home network/)).toBeDisabled();
     await proceed();
     await proceed();
-    await userEvent.click(screen.getByRole("button", { name: "Turn on and add my phone" }));
+    await userEvent.click(screen.getByRole("button", { name: "Turn on phone backup" }));
     await waitFor(() => expect(writes.filter((write) => write.path === "/api/photo-sync/networks")).toEqual([
       { path: "/api/photo-sync/networks", method: "POST", body: { cidr: "192.168.0.0/16", label: "" } }
     ]));

@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { BackupActivityView } from "../src/features/profile/backup-activity-types";
 
 vi.mock("../src/api", () => ({ api: vi.fn() }));
-vi.mock("../src/app/SessionContext", () => ({ useSession: () => ({ user: { displayName: "Mia" } }) }));
+vi.mock("../src/app/SessionContext", async () => ({ SessionContext: (await import("react")).createContext(null), useSession: () => ({ user: { displayName: "Mia" } }) }));
 vi.mock("../src/features/profile/PhonesSection", () => ({ PhonesSection: () => null }));
 const { api } = await import("../src/api");
 const { BackupActivity } = await import("../src/features/profile/BackupActivity");

@@ -57,9 +57,9 @@ describe("admin Backup health", () => {
   });
 
   it("links from a user's phone card to that user's health page", async () => {
-    mockApi.mockResolvedValue({ library: null, phones: [] });
+    mockApi.mockResolvedValue({ library: { id: "lib", sizeBytes: 0, paused: false }, cannotTurnOn: null, phones: [] });
     render(<MemberPhonesCard userId="mia" name="Mia" />);
-    expect(screen.getByRole("link", { name: "Backup health" })).toHaveAttribute("href", "/control/apps/gallery/device-sync?show=health%3Amia");
+    expect(await screen.findByRole("link", { name: "Backup health" })).toHaveAttribute("href", "/control/apps/gallery/device-sync?show=health%3Amia");
     await waitFor(() => expect(mockApi).toHaveBeenCalledWith("/api/photo-sync/members/mia"));
   });
 

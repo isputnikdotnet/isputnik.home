@@ -448,7 +448,7 @@ export function App() {
 
     if (route.name === "controlMember") {
       return isAdminSession(session.user)
-        ? <ControlPanelPage section="users" member={{ userId: route.userId, tab: route.tab }} />
+        ? <ControlPanelPage section="users" member={{ userId: route.userId, tab: route.tab, section: route.section }} />
         : <HomePage />;
     }
 

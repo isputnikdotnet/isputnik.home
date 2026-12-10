@@ -1,8 +1,9 @@
-import { useEffect, useState } from "react";
+import { useContext, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ArrowLeft, ArrowRight, Check, House, Images, Plus, Server, Smartphone, X } from "lucide-react";
 import { api } from "../../../api";
-import { controlHref, navigate, profileHref } from "../../../router";
+import { controlHref, memberHref, navigate, profileHref } from "../../../router";
+import { SessionContext } from "../../../app/SessionContext";
 import { Button } from "../../../shared/Button";
 import { isRange, rangeCovers } from "../../../shared/cidr";
 import { CheckChoice, ChoiceGroup } from "../../../shared/ChoiceGroup";
@@ -10,8 +11,8 @@ import { Field } from "../../../shared/Field";
 import { MessageBox } from "../../../shared/MessageBox";
 import { Modal } from "../../../shared/Modal";
 import { SegmentedControl } from "../../../shared/SegmentedControl";
-import { phoneAddress } from "../../profile/phoneAddress";
 import { homeNetworkAddress } from "./homeAddress";
+import { chosenAddress, initialAddressAnswer, ServerAddressChoice, type AddressAnswer } from "./ServerAddressChoice";
 import type { StorageRoot } from "../types";
 
 // Device Sync's setup wizard (docs/photo-sync-plan.md, "Setting it up"; mockup in
@@ -25,8 +26,6 @@ interface PersonalSettings {
   enabled: boolean;
   storageRootId: string | null;
   folder: string;
-  who: "everyone" | "chosen";
-  subjects: Array<{ type: "user" | "group"; id: string }>;
   sizeLimitGB: number | null;
 }
 
@@ -39,7 +38,6 @@ interface SetupView {
 }
 
 type Limit = "none" | "100" | "250" | "custom";
-type AddressMode = "each" | "one";
 
 /** One network the networks step offers: this browser's, a trusted one, or one typed. */
 interface Candidate {
@@ -57,6 +55,8 @@ const sameRange = (a: string, b: string) => rangeCovers(a, b) && rangeCovers(b, 
 
 export function DeviceSyncSetup({ onClose }: { onClose: () => void }) {
   const { t } = useTranslation(["controlAdmin", "common"]);
+  // Signed in, always, in the app; a test may draw it without a session.
+  const session = useContext(SessionContext);
   const [step, setStep] = useState(0);
   const [view, setView] = useState<SetupView | null>(null);
   const [settings, setSettings] = useState<PersonalSettings | null>(null);
@@ -75,8 +75,9 @@ export function DeviceSyncSetup({ onClose }: { onClose: () => void }) {
   const [draftRange, setDraftRange] = useState("");
   const [draftLabel, setDraftLabel] = useState("");
   const [draftError, setDraftError] = useState("");
-  const [mode, setMode] = useState<AddressMode>("each");
-  const [addressText, setAddressText] = useState("");
+  // The address this page is open at, offered as the one phones are told.
+  const pageAddress = useMemo(() => homeNetworkAddress(), []);
+  const [addressAnswer, setAddressAnswer] = useState<AddressAnswer>(() => initialAddressAnswer(null, pageAddress));
 
   useEffect(() => {
     let live = true;
@@ -97,11 +98,10 @@ export function DeviceSyncSetup({ onClose }: { onClose: () => void }) {
       if (current && gb == null && current.enabled) setLimit("none");
       else if (gb === 100 || gb === 250) setLimit(String(gb) as Limit);
       else if (gb != null) { setLimit("custom"); setCustomLimit(String(gb)); }
-      if (setup.address) { setMode("one"); setAddressText(setup.address); }
-      else setAddressText(homeNetworkAddress() ?? "");
+      setAddressAnswer(initialAddressAnswer(setup.address, pageAddress));
     }).catch((err) => { if (live) setError(err instanceof Error ? err.message : t("controlAdmin:phoneSyncPage.loadFailed")); });
     return () => { live = false; };
-  }, [t]);
+  }, [t, pageAddress]);
 
   const here = view?.here ?? null;
   const listedNetworks = view?.networks ?? [];
@@ -156,8 +156,7 @@ export function DeviceSyncSetup({ onClose }: { onClose: () => void }) {
     setDraftLabel("");
     setDraftError("");
   };
-  // Phones are told the admin's own address, read the way a member's setup card reads it.
-  const preview = phoneAddress({ host: null, port: null, ssl: false, atHome: here != null });
+  const address = chosenAddress(addressAnswer, pageAddress);
 
   /** Why this step can't be left yet, if it can't. */
   const blocker = (): string => {
@@ -170,7 +169,7 @@ export function DeviceSyncSetup({ onClose }: { onClose: () => void }) {
       if (draftRange.trim()) return t("controlAdmin:deviceSync.setup.finishTyping");
       if (ranges.length === 0) return t("controlAdmin:deviceSync.setup.needNetwork");
     }
-    if (name === "address" && mode === "one" && !addressText.trim()) return t("controlAdmin:deviceSync.setup.needAddress");
+    if (name === "address" && !address) return t("controlAdmin:deviceSync.address.need");
     return "";
   };
 
@@ -194,11 +193,13 @@ export function DeviceSyncSetup({ onClose }: { onClose: () => void }) {
       for (const range of ranges) {
         await api("/api/photo-sync/networks", { method: "POST", body: JSON.stringify({ cidr: range.cidr, label: range.label ?? "" }) });
       }
-      const address = mode === "one" ? addressText.trim() : null;
-      if (address !== (view?.address ?? null)) {
+      if (address && address !== (view?.address ?? null)) {
         await api("/api/photo-sync/address", { method: "PUT", body: JSON.stringify({ address }) });
       }
-      navigate(`${profileHref("library")}?add=phone`);
+      // A member's library is turned on in one place only, their page under Users
+      // (owner, 2026-12-10) — so the wizard ends on the admin's own page, where they
+      // turn theirs on before adding a phone.
+      navigate(personalOn && session ? memberHref(session.user.id) : `${profileHref("library")}?add=phone`);
     } catch (err) {
       setError(err instanceof Error ? err.message : t("controlAdmin:phoneSync.updateFailed"));
       setBusy(false);
@@ -206,11 +207,6 @@ export function DeviceSyncSetup({ onClose }: { onClose: () => void }) {
   };
 
   const limitText = limitGB == null ? t("controlAdmin:deviceSync.setup.noLimitShort") : t("controlAdmin:deviceSync.setup.limitEach", { size: limitGB });
-  const addressSummary = mode === "one"
-    ? t("controlAdmin:deviceSync.setup.summaryOne", { address: addressText.trim() })
-    : preview
-      ? t("controlAdmin:deviceSync.setup.summaryEachYou", { host: preview.host, port: preview.port })
-      : t("controlAdmin:deviceSync.setup.summaryEach");
 
   const body = () => {
     switch (STEPS[step]) {
@@ -380,35 +376,7 @@ export function DeviceSyncSetup({ onClose }: { onClose: () => void }) {
       case "address":
         return (
           <>
-            <ChoiceGroup<AddressMode>
-              legend={t("controlAdmin:deviceSync.setup.addressLegend")}
-              value={mode}
-              onChange={setMode}
-              options={[
-                {
-                  value: "each",
-                  label: t("controlAdmin:deviceSync.setup.eachLabel"),
-                  description: t("controlAdmin:deviceSync.setup.eachBody"),
-                  badge: t("controlAdmin:deviceSync.setup.recommended"),
-                  detail: preview ? (
-                    <>
-                    <p className="sync-setup-hint">{t("controlAdmin:deviceSync.setup.eachYou")}</p>
-                    <dl className="sync-setup-preview">
-                      <dt>{t("common:profile.phones.server")}</dt><dd><code>{preview.host}</code></dd>
-                      <dt>{t("common:profile.phones.port")}</dt><dd><code>{preview.port}</code></dd>
-                      <dt>{t("common:profile.phones.ssl")}</dt><dd><code>{preview.ssl ? t("common:profile.phones.sslOn") : t("common:profile.phones.sslOff")}</code></dd>
-                    </dl>
-                    </>
-                  ) : <p className="sync-setup-hint">{t("controlAdmin:deviceSync.setup.eachNoPreview")}</p>
-                },
-                {
-                  value: "one",
-                  label: t("controlAdmin:deviceSync.setup.oneLabel"),
-                  description: t("controlAdmin:deviceSync.setup.oneBody"),
-                  detail: <Field label={t("controlAdmin:deviceSync.setup.oneField")} value={addressText} onChange={setAddressText} placeholder="http://192.168.2.10:4000" required={false} />
-                }
-              ]}
-            />
+            <ServerAddressChoice here={pageAddress} value={addressAnswer} onChange={setAddressAnswer} />
             <MessageBox tone="info" title={t("controlAdmin:deviceSync.setup.domainTitle")}>{t("controlAdmin:deviceSync.setup.domainBody")}</MessageBox>
           </>
         );
@@ -429,7 +397,7 @@ export function DeviceSyncSetup({ onClose }: { onClose: () => void }) {
               <li>
                 <Check size={18} aria-hidden="true" />
                 <strong>{t("controlAdmin:deviceSync.setup.summaryAddress")}</strong>
-                <span>{addressSummary}</span>
+                <span>{address}</span>
               </li>
             </ul>
             <div className="sync-setup-next">

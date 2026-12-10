@@ -113,6 +113,12 @@ so that a retry or a reinstall never makes a second copy.
      phone or a reinstall stays apart.
 
 4. **Members turn it on themselves; the admin sets the limits.** *(Owner, 2026-11-05.)*
+   **Superseded 2026-12-10 (owner):** only an admin turns a member's library on, from the
+   member's page (Overview › Personal library and phones); off **pauses** it
+   (`libraries.personal_paused_at`, migration 98) — kept as it is, but the owner can't open
+   it and phone uploads are refused (403) until it is on again. The "which members or groups"
+   setting is gone; Profile › My library says to ask an administrator, or that it is paused.
+   Route: `PUT /api/storage/personal-libraries/members/:userId` `{ on }` (`me` = the admin).
    - **Admin, once** (control panel, inside an existing group — six is the budget): personal
      libraries allowed on/off (**off by default**); which members or groups may have one; the
      storage folder they are created under (an existing storage root); an optional size limit per

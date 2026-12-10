@@ -81,16 +81,20 @@ describe("control page links", () => {
   // A member's page is a sub-page of Users, so it must not be shadowed by the
   // Members tabs that share its prefix — and the dialog's old tab names still
   // land on the page's tabs.
+  // Four tabs since 2026-12-10; the old access tabs open Access at their section.
   it.each([
-    [userAccessHref("acct_123"), "/control/members/acct_123", "account"],
-    [userAccessHref("acct_123", "groups"), "/control/members/acct_123", "account"],
-    [userAccessHref("acct_123", "photos"), "/control/members/acct_123/photos", "photos"],
-    [memberHref("acct_123", "stories"), "/control/members/acct_123/stories", "stories"],
-    [memberHref("acct_123", "shared"), "/control/members/acct_123/shared", "shared"]
-  ])("%s", (href, expected, tab) => {
+    [userAccessHref("acct_123"), "/control/members/acct_123", { tab: "overview" }],
+    [userAccessHref("acct_123", "groups"), "/control/members/acct_123", { tab: "overview" }],
+    [memberHref("acct_123", "security"), "/control/members/acct_123/security", { tab: "security" }],
+    [memberHref("acct_123", "activity"), "/control/members/acct_123/activity", { tab: "activity" }],
+    [memberHref("acct_123", "access"), "/control/members/acct_123/access", { tab: "access" }],
+    [userAccessHref("acct_123", "photos"), "/control/members/acct_123/photos", { tab: "access", section: "photos" }],
+    [memberHref("acct_123", "stories"), "/control/members/acct_123/stories", { tab: "access", section: "stories" }],
+    [memberHref("acct_123", "shared"), "/control/members/acct_123/shared", { tab: "access", section: "shared" }]
+  ])("%s", (href, expected, where) => {
     expect(href).toBe(expected);
     at(href);
-    expect(getRoute()).toEqual({ name: "controlMember", userId: "acct_123", tab });
+    expect(getRoute()).toEqual({ name: "controlMember", userId: "acct_123", ...where });
   });
 
   // A group's page sits under the Groups tab's address and must not read as a

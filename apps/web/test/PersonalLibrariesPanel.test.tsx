@@ -21,9 +21,9 @@ let puts: unknown[] = [];
 function view(settings: Record<string, unknown>) {
   const root = roots.find((r) => r.id === settings.storageRootId);
   return {
-    settings: { enabled: true, storageRootId: "media", folder: "Personal", who: "everyone", subjects: [], sizeLimitGB: null, ...settings },
+    settings: { enabled: true, storageRootId: "media", folder: "Personal", sizeLimitGB: null, ...settings },
     parentFolder: root ? `${root.path}\\${String(settings.folder ?? "Personal")}` : null,
-    libraries: [{ id: "l1", name: "A", ownerId: "u1", ownerName: "Ann", orphanedAt: null, adoptedAt: null, createdAt: "", sizeBytes: 10, phones: 1 }]
+    libraries: [{ id: "l1", name: "A", ownerId: "u1", ownerName: "Ann", orphanedAt: null, adoptedAt: null, pausedAt: null, createdAt: "", sizeBytes: 10, phones: 1 }]
   };
 }
 
@@ -102,7 +102,7 @@ describe("where personal libraries are made", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   });
 
-  it("links only a personal library the admin may manage; someone else's leads nowhere", async () => {
+  it("links the admin's own library to its Manage page, and someone else's to its owner's page", async () => {
     mockApi.mockImplementation(async (path: string) => {
       if (path === "/api/storage/personal-libraries") {
         return {
@@ -125,85 +125,30 @@ describe("where personal libraries are made", () => {
     });
     render(<PersonalLibrariesPanel storageRoots={roots} />);
     expect(await screen.findByRole("link", { name: /Personal — Demo Admin/ })).toHaveAttribute("href", "/control/libraries/mine");
-    expect(await screen.findByText("Personal — TV Tester")).toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: /Personal — TV Tester/ })).not.toBeInTheDocument();
+    // Private even to an admin: it leads to its owner's page, where it is turned on or paused.
+    expect(await screen.findByRole("link", { name: /Personal — TV Tester/ })).toHaveAttribute("href", "/control/members/u2");
   });
 
-  it("makes a library personal on a page of its own: chosen in the page, then confirmed", async () => {
-    const user = userEvent.setup();
-    const posts: unknown[] = [];
-    mockApi.mockImplementation(async (path: string, init?: RequestInit) => {
-      if (init?.method === "POST") { posts.push({ path, body: JSON.parse(String(init.body)) }); return view({ storageRootId: "media" }); }
-      if (path === "/api/storage/personal-libraries") return view({ storageRootId: "media" });
-      if (path === "/api/users") return { users: [{ id: "u1", displayName: "Ann" }, { id: "u9", displayName: "Zoe" }] };
-      if (path === "/api/groups") return { groups: [] };
-      if (path.startsWith("/api/library/gallery-libraries")) return { libraries: [{ id: "g1", name: "Zoe's phone photos", role: null, personal: null }] };
-      throw new Error(`unexpected ${path}`);
-    });
-    render(<PersonalLibrariesPanel storageRoots={roots} part="actions" />);
-    // No list of libraries and no settings here — only the choice.
-    const make = await screen.findByRole("button", { name: "Make it personal" });
-    expect(make).toBeDisabled();
-    expect(screen.queryByText("Members may have a personal library")).not.toBeInTheDocument();
-    await user.selectOptions(screen.getByLabelText("Library"), "g1");
-    await user.selectOptions(screen.getByLabelText("Member"), "u9");
-    await user.click(make);
-    const confirm = await screen.findByRole("alertdialog", { name: `Make "Zoe's phone photos" Zoe's personal library?` });
-    await user.click(within(confirm).getByRole("button", { name: "Make it personal" }));
-    await waitFor(() => expect(posts).toEqual([{ path: "/api/storage/personal-libraries/adopt", body: { libraryId: "g1", userId: "u9" } }]));
-  });
-
-  it("says who has access in a row, and changes it in a dialog", async () => {
-    const user = userEvent.setup();
-    render(<PersonalLibrariesPanel storageRoots={roots} />);
-    const row = await screen.findByRole("button", { name: /^Access/ });
-    expect(row).toHaveTextContent("Every member");
-    // The choices are no longer on the page itself.
-    expect(screen.queryByText("Only the members and groups chosen")).not.toBeInTheDocument();
-    await user.click(row);
-    // The standard access window, on/off: Everyone has access, or only those listed.
-    const dialog = await screen.findByRole("dialog", { name: "Access to personal libraries" });
-    // On/off: Everyone has it until removed; then only those listed do.
-    await user.click(within(dialog).getByRole("button", { name: "Remove Everyone" }));
-    await waitFor(() => expect(puts).toEqual([expect.objectContaining({ who: "chosen" })]));
-    await user.click(within(dialog).getByRole("button", { name: "Close" }));
-    expect(await screen.findByRole("button", { name: /^Access/ })).toHaveTextContent("No one chosen yet");
-  });
-
-  it("lists those with access, adds one, and removes one, each in one save", async () => {
-    const user = userEvent.setup();
-    let current = view({ storageRootId: "media", who: "chosen", subjects: [{ type: "user", id: "u1" }] });
-    mockApi.mockImplementation(async (path: string, init?: RequestInit) => {
-      if (init?.method === "PUT") {
-        const body = JSON.parse(String(init.body));
-        puts.push(body);
-        current = view(body);
-        return current;
+  // Owner, 2026-12-10: no "who may have one" setting — an admin turns each member's
+  // library on from their page, so the panel leads there.
+  it("leads to members' pages to turn libraries on, and says which are paused", async () => {
+    const base = view({ storageRootId: "media" });
+    mockApi.mockImplementation(async (path: string) => {
+      if (path === "/api/storage/personal-libraries") {
+        return { ...base, libraries: [...base.libraries,
+          { id: "l2", name: "B", ownerId: "u2", ownerName: "Bo", orphanedAt: null, adoptedAt: null, pausedAt: "2026-12-10T00:00:00Z", createdAt: "", sizeBytes: 20, phones: 0 }] };
       }
-      if (path === "/api/storage/personal-libraries") return current;
-      if (path === "/api/users") return { users: [{ id: "u1", displayName: "Ann" }, { id: "u2", displayName: "Bo" }] };
-      if (path === "/api/groups") return { groups: [{ id: "g1", name: "Kids" }] };
+      if (path === "/api/users") return { users: [] };
       if (path.startsWith("/api/library/gallery-libraries")) return { libraries: [] };
       throw new Error(`unexpected ${path}`);
     });
     render(<PersonalLibrariesPanel storageRoots={roots} />);
-    await user.click(await screen.findByRole("button", { name: /^Access/ }));
-    const dialog = await screen.findByRole("dialog", { name: "Access to personal libraries" });
-
-    // Only Ann has access: she is listed, Bo is not.
-    expect(within(dialog).getByRole("button", { name: "Remove Ann" })).toBeInTheDocument();
-    expect(within(dialog).queryByRole("button", { name: "Remove Bo" })).not.toBeInTheDocument();
-
-    // Add Bo: one save with both.
-    await user.click(within(dialog).getByRole("combobox", { name: "Add people or groups" }));
-    await user.click(within(dialog).getByRole("option", { name: /Bo/ }));
-    await user.click(within(dialog).getByRole("button", { name: "Add" }));
-    await waitFor(() => expect(puts).toHaveLength(1));
-    expect(puts[0]).toEqual(expect.objectContaining({ subjects: [{ type: "user", id: "u1" }, { type: "user", id: "u2" }] }));
-
-    // Remove Ann: one save without her.
-    await user.click(await within(dialog).findByRole("button", { name: "Remove Ann" }));
-    await waitFor(() => expect(puts).toHaveLength(2));
-    expect(puts[1]).toEqual(expect.objectContaining({ subjects: [{ type: "user", id: "u2" }] }));
+    const who = await screen.findByRole("link", { name: /Who has one/ });
+    expect(who).toHaveAttribute("href", "/control/members");
+    expect(screen.queryByRole("button", { name: /^Access/ })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Ann/ })).toHaveAttribute("href", "/control/members/u1");
+    const bo = screen.getByRole("link", { name: /Bo/ });
+    expect(bo).toHaveAttribute("href", "/control/members/u2");
+    expect(bo).toHaveTextContent("Paused");
   });
 });

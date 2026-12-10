@@ -1,6 +1,6 @@
 import type { AppKey } from "./nav";
 import type { LibraryType } from "./applications";
-import { controlHref, groupHref, libraryManageHref, memberHref, type MemberPageTab } from "../../router";
+import { controlHref, groupHref, libraryManageHref, MEMBER_ACCESS_SECTIONS, memberHref, type MemberAccessSection } from "../../router";
 
 // Addresses that land on a control page already narrowed to what you were looking
 // at — a scan's library on Tasks, a cleanup's removals in the Recycle Bin, an
@@ -78,11 +78,13 @@ export function storageHref(card?: "storage-containers" | "system-data" | "app-s
   return card === "storage-containers" ? `${controlHref("storage")}#${card}` : `${withQuery(controlHref("storage"), { show: "system" })}#${card}`;
 }
 
-/** One person's page under Members › Users, on a tab. "groups" and "account"
- *  (the Access dialog's old tab names) both open the Account tab, where groups are. */
+/** One person's page under Members › Users, on a tab. The old access tabs open
+ *  Access at that section; "groups", "account" and anything else open Overview,
+ *  where groups are. */
 export function userAccessHref(userId: string, tab?: string): string {
-  const page: MemberPageTab = tab === "libraries" || tab === "photos" || tab === "family" || tab === "stories" || tab === "shared" ? tab : "account";
-  return memberHref(userId, page);
+  if (tab && (MEMBER_ACCESS_SECTIONS as readonly string[]).includes(tab)) return memberHref(userId, tab as MemberAccessSection);
+  if (tab === "access" || tab === "security" || tab === "activity") return memberHref(userId, tab);
+  return memberHref(userId, "overview");
 }
 
 /** One group's page under Members › Groups. The page is its members only, so

@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useContext, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { BarChart3, FolderOpen, Plus } from "lucide-react";
+import { BarChart3, FolderOpen } from "lucide-react";
 import { api } from "../../api";
-import { galleryLibraryHref, navigate } from "../../router";
-import { useSession } from "../../app/SessionContext";
+import { galleryLibraryHref, memberHref, navigate } from "../../router";
+import { SessionContext } from "../../app/SessionContext";
 import { Button } from "../../shared/Button";
 import { formatDate } from "../../shared/dates";
 import { MessageBox } from "../../shared/MessageBox";
@@ -17,22 +17,23 @@ const NEAR_LIMIT = 0.9;
 
 interface MyLibraryView {
   library: { id: string; name: string; adoptedAt: string | null; sizeBytes: number; items: number } | null;
-  canTurnOn: boolean;
-  unavailable: "off" | "not_allowed" | "no_folder" | null;
+  /** Why there is none: not set up ("off", "no_folder"), not turned on for them
+   *  ("ask_admin") or paused by an admin ("paused"). */
+  unavailable: "off" | "no_folder" | "ask_admin" | "paused" | null;
   sizeLimitBytes: number | null;
 }
 
 // Profile › My library: a private gallery library only this member can open —
-// not other members, not admins (docs/photo-sync-plan.md, phase 1). Turn it on,
-// see how much it holds against any limit, open it, and back phones up into it
-// (PhonesSection, phase 2).
+// not other members, not admins (docs/photo-sync-plan.md, phase 1). See how much it
+// holds against any limit, open it, and back phones up into it (PhonesSection,
+// phase 2). Only an admin turns it on or pauses it, from the member's page (owner,
+// 2026-12-10); without one this says whom to ask.
 export function MyLibrarySection() {
   const { t } = useTranslation();
-  const { user } = useSession();
+  const session = useContext(SessionContext);
   const [page, go] = useQueryPage();
   const [view, setView] = useState<MyLibraryView | null>(null);
   const [error, setError] = useState("");
-  const [turningOn, setTurningOn] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -44,21 +45,6 @@ export function MyLibrarySection() {
   }, [t]);
 
   useEffect(() => { if (page !== "backup") void load(); }, [load, page]);
-
-  async function turnOn() {
-    setTurningOn(true);
-    setError("");
-    try {
-      setView(await api<MyLibraryView>("/api/profile/personal-library", {
-        method: "POST",
-        body: JSON.stringify({ name: t("profile.myLibrary.defaultName", { name: user.displayName }) })
-      }));
-    } catch (err) {
-      setError(err instanceof Error ? err.message : t("profile.myLibrary.turnOnFailed"));
-    } finally {
-      setTurningOn(false);
-    }
-  }
 
   const library = view?.library ?? null;
   const limit = view?.sizeLimitBytes ?? null;
@@ -115,21 +101,17 @@ export function MyLibrarySection() {
         </>
       )}
 
-      {view && !library && view.canTurnOn && (
-        <>
-          <p className="opds-intro">{t("profile.myLibrary.turnOnIntro")}</p>
-          {limit != null && <p className="opds-intro">{t("profile.myLibrary.limitNote", { limit: formatBytes(limit) })}</p>}
-          <div className="opds-actions">
-            <Button variant="primary" onClick={() => void turnOn()} disabled={turningOn}>
-              <Plus size={16} aria-hidden="true" />
-              {turningOn ? t("profile.myLibrary.turningOn") : t("profile.myLibrary.turnOn")}
-            </Button>
-          </div>
-        </>
-      )}
-
-      {view && !library && !view.canTurnOn && view.unavailable && (
-        <MessageBox tone="info" title={t("profile.myLibrary.unavailableTitle")}>
+      {view && !library && view.unavailable && (
+        <MessageBox
+          tone="info"
+          title={view.unavailable === "ask_admin"
+            ? t("profile.myLibrary.askAdminTitle")
+            : view.unavailable === "paused" ? t("profile.myLibrary.pausedTitle") : t("profile.myLibrary.unavailableTitle")}
+          // An admin turns their own on where they turn anyone's on: their page under Users.
+          action={session?.isAdminSession && (view.unavailable === "ask_admin" || view.unavailable === "paused")
+            ? <Button variant="secondary" compact onClick={() => navigate(memberHref(session.user.id))}>{t("profile.myLibrary.turnOnAsAdmin")}</Button>
+            : undefined}
+        >
           {t(`profile.myLibrary.unavailable.${view.unavailable}`)}
         </MessageBox>
       )}

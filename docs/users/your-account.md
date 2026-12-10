@@ -107,10 +107,11 @@ the other members of your household, and not the administrators. Its photos don'
 anyone else's Home page, timeline, map, memories or People, and they are never shared through a
 person someone was given access to.
 
-Your administrator decides whether personal libraries are available and to whom. If they are
-not, the tab says why. If they are:
+Your administrator turns it on for you; until then the tab says to ask them. If they pause it,
+the tab says so: nothing in it is deleted, and it comes back as it was when they turn it on
+again. Once it is on:
 
-1. Press **Turn on my library**. A library named after you is made, empty.
+1. A library named after you is there, empty.
 2. Press **Open my library** to go to it in the Gallery, and upload photos there as you would
    in any library.
 3. The tab shows how much it holds, and the size limit if your administrator set one. When it

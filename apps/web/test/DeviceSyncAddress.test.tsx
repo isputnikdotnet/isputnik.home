@@ -2,9 +2,9 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-// The address phones use is optional (members are shown the one they open the app at,
-// from home); an override can be typed, with this page's address offered in the window
-// when it is plainly a home-network one — and never saved without a click.
+// The address phones use is one real address, saved (owner, 2026-12-10): this page's
+// home-network address is offered and recommended, another can be typed, and nothing
+// is saved without a click.
 
 vi.mock("../src/api", async (original) => ({ ...(await original<typeof import("../src/api")>()), api: vi.fn() }));
 let here: string | null = "http://192.168.2.10:4000";
@@ -55,22 +55,38 @@ describe("which address is offered", () => {
 });
 
 describe("Device Sync's address card", () => {
-  it("is optional: phone backup is on with a network alone, and members are shown their own address", async () => {
+  // ONE saved address, shown as itself (owner, 2026-12-10).
+  it("says Not set until an address is saved", async () => {
     render(<PhoneSyncSection />);
-    expect(await screen.findByRole("button", { name: /The address each member uses.*Set address/ })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /Use it/ })).toBeNull();
+    expect(await screen.findByRole("button", { name: /Not set.*Set/ })).toBeInTheDocument();
     expect(screen.getByText("On")).toBeInTheDocument();
   });
 
-  it("still lets an override be typed, offering this page's address in the window", async () => {
+  it("shows the saved address itself", async () => {
+    address = "http://192.168.2.10:4000";
     render(<PhoneSyncSection />);
-    await userEvent.click(await screen.findByRole("button", { name: /Set address/ }));
-    const field = await screen.findByLabelText("Address");
-    await userEvent.click(screen.getByRole("button", { name: "Use http://192.168.2.10:4000" }));
-    expect(field).toHaveValue("http://192.168.2.10:4000");
-    // Filled, not saved.
+    expect(await screen.findByRole("button", { name: /http:\/\/192\.168\.2\.10:4000.*Change/ })).toBeInTheDocument();
+  });
+
+  it("offers this page's address, recommended, and saves it only on Save", async () => {
+    render(<PhoneSyncSection />);
+    await userEvent.click(await screen.findByRole("button", { name: /Not set/ }));
+    const recommended = screen.getByRole("radio", { name: /http:\/\/192\.168\.2\.10:4000.*Recommended/ });
+    expect(recommended).toBeChecked();
     expect(address).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: "Save address" }));
     await waitFor(() => expect(address).toBe("http://192.168.2.10:4000"));
+  });
+
+  it("saves another address typed instead", async () => {
+    address = "http://192.168.2.10:4000";
+    render(<PhoneSyncSection />);
+    await userEvent.click(await screen.findByRole("button", { name: /Change/ }));
+    const save = screen.getByRole("button", { name: "Save address" });
+    expect(save).toBeDisabled();
+    await userEvent.click(screen.getByRole("radio", { name: /Another address/ }));
+    await userEvent.type(screen.getByLabelText("Address"), "http://10.0.0.5:4000");
+    await userEvent.click(save);
+    await waitFor(() => expect(address).toBe("http://10.0.0.5:4000"));
   });
 });

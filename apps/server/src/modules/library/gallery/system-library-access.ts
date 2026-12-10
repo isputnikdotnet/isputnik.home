@@ -21,16 +21,17 @@ import { db } from "../../../db.js";
 import { registerObjectRoleOverride } from "../../../core/permissions.js";
 import { isPreviewing } from "../../../core/viewer-context.js";
 import { inboxRoleFor } from "./inbox-reviewers.js";
+import { isLivePersonal } from "./personal/personal-libraries.js";
 // Keeps personal libraries' photos out of the shared activity log (registers on import).
 import "./personal/activity-gate.js";
 import type { LibraryRow } from "../../../db/rows.js";
 
-type Row = Pick<LibraryRow, "role" | "personal_user_id" | "personal_orphaned_at">;
+type Row = Pick<LibraryRow, "role" | "personal_user_id" | "personal_orphaned_at" | "personal_paused_at">;
 
 registerObjectRoleOverride("library", (libraryId, user) => {
-  const row = db.prepare("SELECT role, personal_user_id, personal_orphaned_at FROM libraries WHERE id = ?").get(libraryId) as Row | undefined;
+  const row = db.prepare("SELECT role, personal_user_id, personal_orphaned_at, personal_paused_at FROM libraries WHERE id = ?").get(libraryId) as Row | undefined;
   if (row?.personal_user_id) {
-    return !row.personal_orphaned_at && row.personal_user_id === user.id && !isPreviewing() ? "manager" : null;
+    return isLivePersonal(row, user.id) && !isPreviewing() ? "manager" : null;
   }
   if (row?.role === "inbox") return inboxRoleFor(user);
   if (row?.role === "app-files") return user.role === "admin" ? "manager" : null;

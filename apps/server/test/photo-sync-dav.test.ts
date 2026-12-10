@@ -210,6 +210,15 @@ describe("who gets in", () => {
     expect((await dav("PROPFIND", "/dav/", { headers: { depth: "0" } })).statusCode).toBe(401);
   });
 
+  it("refuses uploads while an admin has the library paused, and takes them again after", async () => {
+    db.prepare("UPDATE libraries SET personal_paused_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = 'mine'").run();
+    const paused = await dav("PUT", "/dav/Samsung%20SM-X820/paused.jpg", { headers: { "content-type": "image/jpeg" }, payload: Buffer.from("x") });
+    expect(paused.statusCode).toBe(403);
+    expect(paused.body).toContain("paused");
+    db.prepare("UPDATE libraries SET personal_paused_at = NULL WHERE id = 'mine'").run();
+    expect((await dav("PROPFIND", "/dav/", { headers: { depth: "0" } })).statusCode).not.toBe(401);
+  });
+
   it("answers a bad path with 400", async () => {
     expect((await dav("PUT", "/dav/a/..%5C..%5Cx.jpg", { payload: await jpeg() })).statusCode).toBe(400);
   });

@@ -7,9 +7,9 @@ import { db, logActivity } from "../../../../db.js";
 import { deleteAssignmentsForObject } from "../../../../core/permissions.js";
 import { createLibraryRecord } from "../../shared/library-crud.js";
 import { enqueueGalleryScan, processGalleryScanQueue } from "../scanner.js";
-import { personalLibraryIdOf } from "./personal-libraries.js";
+import { personalLibraryIdOf, personalLibraryOf } from "./personal-libraries.js";
 import { revokePhonesOfLibrary } from "../sync/devices.js";
-import { getPersonalSettings, isAllowedPersonalLibrary, personalParentFolder, sizeLimitBytes } from "./settings.js";
+import { getPersonalSettings, personalParentFolder, sizeLimitBytes } from "./settings.js";
 import type { LibraryRow, UserRow } from "../../../../db/rows.js";
 
 export class PersonalLibraryError extends Error {
@@ -84,17 +84,35 @@ function markPersonal(libraryId: string, userId: string, adopted: boolean): void
   revokeItemSharesExcept(libraryId, userId);
 }
 
-// ── Turn on (the member, from Profile) ───────────────────────────────────────
+// ── Turn on and pause (an admin, from the member's page) ─────────────────────
+//
+// Owner, 2026-12-10: only an admin turns a member's personal library on or off, from
+// their page under User Management. Off PAUSES it: the library and its files stay,
+// the member can't open it and their phones' uploads are refused; on again brings it
+// back as it was. A member never turns one on themselves.
 
-export function turnOnPersonalLibrary(user: { id: string; role: string }, name: string | undefined, ip: string | null): string {
-  const settings = getPersonalSettings();
-  if (!isAllowedPersonalLibrary(user, settings)) {
-    throw new PersonalLibraryError("Personal libraries are not available to you.", 403, "not_allowed");
+/** Turn a member's personal library on: brings a paused one back, or makes a new one
+ *  in the personal folder; one already on stays as it is. Returns its id. */
+export function turnOnPersonalLibraryFor(memberId: string, actorId: string, ip: string | null, name?: string): string {
+  const member = activeMember(memberId);
+  const existing = personalLibraryOf(member.id);
+  if (existing && !existing.paused) return existing.id;
+  if (existing) {
+    db.prepare(`UPDATE libraries SET personal_paused_at = NULL, updated_at = ${NOW} WHERE id = ?`).run(existing.id);
+    logActivity({
+      event: "library.personal.resumed",
+      actorUserId: actorId,
+      targetType: "library",
+      targetId: existing.id,
+      detail: `Turned ${member.display_name}'s personal library back on.`,
+      ipAddress: ip
+    });
+    return existing.id;
   }
-  if (personalLibraryIdOf(user.id)) throw new PersonalLibraryError("You already have a personal library.", 409, "exists");
+  const settings = getPersonalSettings();
+  if (!settings.enabled) throw new PersonalLibraryError("Personal libraries are off. Set them up on Device Sync first.", 409, "off");
   const parent = personalParentFolder(settings);
   if (!parent) throw new PersonalLibraryError("No folder is set for personal libraries.", 409, "no_folder");
-  const member = activeMember(user.id);
 
   const wanted = (name?.trim() || `${member.display_name}'s library`).slice(0, 120);
   const libraryName = wanted.length >= 2 ? wanted : `${wanted} library`;
@@ -110,26 +128,45 @@ export function turnOnPersonalLibrary(user: { id: string; role: string }, name: 
   const created = createLibraryRecord({
     type: "gallery",
     data: { name: libraryName, sourcePath: folder, visibility: "private", mode: "managed" },
-    userId: user.id,
+    // The library is the member's from the start: made in their name, not the admin's.
+    userId: member.id,
     ip: ip ?? ""
   });
   if ("error" in created) {
     try { fs.rmdirSync(folder); } catch { /* left for the admin */ }
     throw new PersonalLibraryError(created.error, created.status, "create_failed");
   }
-  db.transaction(() => markPersonal(created.libraryId, user.id, false))();
+  db.transaction(() => markPersonal(created.libraryId, member.id, false))();
 
   enqueueGalleryScan(created.libraryId);
   void processGalleryScanQueue();
   logActivity({
     event: "library.personal.created",
-    actorUserId: user.id,
+    actorUserId: actorId,
     targetType: "library",
     targetId: created.libraryId,
-    detail: "Turned on a personal library.",
+    detail: `Turned on ${member.display_name}'s personal library.`,
     ipAddress: ip
   });
   return created.libraryId;
+}
+
+/** Pause a member's personal library: kept as it is, out of their reach and their
+ *  phones', until it is turned on again. Their phones keep their sign-in. */
+export function pausePersonalLibraryOf(memberId: string, actorId: string, ip: string | null): void {
+  const member = activeMember(memberId);
+  const existing = personalLibraryOf(member.id);
+  if (!existing) throw new PersonalLibraryError(`${member.display_name} has no personal library.`, 404, "no_library");
+  if (existing.paused) return;
+  db.prepare(`UPDATE libraries SET personal_paused_at = ${NOW}, updated_at = ${NOW} WHERE id = ?`).run(existing.id);
+  logActivity({
+    event: "library.personal.paused",
+    actorUserId: actorId,
+    targetType: "library",
+    targetId: existing.id,
+    detail: `Paused ${member.display_name}'s personal library.`,
+    ipAddress: ip
+  });
 }
 
 // ── Adopt (an admin, from Library › Storage) ─────────────────────────────────
@@ -221,7 +258,10 @@ export function personalQuota(libraryId: string): { limitBytes: number; usedByte
 
 // ── Views ────────────────────────────────────────────────────────────────────
 
-export type PersonalUnavailableReason = "off" | "not_allowed" | "no_folder";
+/** Why a member has no library to open: personal libraries aren't set up ("off",
+ *  "no_folder"), an admin hasn't turned one on for them ("ask_admin"), or an admin
+ *  paused theirs ("paused"). */
+export type PersonalUnavailableReason = "off" | "no_folder" | "ask_admin" | "paused";
 
 /** Profile › My library. */
 export function myLibraryView(user: { id: string }) {
@@ -235,23 +275,26 @@ export function myLibraryView(user: { id: string }) {
     library = { id: row.id, name: row.name, adoptedAt: row.personal_adopted_at, sizeBytes: size.bytes, items: size.items };
   }
   let unavailable: PersonalUnavailableReason | null = null;
-  if (!settings.enabled) unavailable = "off";
-  else if (!isAllowedPersonalLibrary(user, settings)) unavailable = "not_allowed";
-  else if (!personalParentFolder(settings)) unavailable = "no_folder";
-  return { library, canTurnOn: !library && unavailable === null, unavailable, sizeLimitBytes: sizeLimitBytes(settings) };
+  if (!library) {
+    if (personalLibraryOf(user.id)?.paused) unavailable = "paused";
+    else if (!settings.enabled) unavailable = "off";
+    else if (!personalParentFolder(settings)) unavailable = "no_folder";
+    else unavailable = "ask_admin";
+  }
+  return { library, unavailable, sizeLimitBytes: sizeLimitBytes(settings) };
 }
 
 /** Library › Storage: every personal library, whose it is, its size and how many phones
  *  back up into it — nothing else. */
 export function personalLibrariesForAdmin() {
   const rows = db.prepare(`
-    SELECT l.id, l.name, l.personal_user_id, l.personal_orphaned_at, l.personal_adopted_at, l.created_at,
+    SELECT l.id, l.name, l.personal_user_id, l.personal_orphaned_at, l.personal_adopted_at, l.personal_paused_at, l.created_at,
       u.display_name AS owner_name,
       (SELECT COUNT(*) FROM api_tokens t WHERE t.library_id = l.id AND t.scope = 'photo-sync' AND t.revoked_at IS NULL) AS phones
     FROM libraries l LEFT JOIN users u ON u.id = l.personal_user_id
     WHERE l.personal_user_id IS NOT NULL
     ORDER BY l.personal_orphaned_at IS NOT NULL, u.display_name COLLATE NOCASE
-  `).all() as (Pick<LibraryRow, "id" | "name" | "personal_orphaned_at" | "personal_adopted_at" | "created_at">
+  `).all() as (Pick<LibraryRow, "id" | "name" | "personal_orphaned_at" | "personal_adopted_at" | "personal_paused_at" | "created_at">
     & { personal_user_id: string; owner_name: string | null; phones: number })[];
   return rows.map((row) => ({
     id: row.id,
@@ -260,6 +303,7 @@ export function personalLibrariesForAdmin() {
     ownerName: row.owner_name ?? "",
     orphanedAt: row.personal_orphaned_at,
     adoptedAt: row.personal_adopted_at,
+    pausedAt: row.personal_paused_at,
     createdAt: row.created_at,
     sizeBytes: librarySize(row.id).bytes,
     phones: row.phones

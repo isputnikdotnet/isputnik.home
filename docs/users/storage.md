@@ -290,14 +290,16 @@ is in one (a member's own page shows their phones and when each last made contac
 [Setting up phone backups](phone-sync-setup.md#watching-the-phones)); on the **Libraries** page it shows as "Personal —
 <name>" with its size and no actions.
 
-**Make a library personal** turns an existing gallery library into a member's personal library —
-for example, the photos imported from their phone. You confirm it, and it takes effect at once:
+**Use an existing library**, on a member's page under **Users**, turns an existing gallery library
+into their personal library — for example, the photos imported from their phone. You confirm it,
+and it takes effect at once:
 every other grant to it is removed, yours too, and photos in it shared by anyone else stop being
 shared. The files stay where they are.
 
-**When a member is removed**, their personal library is kept and marked *member removed*. You can
-**Hand over** it to another member who has no personal library (it becomes theirs, still
-private), or **Delete** it — the library leaves the app; the files on disk stay.
+**When a member is removed**, their personal library is kept and marked *member removed*. To give
+it to another member who has no personal library, open their page and choose **Use an existing
+library** (it becomes theirs, still private). Or **Delete** it on Device Sync — the library leaves
+the app; the files on disk stay.
 
 ## How to organise the folder underneath
 

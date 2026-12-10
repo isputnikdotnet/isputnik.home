@@ -1,11 +1,11 @@
 // The admin's settings for personal libraries (docs/photo-sync-plan.md, decision 4),
 // kept in one app_settings row. Off by default: nothing changes on an install until an
-// admin turns them on, names who may have one, and picks where they are created.
+// admin turns them on and picks where they are created; then the admin turns each
+// member's library on from their page.
 import path from "node:path";
 import { z } from "zod";
 import { db } from "../../../../db.js";
-import { EVERYONE_GROUP_ID } from "../../../../core/permissions.js";
-import type { AppSettingRow, GroupMemberRow, StorageRootRow } from "../../../../db/rows.js";
+import type { AppSettingRow, StorageRootRow } from "../../../../db/rows.js";
 
 const KEY = "personal_libraries";
 
@@ -13,20 +13,15 @@ export const DEFAULT_PERSONAL_FOLDER = "Personal";
 /** The largest size limit the form takes, in GB (10 TB). */
 export const MAX_SIZE_LIMIT_GB = 10_240;
 
-const subjectSchema = z.object({
-  type: z.enum(["user", "group"]),
-  id: z.string().trim().min(1).max(64)
-});
-
 export const personalSettingsSchema = z.object({
   enabled: z.boolean(),
   /** A storage container (storage_roots.id) the libraries are created under. */
   storageRootId: z.string().trim().min(1).max(64).nullable(),
   /** A folder inside that container, relative; created when the first library is. */
   folder: z.string().trim().min(1).max(200),
-  /** Everyone signed in, or only the members and groups listed. */
-  who: z.enum(["everyone", "chosen"]),
-  subjects: z.array(subjectSchema).max(200),
+  // "who" and "subjects" (everyone / chosen members) were dropped 2026-12-10: an admin
+  // now turns each member's library on from their page. An older client still sending
+  // them is fine — the schema strips unknown keys.
   /** Per member, in GB; null = no limit. */
   sizeLimitGB: z.number().positive().max(MAX_SIZE_LIMIT_GB).nullable()
 });
@@ -37,8 +32,6 @@ const DEFAULTS: PersonalSettings = {
   enabled: false,
   storageRootId: null,
   folder: DEFAULT_PERSONAL_FOLDER,
-  who: "everyone",
-  subjects: [],
   sizeLimitGB: null
 };
 
@@ -78,17 +71,6 @@ export function personalParentFolder(settings: PersonalSettings = getPersonalSet
   if (!root) return null;
   const folder = normalisePersonalFolder(settings.folder) ?? DEFAULT_PERSONAL_FOLDER;
   return path.join(root.path, ...folder.split("/"));
-}
-
-/** Whether the settings let `user` have a personal library (not whether they have one). */
-export function isAllowedPersonalLibrary(user: { id: string }, settings: PersonalSettings = getPersonalSettings()): boolean {
-  if (!settings.enabled) return false;
-  if (settings.who === "everyone") return true;
-  if (settings.subjects.some((s) => s.type === "user" && s.id === user.id)) return true;
-  const groups = new Set((db.prepare("SELECT group_id FROM group_members WHERE user_id = ?").all(user.id) as Pick<GroupMemberRow, "group_id">[])
-    .map((row) => row.group_id));
-  groups.add(EVERYONE_GROUP_ID);
-  return settings.subjects.some((s) => s.type === "group" && groups.has(s.id));
 }
 
 export function sizeLimitBytes(settings: PersonalSettings = getPersonalSettings()): number | null {

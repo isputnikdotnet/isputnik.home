@@ -37,17 +37,22 @@ own phones, and you see how each phone is doing, never what it sent.
 While phone backup is off, Device Sync opens with **Phone backup is off** and a **Set up
 phone backup** button. It opens a window that walks through everything below in five
 steps — how it works, where photos go, which networks, the address, done — and explains
-each as it asks. It already knows two of the answers:
+each as it asks. It already knows three of the answers:
 
 - **Where photos go** picks the storage location that already holds your libraries
   (tagged *Found*), and offers a size limit for each member's library.
 - **Which networks** ticks the network your browser is on now (*You are here*), worked
   out by the server, and offers your trusted networks as extra ticks. Opened on the
   server itself or from away, it asks you to type the range instead.
+- **The address** offers the address you opened iSputnik at, such as
+  `http://192.168.2.10:4000` (*Recommended*), or **Another address** to type, say the
+  server's IP instead of a domain name. Whichever you pick is saved as the **Server address**
+  every phone is told. Opened on the server itself or by a public name, you type it.
 
-Nothing is saved until the last step, **Turn on and add my phone**, which saves the three
-answers and opens **Profile › My library** with **Add a phone**, so you can try it on your
-own phone first. Every answer stays on Device Sync afterwards, as described below.
+Nothing is saved until the last step, **Turn on phone backup**, which saves the answers and
+opens your own page under **Users**: turn on your **Personal library** there, then add your
+phone from **Profile › My library**, so you can try it on your own phone first. Every answer
+stays on Device Sync afterwards, as described below.
 
 ## Allowing personal libraries
 
@@ -56,14 +61,15 @@ the four checks a photo passes on its way from a phone to a personal library (al
 network, signed in, room left, not already stored), each amber when it is stopping a phone
 now. Below that: a row of numbers (phones, personal libraries, last backup,
 allowed networks), the settings in the main column, and on the right links to **Statistics**,
-**Make a library personal**, the **Log** (Logs filtered to phone backup) and this guide.
+the **Log** (Logs filtered to phone backup) and this guide.
 **Statistics** is a page of its own: phones and members backing up, refusals in the last 30 days,
 each personal library against the size limit, and each device with its member, network and last
 contact — ten to a page. It never shows what a phone sent.
 
-**Make a library personal** is a page of its own, also in the right column: choose a gallery
-library and the member it should belong to, then confirm. Below it, while there are any, are the
-libraries of removed members, each with **Hand over** and **Delete**.
+Turning on a member's library, or making an existing one theirs, is done in one place only:
+their page under **Users** (step 3 below).
+A removed member's library shows on Device Sync with **Delete**; to give it to someone, use
+**Use an existing library** on that person's page.
 
 1. Open **Applications › Gallery › Device Sync** in the control panel. The first section,
    **Personal libraries**, starts with the switch **Members may have a personal library**.
@@ -71,13 +77,19 @@ libraries of removed members, each with **Hand over** and **Delete**.
    library location and a folder name, then **Save and switch on** (cancel, and it stays
    off). Three rows appear, each saying what it is set to, with **Change**:
    **Personal libraries location** (a library location and a folder name — the dialog shows the
-   path before you save), **Access** (who may have one), and **Size limit for each**. Members see how
-   full theirs is; phones are refused once a library is full.
+   path before you save), **Who has one** (a pointer to **Users**), and **Size limit for each**.
+   Members see how full theirs is; phones are refused once a library is full.
+3. Turn on each member's library on their page: **Security & Members › Users**, open the
+   person, and on **Overview** turn on **Personal library**. Turning it off pauses it — the
+   library and its photos stay, but they can't open it and their phones are refused until it is
+   on again. **Use an existing library**, on the same card, makes a gallery library theirs (say,
+   photos imported from their phone) or hands them a removed member's library. The setup wizard
+   ends on your own page, so you turn yours on the same way.
 
-![Applications › Gallery › Device Sync › Personal libraries: on, the folder, who may have one, a size limit](images/123-personal-libraries.png)
+![Applications › Gallery › Device Sync › Personal libraries: on, the folder, a size limit](images/123-personal-libraries.png)
 
 **Statistics** lists the libraries: whose each is, its size against the limit, how many phones
-back up into it, and when it last got a backup. Yours opens its Manage page; someone else's is private, even to you. More in
+back up into it, and when it last got a backup. Yours opens its Manage page; someone else's is private, even to you, and leads to its owner's page. More in
 [Storage](storage.md#personal-libraries).
 
 ## Listing the networks
@@ -88,11 +100,11 @@ Phones are refused unless they come from a **phone-backup network**.
 2. Under **Allowed networks**, press **Add network** and add your home network, for example
    `192.168.2.0/24`. **Copy trusted networks**, in the same window, is a starting point.
 3. That is all phone backup needs: the **Phone backup** card says **On** once a network is
-   listed. You don't have to set the **Server address**. A member adding a phone at home is
-   shown the address they have iSputnik open at, since their browser just reached the server
-   with it, so a phone on the same network can too. Set one (**Set address**, such as
-   `http://192.168.2.10:4000`) only when every phone should use the same address instead:
-   say, the server's IP rather than the domain name you open it at.
+   listed. Then set the **Server address**, the one address every phone is told: the row shows
+   it, or **Not set**. **Set** (or **Change**) offers the address you have iSputnik open at,
+   recommended, since your browser just reached the server with it, or **Another address** to
+   type, such as the server's IP rather than the domain name you open it at. Until one is set,
+   a member adding a phone at home is shown the address they opened iSputnik at.
 
 If you open iSputnik by a domain name through a reverse proxy, phones are told that name. It
 has to reach the proxy from inside the house (local DNS, or a router that loops it back), and

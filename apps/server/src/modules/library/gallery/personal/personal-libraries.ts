@@ -14,11 +14,11 @@ import { db } from "../../../../db.js";
 import { currentViewer, viewerMemo } from "../../../../core/viewer-context.js";
 import type { LibraryRow } from "../../../../db/rows.js";
 
-export type PersonalMarker = Pick<LibraryRow, "personal_user_id" | "personal_orphaned_at">;
+export type PersonalMarker = Pick<LibraryRow, "personal_user_id" | "personal_orphaned_at" | "personal_paused_at">;
 
 /** The marker of one library, or null for an ordinary library (or none at all). */
 export function personalMarkerOf(libraryId: string): PersonalMarker | null {
-  const row = db.prepare("SELECT personal_user_id, personal_orphaned_at FROM libraries WHERE id = ?")
+  const row = db.prepare("SELECT personal_user_id, personal_orphaned_at, personal_paused_at FROM libraries WHERE id = ?")
     .get(libraryId) as PersonalMarker | undefined;
   return row?.personal_user_id ? row : null;
 }
@@ -27,12 +27,27 @@ export function isPersonalLibrary(libraryId: string): boolean {
   return personalMarkerOf(libraryId) != null;
 }
 
-/** The member's live (not orphaned) personal library id, or null. */
+/** Whether the marker's owner may reach the library now: theirs, not orphaned (the
+ *  member was removed) and not paused by an admin. */
+export function isLivePersonal(marker: PersonalMarker, userId: string): boolean {
+  return marker.personal_user_id === userId && !marker.personal_orphaned_at && !marker.personal_paused_at;
+}
+
+/** The member's live personal library id — not orphaned, not paused — or null. */
 export function personalLibraryIdOf(userId: string): string | null {
   const row = db.prepare(
-    "SELECT id FROM libraries WHERE personal_user_id = ? AND personal_orphaned_at IS NULL"
+    "SELECT id FROM libraries WHERE personal_user_id = ? AND personal_orphaned_at IS NULL AND personal_paused_at IS NULL"
   ).get(userId) as Pick<LibraryRow, "id"> | undefined;
   return row?.id ?? null;
+}
+
+/** The member's personal library whether live or paused (not orphaned), or null. One
+ *  per member: turning on again finds a paused one here instead of making a second. */
+export function personalLibraryOf(userId: string): { id: string; paused: boolean } | null {
+  const row = db.prepare(
+    "SELECT id, personal_paused_at FROM libraries WHERE personal_user_id = ? AND personal_orphaned_at IS NULL"
+  ).get(userId) as Pick<LibraryRow, "id" | "personal_paused_at"> | undefined;
+  return row ? { id: row.id, paused: row.personal_paused_at != null } : null;
 }
 
 /** Every personal library, orphaned ones too. */

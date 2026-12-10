@@ -3470,7 +3470,6 @@ tr.control-anchor-flash > td {
 /* Add network's second way in: every trusted network at once, quieter than Add. */
 .device-sync-copy { justify-self: start; }
 /* The address this page is open at, offered under the field with one click. */
-.device-sync-here { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; font-size: 0.88rem; }
 /* A popup's destructive extra (Clear address) sits apart, at the start of the row. */
 .modal-actions > .modal-actions-start { margin-right: auto; }
 /* The pager under a card's table; empty (and so gone) while it all fits on one page. */
@@ -4043,24 +4042,6 @@ tr.control-anchor-flash > td {
   line-height: var(--leading-snug);
 }
 
-.sync-setup-preview {
-  display: grid;
-  grid-template-columns: max-content minmax(0, 1fr);
-  gap: 6px 40px;
-  margin: 0;
-  padding: 12px 16px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-}
-
-.sync-setup-preview dt {
-  color: var(--muted);
-}
-
-.sync-setup-preview dd {
-  margin: 0;
-}
-
 .sync-setup-summary {
   display: grid;
   margin: 0;
@@ -4181,3 +4162,14 @@ tr.control-anchor-flash > td {
 .sync-setup .choice-detail > .sync-setup-hint {
   margin-bottom: 6px;
 }
+
+/* Users › Add person: the way chosen on top, then its form; an invite's groups as
+   ticked cards (members/AddPersonDialog.tsx). */
+.add-person-modal .segmented { align-self: flex-start; }
+.add-person-groups { display: grid; gap: 8px; margin: 0; padding: 0; border: 0; min-width: 0; }
+.add-person-groups legend { padding: 0; margin-bottom: 4px; font-weight: 600; }
+
+/* Device Sync › Server address › Change: the wizard's two choices, wide enough that
+   each reads on a line or two; the title names it, so the legend is for readers only. */
+.device-sync-address-modal { width: min(100%, 560px); display: grid; gap: 16px; }
+.device-sync-address-choices > legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

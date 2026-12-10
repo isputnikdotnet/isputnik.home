@@ -90,8 +90,8 @@ const TAB_KEYWORDS: Partial<Record<ControlSection, string>> = {
 
   securityMembers: "security members user management security policies people access protection directory sections " +
     "пользователи участники безопасность политики",
-  users: "accounts people roles admin member password reset disable remove remote device link window allow outside away travel " +
-    "аккаунты люди роли администратор участник пароль сброс отключить удалить удалённо привязка устройства окно разрешить снаружи вдали путешествие",
+  users: "accounts people roles admin member password reset disable remove remote device link window allow outside away travel add person invite create user personal library pause turn on " +
+    "аккаунты люди роли администратор участник пароль сброс отключить удалить удалённо привязка устройства окно разрешить снаружи вдали путешествие добавить человека пригласить личная библиотека приостановить включить",
   groups: "shared access group membership permissions " +
     "общий доступ группа членство разрешения",
   invites: "invite signup sign-up registration link token new account " +
@@ -192,7 +192,7 @@ const SETTING_ENTRIES: { titleKey: SettingKey; section: ControlSection; keywords
   { titleKey: "thumbnailStorage", section: "storage", anchor: "system-data", keywords: "thumbnails cache folder path move own folder system data миниатюры кэш папка путь отдельная папка системные данные" },
   { titleKey: "backupFolder", section: "storage", anchor: "system-data", keywords: "backups backup folder path another disk same disk move резервные копии папка путь другой диск тот же диск перенос" },
   { titleKey: "libraryContainers", section: "storage", anchor: "storage-containers", keywords: "library locations containers approved allowed root folders mount free space места библиотек контейнеры разрешённые корневые папки свободное место" },
-  { titleKey: "personalLibraries", section: "phoneSync", anchor: "personal-libraries", keywords: "personal library private my library own photos phone backup photo sync size limit quota who may adopt orphaned hand over phones devices total disk space личная библиотека личные фото моя библиотека резервная копия телефона лимит размера кто может передать сироты телефоны устройства всего место на диске" },
+  { titleKey: "personalLibraries", section: "phoneSync", anchor: "personal-libraries", keywords: "personal library private my library own photos phone backup photo sync size limit quota adopt orphaned hand over phones devices total disk space личная библиотека личные фото моя библиотека резервная копия телефона лимит размера кто может передать сироты телефоны устройства всего место на диске" },
   { titleKey: "scanSources", section: "libraries", keywords: "folder path watch include exclude extensions папка путь включить исключить расширения" },
   { titleKey: "backSides", section: "libraries", keywords: "back side two-sided print scanned both sides flip epson fastfoto _b _back pattern pairing verso оборот обратная сторона двусторонний отпечаток перевернуть эпсон правило" },
   { titleKey: "libraryAccessMembers", section: "libraries", keywords: "who can see private share group user кто видит приватная поделиться группа доступ" },

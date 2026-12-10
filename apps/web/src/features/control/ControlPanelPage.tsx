@@ -4,7 +4,7 @@ import { ChevronDown, ChevronRight, Gauge, Home, ListChecks, Menu, Search } from
 import type { PublicUser } from "../../api";
 import { DashboardShell } from "../../app/DashboardShell";
 import { CONTROL_ALIAS_QUERY, controlHref, diagnosticsPartHref, followRoute, followReplace } from "../../router";
-import type { ControlSection, DiagnosticsPart, DiagnosticsTab, MemberPageTab } from "../../router";
+import type { ControlSection, DiagnosticsPart, DiagnosticsTab, MemberAccessSection, MemberPageTab } from "../../router";
 import {
   APPLICATIONS,
   CONTROL_GROUPS,
@@ -94,6 +94,7 @@ const RecycleBinSection = lazy(() => import("./sections/RecycleBinSection").then
 export interface MemberPageTarget {
   userId: string;
   tab: MemberPageTab;
+  section?: MemberAccessSection;
 }
 
 /** One group's page (members/GroupPage), a sub-page of Groups. */
@@ -276,7 +277,7 @@ function ControlSectionBody({
     case "genres":          return <GenresSection />;
 
     case "users":           return member
-      ? <MemberPage userId={member.userId} tab={member.tab} currentUser={currentUser} />
+      ? <MemberPage userId={member.userId} tab={member.tab} section={member.section} currentUser={currentUser} />
       : <UsersSection currentUser={currentUser} />;
     case "groups":          return group ? <GroupPage groupId={group.groupId} /> : <GroupsSection />;
     case "invites":         return <InvitesSection />;
