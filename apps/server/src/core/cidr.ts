@@ -144,6 +144,34 @@ export function isPrivateIp(ip: string | null | undefined): boolean {
   return ipInAnyCidr(ip, PRIVATE_RANGES);
 }
 
+interface CidrSpan {
+  bits: 32 | 128;
+  prefix: number;
+  /** The range's first address (host bits cleared). */
+  start: bigint;
+}
+
+function spanOf(cidr: string): CidrSpan | null {
+  const slash = cidr.indexOf("/");
+  const range = parseIp(slash === -1 ? cidr : cidr.slice(0, slash));
+  if (!range) return null;
+  const prefix = prefixOf(cidr.trim(), range.bits);
+  if (prefix === null) return null;
+  const hostBits = BigInt(range.bits - prefix);
+  return { bits: range.bits, prefix, start: (range.value >> hostBits) << hostBits };
+}
+
+// True when every address in `inner` is also in `outer` — the same range written
+// differently ("192.168.2.7/24" and "192.168.2.0/24") counts. False if either doesn't
+// parse or they are different address families.
+export function cidrCovers(outer: string, inner: string): boolean {
+  const a = spanOf(outer);
+  const b = spanOf(inner);
+  if (!a || !b || a.bits !== b.bits || a.prefix > b.prefix) return false;
+  const hostBits = BigInt(a.bits - a.prefix);
+  return (b.start >> hostBits) === (a.start >> hostBits);
+}
+
 // True when the string is a usable address or CIDR (for validating admin input).
 export function isValidCidr(cidr: string): boolean {
   const slash = cidr.indexOf("/");

@@ -621,6 +621,16 @@ liblary, I think it should be done by administrator from liblary control panel")
 - `GET /api/photo-sync/networks` also returns `here` (the admin's IP, its /24, whether it is
   listed — only when `isHomeRequest` and not loopback) and `trusted` (the trusted networks),
   so the wizard can tick the home network and offer the trusted ones.
+- **No duplicates** (2026-12-10): a network is never offered or saved twice. "Covers" means
+  every address of one range is in another (`cidrCovers` in `core/cidr.ts`, the browser's
+  copy in `shared/cidr.ts`). The wizard hides a trusted network that is the home network
+  written another way (192.168.2.1/24 = 192.168.2.0/24) and repeated trusted ranges; a
+  network inside a ticked or listed one shows as *Already included in …*, ticked and locked,
+  and is not saved. **Other networks** is a box of range + optional name + Add, each added
+  one listed with a remove button; typing one already covered says by what, and one equal to
+  a choice above says to tick it there. The server refuses a range a listed network already
+  covers (409 `exists`, naming it) — a wider one is still taken — and Copy trusted networks
+  skips covered ones.
 - No free-space figure is shown for a storage location (the roots API has none); the one
   holding the most libraries is tagged *Found*.
 

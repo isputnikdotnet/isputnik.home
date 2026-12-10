@@ -10,7 +10,7 @@
 // helpers and the believable-address rule come from core.
 import { nanoid } from "nanoid";
 import { db } from "../../../../db.js";
-import { ipInAnyCidr, isValidCidr } from "../../../../core/cidr.js";
+import { cidrCovers, ipInAnyCidr, isValidCidr } from "../../../../core/cidr.js";
 import { hasForwardedHeader, isProxyTrustConfigured, listTrustedNetworks } from "../../../../core/security.js";
 import type { AppSettingRow, SyncNetworkRow } from "../../../../db/rows.js";
 
@@ -60,8 +60,17 @@ export function addSyncNetwork(cidr: string, label: string | null, userId: strin
   if (/^\d{1,3}\.\d{1,3}\.\d{1,3}\.0$/.test(value)) {
     throw new SyncNetworkError(`${value} is a single address. Did you mean ${value}/24?`, 400, "bare_network");
   }
-  if (db.prepare("SELECT 1 FROM sync_networks WHERE cidr = ?").get(value)) {
-    throw new SyncNetworkError("That network is already on the list.", 409, "exists");
+  // No duplicates: the same range written again, or one a listed network already
+  // holds, would only be a second row letting in the same phones. A wider range is
+  // fine — it is new ground.
+  const covering = coveringSyncNetwork(value);
+  if (covering) {
+    const name = covering.label ? `${covering.label} (${covering.cidr})` : covering.cidr;
+    throw new SyncNetworkError(
+      covering.cidr === value ? "That network is already on the list." : `${value} is already covered by ${name}.`,
+      409,
+      "exists"
+    );
   }
   const id = nanoid(16);
   db.prepare("INSERT INTO sync_networks (id, cidr, label, created_by) VALUES (?, ?, ?, ?)").run(id, value, label, userId);
@@ -78,18 +87,24 @@ export function removeSyncNetwork(id: string): SyncNetwork | null {
 /** "Copy trusted networks": adds every trusted network not already listed, with its
  *  label. A one-off copy — the two lists stay separate afterwards. */
 export function copyTrustedNetworks(userId: string | null): number {
-  const have = new Set(syncCidrs());
+  const have = syncCidrs();
   let added = 0;
   const insert = db.prepare("INSERT INTO sync_networks (id, cidr, label, created_by) VALUES (?, ?, ?, ?)");
   db.transaction(() => {
     for (const network of listTrustedNetworks()) {
-      if (have.has(network.cidr)) continue;
+      if (have.some((cidr) => cidrCovers(cidr, network.cidr))) continue;
       insert.run(nanoid(16), network.cidr, network.label, userId);
-      have.add(network.cidr);
+      have.push(network.cidr);
       added += 1;
     }
   })();
   return added;
+}
+
+/** The listed network that already holds every address of `cidr` (the same range, or
+ *  a wider one), or null. */
+export function coveringSyncNetwork(cidr: string): SyncNetwork | null {
+  return listSyncNetworks().find((network) => cidrCovers(network.cidr, cidr)) ?? null;
 }
 
 // ── The gate ─────────────────────────────────────────────────────────────────

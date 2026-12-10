@@ -3906,6 +3906,79 @@ tr.control-anchor-flash > td {
   gap: 10px;
 }
 
+/* Other networks: range · name · Add on one line, then what was added, each removable. */
+.sync-setup-other-add {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: end;
+}
+
+.sync-setup-other-list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.sync-setup-other-list li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 8px 8px 14px;
+}
+
+.sync-setup-other-list li + li {
+  border-top: 1px solid var(--line);
+}
+
+.sync-setup-other-list li > span {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  min-width: 0;
+}
+
+.sync-setup-other-list code {
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.sync-setup-other-list small {
+  flex-basis: 100%;
+  color: var(--muted);
+}
+/* Sized by the box, not the screen: on a tablet the step rail still takes 250px, which
+   left the two fields too narrow for an IPv6 range. Narrow: the range gets its own line;
+   narrower still (phones): one field per line, Add under them. */
+.sync-setup-others {
+  container: sync-others / inline-size;
+}
+
+@container sync-others (max-width: 560px) {
+  .sync-setup-other-add {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .sync-setup-other-add > :first-child {
+    grid-column: 1 / -1;
+  }
+}
+
+@container sync-others (max-width: 380px) {
+  .sync-setup-other-add {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .sync-setup-other-add > button {
+    justify-self: start;
+  }
+}
+
 .sync-setup-limit .segmented {
   justify-self: start;
 }
@@ -4029,8 +4102,13 @@ tr.control-anchor-flash > td {
   font-size: 1.1rem;
 }
 
+/* Cancel and the step's verb sit right by an auto margin, not by the spacer's width:
+   the spacer would add a second gap, which on a phone pushed Continue past the edge.
+   The row wraps rather than overflow when the labels are long (Russian). */
 .sync-setup-actions {
   display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   align-items: center;
   gap: 10px;
   margin-top: auto;
@@ -4039,7 +4117,25 @@ tr.control-anchor-flash > td {
 }
 
 .sync-setup-spacer {
-  flex: 1;
+  display: none;
+}
+
+.sync-setup-actions > .text-button {
+  margin-right: auto;
+}
+
+/* Where three buttons don't fit on one line (a phone, or a tablet beside the step rail
+   with the last step's long verb), the step's verb takes a row of its own under Back
+   and Cancel, rather than wrapping onto one by chance. */
+.sync-setup-main {
+  container: sync-main / inline-size;
+}
+
+@container sync-main (max-width: 520px) {
+  .sync-setup-actions > .primary-button {
+    flex-basis: 100%;
+    order: 1;
+  }
 }
 
 @media (max-width: 740px) {

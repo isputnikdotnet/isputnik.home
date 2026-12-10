@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ipInCidr, ipInAnyCidr, isPrivateIp, isValidCidr, ipNetworkKey } from "../src/core/cidr.js";
+import { cidrCovers, ipInCidr, ipInAnyCidr, isPrivateIp, isValidCidr, ipNetworkKey } from "../src/core/cidr.js";
 
 describe("ipInCidr (IPv4)", () => {
   it("matches an address inside the range", () => {
@@ -112,5 +112,26 @@ describe("ipNetworkKey", () => {
   it("keys a mapped address as IPv4 and reports unparsable input", () => {
     expect(ipNetworkKey("::ffff:203.0.113.10")).toBe("203.0.113.0/24");
     expect(ipNetworkKey("not-an-ip")).toBeNull();
+  });
+});
+
+describe("cidrCovers", () => {
+  it("holds the same range however it is written", () => {
+    expect(cidrCovers("192.168.2.0/24", "192.168.2.7/24")).toBe(true);
+    expect(cidrCovers("192.168.2.7/24", "192.168.2.0/24")).toBe(true);
+  });
+
+  it("holds narrower ranges and single addresses inside it, not wider ones", () => {
+    expect(cidrCovers("192.168.0.0/16", "192.168.2.0/24")).toBe(true);
+    expect(cidrCovers("192.168.2.0/24", "192.168.2.9")).toBe(true);
+    expect(cidrCovers("192.168.2.0/24", "192.168.0.0/16")).toBe(false);
+    expect(cidrCovers("192.168.2.0/24", "192.168.3.0/24")).toBe(false);
+  });
+
+  it("works for IPv6 and never across families", () => {
+    expect(cidrCovers("fd00::/8", "fd12:3456::/64")).toBe(true);
+    expect(cidrCovers("fd00::/64", "fd00:0:0:1::/64")).toBe(false);
+    expect(cidrCovers("0.0.0.0/0", "::/0")).toBe(false);
+    expect(cidrCovers("nonsense", "10.0.0.0/8")).toBe(false);
   });
 });

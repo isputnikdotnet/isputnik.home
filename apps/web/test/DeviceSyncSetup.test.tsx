@@ -13,11 +13,13 @@ const mockApi = vi.mocked(api);
 
 let networks: Array<{ id: string; cidr: string; label: string | null }>;
 let here: { ip: string; range: string; listed: boolean } | null;
+let trusted: Array<{ cidr: string; label: string | null }>;
 let writes: Array<{ path: string; method: string; body: unknown }>;
 
 beforeEach(() => {
   networks = [];
   here = { ip: "192.168.2.37", range: "192.168.2.0/24", listed: false };
+  trusted = [{ cidr: "10.8.0.0/24", label: "WireGuard" }];
   writes = [];
   window.history.replaceState({}, "", "/control/apps/gallery/device-sync");
   mockApi.mockReset();
@@ -28,7 +30,7 @@ beforeEach(() => {
     }
     if (path === "/api/photo-sync/phones") return { phones: [] };
     if (path === "/api/photo-sync/networks") {
-      return { networks, address: null, addressOutsideNetworks: false, here, trusted: [{ cidr: "10.8.0.0/24", label: "WireGuard" }] };
+      return { networks, address: null, addressOutsideNetworks: false, here, trusted };
     }
     if (path === "/api/storage/personal-libraries") {
       return { settings: { enabled: false, storageRootId: null, folder: "Personal", who: "everyone", subjects: [], sizeLimitGB: null }, libraries: [] };
@@ -44,6 +46,17 @@ beforeEach(() => {
 });
 
 const proceed = () => userEvent.click(screen.getByRole("button", { name: /Continue/ }));
+
+/** Opens the wizard and walks it to its networks step. */
+async function openNetworks() {
+  render(<PhoneSyncSection />);
+  await userEvent.click(await screen.findByRole("button", { name: "Set up phone backup" }));
+  await screen.findByText("How phone backup works");
+  await proceed();
+  await screen.findByRole("heading", { name: "Where photos go" });
+  await proceed();
+  await screen.findByRole("heading", { name: "Which networks may send photos" });
+}
 
 describe("the phone backup setup wizard", () => {
   it("is offered only while phone backup is off", async () => {
@@ -88,23 +101,81 @@ describe("the phone backup setup wizard", () => {
     ]);
   });
 
-  it("asks for a range when the server can't tell the home network", async () => {
+  it("asks for a network when the server can't tell the home network", async () => {
     here = null;
-    render(<PhoneSyncSection />);
-    await userEvent.click(await screen.findByRole("button", { name: "Set up phone backup" }));
-    await screen.findByText("How phone backup works");
-    await proceed();
-    await screen.findByRole("heading", { name: "Where photos go" });
-    await proceed();
+    await openNetworks();
     expect(screen.getByText("Your home network isn't known from here")).toBeInTheDocument();
     await proceed();
-    expect(screen.getByText(/Tick a network or type a range/)).toBeInTheDocument();
-    await userEvent.type(screen.getByLabelText("Another range (optional)"), "192.168.1.0");
+    expect(screen.getByText(/Tick a network or add one/)).toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText("Range"), "192.168.1.0");
     await proceed();
+    expect(screen.getByText(/Add the network you typed/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Add" }));
     expect(screen.getByText(/Type the range with its size/)).toBeInTheDocument();
-    await userEvent.type(screen.getByLabelText("Another range (optional)"), "/24");
+    await userEvent.type(screen.getByLabelText("Range"), "/24");
+    await userEvent.type(screen.getByLabelText("Name (optional)"), "Home Wi-Fi");
+    await userEvent.click(screen.getByRole("button", { name: "Add" }));
+    expect(screen.getByText("Home Wi-Fi")).toBeInTheDocument();
     await proceed();
     expect(screen.getByRole("heading", { name: "What phones are told" })).toBeInTheDocument();
+  });
+
+  it("adds and removes other networks, each with its name", async () => {
+    await openNetworks();
+    const add = async (range: string, name = "") => {
+      await userEvent.type(screen.getByLabelText("Range"), range);
+      if (name) await userEvent.type(screen.getByLabelText("Name (optional)"), name);
+      await userEvent.click(screen.getByRole("button", { name: "Add" }));
+    };
+    await add("10.20.0.0/24", "VPN");
+    await add("172.16.5.0/24", "Cabin");
+    await userEvent.click(screen.getByRole("button", { name: "Remove 172.16.5.0/24" }));
+    expect(screen.queryByText("Cabin")).toBeNull();
+    await proceed();
+    await proceed();
+    await userEvent.click(screen.getByRole("button", { name: "Turn on and add my phone" }));
+    await waitFor(() => expect(writes.filter((write) => write.path === "/api/photo-sync/networks")).toEqual([
+      { path: "/api/photo-sync/networks", method: "POST", body: { cidr: "192.168.2.0/24", label: "Home network" } },
+      { path: "/api/photo-sync/networks", method: "POST", body: { cidr: "10.20.0.0/24", label: "VPN" } }
+    ]));
+  });
+
+  it("never offers the same network twice", async () => {
+    // The trusted list holds the home network (written another way), a copy of
+    // another range, and a range inside the home network.
+    trusted = [
+      { cidr: "192.168.2.1/24", label: "LAN" },
+      { cidr: "10.8.0.0/24", label: "WireGuard" },
+      { cidr: "10.8.0.0/24", label: "WireGuard again" },
+      { cidr: "192.168.2.128/25", label: "Upstairs" }
+    ];
+    await openNetworks();
+    expect(screen.queryByLabelText(/LAN/)).toBeNull();
+    expect(screen.queryByLabelText(/WireGuard again/)).toBeNull();
+    // Inside the ticked home network: shown as included, not a second pick.
+    expect(screen.getByLabelText(/Upstairs/)).toBeDisabled();
+    expect(screen.getByText("Already included in Home network · 192.168.2.0/24")).toBeInTheDocument();
+
+    // Typed again: refused, with what already covers it.
+    await userEvent.type(screen.getByLabelText("Range"), "192.168.2.0/26");
+    await userEvent.click(screen.getByRole("button", { name: "Add" }));
+    expect(screen.getByText("192.168.2.0/26 is already covered by Home network · 192.168.2.0/24.")).toBeInTheDocument();
+    await userEvent.clear(screen.getByLabelText("Range"));
+    await userEvent.type(screen.getByLabelText("Range"), "10.8.0.0/24");
+    await userEvent.click(screen.getByRole("button", { name: "Add" }));
+    expect(screen.getByText("10.8.0.0/24 is WireGuard · 10.8.0.0/24 above: tick it there.")).toBeInTheDocument();
+    await userEvent.clear(screen.getByLabelText("Range"));
+
+    // A wider range added later takes the narrower ones in: only it is saved.
+    await userEvent.type(screen.getByLabelText("Range"), "192.168.0.0/16");
+    await userEvent.click(screen.getByRole("button", { name: "Add" }));
+    expect(screen.getByLabelText(/Your home network/)).toBeDisabled();
+    await proceed();
+    await proceed();
+    await userEvent.click(screen.getByRole("button", { name: "Turn on and add my phone" }));
+    await waitFor(() => expect(writes.filter((write) => write.path === "/api/photo-sync/networks")).toEqual([
+      { path: "/api/photo-sync/networks", method: "POST", body: { cidr: "192.168.0.0/16", label: "" } }
+    ]));
   });
 
   it("changes nothing when closed", async () => {

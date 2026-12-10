@@ -103,6 +103,24 @@ describe("the gate", () => {
     expect(() => addSyncNetwork("192.168.1.0/24", null, "admin")).toThrow(/already/);
   });
 
+  it("refuses a range a listed network already covers, but takes a wider one", () => {
+    addSyncNetwork("192.168.1.0/24", "Home", "admin");
+    // The same range written from one of its addresses, and a part of it.
+    expect(() => addSyncNetwork("192.168.1.7/24", null, "admin")).toThrow(/already covered by Home \(192\.168\.1\.0\/24\)/);
+    expect(() => addSyncNetwork("192.168.1.128/25", null, "admin")).toThrow(/already covered/);
+    addSyncNetwork("192.168.0.0/16", "Whole house", "admin");
+    addSyncNetwork("fd00::/64", null, "admin");
+    expect(() => addSyncNetwork("fd00::/80", null, "admin")).toThrow(/already covered/);
+  });
+
+  it("copies no trusted network a listed one already covers", () => {
+    addSyncNetwork("10.0.0.0/8", "Everything", "admin");
+    addTrustedNetwork("10.8.0.0/24", "VPN", "admin");
+    addTrustedNetwork("192.168.1.0/24", "Home", "admin");
+    addTrustedNetwork("192.168.1.1/24", "Home again", "admin");
+    expect(copyTrustedNetworks("admin")).toBe(1);
+  });
+
   it("copies trusted networks once, with their labels, and leaves the lists apart", () => {
     addTrustedNetwork("192.168.1.0/24", "Home", "admin");
     addTrustedNetwork("10.8.0.0/24", "VPN", "admin");
