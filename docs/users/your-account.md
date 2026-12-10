@@ -91,6 +91,7 @@ theme follows you to your phone.
 | **iSputnik Light** | The house light theme — soft paper and green |
 | **Orbit** | Deep navy with a teal accent and Earth from orbit behind Home |
 | **Thanksgiving** | Warm autumn browns with an amber accent, serif headings and a lake at sunset behind Home |
+| **Christmas** | Deep evergreen with gold accents, serif headings and a snowy lakeside cabin with Christmas lights behind Home |
 | **Plain Dark** | Deep blue-black with a cyan accent, no scene artwork |
 | **Plain Light** | Neutral light greys, if you'd rather the app got out of the way |
 | **Minimalist** | Platinum grey and black ink, like a certain beige computer |

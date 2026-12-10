@@ -628,7 +628,8 @@ button.document-card {
 }
 
 :root[data-theme="orbit"] .document-action.is-primary,
-:root[data-theme="thanksgiving"] .document-action.is-primary {
+:root[data-theme="thanksgiving"] .document-action.is-primary,
+:root[data-theme="christmas"] .document-action.is-primary {
   color: #04121c;
   background: var(--mint);
 }

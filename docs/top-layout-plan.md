@@ -53,6 +53,11 @@ change, so existing accounts keep what they chose.
 **Thanksgiving** is an eighth: warm browns, an amber accent, serif headings and an autumn
 lake at sunset, on the same terms as Earth.
 
+**Christmas** follows the same seasonal treatment: deep evergreen, candlelight gold,
+cranberry details, serif headings and a snowy lakeside cabin with Christmas lights.
+Both seasonal scenes fade out below Home's greeting, stay dimmed on browse pages,
+and stay out of the control panel and Classic layout.
+
 ## Games
 
 The games (isputnik.games, behind `/games`) wear this bar too, as their own copy of it
@@ -62,6 +67,8 @@ asks home's `/api/setup/status`, `/api/video/status` and `/api/home/libraries` f
 Media list. A change to this bar wants the same change there. Games carries the Orbit
 and Thanksgiving palettes (not their pictures), so the gateway sends every theme by its
 own name; release a games version with them before a home that sends them.
+Christmas is also forwarded by name; companion apps need their own Christmas palette
+to render it (the palette and scene added here belong to home).
 
 ## Classic
 

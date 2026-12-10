@@ -46,7 +46,7 @@ export function identityHeaders(user: User, secret: string, forwarded: Forwarded
     "x-isputnik-user-name": encodeURIComponent(user.display_name),
     "x-isputnik-user-role": user.role,
     "x-isputnik-user-lang": user.language,
-    // Every theme by its own name: the games wear all of home's, Orbit and Thanksgiving too.
+    // Forward the preference by name; companion apps provide their own palettes.
     "x-isputnik-user-theme": user.theme,
     "x-isputnik-client-ip": forwarded.ip,
     "x-isputnik-request-id": forwarded.requestId

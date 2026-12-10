@@ -343,6 +343,11 @@ a.icon-button svg {
   background: var(--mint);
 }
 
+:root[data-theme="christmas"] .primary-button:not(.danger) {
+  color: var(--canvas);
+  background: var(--mint);
+}
+
 :root[data-theme="plain-light"] .primary-button:not(.danger) {
   color: #ffffff;
   background: #7c3aed;

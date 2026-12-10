@@ -27,16 +27,20 @@
   mask-image: linear-gradient(180deg, #000 62%, transparent);
 }
 
-/* Thanksgiving's autumn lake, on the same terms as Orbit's Earth: dimmed and fixed on
-   most pages; on Home full strength at the top, scrolling away into the dark. */
-:root[data-theme="thanksgiving"] .orbit-shell .scene-page::before {
+/* Seasonal lakes, on the same terms as Orbit's Earth: dimmed and fixed on most
+   pages; on Home full strength at the top, scrolling away into the dark. */
+:root:is([data-theme="thanksgiving"], [data-theme="christmas"]) .orbit-shell .scene-page::before {
   display: block;
   background-image: url("../assets/backgrounds/thanksgiving-autumn.webp");
   background-position: top center;
   opacity: 0.3;
 }
 
-:root[data-theme="thanksgiving"] .orbit-shell .scene-page:has(.orbit-home)::before {
+:root[data-theme="christmas"] .orbit-shell .scene-page::before {
+  background-image: url("../assets/backgrounds/christmas-winter.webp");
+}
+
+:root:is([data-theme="thanksgiving"], [data-theme="christmas"]) .orbit-shell .scene-page:has(.orbit-home)::before {
   bottom: auto;
   height: min(100vh, 56vw);
   background-attachment: scroll;
@@ -44,27 +48,27 @@
   mask-image: linear-gradient(180deg, #000 62%, transparent);
 }
 
-/* The greeting sits on bright leaves. */
-:root[data-theme="thanksgiving"] .orbit-hello {
-  text-shadow: 0 2px 14px rgba(23, 11, 6, 0.85);
+/* Keep the greeting readable against leaves, snow and lantern light. */
+:root:is([data-theme="thanksgiving"], [data-theme="christmas"]) .orbit-hello {
+  text-shadow: 0 2px 14px color-mix(in srgb, var(--canvas) 85%, transparent);
 }
 
-:root[data-theme="thanksgiving"] .orbit-hello p {
+:root:is([data-theme="thanksgiving"], [data-theme="christmas"]) .orbit-hello p {
   color: var(--ink);
 }
 
 /* Cards let a little of the picture through, as they do on Orbit. */
-:root[data-theme="thanksgiving"] .orbit-card:not(.orbit-continue) {
+:root:is([data-theme="thanksgiving"], [data-theme="christmas"]) .orbit-card:not(.orbit-continue) {
   background: color-mix(in srgb, var(--surface) 86%, transparent);
 }
 
-:root[data-theme="thanksgiving"] .orbit-hello h1,
-:root[data-theme="thanksgiving"] .orbit-hello p,
-:root[data-theme="thanksgiving"] .orbit-section-head h2,
-:root[data-theme="thanksgiving"] .orbit-card-eyebrow,
-:root[data-theme="thanksgiving"] .orbit-continue-copy strong,
-:root[data-theme="thanksgiving"] .orbit-memory-copy strong,
-:root[data-theme="thanksgiving"] .orbit-library-text strong {
+:root:is([data-theme="thanksgiving"], [data-theme="christmas"]) .orbit-hello h1,
+:root:is([data-theme="thanksgiving"], [data-theme="christmas"]) .orbit-hello p,
+:root:is([data-theme="thanksgiving"], [data-theme="christmas"]) .orbit-section-head h2,
+:root:is([data-theme="thanksgiving"], [data-theme="christmas"]) .orbit-card-eyebrow,
+:root:is([data-theme="thanksgiving"], [data-theme="christmas"]) .orbit-continue-copy strong,
+:root:is([data-theme="thanksgiving"], [data-theme="christmas"]) .orbit-memory-copy strong,
+:root:is([data-theme="thanksgiving"], [data-theme="christmas"]) .orbit-library-text strong {
   font-family: Georgia, "Times New Roman", serif;
 }
 
@@ -712,12 +716,12 @@
   color: var(--mint);
 }
 
-:root:is([data-theme="orbit"], [data-theme="thanksgiving"]) .orbit-continue {
+:root:is([data-theme="orbit"], [data-theme="thanksgiving"], [data-theme="christmas"]) .orbit-continue {
   --continue-accent: var(--mint);
 }
 
-:root[data-theme="thanksgiving"] .orbit-continue {
-  background: #27140b;
+:root:is([data-theme="thanksgiving"], [data-theme="christmas"]) .orbit-continue {
+  background: var(--surface);
 }
 
 .orbit-continue {

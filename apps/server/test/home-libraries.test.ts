@@ -93,6 +93,7 @@ describe("the Orbit theme", () => {
   it("can be chosen", () => {
     expect(THEME_PREFERENCES).toContain("orbit");
     expect(THEME_PREFERENCES).toContain("thanksgiving");
+    expect(THEME_PREFERENCES).toContain("christmas");
   });
 
   it("reaches the apps by its own name", () => {

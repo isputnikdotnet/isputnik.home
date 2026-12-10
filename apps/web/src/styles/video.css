@@ -255,12 +255,12 @@
   background: #0b1725;
 }
 
-:root:is([data-theme="orbit"], [data-theme="thanksgiving"], [data-theme="plain-dark"]) .video-banner {
+:root:is([data-theme="orbit"], [data-theme="thanksgiving"], [data-theme="christmas"], [data-theme="plain-dark"]) .video-banner {
   --banner-accent: var(--mint);
 }
 
-:root[data-theme="thanksgiving"] .video-banner {
-  background: #27140b;
+:root:is([data-theme="thanksgiving"], [data-theme="christmas"]) .video-banner {
+  background: var(--surface);
 }
 
 /* No picture to show: only as tall as its words. */

@@ -122,7 +122,7 @@
   --shadow: rgba(0, 0, 0, 0.22);
 }
 
-/* Derived tokens: one definition for all five themes, built from each theme's
+/* Derived tokens: one definition for all themes, built from each theme's
    palette above. A var() inside a custom property resolves on :root, so a scope
    that restates --ink (the lightbox's dialogs) must restate these too. */
 :root {
@@ -250,4 +250,27 @@
   --warning: #f0a23c;
   --danger: #e0766b;
   --shadow: rgba(0, 0, 0, 0.55);
+}
+
+/* Christmas — evergreen, candlelight gold and cranberry, with warm ivory ink. */
+:root[data-theme="christmas"] {
+  color-scheme: dark;
+  --ink: #f7f0df;
+  --muted: #acc1b2;
+  --line: rgba(232, 189, 109, 0.24);
+  --canvas: #071510;
+  --surface: #10271e;
+  --surface-raised: #19382b;
+  --field: #0b1d16;
+  --hover: rgba(232, 189, 109, 0.1);
+  --active: rgba(232, 189, 109, 0.18);
+  --mint: #e8bd6d;
+  --gold: #e8bd6d;
+  --amber: #d89b53;
+  --rose: #e18b98;
+  --blue: #9fc7d5;
+  --success: #92c9a2;
+  --warning: #e8bd6d;
+  --danger: #e18b98;
+  --shadow: rgba(0, 8, 5, 0.55);
 }

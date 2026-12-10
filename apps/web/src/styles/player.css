@@ -114,6 +114,29 @@
   --player-primary-glow: color-mix(in srgb, var(--mint) 28%, transparent);
 }
 
+:root[data-theme="christmas"] .audio-player {
+  --player-panel-a: rgba(11, 29, 22, 0.97);
+  --player-panel-b: rgba(25, 56, 43, 0.93);
+  --player-panel-soft: rgba(7, 21, 16, 0.6);
+  --player-panel-muted: rgba(7, 21, 16, 0.46);
+  --player-field: rgba(11, 29, 22, 0.9);
+  --player-field-soft: rgba(25, 56, 43, 0.58);
+  --player-field-active: rgba(232, 189, 109, 0.18);
+  --player-track: rgba(232, 189, 109, 0.18);
+  --player-track-strong: rgba(232, 189, 109, 0.26);
+  --player-grid: rgba(247, 240, 223, 0.035);
+  --player-line-soft: rgba(247, 240, 223, 0.13);
+  --player-line-faint: rgba(247, 240, 223, 0.1);
+  --player-shadow: rgba(0, 0, 0, 0.36);
+  --player-thumb-ring: #071510;
+  --player-primary-ink: #071510;
+  --player-primary-start: var(--mint);
+  --player-primary-end: color-mix(in srgb, var(--mint) 76%, #84652d);
+  --player-primary-hover-start: color-mix(in srgb, var(--mint) 78%, white);
+  --player-primary-ring: color-mix(in srgb, var(--mint) 16%, transparent);
+  --player-primary-glow: color-mix(in srgb, var(--mint) 28%, transparent);
+}
+
 :root[data-theme="plain-light"] .audio-player {
   --player-panel-a: rgba(255, 255, 255, 0.96);
   --player-panel-b: rgba(241, 245, 249, 0.92);
