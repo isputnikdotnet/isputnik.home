@@ -133,6 +133,9 @@ so that a retry or a reinstall never makes a second copy.
    phase. Until then a personal library is never scanned. Faces are the most sensitive data the app derives. When the owner turns it on,
    people found there are visible to the owner only; a face never links a personal photo into a
    family member's People page.
+   *Amended 2026-12-11 by [personal-faces-plan.md](personal-faces-plan.md) (agreed, not built):
+   one People for the family, each viewer seeing faces only on photos they can open, and private
+   names in place of private people.*
 
 6. **A device token, sent as Basic auth.** New scope `photo-sync` in `core/api-tokens.ts`: one
    token per device, labelled with the device name, bound to its owner's personal library. User
