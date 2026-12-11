@@ -419,6 +419,11 @@ export function galleryPersonHref(personId: string): string {
   return `/gallery/people/${encodeURIComponent(personId)}`;
 }
 
+/** Duplicate cleanup for a photo library's manager, outside the control panel. */
+export function galleryDuplicatesHref(): string {
+  return "/gallery/duplicates";
+}
+
 export function galleryInboxHref(libraryId: string | null): string {
   return libraryId ? `/gallery/inbox/${encodeURIComponent(libraryId)}` : "/gallery/inbox";
 }
@@ -536,6 +541,7 @@ export type Route =
   | { name: "galleryAsset"; id: string }
   | { name: "galleryFolder"; folder: string; libraryId: string | null }
   | { name: "galleryInbox"; libraryId: string | null }
+  | { name: "galleryDuplicates" }
   /** Review mode over one Inbox, optionally one delivery (`folder`; "" = the root). */
   | { name: "galleryReview"; libraryId: string; folder: string | null }
   /** Review mode over an album someone sent with "Ask for notes"; `from` is the
@@ -727,6 +733,8 @@ export function getRoute(): Route {
       folder: new URLSearchParams(window.location.search).get("folder")
     };
   }
+
+  if (/^\/gallery\/duplicates\/?$/.test(path)) return { name: "galleryDuplicates" };
 
   // The Photo Inbox review page, with or without a particular Inbox named.
   const galleryInboxMatch = path.match(/^\/gallery\/inbox(?:\/([^/]+))?\/?$/);

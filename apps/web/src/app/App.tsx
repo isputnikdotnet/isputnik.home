@@ -73,6 +73,7 @@ const StoryDetailPage = lazy(() => import("../features/stories/StoryDetailPage")
 const StoryCollectionPage = lazy(() => import("../features/stories/StoryCollectionPage").then((m) => ({ default: m.StoryCollectionPage })));
 const StoryEditorPage = lazy(() => import("../features/stories/StoryEditorPage").then((m) => ({ default: m.StoryEditorPage })));
 const GalleryPage = lazy(() => import("../features/gallery/GalleryPage").then((m) => ({ default: m.GalleryPage })));
+const GalleryDuplicatesPage = lazy(() => import("../features/gallery/GalleryDuplicatesPage").then((m) => ({ default: m.GalleryDuplicatesPage })));
 const PhotoInboxPage = lazy(() => import("../features/gallery/PhotoInboxPage").then((m) => ({ default: m.PhotoInboxPage })));
 const ReviewPage = lazy(() => import("../features/gallery/review/ReviewPage").then((m) => ({ default: m.ReviewPage })));
 const FamilyTreePage = lazy(() => import("../features/familytree/FamilyTreePage").then((m) => ({ default: m.FamilyTreePage })));
@@ -567,6 +568,10 @@ export function App() {
 
     if (route.name === "galleryPerson") {
       return <GalleryPage view="people" initialPersonId={route.id} />;
+    }
+
+    if (route.name === "galleryDuplicates") {
+      return <GalleryDuplicatesPage />;
     }
 
     if (route.name === "galleryInbox") {

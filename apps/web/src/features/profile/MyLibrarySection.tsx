@@ -1,6 +1,6 @@
 import { useCallback, useContext, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { BarChart3, Copy, FolderOpen } from "lucide-react";
+import { BarChart3, FolderOpen } from "lucide-react";
 import { api } from "../../api";
 import { galleryLibraryHref, memberHref, navigate } from "../../router";
 import { SessionContext } from "../../app/SessionContext";
@@ -10,7 +10,6 @@ import { MessageBox } from "../../shared/MessageBox";
 import { formatBytes } from "../../shared/utils";
 import { PhonesSection } from "./PhonesSection";
 import { BackupActivity } from "./BackupActivity";
-import { FamilyCopies } from "./FamilyCopies";
 import { ConvertPersonalLibrary } from "./ConvertPersonalLibrary";
 import { useQueryPage } from "../../shared/useQueryPage";
 
@@ -51,13 +50,12 @@ export function MyLibrarySection() {
     }
   }, [t]);
 
-  useEffect(() => { if (page !== "backup" && page !== "copies") void load(); }, [load, page]);
+  useEffect(() => { if (page !== "backup") void load(); }, [load, page]);
 
   const library = view?.library ?? null;
   const limit = view?.sizeLimitBytes ?? null;
 
   if (page === "backup") return <BackupActivity onBack={() => go(null)} />;
-  if (page === "copies") return <FamilyCopies onBack={() => go(null)} />;
 
   return (
     <section className="opds-access" aria-labelledby="my-library-heading">
@@ -108,10 +106,6 @@ export function MyLibrarySection() {
             <Button variant="secondary" onClick={() => go("backup")}>
               <BarChart3 size={16} aria-hidden="true" />
               {t("profile.backupActivity.title")}
-            </Button>
-            <Button variant="secondary" onClick={() => go("copies")}>
-              <Copy size={16} aria-hidden="true" />
-              {t("profile.familyCopies.title")}
             </Button>
           </div>
           <PhonesSection key={library.id} />

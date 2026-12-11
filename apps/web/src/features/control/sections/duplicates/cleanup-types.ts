@@ -106,11 +106,25 @@ export interface LibraryOption {
   pendingCount: number;
 }
 
+/** Another person's running cleanup, as an admin is told of it. */
+export interface OtherCleanup {
+  id: string;
+  ownerName: string;
+  status: DuplicateJob["status"];
+  /** A Photo Inbox check rather than someone's own cleanup. */
+  inbox: boolean;
+  lastActivityAt: string;
+  /** Whether the admin may open it: every library in it is one they could choose. */
+  readable: boolean;
+}
+
 export interface JobsPayload {
   activeJob: DuplicateJob | null;
   isOwner: boolean;
   libraries: LibraryOption[];
   history: DuplicateJob[];
+  /** Admins only: other people's running cleanups. */
+  others?: OtherCleanup[];
 }
 
 export interface SnapshotFolder {
@@ -248,7 +262,7 @@ export interface ResultsPage {
   isOwner: boolean;
 }
 
-export const EMPTY_PAYLOAD: JobsPayload = { activeJob: null, isOwner: false, libraries: [], history: [] };
+export const EMPTY_PAYLOAD: JobsPayload = { activeJob: null, isOwner: false, libraries: [], history: [], others: [] };
 export const EMPTY_RESULTS: ResultsPage = {
   results: [], total: 0, allResults: 0,
   sweep: { results: 0, copies: 0, bytes: 0 },

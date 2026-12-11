@@ -182,17 +182,11 @@ twice. How it works, and what deleting does, is in
 ## Copies already in a family library
 
 Photos you had before (an adopted Immich library, an old phone backup) are often already in a
-family library too. **Profile › My library › Copies in family libraries** finds them: every file
-in My library that is byte for byte the same as one in a family library you can open, and where
-that copy is.
-
-- **Check now** reads the files that could match. The first check of a large library takes a
-  while; later ones read only what is new or changed.
-- Tick the copies to remove, or use **Delete all copies**. Only *your* copies go, to the Recycle
-  Bin, where you can restore them. The family copies are never touched, and each file is compared
-  again just before it is deleted.
-- Tags, albums and people you marked on your copy are not carried over to the family copy.
-- Only you see this list. Your administrator's duplicate cleanup never looks inside My library.
+family library too. **Gallery → Find duplicates** compares My library with the other libraries
+you manage, side by side, and moves the copies you pick to the Recycle Bin — see
+[Duplicate cleanup](duplicate-cleanup.md). Only you see what it finds in My library; your
+administrator's cleanups never look inside it. To compare it with a library you can only view,
+turn it into an ordinary library first (above), so an administrator can.
 
 ## Is it working?
 

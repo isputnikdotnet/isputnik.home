@@ -3,14 +3,14 @@
 // `inboxLibraryId`); this module is what queues one when a delivery lands and
 // what the Inbox page reads to say "12 new, 3 look like copies".
 //
-// Two constraints shape it. There is ONE active cleanup install-wide (the partial
-// unique index on duplicate_jobs), so a check that would collide with someone's
-// cleanup is simply not started — the page says so and offers to try later. And
-// a job needs an owner: the admin who triggered it when there is one, otherwise
-// the admin who created the Inbox library.
+// Two constraints shape it. Each Inbox has at most one active check, beside anyone's
+// own cleanup (jobs.ts); a delivery re-runs it rather than piling up checks. And a job
+// needs an owner: the admin who triggered it when there is one, otherwise the admin
+// who created the Inbox library — always an admin, because a check compares the
+// Inbox with every ordinary library, and its owner sees what it found.
 import { db } from "../../../../db.js";
 import { isPhotoInboxLibrary } from "../system-libraries.js";
-import { activeJob, createJob, galleryLibraryOptions, refreshInboxScope, type DuplicateJob } from "./jobs.js";
+import { activeInboxCheck, createJob, galleryLibraryOptions, refreshInboxScope, type DuplicateJob } from "./jobs.js";
 import { startJobScan } from "./job-scan.js";
 import { processDuplicateScanQueue } from "./scan-queue.js";
 import type { LibraryRow } from "../../../../db/rows.js";
@@ -30,9 +30,8 @@ export function queueInboxCheck(inboxLibraryId: string, userId?: string): InboxC
   ).get(inboxLibraryId) as { n: number }).n;
   if (waiting === 0) return { queued: false, reason: "empty" };
 
-  const current = activeJob();
+  const current = activeInboxCheck(inboxLibraryId);
   if (current) {
-    if (current.inboxLibraryId !== inboxLibraryId) return { queued: false, reason: "busy", jobId: current.id };
     if (current.status === "scanning" || current.status === "processing") {
       return { queued: false, reason: "running", jobId: current.id };
     }
@@ -47,7 +46,7 @@ export function queueInboxCheck(inboxLibraryId: string, userId?: string): InboxC
     return { queued: true, jobId: current.id };
   }
 
-  const owner = userId ?? (db.prepare("SELECT created_by FROM libraries WHERE id = ?").get(inboxLibraryId) as Pick<LibraryRow, "created_by"> | undefined)?.created_by;
+  const owner = checkOwner(inboxLibraryId, userId);
   if (!owner) return { queued: false, reason: "refused", detail: "no owner" };
 
   // Every other library is where a twin may be; the Inbox itself is added by the
@@ -67,6 +66,18 @@ export function queueInboxCheck(inboxLibraryId: string, userId?: string): InboxC
   return { queued: true, jobId: created.job.id };
 }
 
+const isAdmin = (userId: string | null | undefined): boolean => !!userId
+  && (db.prepare("SELECT role FROM users WHERE id = ? AND deleted_at IS NULL").get(userId) as { role: string } | undefined)?.role === "admin";
+
+/** Who owns a new check: the admin who asked, else the admin who made the Inbox, else
+ *  the first admin. Never someone else — see the top of this file. */
+function checkOwner(inboxLibraryId: string, userId?: string): string | null {
+  if (isAdmin(userId)) return userId!;
+  const creator = (db.prepare("SELECT created_by FROM libraries WHERE id = ?").get(inboxLibraryId) as Pick<LibraryRow, "created_by"> | undefined)?.created_by;
+  if (isAdmin(creator)) return creator!;
+  return (db.prepare("SELECT id FROM users WHERE role = 'admin' AND deleted_at IS NULL AND is_active = 1 ORDER BY created_at LIMIT 1").get() as { id: string } | undefined)?.id ?? null;
+}
+
 export interface InboxCheckView {
   jobId: string;
   status: DuplicateJob["status"];
@@ -80,12 +91,11 @@ export interface InboxCheckView {
   scanCompletedAt: string | null;
 }
 
-/** What the Inbox page shows about its check: the job when it is this Inbox's,
- *  or the fact that another cleanup holds the one slot. */
+/** What the Inbox page shows about its check. `blockedBy` stays in the answer for the
+ *  page, but nothing blocks a check any more: each Inbox has its own. */
 export function inboxCheckView(inboxLibraryId: string, userId: string): { check: InboxCheckView | null; blockedBy: "other_job" | null } {
-  const current = activeJob();
+  const current = activeInboxCheck(inboxLibraryId);
   if (!current) return { check: null, blockedBy: null };
-  if (current.inboxLibraryId !== inboxLibraryId) return { check: null, blockedBy: "other_job" };
   return {
     check: {
       jobId: current.id,

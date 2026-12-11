@@ -1,6 +1,6 @@
 # Personal libraries, phone links and Duplicate cleanup — plan
 
-Status: agreed with the owner 2026-12-11. **Parts 1 and 2 built** (2026-12-11); part 3 in progress.
+Status: agreed with the owner 2026-12-11. **All three parts built** (2026-12-11).
 Companion to [photo-sync-plan.md](photo-sync-plan.md), [immich-migration-plan.md](immich-migration-plan.md)
 and [duplicate-detection.md](duplicate-detection.md). As in the other plans, decisions are recorded
 so they need not be argued again.
@@ -92,3 +92,22 @@ carries `linkable`. Each change is logged as `photo_sync.linked` / `photo_sync.u
   library; admins keep the control-panel entry.
 - Results are the runner's alone; an admin sees that a cleanup exists and may cancel it.
 - The 4.102.0 page (*Copies in family libraries*) is removed when this ships.
+
+**As built.**
+
+- `galleryLibraryOptions(user)` (`duplicates/jobs.ts`): an admin gets every ordinary gallery library
+  and their own personal one; anyone else the gallery libraries they manage. With no person, the
+  system's scope (every ordinary library), which the Photo Inbox check keeps.
+- One active cleanup per person and one active check per Inbox, checked in the transaction that
+  creates the job. Migration 099 drops the old one-per-server partial unique index (a unique index
+  per owner would have broken deleting an Inbox, whose check's `inbox_library_id` is SET NULL). An
+  Inbox check is always an admin's (`checkOwner` in `inbox-check.ts`).
+- `mayRead(job, user)`: the owner, or an admin when every library in the job is in their own scope.
+  Every job route starts with a guard (`read` · `work` · `retire`); a job you may not read is a 404.
+  Working needs the owner to still manage every library in it (`out_of_scope`, 403). Handing a job
+  over stays admin-only and is refused to someone outside its scope or with a cleanup of their own.
+- The routes refuse a linked display and an admin's preview as a member, and anyone who manages no
+  gallery library. `GET …/duplicate-jobs/access` answers whether to show **Find duplicates**
+  (`/gallery/duplicates`, `GalleryDuplicatesPage.tsx`) in the Gallery's navigation — non-admins only.
+- The page takes `?job=` (the Inbox page's Review link uses it); an admin's payload carries `others`
+  (`OtherCleanups.tsx`: Open when readable, Cancel always).

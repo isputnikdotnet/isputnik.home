@@ -113,3 +113,14 @@
   gap: 14px;
 }
 
+
+/* Other people's running cleanups, as an admin is told of them (OtherCleanups.tsx). */
+.dup-others { display: grid; gap: 8px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 8px; background: color-mix(in srgb, var(--surface-raised) 82%, transparent); }
+.dup-others h2 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 1rem; }
+.dup-others ul { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.dup-others li { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.dup-others-who { display: grid; flex: 1 1 220px; min-width: 0; }
+
+/* The Gallery's own Find duplicates page (GalleryDuplicatesPage.tsx): its back link sits
+   at the start of the column instead of stretching across it. */
+.gallery-duplicates-page > .control-page-back { justify-self: start; }

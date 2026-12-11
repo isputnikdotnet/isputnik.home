@@ -154,9 +154,7 @@ export async function hashDuplicateCandidates(
   return hashCandidateRows(scanCandidates(scope), onProgress);
 }
 
-/** The pass itself, over rows chosen by the caller — a cleanup reads the size-gated
- *  candidates above, Profile › My library's copy check reads only the files that could
- *  match across its two sides (personal/family-copies.ts). */
+/** The pass itself, over rows chosen by the caller (the size-gated candidates above). */
 export async function hashCandidateRows(
   rows: CandidateRow[],
   onProgress?: (processed: number, total: number) => void

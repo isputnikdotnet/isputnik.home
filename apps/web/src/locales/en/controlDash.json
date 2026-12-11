@@ -819,7 +819,16 @@
     "badgeIncoming": "Incoming",
     "followOnTasks": "Follow it on Tasks",
     "seeRemovedInBin_one": "See the {{count}} copy it removed in the Recycle Bin",
-    "seeRemovedInBin_other": "See the {{count}} copies it removed in the Recycle Bin"
+    "seeRemovedInBin_other": "See the {{count}} copies it removed in the Recycle Bin",
+    "others": {
+      "title": "Other cleanups running",
+      "inbox": "Photo Inbox check ({{name}})",
+      "private": "theirs alone",
+      "open": "Open",
+      "cancel": "Cancel…",
+      "cancelTitle": "Cancel {{name}}'s cleanup?",
+      "cancelBody": "It covers libraries they manage. You can stop it, but not see what it found."
+    }
   },
   "overview": {
     "allClearTitle": "Everything is running",

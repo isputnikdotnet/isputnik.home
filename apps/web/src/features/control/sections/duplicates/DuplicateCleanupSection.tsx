@@ -24,6 +24,7 @@ import { useEffect, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { Briefcase, Replace, Search, SlidersHorizontal, Trash2, TriangleAlert } from "lucide-react";
 import { api, ApiError, type PublicUser } from "../../../../api";
+import { queryParam, replaceQuery } from "../../../../router";
 import { formatBytes } from "../../../../shared/utils";
 import { MessageBox } from "../../../../shared/MessageBox";
 import { Button } from "../../../../shared/Button";
@@ -35,6 +36,7 @@ import { SortMenu } from "../../../../shared/SortMenu";
 import { CleanupHero, JobCard } from "./CleanupJobCard";
 import { CleanupWizard } from "./CleanupWizard";
 import { CleanupResultCard } from "./CleanupResultCard";
+import { OtherCleanups } from "./OtherCleanups";
 import {
   EMPTY_PAYLOAD, EMPTY_RESULTS, RESULT_SECTIONS, folderLabel,
   keeperFolders, reviewFilters, sectionHeading, sectionQuery, sortOrders, typeFilters,
@@ -45,7 +47,17 @@ import {
 import "../../../../styles/duplicates.css";
 import { ControlBackBar } from "../../ControlBackBar";
 
-export function DuplicateCleanupSection({ currentUser }: { currentUser: PublicUser }) {
+// Since 2026-12-11 everyone who manages a photo library has their own cleanup over the
+// libraries they manage (docs/library-ownership-duplicates-plan.md, part 3). The page
+// opens on the person's own; `?job=` opens another they may read (an Inbox check, an
+// admin's look at someone's). `standalone`: drawn on the Gallery's own page for
+// managers who aren't admins, without the control panel's back line.
+const jobsUrl = (): string => {
+  const asked = queryParam("job");
+  return `/api/library/gallery/duplicate-jobs${asked ? `?job=${encodeURIComponent(asked)}` : ""}`;
+};
+
+export function DuplicateCleanupSection({ currentUser, standalone = false }: { currentUser: PublicUser; standalone?: boolean }) {
   const { t } = useTranslation(["common", "controlDash"]);
   const [payload, setPayload] = useState<JobsPayload>(EMPTY_PAYLOAD);
   const [results, setResults] = useState<ResultsPage>(EMPTY_RESULTS);
@@ -83,7 +95,7 @@ export function DuplicateCleanupSection({ currentUser }: { currentUser: PublicUs
   const busy = busyId !== "";
 
   const load = async () => {
-    setPayload(await api<JobsPayload>("/api/library/gallery/duplicate-jobs"));
+    setPayload(await api<JobsPayload>(jobsUrl()));
   };
 
   // The filters as the API takes them, built in one place and used by both the listing
@@ -110,7 +122,7 @@ export function DuplicateCleanupSection({ currentUser }: { currentUser: PublicUs
   // One round trip for the job, one for its page of results — never two of either,
   // which is what a naive load()-then-read-it-again would cost on every action.
   const reload = async () => {
-    const current = await api<JobsPayload>("/api/library/gallery/duplicate-jobs");
+    const current = await api<JobsPayload>(jobsUrl());
     setPayload(current);
     if (current.activeJob && current.activeJob.status !== "draft") await loadResults(current.activeJob.id);
     else setResults(EMPTY_RESULTS);
@@ -282,7 +294,7 @@ export function DuplicateCleanupSection({ currentUser }: { currentUser: PublicUs
   return (
     <>
       {/* Its own hero instead of ControlSectionHead, so it draws the back line itself. */}
-      <ControlBackBar section="duplicateCleanup" />
+      {!standalone && <ControlBackBar section="duplicateCleanup" />}
       <div className="dup-cleanup-top">
         <CleanupHero />
 
@@ -310,6 +322,20 @@ export function DuplicateCleanupSection({ currentUser }: { currentUser: PublicUs
             </Button>
           </div>
         )}
+
+        <OtherCleanups
+          others={payload.others ?? []}
+          onOpen={(id) => { replaceQuery("job", id); setPage(1); void reload().catch((err) => setError(err instanceof Error ? err.message : t("controlDash:dupes.loadFailed"))); }}
+          onCancel={async (id) => {
+            try {
+              await api(`/api/library/gallery/duplicate-jobs/${id}/cancel`, { method: "POST", body: JSON.stringify({}) });
+              await reload();
+              return { ok: true };
+            } catch (err) {
+              return { ok: false, error: err instanceof Error ? err.message : undefined };
+            }
+          }}
+        />
 
         {job && (
           <JobCard

@@ -8,11 +8,18 @@
 // So a job is the opposite kind of thing:
 //
 //   * It has an OWNER. Only they may change it or act on it; another admin sees the
-//     job and its status and nothing else. An admin may cancel, delete, or take it
+//     job and its status, and its results only when every library in it is one that
+//     admin could choose too (`mayRead`). An admin may cancel, delete, or take it
 //     over — a family server where the one person who started a cleanup went on
 //     holiday should not be stuck.
-//   * There is at most ONE active job, enforced by a partial unique index rather than
-//     by a check that two browser tabs can race.
+//   * Anyone who MANAGES a gallery library may run one, over the libraries they manage
+//     (docs/library-ownership-duplicates-plan.md, part 3): managers may delete there
+//     already, so nothing new is granted. An admin's choice is every ordinary library
+//     and their own personal one — never someone else's.
+//   * Each person has at most ONE active cleanup, and each Photo Inbox at most one
+//     active check. Checked inside the transaction that creates the job: SQLite takes
+//     one writer at a time, so two tabs can't both pass it. (It was one job per server,
+//     by a partial unique index, until 2026-12-11.)
 //   * Its results are a SNAPSHOT, written by the scan into the job's own tables
 //     (phase 2). It never points at a cache id, because the older pages remain
 //     available and a Rebuild pressed on one of them would empty the job.
@@ -26,6 +33,7 @@
 import { nanoid } from "nanoid";
 import { db } from "../../../../db.js";
 import { parsePolicy } from "../../../../core/permissions.js";
+import { canUserManageLibraryMembers } from "../../shared/library-access.js";
 import { locksByLibrary, lockCoveredIn } from "../../shared/folder-locks.js";
 import { duplicateCandidateCount, duplicatePendingCount } from "./items.js";
 import type { FolderPreferenceMode } from "./keeper.js";
@@ -136,17 +144,31 @@ export interface GalleryLibraryOption {
   pendingCount: number;
 }
 
-/** Every gallery library, with what a job may do to it and what scanning it would cost.
- *  The wizard's step 1 list, and the counts its summary quotes before you press Run
- *  scan — pure SQL, no disk, so it is safe to compute on every page load. */
-export function galleryLibraryOptions(): GalleryLibraryOption[] {
-  const rows = db.prepare(`
-    SELECT id, name, source_path, policy_json, role FROM libraries
-    -- Never a personal library (docs/photo-sync-plan.md, decision 3): a cleanup is an
-    -- admin's tool, and its results would show the admin what is inside. Nor may an
-    -- Inbox check tell a reviewer that a twin sits in someone's personal library.
-    WHERE type = 'gallery' AND personal_user_id IS NULL ORDER BY name COLLATE NOCASE
-  `).all() as Pick<LibraryRow, "id" | "name" | "source_path" | "policy_json" | "role">[];
+/** Who a cleanup is for: the person running it, as the permission checks need them. */
+export interface CleanupUser {
+  id: string;
+  role: string;
+}
+
+/** The gallery libraries a cleanup may compare, with what a job may do to each and what
+ *  scanning it would cost. The wizard's step 1 list, and the counts its summary quotes
+ *  before you press Run scan — no disk, so it is safe to compute on every page load.
+ *
+ *  For a person: an admin gets every ordinary library and their own personal one; anyone
+ *  else the libraries they manage (a personal library is its owner's to manage). With no
+ *  person, the system's own scope — every ordinary library — for the Photo Inbox check,
+ *  which must never tell a reviewer that a twin sits in someone's personal library. */
+export function galleryLibraryOptions(user?: CleanupUser): GalleryLibraryOption[] {
+  const all = db.prepare(`
+    SELECT id, name, source_path, policy_json, role, personal_user_id FROM libraries
+    WHERE type = 'gallery' ORDER BY name COLLATE NOCASE
+  `).all() as Pick<LibraryRow, "id" | "name" | "source_path" | "policy_json" | "role" | "personal_user_id">[];
+  const rows = all.filter((row) => {
+    if (!user) return row.personal_user_id == null;
+    if (row.personal_user_id != null && row.personal_user_id !== user.id) return false;
+    if (user.role === "admin") return true;
+    return canUserManageLibraryMembers({ id: row.id }, user.id, user.role);
+  });
   return rows.map((row) => ({
     id: row.id,
     name: row.name,
@@ -321,25 +343,51 @@ export function getJob(id: string): DuplicateJob | null {
   return row ? hydrate(row) : null;
 }
 
-/** The one active job, whoever owns it — what the page opens on. */
+const ACTIVE_SQL = "status IN ('draft', 'scanning', 'review', 'processing', 'paused')";
+
+/** Some active job, whoever owns it. */
 export function activeJob(): DuplicateJob | null {
-  const row = db.prepare(`
-    SELECT * FROM duplicate_jobs
-    WHERE status IN ('draft', 'scanning', 'review', 'processing', 'paused')
-    LIMIT 1
-  `).get() as JobRow | undefined;
+  const row = db.prepare(`SELECT * FROM duplicate_jobs WHERE ${ACTIVE_SQL} ORDER BY created_at LIMIT 1`).get() as JobRow | undefined;
   return row ? hydrate(row) : null;
 }
 
-/** Finished jobs, newest first — the history strip under the active-job card. */
-export function recentJobs(limit = 10): DuplicateJob[] {
+/** What a person's page opens on: their own active cleanup, else their own active
+ *  Photo Inbox check. */
+export function activeJobOf(userId: string): DuplicateJob | null {
+  const row = db.prepare(`
+    SELECT * FROM duplicate_jobs WHERE owner_user_id = ? AND ${ACTIVE_SQL}
+    ORDER BY (inbox_library_id IS NOT NULL), created_at LIMIT 1
+  `).get(userId) as JobRow | undefined;
+  return row ? hydrate(row) : null;
+}
+
+/** The active check of one Photo Inbox, whoever owns it. */
+export function activeInboxCheck(inboxLibraryId: string): DuplicateJob | null {
+  const row = db.prepare(`SELECT * FROM duplicate_jobs WHERE inbox_library_id = ? AND ${ACTIVE_SQL} LIMIT 1`)
+    .get(inboxLibraryId) as JobRow | undefined;
+  return row ? hydrate(row) : null;
+}
+
+/** Every active job but this person's own — what an admin is told is running. */
+export function activeJobsOfOthers(userId: string): DuplicateJob[] {
+  const rows = db.prepare(`SELECT * FROM duplicate_jobs WHERE owner_user_id != ? AND ${ACTIVE_SQL} ORDER BY created_at`)
+    .all(userId) as JobRow[];
+  return rows.map(hydrate);
+}
+
+/** Finished jobs, newest first — the history strip under the active-job card. With a
+ *  person, only those they may read (`mayRead`). */
+export function recentJobs(limit = 10, user?: CleanupUser): DuplicateJob[] {
   const rows = db.prepare(`
     SELECT * FROM duplicate_jobs
     WHERE status IN ('completed', 'failed', 'cancelled')
     ORDER BY COALESCE(completed_at, updated_at) DESC
     LIMIT ?
-  `).all(limit) as JobRow[];
-  return rows.map(hydrate);
+  `).all(user ? limit * 5 : limit) as JobRow[];
+  const jobs = rows.map(hydrate);
+  if (!user) return jobs;
+  const scope = new Set(galleryLibraryOptions(user).map((library) => library.id));
+  return jobs.filter((job) => mayReadIn(job, user, scope)).slice(0, limit);
 }
 
 // ── Permission ──────────────────────────────────────────────────────────────
@@ -351,10 +399,29 @@ export function recentJobs(limit = 10): DuplicateJob[] {
 
 export const mayWork = (job: DuplicateJob, userId: string): boolean => job.ownerUserId === userId;
 
-/** Every route in this module is admin-only already, so "may retire" is: the owner,
- *  or any other admin stepping in. Kept as a function so the rule has one home. */
+/** "May retire" is: the owner, or any admin stepping in. Kept as a function so the
+ *  rule has one home. */
 export const mayRetire = (job: DuplicateJob, userId: string, isAdmin: boolean): boolean =>
   job.ownerUserId === userId || isAdmin;
+
+/** Whether every library the job compares is one this person could choose themselves. */
+export function withinScope(job: DuplicateJob, user: CleanupUser): boolean {
+  const scope = new Set(galleryLibraryOptions(user).map((library) => library.id));
+  return job.libraries.every((library) => scope.has(library.libraryId));
+}
+
+function mayReadIn(job: DuplicateJob, user: CleanupUser, scope: Set<string>): boolean {
+  if (job.ownerUserId === user.id) return true;
+  return user.role === "admin" && job.libraries.every((library) => scope.has(library.libraryId));
+}
+
+/** Who may see a job's results: its owner, and an admin when every library in it is one
+ *  they could choose too — never a job over someone else's personal library, nor a
+ *  manager's job, which is theirs alone. */
+export function mayRead(job: DuplicateJob, user: CleanupUser): boolean {
+  if (job.ownerUserId === user.id) return true;
+  return user.role === "admin" && withinScope(job, user);
+}
 
 // ── Writing ─────────────────────────────────────────────────────────────────
 
@@ -370,7 +437,10 @@ export type JobRefusal =
   // not_reviewable once and a crashed scan then reported "this cleanup is already
   // finished" — which is not merely unhelpful, it points at the wrong thing
   // entirely and buries the real message in a field nothing displayed.
-  | "scan_failed";
+  | "scan_failed"
+  // Someone who doesn't manage every library in the job: to hand it to, or the owner
+  // after losing a library.
+  | "out_of_scope";
 
 export type JobOutcome<T> = { ok: true; job: T } | { ok: false; refused: JobRefusal; detail?: string };
 
@@ -406,6 +476,9 @@ export function recordAction(input: {
 
 export interface CreateJobInput {
   ownerUserId: string;
+  /** Whose libraries it may compare (`galleryLibraryOptions`); left out, the system's
+   *  scope, as the Photo Inbox check uses. */
+  scope?: CleanupUser;
   libraryIds: string[];
   duplicateType?: DuplicateTypeScope;
   /** Required when duplicateType is "inbox": the Photo Inbox whose photos are checked. */
@@ -435,10 +508,18 @@ function storedScope(
 /** Start a draft. Its folder instructions start empty and are set in the wizard's
  *  second step: they belong to this cleanup and nothing else. */
 export function createJob(input: CreateJobInput): JobOutcome<DuplicateJob> {
-  const existing = activeJob();
+  return db.transaction((): JobOutcome<DuplicateJob> => createJobNow(input))();
+}
+
+function createJobNow(input: CreateJobInput): JobOutcome<DuplicateJob> {
+  // One active cleanup per person; one active check per Photo Inbox.
+  const existing = input.duplicateType === "inbox"
+    ? (input.inboxLibraryId ? activeInboxCheck(input.inboxLibraryId) : null)
+    : (db.prepare(`SELECT id FROM duplicate_jobs WHERE owner_user_id = ? AND inbox_library_id IS NULL AND ${ACTIVE_SQL} LIMIT 1`)
+      .get(input.ownerUserId) as { id: string } | undefined) ?? null;
   if (existing) return { ok: false, refused: "already_active", detail: existing.id };
 
-  const available = new Map(galleryLibraryOptions().map((library) => [library.id, library]));
+  const available = new Map(galleryLibraryOptions(input.scope).map((library) => [library.id, library]));
   const picked = input.libraryIds.filter((id) => available.has(id));
   if (picked.length === 0) return { ok: false, refused: "no_libraries" };
   const scope = storedScope(input.duplicateType ?? "folders", input.inboxLibraryId, available, picked);
@@ -510,13 +591,13 @@ export interface UpdateScopeInput {
   currentStep?: number;
 }
 
-export function updateJobScope(id: string, userId: string, input: UpdateScopeInput): JobOutcome<DuplicateJob> {
+export function updateJobScope(id: string, userId: string, input: UpdateScopeInput, chooser?: CleanupUser): JobOutcome<DuplicateJob> {
   const job = getJob(id);
   if (!job) return { ok: false, refused: "not_found" };
   if (!mayWork(job, userId)) return { ok: false, refused: "not_owner" };
   if (job.status !== "draft") return { ok: false, refused: "locked" };
 
-  const available = new Map(galleryLibraryOptions().map((library) => [library.id, library]));
+  const available = new Map(galleryLibraryOptions(chooser).map((library) => [library.id, library]));
   let chosen: string[] | null = null;
   if (input.libraryIds) {
     chosen = input.libraryIds.filter((libraryId) => available.has(libraryId));
@@ -627,9 +708,18 @@ export function cancelJob(id: string, userId: string, isAdmin: boolean, reason?:
 export function reassignJob(id: string, toUserId: string, byUserId: string): JobOutcome<DuplicateJob> {
   const job = getJob(id);
   if (!job) return { ok: false, refused: "not_found" };
-  const target = db.prepare("SELECT id FROM users WHERE id = ? AND deleted_at IS NULL AND is_active = 1")
-    .get(toUserId) as Pick<UserRow, "id"> | undefined;
+  const target = db.prepare("SELECT id, role FROM users WHERE id = ? AND deleted_at IS NULL AND is_active = 1")
+    .get(toUserId) as Pick<UserRow, "id" | "role"> | undefined;
   if (!target) return { ok: false, refused: "not_found", detail: "user" };
+  // Never to someone who couldn't have chosen every library in it: they would be shown
+  // what is inside a library that isn't theirs to clean.
+  if (!withinScope(job, target)) return { ok: false, refused: "out_of_scope" };
+  // They take on its one active place: refused while they have a cleanup of their own.
+  if (job.inboxLibraryId == null && isActive(job.status)) {
+    const theirs = db.prepare(`SELECT id FROM duplicate_jobs WHERE owner_user_id = ? AND id != ? AND inbox_library_id IS NULL AND ${ACTIVE_SQL} LIMIT 1`)
+      .get(toUserId, id) as { id: string } | undefined;
+    if (theirs) return { ok: false, refused: "already_active", detail: theirs.id };
+  }
 
   touch(id, { owner_user_id: toUserId });
   recordAction({ jobId: id, userId: byUserId, action: "job.reassigned", targetType: "user", targetId: toUserId });

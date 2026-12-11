@@ -1025,8 +1025,9 @@ CREATE TABLE IF NOT EXISTS duplicate_jobs (
 -- One active job at a time, enforced by the database rather than by a check that
 -- races two browser tabs. Completed, failed, cancelled and deleted jobs are not
 -- active, so they fall out of the index and never block a new one.
-CREATE UNIQUE INDEX IF NOT EXISTS idx_duplicate_jobs_active
-  ON duplicate_jobs((1)) WHERE status IN ('draft', 'scanning', 'review', 'processing', 'paused');
+-- One active cleanup per person and one active check per Photo Inbox, checked when a
+-- job is created (jobs.ts). Until 2026-12-11 a partial unique index allowed one active
+-- job per server; migration 099 drops it.
 
 CREATE INDEX IF NOT EXISTS idx_duplicate_jobs_owner ON duplicate_jobs(owner_user_id);
 

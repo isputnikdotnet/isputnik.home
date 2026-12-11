@@ -1,6 +1,7 @@
 # Duplicate cleanup
 
-**Control panel → Applications → Gallery → Overview → Duplicate cleanup**
+**Control panel → Applications → Gallery → Overview → Duplicate cleanup** — or, if you manage
+a photo library but aren't an administrator, **Gallery → Find duplicates**.
 
 Photo libraries collect copies. A phone backup runs twice, a card gets imported into a
 new folder as well as the old one, a sync client copies a folder into itself. Duplicate
@@ -19,19 +20,28 @@ made.
 
 ![A cleanup ready to review: what it found, how much it would reclaim, and the list below](images/61-duplicate-cleanup.png)
 
-## One cleanup at a time
+## Who can run one
 
-Only one cleanup can be in progress. It belongs to whoever started it: they choose what to
-compare, work through the results, and delete. Another administrator opening the page sees
-the cleanup and how far it has got, but cannot act on it — the padlock says whose it is.
+Anyone who **manages** a photo library can, over the libraries they manage: they may delete
+there already, so a cleanup gives them nothing new. Your own personal library (My library) is
+yours to manage, so it is in your cleanup — and in nobody else's. Administrators can compare
+every ordinary library, and their own personal one, but never someone else's.
 
-They are not stuck with it, though. Beside that note are **Take over** and **Cancel**.
-Taking it over makes the cleanup yours, keeping everything it found and every decision
-already made — for when the person who started it isn't coming back. Cancelling stops it
-and frees the slot. Neither puts back anything already deleted; that is what the Recycle
-Bin is for.
+## One cleanup each
 
-Finishing or cancelling a cleanup frees the slot for the next one.
+Each person has one cleanup in progress at a time. It belongs to whoever started it: they
+choose what to compare, work through the results, and delete. Finishing or cancelling it lets
+them start the next.
+
+Administrators see **Other cleanups running** at the top of the page: whose, and how far it has
+got. **Cancel…** stops one — for when the person who started it isn't coming back. **Open**
+shows it, when every library in it is one you could have chosen yourself; a cleanup over
+someone's personal library, or one a member runs, stays theirs alone. An opened cleanup that
+isn't yours can't be acted on — the padlock says whose it is — but **Take over** makes it
+yours, keeping everything it found and every decision already made. Neither cancelling nor
+taking over puts back anything already deleted; that is what the Recycle Bin is for.
+
+A Photo Inbox's check runs beside these: each Inbox has its own.
 
 ## Starting one
 

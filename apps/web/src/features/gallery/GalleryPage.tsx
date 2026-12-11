@@ -1,12 +1,12 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
-import { Album, ArrowLeft, CalendarDays, ChevronDown, Compass, Film, FolderOpen, History, Image as ImageIcon, Inbox, LayoutGrid, LibraryBig, MapPin, MapPinned, Plus, Sparkles, SquareCheck, Tv, UploadCloud, Users } from "lucide-react";
+import { Album, ArrowLeft, CalendarDays, ChevronDown, Compass, Copy, Film, FolderOpen, History, Image as ImageIcon, Inbox, LayoutGrid, LibraryBig, MapPin, MapPinned, Plus, Sparkles, SquareCheck, Tv, UploadCloud, Users } from "lucide-react";
 import { api, isAdminSession } from "../../api";
 import { sendInBatches } from "../../shared/bulk";
 import { DashboardShell } from "../../app/DashboardShell";
 import { useSession } from "../../app/SessionContext";
-import { followRoute, galleryHref, galleryInboxHref, galleryRecentHref, galleryReviewAlbumHref, navigate, type GalleryView } from "../../router";
+import { followRoute, galleryDuplicatesHref, galleryHref, galleryInboxHref, galleryRecentHref, galleryReviewAlbumHref, navigate, type GalleryView } from "../../router";
 import { Button } from "../../shared/Button";
 import { MessageBox } from "../../shared/MessageBox";
 import { LibraryPageHeader } from "../../shared/LibraryPageHeader";
@@ -98,6 +98,16 @@ export function GalleryPage({
   const VIEW_TITLES = getViewTitles();
   const SORT_OPTIONS = getSortOptions();
   const [libraries, setLibraries] = useState<GalleryLibrary[]>([]);
+  // Find duplicates, for a manager of a photo library who isn't an admin.
+  const [canFindDuplicates, setCanFindDuplicates] = useState(false);
+  useEffect(() => {
+    if (user.role === "admin") return;
+    let live = true;
+    api<{ allowed: boolean }>("/api/library/gallery/duplicate-jobs/access")
+      .then((answer) => { if (live) setCanFindDuplicates(answer.allowed); })
+      .catch(() => { /* no entry: the page is only a shortcut */ });
+    return () => { live = false; };
+  }, [user.role]);
   // People shared with this viewer (docs/people-sharing-plan.md): with none of the
   // family's libraries, these ARE their Gallery.
   const [sharedPeople, setSharedPeople] = useState<{ id: string; name: string }[]>([]);
@@ -754,6 +764,11 @@ export function GalleryPage({
     // An empty Inbox shows nowhere a member looks (decision 12); admins still reach it.
     ...(libraries.some((library) => library.inbox && (user.role === "admin" || library.bookCount > 0))
       ? [{ key: "inbox", label: t("gallery:inbox.title"), href: galleryInboxHref(null), icon: Inbox }]
+      : []),
+    // Duplicate cleanup for a manager of a photo library who isn't an admin
+    // (docs/library-ownership-duplicates-plan.md, part 3); admins have the control panel's.
+    ...(canFindDuplicates
+      ? [{ key: "duplicates", label: t("gallery:duplicates.nav"), href: galleryDuplicatesHref(), icon: Copy }]
       : [])
   ];
 

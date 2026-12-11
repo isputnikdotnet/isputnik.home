@@ -502,8 +502,8 @@ export function PhotoInboxPage({
                   action={isAdmin ? (
                     <a
                       className="secondary-button compact-button"
-                      href={controlHref("duplicateCleanup")}
-                      onClick={(event) => followRoute(event, controlHref("duplicateCleanup"))}
+                      href={`${controlHref("duplicateCleanup")}?job=${encodeURIComponent(check.check.jobId)}`}
+                      onClick={(event) => followRoute(event, event.currentTarget.getAttribute("href")!)}
                     >
                       {t("gallery:inbox.check.review")}
                     </a>

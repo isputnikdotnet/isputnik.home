@@ -7,6 +7,7 @@ import { db } from "../src/db.js";
 import { EVERYONE_GROUP_ID } from "../src/core/permissions.js";
 import {
   activeJob,
+  activeJobOf,
   cancelJob,
   completeJob,
   createJob,
@@ -69,20 +70,26 @@ describe("the wizard's library list", () => {
   });
 });
 
-describe("one active job", () => {
-  it("refuses a second job while one is active", () => {
+// One active cleanup per person since 2026-12-11 (docs/library-ownership-duplicates-plan.md,
+// part 3); it was one per server.
+describe("one active job per person", () => {
+  it("refuses the same person a second job while one is active", () => {
     expect(start().ok).toBe(true);
-    const second = start(["GAL"], "u2");
-    expect(second).toMatchObject({ ok: false, refused: "already_active" });
+    expect(start(["GAL"], "u1")).toMatchObject({ ok: false, refused: "already_active" });
   });
 
-  it("is enforced by the database, not only by the check above", () => {
+  it("lets someone else start their own", () => {
+    expect(start().ok).toBe(true);
+    expect(start(["GAL"], "u2").ok).toBe(true);
+    expect(activeJobOf("u2")?.ownerUserId).toBe("u2");
+    expect(activeJobOf("u1")?.ownerUserId).toBe("u1");
+  });
+
+  it("won't hand a job to someone who already has one of their own", () => {
     const first = start();
-    expect(first.ok).toBe(true);
-    // Straight past createJob, the way a second browser tab racing the check would.
-    expect(() => db.prepare(
-      "INSERT INTO duplicate_jobs (id, owner_user_id, status) VALUES ('sneak', 'u2', 'review')"
-    ).run()).toThrow(/UNIQUE/);
+    const second = start(["GAL"], "u2");
+    if (!first.ok || !second.ok) throw new Error("expected two jobs");
+    expect(reassignJob(first.job.id, "u2", "u2")).toMatchObject({ ok: false, refused: "already_active" });
   });
 
   it("lets a new job start once the last one is finished", () => {
@@ -92,7 +99,7 @@ describe("one active job", () => {
 
     const second = start(["GAL"], "u2");
     expect(second.ok).toBe(true);
-    expect(activeJob()?.ownerUserId).toBe("u2");
+    expect(activeJobOf("u2")?.ownerUserId).toBe("u2");
     expect(recentJobs().map((job) => job.id)).toEqual([first.job.id]);
   });
 

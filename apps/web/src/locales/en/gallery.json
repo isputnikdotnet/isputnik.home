@@ -1002,5 +1002,9 @@
     "noAlbumsLeft": "Every album with photos is already on the TV.",
     "put": "Put on TV",
     "back": "Back"
+  },
+  "duplicates": {
+    "nav": "Find duplicates",
+    "back": "Gallery"
   }
 }

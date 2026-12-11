@@ -1,8 +1,11 @@
-// Admin API for duplicate cleanup jobs (jobs.ts). Admin-only throughout,
-// like the older duplicate routes: a cleanup spans libraries, so deciding which copy
-// survives is a whole-install decision.
+// API for duplicate cleanup jobs (jobs.ts). Since 2026-12-11 for anyone who manages a
+// gallery library, over the libraries they manage (docs/library-ownership-duplicates-plan.md,
+// part 3); an admin's choice is every ordinary library and their own personal one.
 //
-// Two levels of permission sit on top of that, and they are not the same:
+// Three levels of permission, and they are not the same:
+//
+//   * Who may SEE a job's results: its owner, and an admin when every library in it is
+//     one they could choose too (jobs.ts, `mayRead`). Anyone else is told it doesn't exist.
 //
 //   * The OWNER works the job — scope, preferences, review, deletion.
 //   * Any admin may RETIRE it — complete, cancel, delete, hand it over — because a
@@ -11,12 +14,14 @@
 //
 // Nothing here deletes a photo. The scan (phase 2) and the removal (phase 4) are
 // separate; this is the job's own paperwork.
-import type { FastifyInstance, FastifyReply } from "fastify";
+import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { logActivity } from "../../../../db.js";
 import { parseBody } from "../../../../core/shared.js";
 import {
-  activeJob,
+  ACTIVE_STATUSES,
+  activeJobOf,
+  activeJobsOfOthers,
   cancelJob,
   completeJob,
   createJob,
@@ -24,10 +29,13 @@ import {
   galleryLibraryOptions,
   getJob,
   jobFolderOptions,
+  mayRead,
   reassignJob,
   recentJobs,
   setJobFolderPreferences,
   updateJobScope,
+  withinScope,
+  type CleanupUser,
   type DuplicateJob,
   type JobOutcome,
   type JobRefusal
@@ -54,7 +62,7 @@ const REPLACE_REFUSALS: Record<ReplaceRefusal, string> = {
 const REFUSALS: Record<JobRefusal, { code: number; error: string }> = {
   already_active: {
     code: 409,
-    error: "A duplicate cleanup is already in progress. Finish, cancel or delete it before starting another."
+    error: "You already have a duplicate cleanup in progress. Finish, cancel or delete it before starting another."
   },
   not_found: { code: 404, error: "No such cleanup job." },
   not_owner: { code: 403, error: "This cleanup belongs to someone else." },
@@ -65,7 +73,8 @@ const REFUSALS: Record<JobRefusal, { code: number; error: string }> = {
   no_libraries: { code: 400, error: "Choose at least one photo library to compare." },
   no_inbox: { code: 400, error: "Choose the Photo Inbox to check." },
   not_reviewable: { code: 409, error: "This cleanup is already finished." },
-  scan_failed: { code: 500, error: "The scan couldn't finish." }
+  scan_failed: { code: 500, error: "The scan couldn't finish." },
+  out_of_scope: { code: 403, error: "This cleanup includes a library you no longer manage. Cancel it and start a new one." }
 };
 
 // The detail is appended to the message rather than left in a field of its own. A
@@ -80,30 +89,63 @@ function refuse(reply: FastifyReply, refused: JobRefusal, detail?: string) {
   return reply.code(answer.code).send({ error: spoken, detail: detail ?? null });
 }
 
-/** The page-level payload: the active job (whoever owns it), what the wizard may
- *  choose from, and the finished jobs behind it. One round trip, like the older
+const who = (request: FastifyRequest): CleanupUser => ({ id: request.user!.id, role: request.user!.role });
+
+/** The page-level payload: the caller's own active job (or the one `jobId` names, when
+ *  they may read it), what the wizard may choose from, the finished jobs behind it, and —
+ *  for an admin — the cleanups other people have running. One round trip, like the older
  *  duplicate payload — the page assigns it straight onto its state. */
-function jobsPayload(userId: string) {
-  const active = activeJob();
+function jobsPayload(user: CleanupUser, jobId?: string) {
+  const asked = jobId ? getJob(jobId) : null;
+  const active = asked && ACTIVE_STATUSES.includes(asked.status) && mayRead(asked, user) ? asked : activeJobOf(user.id);
   return {
     activeJob: active,
     /** Whether the caller may act, computed here so the client never has to
      *  re-derive a permission rule and get it subtly different. */
-    isOwner: active ? active.ownerUserId === userId : false,
-    libraries: galleryLibraryOptions(),
-
-    history: recentJobs()
+    isOwner: active ? active.ownerUserId === user.id : false,
+    libraries: galleryLibraryOptions(user),
+    history: recentJobs(10, user),
+    /** An admin is told who else has a cleanup running, and may cancel it; open it only
+     *  when they could read it (`readable`). */
+    others: user.role === "admin"
+      ? activeJobsOfOthers(user.id).filter((job) => job.id !== active?.id).map((job) => ({
+        id: job.id, ownerName: job.ownerName, status: job.status, inbox: job.inboxLibraryId != null,
+        lastActivityAt: job.lastActivityAt, readable: mayRead(job, user)
+      }))
+      : []
   };
 }
 
 const send = (
   reply: FastifyReply,
   outcome: JobOutcome<DuplicateJob | { id: string }>,
-  userId: string
+  user: CleanupUser
 ) => {
   if (!outcome.ok) return refuse(reply, outcome.refused, outcome.detail);
-  return reply.send(jobsPayload(userId));
+  return reply.send(jobsPayload(user));
 };
+
+/** Whether this person may use duplicate cleanup at all: an admin, or a manager of a
+ *  gallery library. */
+const mayUseCleanup = (user: CleanupUser): boolean => user.role === "admin" || galleryLibraryOptions(user).length > 0;
+
+/** The guards each job route starts with. They answer the refusal (and the route
+ *  returns it) or null to go on. A job the caller may not read is "not found" to them.
+ *    read   — see it and its results
+ *    work   — act on it: the owner, still managing every library in it (the action
+ *             itself refuses anyone else as not_owner)
+ *    retire — complete, cancel, delete: the owner or an admin */
+function guard(request: FastifyRequest, reply: FastifyReply, id: string, mode: "read" | "work" | "retire") {
+  const user = who(request);
+  const job = getJob(id);
+  if (!job) return refuse(reply, "not_found");
+  if (mode === "retire") {
+    return job.ownerUserId === user.id || user.role === "admin" ? null : refuse(reply, "not_found");
+  }
+  if (!mayRead(job, user)) return refuse(reply, "not_found");
+  if (mode === "work" && job.ownerUserId === user.id && !withinScope(job, user)) return refuse(reply, "out_of_scope");
+  return null;
+}
 
 const scopeSchema = z.object({
   libraryIds: z.array(z.string().min(1).max(64)).max(200).optional(),
@@ -129,34 +171,62 @@ const preferencesSchema = z.object({
 });
 
 export async function galleryDuplicateJobRoutesPlugin(app: FastifyInstance) {
-  app.get("/api/library/gallery/duplicate-jobs", { preHandler: app.requireAdmin }, async (request, reply) => {
-    return reply.send(jobsPayload(request.user!.id));
+  // Every route but reassign (admin-only) and access. Signed in on a browser of their
+  // own — never a linked display in a shared room, nor an admin previewing as a member,
+  // since a cleanup shows what is inside the libraries it compares — and managing a
+  // gallery library, or an admin.
+  const cleanupUser = async (request: FastifyRequest, reply: FastifyReply) => {
+    await app.authenticate(request, reply);
+    if (reply.sent) return;
+    if (request.sessionKind === "device") {
+      return reply.code(403).send({ error: "This device can't use duplicate cleanup. Sign in on your own device." });
+    }
+    if (request.previewBy) {
+      return reply.code(403).send({ error: "Duplicate cleanup is private to the person running it, so it isn't shown in a preview." });
+    }
+    if (!mayUseCleanup(who(request))) {
+      return reply.code(403).send({ error: "Duplicate cleanup is for people who manage a photo library.", code: "no_libraries" });
+    }
+  };
+
+  const pageSchema = z.object({ job: z.string().min(1).max(64).optional() });
+  app.get("/api/library/gallery/duplicate-jobs", { preHandler: cleanupUser }, async (request, reply) => {
+    const user = who(request);
+    const parsed = parseBody(pageSchema, request.query ?? {});
+    return reply.send(jobsPayload(user, parsed.error ? undefined : parsed.data.job));
   });
+
+  // Whether to offer Find duplicates on the Gallery page.
+  app.get("/api/library/gallery/duplicate-jobs/access", { preHandler: app.authenticate }, async (request) => ({
+    allowed: request.sessionKind !== "device" && !request.previewBy && mayUseCleanup(who(request))
+  }));
 
   // The vocabulary for a job's folder instructions. Static path, so it is matched before
   // /:id — and it takes the libraries as a query rather than reading them off a job,
   // because the wizard asks while the job is still being drafted.
   const folderOptionsSchema = z.object({ libraryIds: z.string().min(1).max(8192) });
 
-  app.get("/api/library/gallery/duplicate-jobs/folder-options", { preHandler: app.requireAdmin }, async (request, reply) => {
+  app.get("/api/library/gallery/duplicate-jobs/folder-options", { preHandler: cleanupUser }, async (request, reply) => {
     const parsed = parseBody(folderOptionsSchema, request.query);
     if (parsed.error) { return reply.send({ folders: [] }); }
-    const ids = parsed.data.libraryIds.split(",").map((id) => id.trim()).filter(Boolean).slice(0, 200);
+    const mine = new Set(galleryLibraryOptions(who(request)).map((library) => library.id));
+    const ids = parsed.data.libraryIds.split(",").map((id) => id.trim()).filter((id) => mine.has(id)).slice(0, 200);
     return reply.send({ folders: jobFolderOptions(ids) });
   });
 
-  app.get("/api/library/gallery/duplicate-jobs/:id", { preHandler: app.requireAdmin }, async (request, reply) => {
+  app.get("/api/library/gallery/duplicate-jobs/:id", { preHandler: cleanupUser }, async (request, reply) => {
     const { id } = request.params as { id: string };
-    const job = getJob(id);
-    if (!job) { return refuse(reply, "not_found"); }
+    const blocked = guard(request, reply, id, "read");
+    if (blocked) return blocked;
+    const job = getJob(id)!;
     return reply.send({ job, isOwner: job.ownerUserId === request.user!.id });
   });
 
-  app.post("/api/library/gallery/duplicate-jobs", { preHandler: app.requireAdmin }, async (request, reply) => {
+  app.post("/api/library/gallery/duplicate-jobs", { preHandler: cleanupUser }, async (request, reply) => {
     const parsed = parseBody(createSchema, request.body ?? {});
     if (parsed.error) { return reply.code(400).send({ error: "Invalid request", details: parsed.error }); }
 
-    const outcome = createJob({ ownerUserId: request.user!.id, ...parsed.data });
+    const outcome = createJob({ ownerUserId: request.user!.id, scope: who(request), ...parsed.data });
     if (!outcome.ok) { return refuse(reply, outcome.refused, outcome.detail); }
 
     logActivity({
@@ -167,21 +237,25 @@ export async function galleryDuplicateJobRoutesPlugin(app: FastifyInstance) {
       detail: `Started a duplicate cleanup over ${outcome.job.libraries.length} photo librar${outcome.job.libraries.length === 1 ? "y" : "ies"}.`,
       ipAddress: request.ip
     });
-    return reply.code(201).send(jobsPayload(request.user!.id));
+    return reply.code(201).send(jobsPayload(who(request)));
   });
 
-  app.patch("/api/library/gallery/duplicate-jobs/:id", { preHandler: app.requireAdmin }, async (request, reply) => {
+  app.patch("/api/library/gallery/duplicate-jobs/:id", { preHandler: cleanupUser }, async (request, reply) => {
     const { id } = request.params as { id: string };
+    const blocked = guard(request, reply, id, "work");
+    if (blocked) return blocked;
     const parsed = parseBody(scopeSchema, request.body ?? {});
     if (parsed.error) { return reply.code(400).send({ error: "Invalid request", details: parsed.error }); }
-    return send(reply, updateJobScope(id, request.user!.id, parsed.data), request.user!.id);
+    return send(reply, updateJobScope(id, request.user!.id, parsed.data, who(request)), who(request));
   });
 
-  app.post("/api/library/gallery/duplicate-jobs/:id/preferences", { preHandler: app.requireAdmin }, async (request, reply) => {
+  app.post("/api/library/gallery/duplicate-jobs/:id/preferences", { preHandler: cleanupUser }, async (request, reply) => {
     const { id } = request.params as { id: string };
+    const blocked = guard(request, reply, id, "work");
+    if (blocked) return blocked;
     const parsed = parseBody(preferencesSchema, request.body ?? {});
     if (parsed.error) { return reply.code(400).send({ error: "Invalid request", details: parsed.error }); }
-    return send(reply, setJobFolderPreferences(id, request.user!.id, parsed.data.folders), request.user!.id);
+    return send(reply, setJobFolderPreferences(id, request.user!.id, parsed.data.folders), who(request));
   });
 
   // Start the job's scan and answer at once, with the job left in 'scanning'.
@@ -191,8 +265,10 @@ export async function galleryDuplicateJobRoutesPlugin(app: FastifyInstance) {
   // files and can take a long time on a library nobody has scanned before, so the page
   // follows scan_progress instead of holding a request open. Nudge the worker so it
   // starts without waiting for its next poll.
-  app.post("/api/library/gallery/duplicate-jobs/:id/scan", { preHandler: app.requireAdmin }, async (request, reply) => {
+  app.post("/api/library/gallery/duplicate-jobs/:id/scan", { preHandler: cleanupUser }, async (request, reply) => {
     const { id } = request.params as { id: string };
+    const blocked = guard(request, reply, id, "work");
+    if (blocked) return blocked;
     const outcome = startJobScan(id, request.user!.id);
     if (!outcome.ok) { return refuse(reply, outcome.refused, outcome.detail); }
     logActivity({
@@ -204,7 +280,7 @@ export async function galleryDuplicateJobRoutesPlugin(app: FastifyInstance) {
       ipAddress: request.ip
     });
     void processDuplicateScanQueue().catch(() => { /* logged per-job */ });
-    return reply.send(jobsPayload(request.user!.id));
+    return reply.send(jobsPayload(who(request)));
   });
 
   // One page of the snapshot. Anyone who may see the job may read its results; only
@@ -219,10 +295,11 @@ export async function galleryDuplicateJobRoutesPlugin(app: FastifyInstance) {
     library: z.string().max(64).optional(),
     sort: z.enum(["size", "copies"]).optional()
   });
-  app.get("/api/library/gallery/duplicate-jobs/:id/results", { preHandler: app.requireAdmin }, async (request, reply) => {
+  app.get("/api/library/gallery/duplicate-jobs/:id/results", { preHandler: cleanupUser }, async (request, reply) => {
     const { id } = request.params as { id: string };
-    const job = getJob(id);
-    if (!job) { return refuse(reply, "not_found"); }
+    const blocked = guard(request, reply, id, "read");
+    if (blocked) return blocked;
+    const job = getJob(id)!;
     const parsed = parseBody(resultsSchema, request.query ?? {});
     if (parsed.error) { return reply.code(400).send({ error: "Invalid request", details: parsed.error }); }
 
@@ -258,8 +335,10 @@ export async function galleryDuplicateJobRoutesPlugin(app: FastifyInstance) {
   // found. Never near-identical: sweepableResultIds forces the exact tier.
   // destructive: sweeping moves copies to the Recycle Bin — refused from
   // untrusted networks under the deletions-only policy (see deletionBlocked).
-  app.post("/api/library/gallery/duplicate-jobs/:id/results/sweep", { preHandler: app.requireAdmin, config: { destructive: true } }, async (request, reply) => {
+  app.post("/api/library/gallery/duplicate-jobs/:id/results/sweep", { preHandler: cleanupUser, config: { destructive: true } }, async (request, reply) => {
     const { id } = request.params as { id: string };
+    const blocked = guard(request, reply, id, "work");
+    if (blocked) return blocked;
     const parsed = parseBody(resultsSchema, request.query ?? {});
     if (parsed.error) { return reply.code(400).send({ error: "Invalid request", details: parsed.error }); }
 
@@ -280,13 +359,15 @@ export async function galleryDuplicateJobRoutesPlugin(app: FastifyInstance) {
       detail: `Duplicate cleanup sweep: moved ${outcome.job.deleted} identical cop${outcome.job.deleted === 1 ? "y" : "ies"} to the Recycle Bin across ${outcome.job.results} set${outcome.job.results === 1 ? "" : "s"}.`,
       ipAddress: request.ip
     });
-    return reply.send({ ...outcome.job, ...jobsPayload(request.user!.id) });
+    return reply.send({ ...outcome.job, ...jobsPayload(who(request)) });
   });
 
   // "Not in this cleanup" — a note on the job, not a decision about the photos.
   const markSchema = z.object({ mark: z.enum(["unreviewed", "reviewed", "skipped"]) });
-  app.post("/api/library/gallery/duplicate-jobs/:id/results/:resultId/mark", { preHandler: app.requireAdmin }, async (request, reply) => {
+  app.post("/api/library/gallery/duplicate-jobs/:id/results/:resultId/mark", { preHandler: cleanupUser }, async (request, reply) => {
     const { id, resultId } = request.params as { id: string; resultId: string };
+    const blocked = guard(request, reply, id, "work");
+    if (blocked) return blocked;
     const parsed = parseBody(markSchema, request.body ?? {});
     if (parsed.error) { return reply.code(400).send({ error: "Invalid request", details: parsed.error }); }
     const outcome = markResult(id, request.user!.id, resultId, parsed.data.mark);
@@ -321,9 +402,11 @@ export async function galleryDuplicateJobRoutesPlugin(app: FastifyInstance) {
 
   app.post(
     "/api/library/gallery/duplicate-jobs/:id/results/:resultId/members/:memberId/role",
-    { preHandler: app.requireAdmin },
+    { preHandler: cleanupUser },
     async (request, reply) => {
       const { id, resultId, memberId } = request.params as { id: string; resultId: string; memberId: string };
+    const blocked = guard(request, reply, id, "work");
+    if (blocked) return blocked;
       const parsed = parseBody(roleSchema, request.body ?? {});
       if (parsed.error) { return reply.code(400).send({ error: "Invalid request", details: parsed.error }); }
 
@@ -360,8 +443,10 @@ export async function galleryDuplicateJobRoutesPlugin(app: FastifyInstance) {
 
   // "These are not duplicates" — the standing record every future scan honours. A
   // different statement from the mark above, and the page says so.
-  app.post("/api/library/gallery/duplicate-jobs/:id/results/:resultId/dismiss", { preHandler: app.requireAdmin }, async (request, reply) => {
+  app.post("/api/library/gallery/duplicate-jobs/:id/results/:resultId/dismiss", { preHandler: cleanupUser }, async (request, reply) => {
     const { id, resultId } = request.params as { id: string; resultId: string };
+    const blocked = guard(request, reply, id, "work");
+    if (blocked) return blocked;
     const outcome = dismissResult(id, request.user!.id, resultId);
     if (!outcome.ok) { return refuse(reply, outcome.refused, outcome.detail); }
     logActivity({
@@ -378,8 +463,10 @@ export async function galleryDuplicateJobRoutesPlugin(app: FastifyInstance) {
   // What the snapshot promised, against the library as it stands. Safe to call at
   // any time — it writes nothing to a photo, only brings each member's own status up
   // to date so the page can show what has moved on since the scan.
-  app.get("/api/library/gallery/duplicate-jobs/:id/results/:resultId/check", { preHandler: app.requireAdmin }, async (request, reply) => {
+  app.get("/api/library/gallery/duplicate-jobs/:id/results/:resultId/check", { preHandler: cleanupUser }, async (request, reply) => {
     const { id, resultId } = request.params as { id: string; resultId: string };
+    const blocked = guard(request, reply, id, "read");
+    if (blocked) return blocked;
     const outcome = checkResult(id, resultId);
     if (!outcome) { return refuse(reply, "not_found"); }
     return reply.send(outcome);
@@ -389,8 +476,10 @@ export async function galleryDuplicateJobRoutesPlugin(app: FastifyInstance) {
   // place, the old file is set aside beside the Recycle Bin, the Inbox row goes.
   // destructive: it changes a file the library serves — same policy as a delete.
   const replaceSchema = z.object({ memberId: z.string().min(1).max(64) });
-  app.post("/api/library/gallery/duplicate-jobs/:id/results/:resultId/replace", { preHandler: app.requireAdmin, config: { destructive: true } }, async (request, reply) => {
+  app.post("/api/library/gallery/duplicate-jobs/:id/results/:resultId/replace", { preHandler: cleanupUser, config: { destructive: true } }, async (request, reply) => {
     const { id, resultId } = request.params as { id: string; resultId: string };
+    const blocked = guard(request, reply, id, "work");
+    if (blocked) return blocked;
     const parsed = parseBody(replaceSchema, request.body ?? {});
     if (parsed.error) { return reply.code(400).send({ error: "Invalid request", details: parsed.error }); }
     const outcome = await replaceWithInboxCopy(id, request.user!.id, resultId, parsed.data.memberId);
@@ -411,8 +500,10 @@ export async function galleryDuplicateJobRoutesPlugin(app: FastifyInstance) {
 
   // "Replace all where the new copy is larger": every set the filters leave on
   // screen whose incoming copy has more pixels in both directions.
-  app.post("/api/library/gallery/duplicate-jobs/:id/results/replace-larger", { preHandler: app.requireAdmin, config: { destructive: true } }, async (request, reply) => {
+  app.post("/api/library/gallery/duplicate-jobs/:id/results/replace-larger", { preHandler: cleanupUser, config: { destructive: true } }, async (request, reply) => {
     const { id } = request.params as { id: string };
+    const blocked = guard(request, reply, id, "work");
+    if (blocked) return blocked;
     const parsed = parseBody(resultsSchema, request.query ?? {});
     if (parsed.error) { return reply.code(400).send({ error: "Invalid request", details: parsed.error }); }
     const outcome = await replaceLargerSweep(id, request.user!.id, {
@@ -435,15 +526,17 @@ export async function galleryDuplicateJobRoutesPlugin(app: FastifyInstance) {
       detail: `Photo Inbox check: ${outcome.job.replaced} library cop${outcome.job.replaced === 1 ? "y" : "ies"} replaced by larger incoming ones.`,
       ipAddress: request.ip
     });
-    return reply.send({ ...outcome.job, ...jobsPayload(request.user!.id) });
+    return reply.send({ ...outcome.job, ...jobsPayload(who(request)) });
   });
 
   // Delete one result's doomed copies. All-or-nothing on the re-check: if anything
   // has changed since the scan, nothing is removed and the reply says what.
   // destructive: resolving deletes the set's doomed copies — refused from
   // untrusted networks under the deletions-only policy (see deletionBlocked).
-  app.post("/api/library/gallery/duplicate-jobs/:id/results/:resultId/resolve", { preHandler: app.requireAdmin, config: { destructive: true } }, async (request, reply) => {
+  app.post("/api/library/gallery/duplicate-jobs/:id/results/:resultId/resolve", { preHandler: cleanupUser, config: { destructive: true } }, async (request, reply) => {
     const { id, resultId } = request.params as { id: string; resultId: string };
+    const blocked = guard(request, reply, id, "work");
+    if (blocked) return blocked;
     const outcome = resolveJobResult(id, request.user!.id, resultId);
     if (!outcome.ok) {
       if (outcome.refused === "stale") {
@@ -462,15 +555,19 @@ export async function galleryDuplicateJobRoutesPlugin(app: FastifyInstance) {
 
   // Recompute the job's results under its current folder instructions. Review marks
   // go with them — they were made about a different proposal.
-  app.post("/api/library/gallery/duplicate-jobs/:id/apply-preferences", { preHandler: app.requireAdmin }, async (request, reply) => {
+  app.post("/api/library/gallery/duplicate-jobs/:id/apply-preferences", { preHandler: cleanupUser }, async (request, reply) => {
     const { id } = request.params as { id: string };
+    const blocked = guard(request, reply, id, "work");
+    if (blocked) return blocked;
     const outcome = applyPreferences(id, request.user!.id);
     if (!outcome.ok) { return refuse(reply, outcome.refused, outcome.detail); }
-    return reply.send(jobsPayload(request.user!.id));
+    return reply.send(jobsPayload(who(request)));
   });
 
-  app.post("/api/library/gallery/duplicate-jobs/:id/complete", { preHandler: app.requireAdmin }, async (request, reply) => {
+  app.post("/api/library/gallery/duplicate-jobs/:id/complete", { preHandler: cleanupUser }, async (request, reply) => {
     const { id } = request.params as { id: string };
+    const blocked = guard(request, reply, id, "retire");
+    if (blocked) return blocked;
     const outcome = completeJob(id, request.user!.id, request.user!.role === "admin");
     if (!outcome.ok) { return refuse(reply, outcome.refused, outcome.detail); }
     logActivity({
@@ -481,12 +578,14 @@ export async function galleryDuplicateJobRoutesPlugin(app: FastifyInstance) {
       detail: `Finished a duplicate cleanup: ${outcome.job.totals.deleted} copies removed.`,
       ipAddress: request.ip
     });
-    return reply.send(jobsPayload(request.user!.id));
+    return reply.send(jobsPayload(who(request)));
   });
 
   const cancelSchema = z.object({ reason: z.string().max(500).nullish() });
-  app.post("/api/library/gallery/duplicate-jobs/:id/cancel", { preHandler: app.requireAdmin }, async (request, reply) => {
+  app.post("/api/library/gallery/duplicate-jobs/:id/cancel", { preHandler: cleanupUser }, async (request, reply) => {
     const { id } = request.params as { id: string };
+    const blocked = guard(request, reply, id, "retire");
+    if (blocked) return blocked;
     const parsed = parseBody(cancelSchema, request.body ?? {});
     if (parsed.error) { return reply.code(400).send({ error: "Invalid request", details: parsed.error }); }
     const outcome = cancelJob(id, request.user!.id, request.user!.role === "admin", parsed.data.reason ?? undefined);
@@ -499,7 +598,7 @@ export async function galleryDuplicateJobRoutesPlugin(app: FastifyInstance) {
       detail: "Cancelled a duplicate cleanup. Photos already removed stay in the Recycle Bin.",
       ipAddress: request.ip
     });
-    return reply.send(jobsPayload(request.user!.id));
+    return reply.send(jobsPayload(who(request)));
   });
 
   const reassignSchema = z.object({ userId: z.string().min(1).max(64) });
@@ -508,6 +607,12 @@ export async function galleryDuplicateJobRoutesPlugin(app: FastifyInstance) {
     const parsed = parseBody(reassignSchema, request.body ?? {});
     if (parsed.error) { return reply.code(400).send({ error: "Invalid request", details: parsed.error }); }
     const outcome = reassignJob(id, parsed.data.userId, request.user!.id);
+    if (!outcome.ok && outcome.refused === "out_of_scope") {
+      return reply.code(403).send({ error: "That person doesn't manage every library in this cleanup, so it can't be handed to them." });
+    }
+    if (!outcome.ok && outcome.refused === "already_active") {
+      return reply.code(409).send({ error: "That person already has a duplicate cleanup of their own." });
+    }
     if (!outcome.ok) { return refuse(reply, outcome.refused, outcome.detail); }
     logActivity({
       event: "library.gallery.duplicate_job_reassigned",
@@ -517,14 +622,16 @@ export async function galleryDuplicateJobRoutesPlugin(app: FastifyInstance) {
       detail: `Handed a duplicate cleanup to ${outcome.job.ownerName}.`,
       ipAddress: request.ip
     });
-    return reply.send(jobsPayload(request.user!.id));
+    return reply.send(jobsPayload(who(request)));
   });
 
   // Removes the job's own paperwork. Photos already in the Recycle Bin stay there —
   // said plainly in the confirm on the page, because "delete job" next to a list of
   // deleted photos reads as undoing them.
-  app.delete("/api/library/gallery/duplicate-jobs/:id", { preHandler: app.requireAdmin }, async (request, reply) => {
+  app.delete("/api/library/gallery/duplicate-jobs/:id", { preHandler: cleanupUser }, async (request, reply) => {
     const { id } = request.params as { id: string };
+    const blocked = guard(request, reply, id, "retire");
+    if (blocked) return blocked;
     const outcome = deleteJob(id, request.user!.id, request.user!.role === "admin");
     if (!outcome.ok) { return refuse(reply, outcome.refused, outcome.detail); }
     logActivity({
@@ -535,6 +642,6 @@ export async function galleryDuplicateJobRoutesPlugin(app: FastifyInstance) {
       detail: "Deleted a duplicate cleanup job and its results. Files already moved to the Recycle Bin are unaffected.",
       ipAddress: request.ip
     });
-    return reply.send(jobsPayload(request.user!.id));
+    return reply.send(jobsPayload(who(request)));
   });
 }

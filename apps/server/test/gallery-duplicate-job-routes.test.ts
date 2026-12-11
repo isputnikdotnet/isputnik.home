@@ -2,8 +2,9 @@
 // behind it has a dozen test files; the routes had none, and they are where three
 // promises are actually kept:
 //
-//   * every route is admin-only — a cleanup spans libraries, so which copy survives
-//     is a whole-install decision — and a linked display is no admin at all;
+//   * every route is for an admin or a manager of a gallery library (since 2026-12-11,
+//     docs/library-ownership-duplicates-plan.md part 3; handing a job over stays
+//     admin-only), and never for a linked display or an admin previewing as a member;
 //   * the routes that remove or replace photos carry `config.destructive`, so the
 //     "deletions only from trusted networks" policy refuses them from outside (the
 //     hook lives in index.ts; it is reproduced here verbatim, reading the same
@@ -106,6 +107,7 @@ afterEach(async () => {
 // any id is looked up.
 const ROUTES: [Method, string][] = [
   ["GET", BASE],
+  ["GET", `${BASE}/access`],
   ["GET", `${BASE}/folder-options?libraryIds=GAL`],
   ["GET", `${BASE}/j1`],
   ["POST", BASE],
@@ -145,16 +147,26 @@ describe("who may call them", () => {
     expect(res.statusCode).toBe(401);
   });
 
-  it.each(ROUTES)("%s %s: 403 for a member", async (method, url) => {
+  const GUARDED = ROUTES.filter(([, url]) => !url.endsWith("/access"));
+
+  it.each(GUARDED)("%s %s: 403 for a member who manages no photo library", async (method, url) => {
     const res = await call(method, url, { as: "m1", payload: {} });
     expect(res.statusCode).toBe(403);
-    expect(res.json().error).toBe("Admin access required");
+    expect(res.json().error).toBe(url.endsWith("/reassign") ? "Admin access required" : "Duplicate cleanup is for people who manage a photo library.");
   });
 
-  it.each(ROUTES)("%s %s: 403 for an admin's linked display", async (method, url) => {
+  it.each(GUARDED)("%s %s: 403 for an admin's linked display", async (method, url) => {
     const res = await call(method, url, { as: "u1", device: true, payload: {} });
     expect(res.statusCode).toBe(403);
-    expect(res.json().error).toMatch(/This device can't use admin features/);
+    expect(res.json().error).toMatch(/This device can't use (admin features|duplicate cleanup)/);
+  });
+
+  it("says who may use it, so the Gallery page offers it only to them", async () => {
+    expect((await call("GET", `${BASE}/access`, { as: "m1" })).json()).toEqual({ allowed: false });
+    expect((await call("GET", `${BASE}/access`, { as: "u1" })).json()).toEqual({ allowed: true });
+    expect((await call("GET", `${BASE}/access`, { as: "u1", device: true })).json()).toEqual({ allowed: false });
+    grant("user", "m1", "GAL2", "manager");
+    expect((await call("GET", `${BASE}/access`, { as: "m1" })).json()).toEqual({ allowed: true });
   });
 });
 
@@ -328,11 +340,16 @@ describe("a job with a snapshot in it", () => {
     expect(page.total).toBe(1);
   });
 
-  it("refuses a second cleanup while this one is open", async () => {
-    const res = await call("POST", BASE, { as: "u2", payload: { libraryIds: ["GAL2"] } });
-
+  it("refuses the owner a second cleanup while this one is open, but not another admin", async () => {
+    const res = await call("POST", BASE, { as: "u1", payload: { libraryIds: ["GAL2"] } });
     expect(res.statusCode).toBe(409);
-    expect(res.json().error).toMatch(/already in progress/);
+    expect(res.json().error).toMatch(/already have a duplicate cleanup/);
+
+    const theirs = await call("POST", BASE, { as: "u2", payload: { libraryIds: ["GAL2"] } });
+    expect(theirs.statusCode).toBe(201);
+    // Each sees their own; an admin is told the other is running, and may open it.
+    expect(theirs.json().activeJob.ownerUserId).toBe("u2");
+    expect(theirs.json().others).toEqual([expect.objectContaining({ id: jobId, readable: true })]);
   });
 
   it("refuses to change the scope once the scan has run", async () => {

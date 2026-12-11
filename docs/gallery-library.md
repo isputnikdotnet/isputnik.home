@@ -434,17 +434,10 @@ feature works in it on day one; only access changes.
   again) and move to a new, empty personal library made in the same step — or, when personal
   libraries are off, wait and move to the next one an admin turns on (`createPersonalLibrary`
   moves every live phone of the member). Logged `library.personal.released`.
-- **Copies in family libraries** (`personal/family-copies.ts`, Profile › My library): the
-  duplicate cleanup never reads a personal library (its results are every admin's), so the owner
-  has a check of their own. It compares their library with the ordinary gallery libraries they can
-  open (not the Inbox, App files or another personal library) by the cleanup's tier 1 — same size,
-  same SHA-256 — reading only files whose size occurs on both sides (`hashCandidateRows` in
-  `duplicates/items.ts`) and reusing digests a cleanup already took. One check per member at a
-  time, in memory (`GET|POST /api/profile/personal-library/family-copies[/check]`). Deleting
-  (`…/family-copies/delete`, `{ itemIds }` or `{ all: true }`) reads both sides again first,
-  touches only items in the owner's personal library, and moves them to the Recycle Bin on the
-  cleanup clock (`duplicate_cleanup`). Nothing of the personal copy (tags, albums, people) is
-  merged onto the family copy — that would publish it.
+- **Duplicates**: the owner finds them with Duplicate cleanup like any manager, over the
+  libraries they manage, their personal library included
+  ([library-ownership-duplicates-plan.md](library-ownership-duplicates-plan.md), part 3; it
+  replaced 4.102.0's *Copies in family libraries* page). No one else's cleanup reads it.
 - **Phones** (phase 2, `gallery/sync/`): see [photo-sync-plan.md › Phase 2 › As built](photo-sync-plan.md#phase-2--phone-sync-networks-and-devices-no-endpoint-yet).
 
 ## Not yet (future phases)

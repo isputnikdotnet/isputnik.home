@@ -295,11 +295,12 @@ describe("queueing a check", () => {
     expect(runJobScan(first.id, "u1").summary).toMatchObject({ photoSets: 1 });
   });
 
-  it("does not start when someone else's cleanup holds the slot", () => {
+  // Each Inbox has its own check since 2026-12-11; a person's cleanup doesn't hold it up.
+  it("starts beside someone's own cleanup", () => {
     makePhoto("INBOX", "a1", "box/1.jpg", { hash: "H1" });
     const other = createJob({ ownerUserId: "u1", libraryIds: ["GAL"], duplicateType: "files" });
     expect(other.ok).toBe(true);
-    expect(queueInboxCheck("INBOX")).toMatchObject({ queued: false, reason: "busy" });
-    expect(inboxCheckView("INBOX", "u1")).toEqual({ check: null, blockedBy: "other_job" });
+    expect(queueInboxCheck("INBOX")).toMatchObject({ queued: true });
+    expect(inboxCheckView("INBOX", "u1").check).not.toBeNull();
   });
 });

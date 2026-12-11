@@ -100,8 +100,10 @@ changes — writing per file would be one UPDATE per candidate. `setJobStatus` o
 it on *entering* `scanning`, because a two-phase scan says "scanning" twice and the second
 would otherwise wipe what the first filled.
 
-**One active job at a time**, enforced by a partial unique index rather than a check two
-browser tabs can race. Completed, failed and cancelled jobs fall out of it.
+**One active job per person, and one active check per Photo Inbox** (since 2026-12-11; it was
+one per server, by a partial unique index, dropped in migration 099). Checked in the transaction
+that creates the job. Completed, failed and cancelled jobs fall out of it. Who may run one, and who
+may see what it found: [library-ownership-duplicates-plan.md](library-ownership-duplicates-plan.md), part 3.
 
 ---
 
