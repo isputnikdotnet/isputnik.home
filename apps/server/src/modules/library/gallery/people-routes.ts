@@ -31,6 +31,7 @@ import {
 } from "./faces/settings.js";
 import { enqueueFaceScanBatches, enqueueFaceRecompute, resetLibraryFaceScanMarkers, processFaceScanQueue, activeFaceScan } from "./faces/scanner.js";
 import { clearLibraryFaceData } from "./faces/clear.js";
+import { turnOnFaceRecognition } from "./faces/turn-on.js";
 import { computeClusterHealth } from "./faces/health.js";
 import { FACE_EMBEDDING_MODEL } from "./faces/model-id.js";
 import { MAX_FACE_SCAN_ATTEMPTS } from "./faces/queue.js";
@@ -488,31 +489,36 @@ export async function galleryPeopleRoutesPlugin(app: FastifyInstance) {
   // correctly drops to "0 of Y" and climbs as the rescan re-embeds — real progress, not
   // a stale total. `unreadable` counts photos that failed every retry and are now
   // skipped (corrupt/unsupported files) — visible instead of silently retried forever.
-  type FaceLibraryRow = Pick<LibraryRow, "id" | "name"> & { photos: number; scanned: number; unreadable: number };
+  type FaceLibraryRow = Pick<LibraryRow, "id" | "name" | "personal_user_id"> & { owner_name: string | null; photos: number; scanned: number; unreadable: number };
 
   function faceLibraryStatus() {
     const rows = db.prepare(`
       SELECT
         libraries.id AS id,
         libraries.name AS name,
+        libraries.personal_user_id AS personal_user_id,
+        users.display_name AS owner_name,
         COUNT(CASE WHEN gallery_details.kind = 'photo' THEN 1 END) AS photos,
         COUNT(DISTINCT CASE WHEN gallery_face_scans.status = 'ok' THEN gallery_face_scans.item_id END) AS scanned,
         COUNT(DISTINCT CASE WHEN gallery_face_scans.status = 'failed' AND gallery_face_scans.attempts >= ${MAX_FACE_SCAN_ATTEMPTS}
           THEN gallery_face_scans.item_id END) AS unreadable
       FROM libraries
+      LEFT JOIN users ON users.id = libraries.personal_user_id
       LEFT JOIN library_items ON library_items.library_id = libraries.id AND library_items.deleted_at IS NULL
       LEFT JOIN gallery_details ON gallery_details.item_id = library_items.id
       LEFT JOIN gallery_face_scans ON gallery_face_scans.item_id = library_items.id AND gallery_face_scans.model = ?
-      -- Personal libraries are never scanned for faces in phase 1 of
-      -- docs/photo-sync-plan.md, and their names are not the admin's to see here.
-      WHERE libraries.type = 'gallery' AND libraries.personal_user_id IS NULL
+      -- A personal library is one line, whose and how far its scan got, never what it
+      -- holds; only its owner switches it (docs/personal-faces-plan.md, decision 4).
+      WHERE libraries.type = 'gallery'
       GROUP BY libraries.id, libraries.name
-      ORDER BY libraries.name COLLATE NOCASE
+      ORDER BY libraries.personal_user_id IS NOT NULL, libraries.name COLLATE NOCASE
     `).all(FACE_EMBEDDING_MODEL) as FaceLibraryRow[];
     return rows.map((r) => ({
       id: r.id,
       name: r.name,
       enabled: faceRecognitionEnabledForLibrary(r.id),
+      /** Set for a personal library: its owner's name. The admin cannot switch it. */
+      personalOwner: r.personal_user_id ? (r.owner_name ?? "") : null,
       photos: r.photos,
       scanned: r.scanned,
       unreadable: r.unreadable
@@ -549,23 +555,17 @@ export async function galleryPeopleRoutesPlugin(app: FastifyInstance) {
       if (!lib) {
         return reply.code(404).send({ error: "Gallery library not found" });
       }
-      // Switching recognition on with nothing to find faces (no isputnik.faces
-      // container paired) would queue a scan that skips itself: say so here,
-      // where the admin expects faces to start appearing. Switching off always works.
+      // On: the shared path (faces/turn-on.ts) — 503 when nothing can find faces.
+      // Off always works, and keeps what was found.
       if (parsed.data.enabled) {
         try {
-          await faceDetector().ensure();
+          await turnOnFaceRecognition(lib.id, request.user!.id);
         } catch (err) {
           if (err instanceof NoDetectorError) return reply.code(503).send({ error: err.message });
           throw err;
         }
-      }
-      setFaceRecognitionEnabledForLibrary(lib.id, parsed.data.enabled, request.user!.id);
-      // Turning a library on kicks off an initial scan of its not-yet-processed photos,
-      // pre-queued as numbered batches so the Tasks page shows the whole backlog.
-      if (parsed.data.enabled) {
-        enqueueFaceScanBatches(lib.id);
-        void processFaceScanQueue();
+      } else {
+        setFaceRecognitionEnabledForLibrary(lib.id, false, request.user!.id);
       }
       logActivity({
         event: "library.gallery.faces.settings",
@@ -667,7 +667,9 @@ export async function galleryPeopleRoutesPlugin(app: FastifyInstance) {
     if (parsed.error) {
       return reply.code(400).send({ error: "Invalid request", details: parsed.error });
     }
-    const lib = db.prepare("SELECT id, name FROM libraries WHERE id = ? AND type = 'gallery'")
+    // Not a personal library: only its owner turns its faces off, which clears them
+    // (docs/personal-faces-plan.md, decision 4 — nothing inside it is the admin's).
+    const lib = db.prepare("SELECT id, name FROM libraries WHERE id = ? AND type = 'gallery' AND personal_user_id IS NULL")
       .get(parsed.data.libraryId) as Pick<LibraryRow, "id" | "name"> | undefined;
     if (!lib) {
       return reply.code(404).send({ error: "Gallery library not found" });

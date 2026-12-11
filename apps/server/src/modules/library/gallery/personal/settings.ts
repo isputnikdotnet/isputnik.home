@@ -23,7 +23,11 @@ export const personalSettingsSchema = z.object({
   // now turns each member's library on from their page. An older client still sending
   // them is fine — the schema strips unknown keys.
   /** Per member, in GB; null = no limit. */
-  sizeLimitGB: z.number().positive().max(MAX_SIZE_LIMIT_GB).nullable()
+  sizeLimitGB: z.number().positive().max(MAX_SIZE_LIMIT_GB).nullable(),
+  /** Owners may turn face recognition on for their own library
+   *  (docs/personal-faces-plan.md, decision 2). Optional so an older client that does
+   *  not send it keeps the stored value instead of switching it off. */
+  faces: z.boolean().optional()
 });
 
 export type PersonalSettings = z.infer<typeof personalSettingsSchema>;
@@ -32,7 +36,8 @@ const DEFAULTS: PersonalSettings = {
   enabled: false,
   storageRootId: null,
   folder: DEFAULT_PERSONAL_FOLDER,
-  sizeLimitGB: null
+  sizeLimitGB: null,
+  faces: false
 };
 
 export function getPersonalSettings(): PersonalSettings {
@@ -52,6 +57,11 @@ export function savePersonalSettings(settings: PersonalSettings, userId: string)
     VALUES (?, ?, ?, strftime('%Y-%m-%dT%H:%M:%fZ','now'))
     ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_by = excluded.updated_by, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now')
   `).run(KEY, JSON.stringify(settings), userId);
+}
+
+/** Whether owners may turn face recognition on for their personal library. */
+export function personalFacesAllowed(settings: PersonalSettings = getPersonalSettings()): boolean {
+  return settings.faces === true;
 }
 
 /** A folder name the settings accept: relative, no `..`, no hidden segment. Returns

@@ -1,6 +1,7 @@
 # Faces and private names in personal libraries — plan
 
-Status: **agreed with the owner 2026-12-11** (approach D, with private names). Nothing built yet.
+Status: **agreed with the owner 2026-12-11** (approach D, with private names). **F1 built 2026-12-11**
+(see "F1 as built"); F2 and F3 not started. F1 is not to be released before F2.
 Amends [photo-sync-plan.md](photo-sync-plan.md) decision 5. Companion to
 [people-sharing-plan.md](people-sharing-plan.md), [face-engine-plan.md](face-engine-plan.md) and
 [library-ownership-duplicates-plan.md](library-ownership-duplicates-plan.md). As in the other plans,
@@ -206,6 +207,24 @@ proven by the F2 test, or a fix.
 the three refusals (`faceRecognitionEnabledForLibrary`, `enqueueFaceScanBatches`,
 `enabledFaceLibraryIds`) honour both switches; turning off clears (decision 3). Search terms for the
 admin row. Locales en + ru.
+
+**F1 as built (2026-12-11).**
+- Admin: `faces` in the personal-library settings (`personal/settings.ts`, optional so an older
+  client keeps the stored value); a switch on Applications › Gallery › Device Sync › Personal
+  libraries. Withdrawing it with owners' libraries on asks first, naming how many, then clears them
+  (`withdrawPersonalFaces`). The admin's Recognition dialog lists personal libraries apart, one
+  read-only line each (whose, on/off, how far); the admin's switch and "remove face data" refuse them.
+- Owner: `PUT /api/profile/personal-library/faces`; on My library a "Face recognition" section
+  with Turn on… / Turn off…, each confirmed (the page is not a grouped list, so it follows the
+  Convert section beside it rather than a `CommandRow`).
+- One path: `faces/turn-on.ts` (`turnOnFaceRecognition`) is shared by the admin's switch and the
+  owner's; `faceRecognitionEnabledForLibrary` is the one gate (allow + owner's setting + not
+  paused or orphaned), and `enabledFaceLibraryIds` / `enqueueFaceScanBatches` ask it.
+- Turning off clears through `clearLibraryFaceData(id, { keepHandTags: true })`.
+- Found while checking it: a scan read the switch only when a batch started, so switching off
+  mid-scan let the batch keep writing after the clear. The scanner now checks it before every
+  photo's write and leaves nothing to continue (`face-engine.test.ts`).
+- Tests: `personal-faces.test.ts` (8), `PersonalLibraryFaces.test.tsx` (2).
 
 **F2 — names and the leak list.** `gallery_person_private_names` (a new table: schema.sql only, per
 the dev rule) and `personNameSql`; every name read moved onto it; the rename dialog's choice;

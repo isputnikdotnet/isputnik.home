@@ -11,6 +11,7 @@ import { formatBytes } from "../../shared/utils";
 import { PhonesSection } from "./PhonesSection";
 import { BackupActivity } from "./BackupActivity";
 import { ConvertPersonalLibrary } from "./ConvertPersonalLibrary";
+import { PersonalLibraryFaces, type MyLibraryFaces } from "./PersonalLibraryFaces";
 import { useQueryPage } from "../../shared/useQueryPage";
 
 /** Warn this full, before phones are refused at the limit (server: sync/routes.ts NEAR_LIMIT). */
@@ -24,6 +25,8 @@ interface MyLibraryView {
   sizeLimitBytes: number | null;
   /** Converting it to a Public or Private library puts a new personal library in its place. */
   releaseMakesNew: boolean;
+  /** Face recognition for this library; null without a library. */
+  faces: MyLibraryFaces | null;
 }
 
 // Profile › My library: a private gallery library only this member can open —
@@ -109,6 +112,7 @@ export function MyLibrarySection() {
             </Button>
           </div>
           <PhonesSection key={library.id} />
+          {view?.faces && <PersonalLibraryFaces name={library.name} faces={view.faces} onChanged={() => void load()} />}
           <ConvertPersonalLibrary
             name={library.name}
             makesNew={view?.releaseMakesNew ?? false}

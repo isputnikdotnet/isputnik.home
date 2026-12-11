@@ -19,6 +19,8 @@ interface PersonalSettings {
   storageRootId: string | null;
   folder: string;
   sizeLimitGB: number | null;
+  /** Owners may turn face recognition on (docs/personal-faces-plan.md, decision 2). */
+  faces?: boolean;
 }
 
 interface PersonalLibraryRow {
@@ -40,6 +42,8 @@ interface AdminView {
   settings: PersonalSettings;
   parentFolder: string | null;
   libraries: PersonalLibraryRow[];
+  /** Personal libraries with faces on: what withdrawing "allow" clears. */
+  facesOn: number;
 }
 
 interface GalleryLibraryOption { id: string; name: string; role: string | null; personal: unknown; canManageLibrary?: boolean }
@@ -93,6 +97,7 @@ export function PersonalLibrariesPanel({ storageRoots, part = "all", onChanged }
   const [limitOpen, setLimitOpen] = useState(false);
   const [whereRoot, setWhereRoot] = useState("");
   const [pending, setPending] = useState<Pending | null>(null);
+  const [withdrawOpen, setWithdrawOpen] = useState(false);
   const [acting, setActing] = useState(false);
   const [actionError, setActionError] = useState("");
 
@@ -251,6 +256,18 @@ export function PersonalLibrariesPanel({ storageRoots, part = "all", onChanged }
               sub={t("controlAdmin:personalLibraries.perMemberSub")}
               href={controlHref("users")}
             />
+            {/* Owners may use face recognition; withdrawing it clears every library that
+                had it on, so that is asked first, with how many. */}
+            <ToggleRow
+              label={t("controlAdmin:personalLibraries.facesRow")}
+              sub={t("controlAdmin:personalLibraries.facesRowSub")}
+              checked={settings.faces === true}
+              disabled={saving}
+              onChange={(faces) => {
+                if (!faces && view.facesOn > 0) { setError(""); setWithdrawOpen(true); return; }
+                void save({ faces });
+              }}
+            />
             <CommandRow
               icon={<Gauge size={17} />}
               label={t("controlAdmin:personalLibraries.limitTitle")}
@@ -392,6 +409,21 @@ export function PersonalLibrariesPanel({ storageRoots, part = "all", onChanged }
           onCancel={() => setPending(null)}
         >
           <p>{t("controlAdmin:personalLibraries.confirmDeleteBody", { size: formatBytes(pending.library.sizeBytes) })}</p>
+        </ConfirmDialog>
+      )}
+
+      {withdrawOpen && (
+        <ConfirmDialog
+          title={t("controlAdmin:personalLibraries.withdrawTitle")}
+          confirmLabel={t("controlAdmin:personalLibraries.withdrawLabel")}
+          busyLabel={t("controlAdmin:personalLibraries.withdrawing")}
+          busy={saving}
+          danger
+          error={error}
+          onConfirm={() => void save({ faces: false }).then((ok) => { if (ok) setWithdrawOpen(false); })}
+          onCancel={() => setWithdrawOpen(false)}
+        >
+          <p>{t("controlAdmin:personalLibraries.withdrawBody", { count: view.facesOn })}</p>
         </ConfirmDialog>
       )}
     </div>

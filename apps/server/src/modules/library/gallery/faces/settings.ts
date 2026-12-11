@@ -1,6 +1,7 @@
 import { db } from "../../../../db.js";
 import { photoInboxLibraryIds } from "../system-libraries.js";
-import { isPersonalLibrary, personalLibraryIds } from "../personal/personal-libraries.js";
+import { personalMarkerOf } from "../personal/personal-libraries.js";
+import { personalFacesAllowed } from "../personal/settings.js";
 import type { AppSettingRow } from "../../../../db/rows.js";
 
 // Face recognition is enabled per gallery library (key per library id), so a household
@@ -35,12 +36,12 @@ function writeSetting(key: string, value: string, userId: string): void {
   `).run(key, value, userId);
 }
 
-// A personal library is never scanned (docs/photo-sync-plan.md, decision 5): faces
-// are the most sensitive thing the app derives, and People is shared by the family.
-// Private people, seen by the owner only, are a later phase; until then there is
-// no switch, and a stray setting row is ignored.
+// A personal library is scanned only when the admin allows it AND its owner turned it on
+// (docs/personal-faces-plan.md, decision 2) — the owner's switch is this same setting —
+// and only while it is theirs: not orphaned, not paused by an admin.
 export function faceRecognitionEnabledForLibrary(libraryId: string): boolean {
-  if (isPersonalLibrary(libraryId)) return false;
+  const personal = personalMarkerOf(libraryId);
+  if (personal && (personal.personal_orphaned_at || personal.personal_paused_at || !personalFacesAllowed())) return false;
   return readSetting(LIB_PREFIX + libraryId) === "true";
 }
 
@@ -50,12 +51,22 @@ export function setFaceRecognitionEnabledForLibrary(libraryId: string, enabled: 
 
 // Library ids with face recognition switched on. A Photo Inbox is never among
 // them, whatever its setting says: faces wait until a photo is kept, so a box of
-// someone else's prints cannot seed People before anyone decided it stays.
+// someone else's prints cannot seed People before anyone decided it stays. A personal
+// library is among them only as faceRecognitionEnabledForLibrary says.
 export function enabledFaceLibraryIds(): string[] {
-  const inboxes = new Set([...photoInboxLibraryIds(), ...personalLibraryIds()]);
+  const inboxes = new Set(photoInboxLibraryIds());
   return (db.prepare("SELECT key FROM app_settings WHERE key LIKE ? AND value = 'true'").all(`${LIB_PREFIX}%`) as Pick<AppSettingRow, "key">[])
     .map((r) => r.key.slice(LIB_PREFIX.length))
-    .filter((id) => !inboxes.has(id));
+    .filter((id) => !inboxes.has(id) && faceRecognitionEnabledForLibrary(id));
+}
+
+/** Personal libraries whose owner has face recognition on, whatever the admin's allow
+ *  says now — what withdrawing "allow" has to clear. */
+export function personalLibrariesWithFacesOn(): string[] {
+  return (db.prepare(`
+    SELECT l.id FROM libraries l JOIN app_settings s ON s.key = ? || l.id AND s.value = 'true'
+    WHERE l.personal_user_id IS NOT NULL
+  `).all(LIB_PREFIX) as { id: string }[]).map((r) => r.id);
 }
 
 export function anyFaceLibraryEnabled(): boolean {

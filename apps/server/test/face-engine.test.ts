@@ -29,7 +29,7 @@ const WEBP = Buffer.concat([Buffer.from("RIFF"), Buffer.alloc(4), Buffer.from("W
 let engine: FastifyInstance;
 let upstream: string;
 /** How the stand-in answers: the faces it returns, or a refusal. */
-let behaviour: { model?: string; faces?: number; status?: number; failAfter?: number; health?: Partial<Record<string, unknown>> };
+let behaviour: { model?: string; faces?: number; status?: number; failAfter?: number; switchOffAfter?: number; health?: Partial<Record<string, unknown>> };
 let received: { type: string | undefined; bytes: number; role: string | undefined }[];
 
 function embedding(axis: number): string {
@@ -67,6 +67,8 @@ beforeEach(async () => {
     received.push({ type: request.headers["content-type"], bytes: (request.body as Buffer).length, role: request.headers["x-isputnik-user-role"] as string });
     if (behaviour.status) return reply.code(behaviour.status).send({ error: "nope" });
     if (behaviour.failAfter && received.length > behaviour.failAfter) return reply.code(500).send({ error: "boom" });
+    // Someone switches the library off while this photo is being read.
+    if (behaviour.switchOffAfter && received.length >= behaviour.switchOffAfter) setFaceRecognitionEnabledForLibrary("GAL", false, "u1");
     const faces = Array.from({ length: behaviour.faces ?? 0 }, (_, i) => ({
       box: [0.1 * (i + 1), 0.1, 0.2, 0.2], score: 0.9, embedding: embedding(i), crop: WEBP.toString("base64")
     }));
@@ -131,6 +133,20 @@ describe("face scan through the faces container", () => {
     const status = await createFaceDetector({ target: () => ({ upstream, secret: SECRET }), inProcess: null }).status();
     expect(status.where).toBe("none");
     expect(status.reason).toContain("different model");
+  });
+
+  it("writes nothing more once the library is switched off mid-scan, and leaves nothing to continue", async () => {
+    const first = await photo("a.jpg");
+    const second = await photo("b.jpg");
+    enqueueFaceScanBatches("GAL");
+    behaviour = { faces: 1, switchOffAfter: 2 };
+
+    await processFaceScanQueue();
+
+    expect(received).toHaveLength(2);
+    const facesOf = (id: string) => (db.prepare("SELECT count(*) AS n FROM gallery_faces WHERE item_id = ?").get(id) as { n: number }).n;
+    expect([facesOf(first), facesOf(second)].sort()).toEqual([0, 1]);
+    expect(db.prepare("SELECT count(*) AS n FROM jobs WHERE status IN ('pending', 'running')").get()).toEqual({ n: 0 });
   });
 
   it("stops the batch, keeping what it has, when the engine goes away mid-scan", async () => {

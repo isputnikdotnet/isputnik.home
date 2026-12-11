@@ -127,7 +127,10 @@
     "healthRowSub": "Finds people who are probably one person in two groups, and offers to merge them.",
     "progressRow": "Progress by library",
     "progressRowSub": "How many of each library's photos are described.",
-    "progressDialogTitle": "Photos described"
+    "progressDialogTitle": "Photos described",
+    "personalTitle": "Personal libraries",
+    "personalNote": "Only its owner can turn face recognition on for a personal library, once Applications › Gallery › Device Sync allows it. You see how far its scan got, never what it found.",
+    "personalSub": "{{owner}} · {{progress}}"
   },
   "sceneSearch": {
     "engineMissingTitle": "The recognition engine is not available",
@@ -2166,7 +2169,14 @@
     "perMember": "Who has one",
     "perMemberSub": "Turn a member's library on or pause it on their page under Users.",
     "paused": "Paused",
-    "ownerlessNote": "To give it to someone, open their page under Users and choose Use an existing library."
+    "ownerlessNote": "To give it to someone, open their page under Users and choose Use an existing library.",
+    "facesRow": "Owners may use face recognition",
+    "facesRowSub": "Each owner turns it on for their own library. Only the owner sees the faces found.",
+    "withdrawTitle": "Stop face recognition in personal libraries?",
+    "withdrawBody_one": "It is on in {{count}} personal library. The faces found there are removed; people its owner tagged by hand stay, and no photos are touched.",
+    "withdrawBody_other": "It is on in {{count}} personal libraries. The faces found there are removed; people their owners tagged by hand stay, and no photos are touched.",
+    "withdrawLabel": "Stop face recognition",
+    "withdrawing": "Stopping…"
   },
   "phoneSync": {
     "add": "Add network",

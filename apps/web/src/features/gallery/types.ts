@@ -331,6 +331,8 @@ export interface GalleryFaceLibrary {
   id: string;
   name: string;
   enabled: boolean;
+  /** A member's personal library: its owner's name. Only the owner switches it. */
+  personalOwner: string | null;
   photos: number;
   scanned: number;
   // Photos that failed every scan retry (corrupt/unsupported files) and are now

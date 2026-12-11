@@ -561,6 +561,23 @@
         },
         "doneNew": "Your new personal library is empty, and your phones back up into it.",
         "doneWait": "Your phones' backups are paused until an administrator turns on a new personal library."
+      },
+      "faces": {
+        "heading": "Face recognition",
+        "introOff": "Find the people in your photos. Only you see the faces found in this library; nobody else, administrators included, sees these photos.",
+        "introOn": "On. Your photos show under the people in them, and only you see them there.",
+        "notAllowed": "An administrator has not allowed face recognition in personal libraries.",
+        "turnOn": "Turn on…",
+        "turnOff": "Turn off…",
+        "onConfirmTitle": "Turn on face recognition for \"{{name}}\"?",
+        "onConfirmBody": "Your photos are scanned for faces, and the people found are matched with the family's People list. Only you see your photos under them; nobody else, administrators included, sees these photos or the faces in them.",
+        "onConfirmLabel": "Turn on face recognition",
+        "turningOn": "Turning on…",
+        "offConfirmTitle": "Turn off face recognition for \"{{name}}\"?",
+        "offConfirmBody": "The faces found in this library are removed. People you tagged by hand stay, and your photos are not touched.",
+        "offConfirmLabel": "Turn off and remove faces",
+        "turningOff": "Turning off…",
+        "failed": "Unable to change face recognition"
       }
     },
     "phones": {

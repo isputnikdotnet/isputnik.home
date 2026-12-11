@@ -178,6 +178,10 @@ async function scanLibraryFaces(
   let timeLimited = false;
   // The face engine stopped answering: the batch ends early, like the time limit.
   let engineLost = false;
+  // Recognition was switched off while the batch ran (an owner turning their personal
+  // library's off clears it — docs/personal-faces-plan.md, decision 3): nothing more is
+  // written, and nothing is left to continue.
+  let switchedOff = false;
   // Report progress at the top of each iteration (idx photos finished so far) plus a
   // final full count; the caller throttles the actual writes. `continue` paths are fine —
   // the next iteration's call (or the post-loop call) advances the count.
@@ -209,6 +213,9 @@ async function scanLibraryFaces(
       if (failed <= 5) log.warn(`face scan: skipping ${photo.relative_path}: ${err instanceof Error ? err.message : String(err)}`);
       continue;
     }
+    // Checked after the only wait in the loop and before anything is written, so a
+    // switch-off (and its clear) that lands while a photo is read is final.
+    if (!faceRecognitionEnabledForLibrary(libraryId)) { stoppedAt = idx; switchedOff = true; break; }
     const usable = faces.filter((face) => Math.min(face.box[2], face.box[3]) >= MIN_FACE_SIDE);
     // Keep each face's crop under its new id (before the write).
     const prepared: { faceId: string; face: (typeof usable)[number]; thumbKey: string | null }[] = [];
@@ -256,7 +263,7 @@ async function scanLibraryFaces(
   onProgress?.(stoppedAt, batchTarget);
 
   if (failed > 0) log.warn(`face scan: ${failed} of ${stoppedAt} photos failed to process (retried up to ${MAX_FACE_SCAN_ATTEMPTS} times, then skipped until a full rescan).`);
-  const remaining = photos.length - stoppedAt;
+  const remaining = switchedOff ? 0 : photos.length - stoppedAt;
   if (engineLost) timeLimited = true;
   if (timeLimited && !engineLost) log.warn(`face scan: paused at the ${SCAN_TIME_LIMIT_MS / 3_600_000}-hour limit — ${remaining} photos continue next run.`);
   return {

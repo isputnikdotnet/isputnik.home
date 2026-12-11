@@ -151,7 +151,11 @@ export function RecognitionSection() {
   // faces, whatever a switch says: they are left off the list. Search's list is
   // the household's libraries, so it is the one to go by once it has loaded.
   const faceLibraries = (faces?.libraries ?? []).filter((library) => !scene || sceneLibraries.some((entry) => entry.id === library.id));
-  const facesOn = faceLibraries.filter((library) => library.enabled).length;
+  // Counts are of the libraries the admin switches; members' personal libraries are
+  // their owners' (listed apart in the dialog), though a regroup or scan covers them too.
+  const familyFaceLibraries = faceLibraries.filter((library) => library.personalOwner == null);
+  const facesOn = familyFaceLibraries.filter((library) => library.enabled).length;
+  const anyFacesOn = faceLibraries.some((library) => library.enabled);
   const photos = sceneLibraries.reduce((sum, library) => sum + library.photos, 0);
   const described = sceneLibraries.reduce((sum, library) => sum + library.described, 0);
   // Photos no scan has got to yet (the ones given up on are not waiting).
@@ -188,7 +192,7 @@ export function RecognitionSection() {
       icon: <ScanFace size={19} />, iconTone: facesOn > 0 ? "ok" : "blue",
       label: t("controlAdmin:recognition.facesTitle"),
       value: faces ? (facesOn > 0 ? on : off) : dash,
-      sub: faces ? t("controlAdmin:recognition.facesTileSub", { on: formatNumber(facesOn), total: formatNumber(faceLibraries.length) }) : undefined
+      sub: faces ? t("controlAdmin:recognition.facesTileSub", { on: formatNumber(facesOn), total: formatNumber(familyFaceLibraries.length) }) : undefined
     },
     {
       icon: <ScanSearch size={19} />, iconTone: scene?.enabled ? "ok" : "blue",
@@ -240,7 +244,7 @@ export function RecognitionSection() {
               icon={<Images size={17} />}
               label={t("controlAdmin:recognition.librariesRow")}
               sub={t("controlAdmin:recognition.librariesRowSub")}
-              value={faces ? of(facesOn, faceLibraries.length) : undefined}
+              value={faces ? of(facesOn, familyFaceLibraries.length) : undefined}
               disabled={!faces}
               onClick={() => { setActionError(""); setNotice(""); setLibrariesOpen(true); }}
             />
@@ -249,14 +253,14 @@ export function RecognitionSection() {
               label={t("galleryModals:faceSettings.strengthLabel")}
               sub={t("controlAdmin:recognition.groupingRowSub")}
               value={faces ? String(strength) : undefined}
-              disabled={busy !== null || facesOn === 0}
+              disabled={busy !== null || !anyFacesOn}
               onClick={() => { setActionError(""); setDraftStrength(strength); setGroupingOpen(true); }}
             />
             <CommandRow
               icon={<Stethoscope size={17} />}
               label={t("controlAdmin:recognition.healthCardTitle")}
               sub={t("controlAdmin:recognition.healthRowSub")}
-              disabled={facesOn === 0}
+              disabled={!anyFacesOn}
               onClick={() => setHealthOpen(true)}
             />
           </GroupedList>
@@ -348,7 +352,7 @@ export function RecognitionSection() {
           ) : (
             <div className="recognition-popup-list">
               <GroupedList>
-                {faceLibraries.map((library) => (
+                {faceLibraries.filter((library) => library.personalOwner == null).map((library) => (
                   <ToggleRow
                     key={library.id}
                     label={library.name}
@@ -362,6 +366,25 @@ export function RecognitionSection() {
                   />
                 ))}
               </GroupedList>
+              {/* Members' personal libraries: only each owner switches theirs
+                  (docs/personal-faces-plan.md, decision 4) — whose, and how far. */}
+              {faceLibraries.some((library) => library.personalOwner != null) && (
+                <GroupedList title={t("controlAdmin:recognition.personalTitle")} note={t("controlAdmin:recognition.personalNote")}>
+                  {faceLibraries.filter((library) => library.personalOwner != null).map((library) => (
+                    <InfoRow
+                      key={library.id}
+                      label={library.name}
+                      sub={t("controlAdmin:recognition.personalSub", {
+                        owner: library.personalOwner,
+                        progress: library.enabled
+                          ? t("galleryModals:faceSettings.scannedOf", { scanned: formatNumber(library.scanned), count: library.photos })
+                          : t("galleryModals:common.photoCount", { count: library.photos })
+                      })}
+                      value={library.enabled ? on : off}
+                    />
+                  ))}
+                </GroupedList>
+              )}
             </div>
           )}
           <p className="muted">{t("controlAdmin:recognition.facesNote")}</p>

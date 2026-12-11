@@ -70,8 +70,9 @@ function revokeItemSharesExcept(libraryId: string, keep: string | null): void {
   db.prepare(`UPDATE share_links SET revoked_at = ${NOW} WHERE module = 'gallery' AND revoked_at IS NULL AND resource_id IN (${items}) ${by}`).run(...params);
 }
 
-/** Make a library someone's: the marker, the logical owner, nobody's grants, no face
- *  scanning (decision 5), no item shares but their own, and no phones but theirs (a
+/** Make a library someone's: the marker, the logical owner, nobody's grants, face
+ *  scanning off until its new owner turns it on (docs/personal-faces-plan.md,
+ *  decision 2), no item shares but their own, and no phones but theirs (a
  *  handed-over library's were revoked when it was orphaned; this makes sure). */
 function markPersonal(libraryId: string, userId: string, adopted: boolean): void {
   db.prepare("UPDATE api_tokens SET revoked_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE library_id = ? AND user_id != ? AND revoked_at IS NULL").run(libraryId, userId);

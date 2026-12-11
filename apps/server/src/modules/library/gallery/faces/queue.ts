@@ -7,6 +7,7 @@ import { db } from "../../../../db.js";
 import { FACE_EMBEDDING_MODEL } from "./model-id.js";
 import { isPhotoInboxLibrary } from "../system-libraries.js";
 import { isPersonalLibrary } from "../personal/personal-libraries.js";
+import { faceRecognitionEnabledForLibrary } from "./settings.js";
 
 export const faceJobType = "SCAN_GALLERY_FACES";
 
@@ -116,8 +117,9 @@ export function enqueueFaceScanBatches(
   // A Photo Inbox is never scanned for faces: they wait until a photo is kept
   // (see inbox-flag.ts). Nothing queued, so nothing runs and nothing is recorded.
   if (isPhotoInboxLibrary(libraryId)) return [];
-  // Nor a personal library (docs/photo-sync-plan.md, decision 5).
-  if (isPersonalLibrary(libraryId)) return [];
+  // Nor a personal library unless the admin allows it and its owner turned it on
+  // (docs/personal-faces-plan.md, decision 2).
+  if (isPersonalLibrary(libraryId) && !faceRecognitionEnabledForLibrary(libraryId)) return [];
   const batchSize = opts.batchSize ?? SCAN_BATCH_SIZE;
   const batches = Math.max(1, Math.ceil(unscannedPhotoCount(libraryId) / batchSize));
   const groupId = nanoid(10);

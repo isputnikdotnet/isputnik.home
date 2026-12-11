@@ -17,6 +17,9 @@ import {
   adoptPersonalLibrary, handOverPersonalLibrary, myLibraryView, personalLibrariesForAdmin,
   PersonalLibraryError, pausePersonalLibraryOf, releasePersonalLibrary, turnOnPersonalLibraryFor
 } from "./service.js";
+import { myLibraryFaces, setMyLibraryFaces, withdrawPersonalFaces } from "./faces.js";
+import { personalLibrariesWithFacesOn } from "../faces/settings.js";
+import { NoDetectorError } from "../faces/detector.js";
 import type { LibraryRow, StorageRootRow } from "../../../../db/rows.js";
 
 function sendError(reply: FastifyReply, err: unknown) {
@@ -26,17 +29,44 @@ function sendError(reply: FastifyReply, err: unknown) {
 
 function adminView() {
   const settings = getPersonalSettings();
-  return { settings, parentFolder: personalParentFolder(settings), libraries: personalLibrariesForAdmin() };
+  return {
+    settings,
+    parentFolder: personalParentFolder(settings),
+    libraries: personalLibrariesForAdmin(),
+    /** Personal libraries with faces on: what withdrawing "allow" would clear. */
+    facesOn: personalLibrariesWithFacesOn().length
+  };
+}
+
+/** My library, with the face switch beside it (personal/faces.ts). */
+function myView(user: { id: string }) {
+  const view = myLibraryView(user);
+  return { ...view, faces: view.library ? myLibraryFaces(view.library.id) : null };
 }
 
 const switchSchema = z.object({ on: z.boolean() });
 const adoptSchema = z.object({ libraryId: z.string().trim().min(1).max(64), userId: z.string().trim().min(1).max(64) });
 const handOverSchema = z.object({ userId: z.string().trim().min(1).max(64) });
 const releaseSchema = z.object({ visibility: z.enum(["public", "private"]) });
+const facesSchema = z.object({ enabled: z.boolean() });
 
 export async function personalLibraryRoutesPlugin(app: FastifyInstance) {
   // ── The member ──
-  app.get("/api/profile/personal-library", { preHandler: app.authenticate }, async (request) => myLibraryView(request.user!));
+  app.get("/api/profile/personal-library", { preHandler: app.authenticate }, async (request) => myView(request.user!));
+
+  // The owner's face switch (docs/personal-faces-plan.md, F1). Only the owner: the admin
+  // allows it for everyone, never turns it on for someone.
+  app.put("/api/profile/personal-library/faces", { preHandler: app.authenticate }, async (request, reply) => {
+    const parsed = parseBody(facesSchema, request.body);
+    if (parsed.error) return reply.code(400).send({ error: "Invalid request", details: parsed.error });
+    try {
+      await setMyLibraryFaces(request.user!.id, parsed.data.enabled, request.ip);
+    } catch (err) {
+      if (err instanceof NoDetectorError) return reply.code(503).send({ error: err.message, code: "no_detector" });
+      return sendError(reply, err);
+    }
+    return myView(request.user!);
+  });
 
   // The owner makes their personal library an ordinary private one (service.ts,
   // releasePersonalLibrary). Only the owner: an admin may never make someone's private
@@ -81,7 +111,9 @@ export async function personalLibraryRoutesPlugin(app: FastifyInstance) {
     if (parsed.error) return reply.code(400).send({ error: "Invalid settings", details: parsed.error });
     const folder = normalisePersonalFolder(parsed.data.folder);
     if (!folder) return reply.code(400).send({ error: "Use a folder name inside the storage container, without '..'.", code: "bad_folder" });
-    const settings = { ...parsed.data, folder };
+    // Faces not sent (an older client): keep what is stored, never switch it off.
+    const before = getPersonalSettings();
+    const settings = { ...parsed.data, folder, faces: parsed.data.faces ?? before.faces ?? false };
 
     if (settings.storageRootId) {
       const root = db.prepare("SELECT id, path FROM storage_roots WHERE id = ?").get(settings.storageRootId) as Pick<StorageRootRow, "id" | "path"> | undefined;
@@ -109,6 +141,28 @@ export async function personalLibraryRoutesPlugin(app: FastifyInstance) {
       detail: `Personal libraries ${settings.enabled ? "allowed" : "not allowed"}.`,
       ipAddress: request.ip
     });
+    // Withdrawing face recognition clears it from every personal library that had it on
+    // (docs/personal-faces-plan.md, decision 3); the web asks first, saying how many.
+    if (before.faces === true && !settings.faces) {
+      const cleared = await withdrawPersonalFaces(request.user!.id);
+      logActivity({
+        event: "library.personal.faces",
+        actorUserId: request.user!.id,
+        targetType: "setting",
+        targetId: "personal_libraries",
+        detail: `Face recognition no longer allowed in personal libraries; cleared it from ${cleared}.`,
+        ipAddress: request.ip
+      });
+    } else if (before.faces !== true && settings.faces) {
+      logActivity({
+        event: "library.personal.faces",
+        actorUserId: request.user!.id,
+        targetType: "setting",
+        targetId: "personal_libraries",
+        detail: "Face recognition allowed in personal libraries.",
+        ipAddress: request.ip
+      });
+    }
     return reply.send(adminView());
   });
 
