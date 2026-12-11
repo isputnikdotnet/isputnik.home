@@ -1,6 +1,6 @@
 # Personal libraries, phone links and Duplicate cleanup — plan
 
-Status: agreed with the owner 2026-12-11. **Part 1 in progress**; parts 2 and 3 not started.
+Status: agreed with the owner 2026-12-11. **Parts 1 and 2 built** (2026-12-11); part 3 in progress.
 Companion to [photo-sync-plan.md](photo-sync-plan.md), [immich-migration-plan.md](immich-migration-plan.md)
 and [duplicate-detection.md](duplicate-detection.md). As in the other plans, decisions are recorded
 so they need not be argued again.
@@ -76,6 +76,11 @@ a confirmation naming the library and what admins will see. Afterwards the page 
 On each phone's card (Profile › My library › Phones): *Skip photos already in* — the gallery libraries
 the owner can open that are neither personal nor system. Same table and rules as phase 6
 (`photo_sync_library_links`; a link counts only while the owner can open the library).
+
+**As built:** *Skip libraries…* on each card opens a list of tick boxes (`PhoneSkipLibraries.tsx`);
+`PUT /api/profile/phones/:id/links` `{ libraryIds }` (`setPhoneLinks` in `sync/links.ts`) replaces
+what the member can see and leaves a link they can no longer see as it is. `GET /api/profile/phones`
+carries `linkable`. Each change is logged as `photo_sync.linked` / `photo_sync.unlinked`.
 
 ## Part 3 — Duplicate cleanup for managers
 

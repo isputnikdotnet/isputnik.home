@@ -689,7 +689,19 @@
       "awayTitle": "Open this at home to see the server",
       "awayBody": "Phones back up only on your home network. Open this page on your home Wi-Fi or VPN and the server and port to type show here, under Phones, whenever you need them. Keep this password safe meanwhile.",
       "serverLine": "PhotoSync server: {{server}}, port {{port}}, SSL off.",
-      "serverLineSsl": "PhotoSync server: {{server}}, port {{port}}, SSL on."
+      "serverLineSsl": "PhotoSync server: {{server}}, port {{port}}, SSL on.",
+      "skip": {
+        "open": "Skip libraries…",
+        "title": "What \"{{name}}\" skips",
+        "intro": "A photo this phone sends that is already in a ticked library counts as backed up, and isn't stored again in My library.",
+        "legend": "Libraries to check",
+        "note": "Only shared libraries you can open are listed. Photos are compared by their content, not their name.",
+        "noneTitle": "No shared libraries",
+        "none": "You can't open any shared photo library, so there is nothing for this phone to skip.",
+        "save": "Save",
+        "saving": "Saving…",
+        "failed": "Unable to save"
+      }
     }
   },
   "languageNames": {

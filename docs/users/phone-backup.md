@@ -173,8 +173,9 @@ ever kept, and what arrived is not stored twice.
 
 If your phone's photos already reach the server some other way (another backup app such as
 Immich, whose folder the family reads as a photo library), the first backup would send every one
-of them again. Ask your administrator to **link your phone** to that library **before** you
-switch PhotoSync on: then a photo that is already there counts as backed up and is not stored
+of them again. **Link your phone** to that library **before** you switch PhotoSync on: on its
+card under **Profile › My library › Phones**, choose **Skip libraries…** and tick it (or ask your
+administrator to). Then a photo that is already there counts as backed up and is not stored
 twice. How it works, and what deleting does, is in
 [Linking a phone to a library](phone-backup-linking.md).
 

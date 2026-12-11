@@ -124,6 +124,56 @@ export function setLibraryPhones(libraryId: string, deviceIds: string[], actor: 
   return phonesForLibrary(libraryId);
 }
 
+// ── The member's side (docs/library-ownership-duplicates-plan.md, part 2) ────
+//
+// Owner, 2026-12-11: each phone picks, on Profile › My library › Phones, the libraries it
+// checks before storing a photo — the Public and Private libraries its owner can open.
+// The admin's Phone backups tab (setLibraryPhones above) stays and edits the same links.
+
+/** The libraries a member's phone may skip photos already in: every gallery library they
+ *  can open that is neither personal nor a system library. */
+export function linkableLibrariesFor(user: { id: string; role: string }): { id: string; name: string }[] {
+  const rows = db.prepare(`
+    SELECT id, name FROM libraries
+    WHERE type = 'gallery' AND personal_user_id IS NULL AND role IS NULL
+    ORDER BY name COLLATE NOCASE
+  `).all() as Pick<LibraryRow, "id" | "name">[];
+  return rows.filter((row) => canUserAccessLibrary({ id: row.id }, user.id, user.role));
+}
+
+/** Replace what one of the member's own live phones skips. Only libraries they can open
+ *  are theirs to choose; a link to one they can no longer open (kept, not counting, and
+ *  not shown to them) is left as it is. */
+export function setPhoneLinks(user: { id: string; role: string }, deviceId: string, libraryIds: string[], ip: string | null): void {
+  const phone = db.prepare("SELECT id, label FROM api_tokens WHERE id = ? AND user_id = ? AND scope = ? AND revoked_at IS NULL")
+    .get(deviceId, user.id, PHONE_SCOPE) as { id: string; label: string | null } | undefined;
+  if (!phone) throw new PhoneLinkError("Phone not found.", 404, "no_phone");
+  const choosable = new Map(linkableLibrariesFor(user).map((library) => [library.id, library.name]));
+  const wanted = new Set(libraryIds);
+  for (const id of wanted) {
+    if (!choosable.has(id)) throw new PhoneLinkError("A phone can skip photos only in a shared library you can open.", 400, "not_linkable");
+  }
+  const before = new Set((db.prepare("SELECT library_id FROM photo_sync_library_links WHERE device_id = ?").all(deviceId) as { library_id: string }[])
+    .map((row) => row.library_id).filter((id) => choosable.has(id)));
+  const added = [...wanted].filter((id) => !before.has(id));
+  const removed = [...before].filter((id) => !wanted.has(id));
+  db.transaction(() => {
+    const insert = db.prepare("INSERT OR IGNORE INTO photo_sync_library_links (device_id, library_id, created_by) VALUES (?, ?, ?)");
+    for (const id of added) insert.run(deviceId, id, user.id);
+    const drop = db.prepare("DELETE FROM photo_sync_library_links WHERE device_id = ? AND library_id = ?");
+    for (const id of removed) drop.run(deviceId, id);
+  })();
+  const label = `"${phone.label ?? "Phone"}"`;
+  for (const id of added) {
+    logActivity({ event: "photo_sync.linked", actorUserId: user.id, targetType: "photo_sync_device", targetId: deviceId,
+      detail: `Phone ${label} now skips photos already in "${choosable.get(id)}".`, ipAddress: ip });
+  }
+  for (const id of removed) {
+    logActivity({ event: "photo_sync.unlinked", actorUserId: user.id, targetType: "photo_sync_device", targetId: deviceId,
+      detail: `Phone ${label} no longer skips photos in "${choosable.get(id)}".`, ipAddress: ip });
+  }
+}
+
 export interface PhoneLink {
   libraryId: string;
   name: string;

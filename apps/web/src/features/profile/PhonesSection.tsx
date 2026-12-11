@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import type { TFunction } from "i18next";
 import { Trans, useTranslation } from "react-i18next";
-import { Check, Copy, Plus, Smartphone, Trash2 } from "lucide-react";
+import { Check, Copy, Library, Plus, Smartphone, Trash2 } from "lucide-react";
 import { api } from "../../api";
 import { followRoute, queryParam, replaceQuery } from "../../router";
 import { Button } from "../../shared/Button";
@@ -12,6 +12,7 @@ import { MessageBox } from "../../shared/MessageBox";
 import { Modal } from "../../shared/Modal";
 import { formatBytes } from "../../shared/utils";
 import { phoneAddress } from "./phoneAddress";
+import { PhoneSkipLibraries } from "./PhoneSkipLibraries";
 
 /** What went wrong last (server: sync/status.ts). The detail is never a file name. */
 type ProblemCode = "not_listed" | "proxy" | "type" | "too_large" | "quota" | "disk_full" | "incomplete" | "checksum" | "library_unavailable" | "server_error";
@@ -45,7 +46,7 @@ interface Phone {
   lastSeen: string | null;
   lastIp: string | null;
   status: PhoneStatus | null;
-  /** Libraries an admin linked it to (Photo Sync phase 6): photos already there aren't stored again. */
+  /** Libraries it skips (Photo Sync phase 6; the member or an admin chooses): photos already there aren't stored again. */
   links?: Array<{ libraryId: string; name: string }>;
 }
 
@@ -54,6 +55,8 @@ interface PhonesView {
   maxPhones: number;
   usage?: LibraryUsage | null;
   phones: Phone[];
+  /** The shared libraries a phone may skip photos already in. */
+  linkable?: Array<{ id: string; name: string }>;
   /** What a phone is told, without its password. */
   setup?: SetupDetails;
 }
@@ -213,6 +216,7 @@ export function PhonesSection() {
   const [copied, setCopied] = useState<string | null>(null);
 
   const [pendingRevoke, setPendingRevoke] = useState<Phone | null>(null);
+  const [skipFor, setSkipFor] = useState<Phone | null>(null);
   const [revoking, setRevoking] = useState(false);
 
   const load = useCallback(async () => {
@@ -334,6 +338,12 @@ export function PhonesSection() {
                 {phone.links && phone.links.length > 0 && (
                   <span className="opds-intro">{t("profile.phones.links", { libraries: phone.links.map((link) => link.name).join(", ") })}</span>
                 )}
+                {(view.linkable?.length ?? 0) > 0 && (
+                  <Button variant="secondary" compact className="phone-skip-open" onClick={() => setSkipFor(phone)}>
+                    <Library size={14} aria-hidden="true" />
+                    {t("profile.phones.skip.open")}
+                  </Button>
+                )}
               </div>
               <Button
                 variant="icon"
@@ -411,6 +421,18 @@ export function PhonesSection() {
             </>
           )}
         </Modal>
+      )}
+
+      {skipFor && (
+        <PhoneSkipLibraries
+          phoneName={nameOf(skipFor)}
+          libraries={view.linkable ?? []}
+          linked={(skipFor.links ?? []).map((link) => link.libraryId)}
+          onSave={async (libraryIds) => {
+            setView(await api<PhonesView>(`/api/profile/phones/${skipFor.id}/links`, { method: "PUT", body: JSON.stringify({ libraryIds }) }));
+          }}
+          onClose={() => setSkipFor(null)}
+        />
       )}
 
       {pendingRevoke && (

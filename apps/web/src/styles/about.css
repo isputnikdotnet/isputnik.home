@@ -1347,6 +1347,11 @@
 
 .my-library-convert > .secondary-button { justify-self: start; }
 
+.opds-token-meta > .phone-skip-open { justify-self: start; align-self: flex-start; margin-top: 6px; }
+.phone-skip-list { display: grid; gap: 6px; margin: 0; padding: 0; border: 0; }
+.phone-skip-option { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; cursor: pointer; }
+.phone-skip-option span { min-width: 0; overflow-wrap: anywhere; }
+
 /* Comfortably fit the long catalog URL / QR inside the card modal. The doubled
    class beats the bare `.confirm-modal` width (same specificity, later file). */
 .confirm-modal.opds-token-modal {

@@ -231,3 +231,57 @@ describe("the routes", () => {
     expect(refused.json().code).toBe("cannot_open");
   });
 });
+
+// Part 2 of docs/library-ownership-duplicates-plan.md: the member picks, per phone, the
+// libraries it skips — the shared ones they can open.
+describe("the member choosing what a phone skips", () => {
+  beforeEach(() => {
+    makeLibrary("archive", { createdBy: "admin", type: "gallery" });
+    makeLibrary("closed", { createdBy: "admin", type: "gallery" }); // Mia can't open it
+    makeLibrary("inbox", { createdBy: "admin", type: "gallery", role: "inbox" });
+    grant("user", "mia", "archive", "viewer");
+    grant("user", "mia", "inbox", "member");
+  });
+
+  it("offers the shared libraries the member can open — not their own, a closed one or a system library", async () => {
+    const member = booted.as(await booted.signIn("mia"));
+    const view = (await member.get("/api/profile/phones")).json();
+    expect(view.linkable.map((library: { id: string }) => library.id).sort()).toEqual(["archive", "family"]);
+  });
+
+  it("links and unlinks the member's own phone, and the link is used for the next photo", async () => {
+    const member = booted.as(await booted.signIn("mia"));
+    const set = await member.put(`/api/profile/phones/${deviceId}/links`, JSON.stringify({ libraryIds: ["family", "archive"] }), { "content-type": "application/json" });
+    expect(set.statusCode, set.body).toBe(200);
+    expect(set.json().phones[0].links.map((link: { name: string }) => link.name)).toEqual(["archive", "Current Phone"]);
+
+    const body = await jpeg(3);
+    await inFamily("IMG_0003.jpg", body);
+    expect((await put("/dav/Camera/IMG_0003.jpg", body)).statusCode).toBe(201);
+    expect(filesIn(mine)).toEqual([]);
+
+    const cleared = await member.put(`/api/profile/phones/${deviceId}/links`, JSON.stringify({ libraryIds: [] }), { "content-type": "application/json" });
+    expect(cleared.json().phones[0].links ?? []).toEqual([]);
+    expect(linkedTargetsOf(deviceId, { id: "mia", role: "member" })).toEqual([]);
+  });
+
+  it("refuses a library the member can't open, and someone else's phone", async () => {
+    const member = booted.as(await booted.signIn("mia"));
+    const closed = await member.put(`/api/profile/phones/${deviceId}/links`, JSON.stringify({ libraryIds: ["closed"] }), { "content-type": "application/json" });
+    expect(closed.statusCode).toBe(400);
+    const other = booted.as(await booted.signIn("olga"));
+    const notTheirs = await other.put(`/api/profile/phones/${deviceId}/links`, JSON.stringify({ libraryIds: [] }), { "content-type": "application/json" });
+    expect(notTheirs.statusCode).toBe(404);
+  });
+
+  it("leaves alone a link the member can no longer see", async () => {
+    grant("user", "mia", "closed", "viewer");
+    setLibraryPhones("closed", [deviceId], { id: "admin" }, null);
+    db.prepare("DELETE FROM assignments WHERE object_id = 'closed'").run();
+    const member = booted.as(await booted.signIn("mia"));
+    await member.put(`/api/profile/phones/${deviceId}/links`, JSON.stringify({ libraryIds: ["family"] }), { "content-type": "application/json" });
+    const links = (db.prepare("SELECT library_id FROM photo_sync_library_links WHERE device_id = ? ORDER BY library_id").all(deviceId) as { library_id: string }[])
+      .map((row) => row.library_id);
+    expect(links).toEqual(["closed", "family"]);
+  });
+});

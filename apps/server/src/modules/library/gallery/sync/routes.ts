@@ -16,7 +16,9 @@ import {
 import { addPhone, listAllPhones, listPhones, MAX_PHONES, PhoneError, revokePhone, type Phone } from "./devices.js";
 import { phoneStatuses, type PhoneStatus } from "./status.js";
 import { librarySize, personalQuota } from "../personal/service.js";
-import { linkableLibrary, linksOfPhones, phonesForLibrary, PhoneLinkError, setLibraryPhones, type PhoneLink } from "./links.js";
+import {
+  linkableLibrariesFor, linkableLibrary, linksOfPhones, phonesForLibrary, PhoneLinkError, setLibraryPhones, setPhoneLinks, type PhoneLink
+} from "./links.js";
 import { activityPhones, backupActivity } from "./activity.js";
 import { backupHealth } from "./health.js";
 
@@ -184,6 +186,9 @@ function phonesView(request: FastifyRequest) {
     // Phase 5: how full the library is, so each phone can warn before the limit.
     usage: usageOf(personalLibraryIdOf(user.id)),
     phones: ownPhones(user.id),
+    // What each phone may skip photos already in (part 2 of
+    // docs/library-ownership-duplicates-plan.md): the shared libraries they can open.
+    linkable: linkableLibrariesFor(user),
     // What a phone is told, minus its password — nothing here is secret, so the page
     // can show the address whenever it is known, not only once on the setup card.
     setup: setupDetails(request)
@@ -342,6 +347,19 @@ export async function photoSyncRoutesPlugin(app: FastifyInstance) {
       ...phonesView(request),
       added: { id: added.id, label: parsed.data.label, token: added.raw, setup: setupDetails(request) }
     });
+  });
+
+  // The member picks what one of their phones skips (links.ts, setPhoneLinks).
+  const phoneLinksSchema = z.object({ libraryIds: z.array(z.string().min(1).max(64)).max(200) });
+  app.put("/api/profile/phones/:id/links", { preHandler: app.authenticate }, async (request, reply) => {
+    const parsed = parseBody(phoneLinksSchema, request.body);
+    if (parsed.error) return reply.code(400).send({ error: "Invalid request", details: parsed.error });
+    try {
+      setPhoneLinks(request.user!, (request.params as { id: string }).id, parsed.data.libraryIds, request.ip);
+    } catch (err) {
+      return sendError(reply, err);
+    }
+    return reply.send(phonesView(request));
   });
 
   // untrustedAllow: revoking a phone protects the account — never refused.
