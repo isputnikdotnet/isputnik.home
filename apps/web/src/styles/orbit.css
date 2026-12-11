@@ -977,13 +977,17 @@
 
 /* One line of whole tiles; the ones that do not fit wrap below the clipped height.
    The covers grow with the screen — about 270px tall on a 1920 window, the size
-   of a cover on the Ebooks page — and never shrink below 190px. */
+   of a cover on the Ebooks page — and never shrink below 190px.
+   The clip has 4px of room on every side (padding, taken back by the margin), so
+   the 2px outline a highlighted cover wears is not cut off along its top edge. */
 .orbit-row {
   --orbit-cover: clamp(190px, 14vw, 270px);
   display: flex;
   flex-wrap: wrap;
   gap: 40px 24px;
-  height: calc(var(--orbit-cover) + 56px);
+  height: calc(var(--orbit-cover) + 56px + 8px);
+  padding: 4px;
+  margin: -4px;
   overflow: hidden;
 }
 
