@@ -27,7 +27,10 @@ Beta means your data is looked after: the database migrates itself forward on ev
 
   <Date>1796990400</Date>
   <Changes>
-### 2026.12.11 — 4.101.1 Home tiles highlight on every side
+### 2026.12.11 — 4.101.2 More reliable image builds
+- **Nothing changes in the app.** Two of the web tests could time out when the whole suite ran at once on a busy machine, which can stop a release's image from being published. They now get time to finish.
+
+### 2026.12.10 — 4.101.1 Home tiles highlight on every side
 - **A highlighted cover on Home is outlined all the way round.** In the **In progress** and **Recently added** rows, pointing at a cover or reaching it with the keyboard drew its outline on the sides and bottom only — the top edge was cut off by the row. It now shows on all four sides.
 
 ### 2026.12.10 — 4.101.0 Phones are no longer sent through your proxy
@@ -45,12 +48,6 @@ Beta means your data is looked after: the database migrates itself forward on ev
 - **An empty personal library can be swapped for an existing one.** Before, a member who already had a personal library could not be given another, even an empty one, so the library you wanted to hand them had no way in. While theirs is still empty, **Use an existing library instead** replaces it: the empty one is removed and their phones carry on backing up into the new one without being set up again. A library with photos in it stays theirs. You learn only whether it is empty, never what is in it. This also closes a gap where a member whose library was paused could be given a second one.
 - **One saved server address for phones.** Setting up phone backup and **Device Sync → Change** now offer the address you are using as **Recommended**, shown in full, or **Another address** — and whichever you choose is the one address phones are given.
 - **See which phone backed a photo up.** Open a photo, then its info, and on **File** a new line, **Backed up from**, names your phone and when it arrived — even after the photo was moved out of that phone's folder, and with "(removed)" if you have since removed the phone. **Camera** above it still says what took the picture: a photo sent to you on WhatsApp was taken by someone else's camera but backed up by your phone. Only you see this line, never someone you share the photo with.
-
-### 2026.12.10 — 4.99.0 A Christmas theme, and tidier phone networks
-- **A new theme, Christmas:** deep evergreen with candlelight-gold accents, serif headings and a snowy lakeside cabin behind Home and the sign-in page. Pick it in **Profile → Appearance**. The games and the TV app show their usual colours with it for now.
-- **The same network can no longer be added twice for phone backup.** Setting up phone backup offered your home network and, again, a trusted network that was the same range written another way, and a network that sat inside one already chosen could be ticked as well; each made a second row letting in the same phones. Now a network already covered by one you ticked, or one already on the list, shows as included and is not added again, and the server refuses a range a listed network already covers. A wider range is still taken.
-- **Other networks, with names.** The single “Another range” field in the setup becomes a small list: type a range and a name you will recognise, **Add** it, and remove any you change your mind about. A range that is already covered is refused with the network that covers it.
-- **Phone backup setup fits tablets and phones.** On a tablet the network fields were too narrow for a longer range, and on a phone the **Continue** button ran past the edge of the window. The fields now stack when there is little room, and the step’s main button takes a full-width row of its own.
   </Changes>
 
   <Category>MediaApp:Books MediaServer:Books MediaApp:Other</Category>

@@ -3,6 +3,10 @@
 Every release, newest first. Generated from `apps/server/src/changelog.json` (the same
 text the app shows on its About page) by `npm run changelog` — edit that file, not this one.
 
+## 4.101.2 — More reliable image builds
+
+- **Nothing changes in the app.** Two of the web tests could time out when the whole suite ran at once on a busy machine, which can stop a release's image from being published. They now get time to finish.
+
 ## 4.101.1 — Home tiles highlight on every side
 
 - **A highlighted cover on Home is outlined all the way round.** In the **In progress** and **Recently added** rows, pointing at a cover or reaching it with the keyboard drew its outline on the sides and bottom only — the top edge was cut off by the row. It now shows on all four sides.

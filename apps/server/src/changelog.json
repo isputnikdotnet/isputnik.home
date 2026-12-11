@@ -1,5 +1,12 @@
 [
   {
+    "version": "4.101.2",
+    "label": "More reliable image builds",
+    "changes": [
+      "**Nothing changes in the app.** Two of the web tests could time out when the whole suite ran at once on a busy machine, which can stop a release's image from being published. They now get time to finish."
+    ]
+  },
+  {
     "version": "4.101.1",
     "label": "Home tiles highlight on every side",
     "changes": [
