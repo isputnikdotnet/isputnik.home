@@ -537,7 +537,31 @@
       "nearLimitBody": "{{left}} left before the size limit your administrator set. Once it is reached, phones can't back up — move or delete something, or ask for more room.",
       "askAdminTitle": "You don't have a personal library yet",
       "pausedTitle": "Your library is paused",
-      "turnOnAsAdmin": "Turn it on from your page under Users"
+      "turnOnAsAdmin": "Turn it on from your page under Users",
+      "convert": {
+        "heading": "Make it a Public or Private library",
+        "intro": "Turn this personal library into an ordinary library: Private (only you) or Public (every member can view it). Its photos stay where they are. Useful for an old phone history you want to clean up with Duplicate cleanup, or to share with the family.",
+        "action": "Convert library…",
+        "confirmTitle": "Convert \"{{name}}\" to an ordinary library?",
+        "body": "It stops being your personal library. Its photos and folders stay as they are, and you stay its manager.",
+        "visibilityLabel": "Who can open it",
+        "private": "Private",
+        "public": "Public",
+        "privateBody": "Private: only you can open it, unless you give someone access.",
+        "publicBody": "Public: every member can view and download its photos.",
+        "adminsBody": "Administrators will see it in their library lists and can include it in Duplicate cleanup, as with any library. This can't be undone from here.",
+        "phonesNew": "Your phones keep backing up, into a new, empty personal library, and skip photos already in this one.",
+        "phonesWait": "A new personal library can't be made right now, so your phones' backups stop until an administrator turns one on. They will skip photos already in this one.",
+        "confirmLabel": "Convert library",
+        "converting": "Converting…",
+        "failed": "Unable to convert the library",
+        "done": {
+          "private": "\"{{name}}\" is now a Private library",
+          "public": "\"{{name}}\" is now a Public library"
+        },
+        "doneNew": "Your new personal library is empty, and your phones back up into it.",
+        "doneWait": "Your phones' backups are paused until an administrator turns on a new personal library."
+      }
     },
     "familyCopies": {
       "title": "Copies in family libraries",

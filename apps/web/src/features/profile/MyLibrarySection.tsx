@@ -11,6 +11,7 @@ import { formatBytes } from "../../shared/utils";
 import { PhonesSection } from "./PhonesSection";
 import { BackupActivity } from "./BackupActivity";
 import { FamilyCopies } from "./FamilyCopies";
+import { ConvertPersonalLibrary } from "./ConvertPersonalLibrary";
 import { useQueryPage } from "../../shared/useQueryPage";
 
 /** Warn this full, before phones are refused at the limit (server: sync/routes.ts NEAR_LIMIT). */
@@ -22,6 +23,8 @@ interface MyLibraryView {
    *  ("ask_admin") or paused by an admin ("paused"). */
   unavailable: "off" | "no_folder" | "ask_admin" | "paused" | null;
   sizeLimitBytes: number | null;
+  /** Converting it to a Public or Private library puts a new personal library in its place. */
+  releaseMakesNew: boolean;
 }
 
 // Profile › My library: a private gallery library only this member can open —
@@ -35,6 +38,9 @@ export function MyLibrarySection() {
   const [page, go] = useQueryPage();
   const [view, setView] = useState<MyLibraryView | null>(null);
   const [error, setError] = useState("");
+  // After the library became a Public or Private one: what it is now, and whether a new
+  // personal library took its place.
+  const [converted, setConverted] = useState<{ name: string; visibility: "public" | "private"; newLibrary: boolean } | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -59,6 +65,11 @@ export function MyLibrarySection() {
       <p className="opds-intro">{t("profile.myLibrary.intro")}</p>
 
       {error && <MessageBox tone="error" title={t("profile.myLibrary.errorTitle")}>{error}</MessageBox>}
+      {converted && (
+        <MessageBox tone="success" title={t(`profile.myLibrary.convert.done.${converted.visibility}`, { name: converted.name })}>
+          {converted.newLibrary ? t("profile.myLibrary.convert.doneNew") : t("profile.myLibrary.convert.doneWait")}
+        </MessageBox>
+      )}
 
       {library && (
         <>
@@ -103,7 +114,16 @@ export function MyLibrarySection() {
               {t("profile.familyCopies.title")}
             </Button>
           </div>
-          <PhonesSection />
+          <PhonesSection key={library.id} />
+          <ConvertPersonalLibrary
+            name={library.name}
+            makesNew={view?.releaseMakesNew ?? false}
+            onConverted={(result, visibility) => {
+              setConverted({ name: library.name, visibility, newLibrary: result.newLibraryId != null });
+              window.scrollTo({ top: 0 });
+              void load();
+            }}
+          />
         </>
       )}
 

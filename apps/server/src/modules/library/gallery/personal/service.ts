@@ -5,10 +5,11 @@ import fs from "node:fs";
 import path from "node:path";
 import { db, logActivity } from "../../../../db.js";
 import { deleteAssignmentsForObject } from "../../../../core/permissions.js";
+import { setLibraryAccess } from "../../shared/library-access.js";
 import { createLibraryRecord } from "../../shared/library-crud.js";
 import { enqueueGalleryScan, processGalleryScanQueue } from "../scanner.js";
 import { personalLibraryIdOf, personalLibraryOf } from "./personal-libraries.js";
-import { movePhonesToLibrary, revokePhonesOfLibrary } from "../sync/devices.js";
+import { movePhonesToLibrary, PHONE_SCOPE, revokePhonesOfLibrary } from "../sync/devices.js";
 import { deleteGalleryLibraryRecord } from "../library-delete.js";
 import { getPersonalSettings, personalParentFolder, sizeLimitBytes } from "./settings.js";
 import type { LibraryRow, UserRow } from "../../../../db/rows.js";
@@ -110,6 +111,23 @@ export function turnOnPersonalLibraryFor(memberId: string, actorId: string, ip: 
     });
     return existing.id;
   }
+  const libraryId = createPersonalLibrary(member, ip, name);
+  logActivity({
+    event: "library.personal.created",
+    actorUserId: actorId,
+    targetType: "library",
+    targetId: libraryId,
+    detail: `Turned on ${member.display_name}'s personal library.`,
+    ipAddress: ip
+  });
+  return libraryId;
+}
+
+/** A new, empty personal library in the personal folder, made in the member's name and
+ *  marked theirs, with a first scan queued. Their live phones back up into it: a member
+ *  with phones and no personal library has just turned theirs into an ordinary one
+ *  (releasePersonalLibrary), and the phones were waiting for this. */
+function createPersonalLibrary(member: Member, ip: string | null, name?: string): string {
   const settings = getPersonalSettings();
   if (!settings.enabled) throw new PersonalLibraryError("Personal libraries are off. Set them up on Device Sync first.", 409, "off");
   const parent = personalParentFolder(settings);
@@ -137,18 +155,14 @@ export function turnOnPersonalLibraryFor(memberId: string, actorId: string, ip: 
     try { fs.rmdirSync(folder); } catch { /* left for the admin */ }
     throw new PersonalLibraryError(created.error, created.status, "create_failed");
   }
-  db.transaction(() => markPersonal(created.libraryId, member.id, false))();
+  db.transaction(() => {
+    markPersonal(created.libraryId, member.id, false);
+    db.prepare("UPDATE api_tokens SET library_id = ? WHERE user_id = ? AND scope = ? AND revoked_at IS NULL")
+      .run(created.libraryId, member.id, PHONE_SCOPE);
+  })();
 
   enqueueGalleryScan(created.libraryId);
   void processGalleryScanQueue();
-  logActivity({
-    event: "library.personal.created",
-    actorUserId: actorId,
-    targetType: "library",
-    targetId: created.libraryId,
-    detail: `Turned on ${member.display_name}'s personal library.`,
-    ipAddress: ip
-  });
   return created.libraryId;
 }
 
@@ -226,6 +240,83 @@ export function adoptPersonalLibrary(libraryId: string, userId: string, actorId:
     detail: `Made "${library.name}" ${member.display_name}'s personal library; every other grant to it was removed.${replaced ? " Their empty personal library was removed." : ""}`,
     ipAddress: ip
   });
+}
+
+// ── Release (the owner, from Profile › My library) ───────────────────────────
+//
+// Adoption is one-way for an admin, on purpose: an admin may never turn someone's
+// private library back into one they can see. The OWNER may. The case it was made for
+// (owner, 2026-12-11): an old phone history adopted as a personal library before the
+// Immich migration's Duplicate cleanup had run over it (immich-migration-plan.md,
+// step 4). Once ordinary it is in the cleanup's reach again, and the history is
+// better kept that way, with the phone linked to it, than inside the personal library.
+
+export interface ReleaseResult {
+  /** The library that was personal, now an ordinary private one. */
+  libraryId: string;
+  /** The new, empty personal library the phones moved to — null when personal
+   *  libraries are off or their folder can't be written, and the phones wait. */
+  newLibraryId: string | null;
+  phones: number;
+}
+
+/** The owner turns their live personal library into an ordinary gallery library, kept as
+ *  it is: Private (only they hold a grant, as its manager) or Public (Everyone may view and
+ *  download, as any new public library), visible to administrators like any ordinary one. Their phones are linked to it, so nothing in it is sent again,
+ *  and back up into a new, empty personal library made in the same step. */
+export function releasePersonalLibrary(userId: string, visibility: "public" | "private", ip: string | null): ReleaseResult {
+  const member = activeMember(userId);
+  const libraryId = personalLibraryIdOf(member.id);
+  if (!libraryId) throw new PersonalLibraryError("You have no personal library to change.", 404, "no_library");
+  const library = db.prepare("SELECT name FROM libraries WHERE id = ?").get(libraryId) as Pick<LibraryRow, "name">;
+
+  const phones = db.transaction(() => {
+    db.prepare(`
+      UPDATE libraries SET personal_user_id = NULL, personal_orphaned_at = NULL, personal_paused_at = NULL,
+        personal_adopted_at = NULL, owner_id = ?, owner_type = 'user', updated_at = ${NOW}
+      WHERE id = ?
+    `).run(member.id, libraryId);
+    // Access starts clean, whatever grants were ever written to it: the owner, and
+    // Everyone for a public one.
+    deleteAssignmentsForObject("library", libraryId);
+    setLibraryAccess(libraryId, { visibility, publicRole: "member", ownerType: "user", ownerId: member.id, createdBy: member.id });
+    // Each live phone skips what it already sent here (sync/links.ts); the owner can
+    // open the library as its manager, so the links count.
+    const tokens = db.prepare("SELECT id FROM api_tokens WHERE user_id = ? AND scope = ? AND revoked_at IS NULL")
+      .all(member.id, PHONE_SCOPE) as { id: string }[];
+    const link = db.prepare("INSERT OR IGNORE INTO photo_sync_library_links (device_id, library_id, created_by) VALUES (?, ?, ?)");
+    for (const token of tokens) link.run(token.id, libraryId, member.id);
+    return tokens.length;
+  })();
+
+  let newLibraryId: string | null = null;
+  try {
+    newLibraryId = createPersonalLibrary(member, ip);
+  } catch (err) {
+    // Personal libraries are off, or their folder is unusable: the release stands, and
+    // the phones' uploads are refused until an administrator turns a new one on.
+    if (!(err instanceof PersonalLibraryError)) throw err;
+  }
+
+  logActivity({
+    event: "library.personal.released",
+    actorUserId: member.id,
+    targetType: "library",
+    targetId: libraryId,
+    detail: `${member.display_name} made their personal library "${library.name}" an ordinary ${visibility} library${newLibraryId ? "; a new, empty personal library took its place" : "; no new personal library could be made"}.`,
+    ipAddress: ip
+  });
+  if (newLibraryId) {
+    logActivity({
+      event: "library.personal.created",
+      actorUserId: member.id,
+      targetType: "library",
+      targetId: newLibraryId,
+      detail: `A new personal library for ${member.display_name}, in place of the one they made ordinary.`,
+      ipAddress: ip
+    });
+  }
+  return { libraryId, newLibraryId, phones };
 }
 
 // ── Orphan (member removed) and hand over ────────────────────────────────────
@@ -311,7 +402,10 @@ export function myLibraryView(user: { id: string }) {
     else if (!personalParentFolder(settings)) unavailable = "no_folder";
     else unavailable = "ask_admin";
   }
-  return { library, unavailable, sizeLimitBytes: sizeLimitBytes(settings) };
+  // Whether making this library ordinary would put a new personal library in its place
+  // (personal libraries on, with a folder) or leave the phones waiting for an admin.
+  const releaseMakesNew = settings.enabled && personalParentFolder(settings) != null;
+  return { library, unavailable, sizeLimitBytes: sizeLimitBytes(settings), releaseMakesNew };
 }
 
 /** Library › Storage: every personal library, whose it is, its size and how many phones

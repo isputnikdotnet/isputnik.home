@@ -425,7 +425,15 @@ feature works in it on day one; only access changes.
 - **Member removed:** `DELETE /api/users/:id` orphans their personal library and revokes its item
   shares; nothing is deleted. An admin may **hand it over** to a member with none
   (`POST /api/storage/personal-libraries/:id/hand-over`) or delete it through the normal library
-  delete. It never becomes an ordinary library again. Its phones are revoked with it.
+  delete. An admin can never make it an ordinary library again. Its phones are revoked with it.
+- **Convert (the owner only)** (`POST /api/profile/personal-library/release` `{ visibility }`,
+  `releasePersonalLibrary`; [library-ownership-duplicates-plan.md](library-ownership-duplicates-plan.md),
+  part 1): the owner turns their live personal library into an ordinary **Private** (only them, as
+  manager) or **Public** (Everyone as member) library. Every grant is removed first; the marker
+  goes; files and catalogue stay. Their live phones are linked to it (so nothing in it is sent
+  again) and move to a new, empty personal library made in the same step — or, when personal
+  libraries are off, wait and move to the next one an admin turns on (`createPersonalLibrary`
+  moves every live phone of the member). Logged `library.personal.released`.
 - **Copies in family libraries** (`personal/family-copies.ts`, Profile › My library): the
   duplicate cleanup never reads a personal library (its results are every admin's), so the owner
   has a check of their own. It compares their library with the ordinary gallery libraries they can

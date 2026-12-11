@@ -206,6 +206,14 @@ plan runs, stop after half 1 and leave the library admin-only (no grants) until 
 personal library is the admin's choice at the same time, by the same adoption, with the
 same checks done first.
 
+**Revised 2026-12-11 (owner; [library-ownership-duplicates-plan.md](library-ownership-duplicates-plan.md)):**
+adopting is no longer the default. A phone history is better kept as an ordinary **Private**
+library (or Public, to share it) with the phone **linked** to it (photo-sync phase 6): the
+personal library then holds only new uploads, and Duplicate cleanup can always reach the
+history. Adoption stays possible, after step 4. A history adopted too early — as *Current
+Phone* was, before step 4 ran — is undone by its owner with **Profile › My library ›
+Convert library…**, which also links the phones and gives them a new personal library.
+
 ### Step 3 — fold `upload/` into `library/`
 
 53 files (48 of admin's, 5 of the second member's) that Immich received but never

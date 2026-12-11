@@ -15,7 +15,7 @@ import {
 } from "./settings.js";
 import {
   adoptPersonalLibrary, handOverPersonalLibrary, myLibraryView, personalLibrariesForAdmin,
-  PersonalLibraryError, pausePersonalLibraryOf, turnOnPersonalLibraryFor
+  PersonalLibraryError, pausePersonalLibraryOf, releasePersonalLibrary, turnOnPersonalLibraryFor
 } from "./service.js";
 import { deleteFamilyCopies, familyCopiesView, startFamilyCopyCheck } from "./family-copies.js";
 import type { LibraryRow, StorageRootRow } from "../../../../db/rows.js";
@@ -38,6 +38,7 @@ const deleteCopiesSchema = z.union([
   z.object({ itemIds: z.array(z.string().trim().min(1).max(64)).min(1).max(5000) }),
   z.object({ all: z.literal(true) })
 ]);
+const releaseSchema = z.object({ visibility: z.enum(["public", "private"]) });
 const NO_LIBRARY = { error: "You have no personal library open to you.", code: "no_library" };
 
 export async function personalLibraryRoutesPlugin(app: FastifyInstance) {
@@ -62,6 +63,19 @@ export async function personalLibraryRoutesPlugin(app: FastifyInstance) {
     if (parsed.error) return reply.code(400).send({ error: "Invalid request", details: parsed.error });
     const counts = await deleteFamilyCopies(request.user!, "all" in parsed.data ? null : parsed.data.itemIds);
     return counts ?? reply.code(404).send(NO_LIBRARY);
+  });
+
+  // The owner makes their personal library an ordinary private one (service.ts,
+  // releasePersonalLibrary). Only the owner: an admin may never make someone's private
+  // library one they can see.
+  app.post("/api/profile/personal-library/release", { preHandler: app.authenticate }, async (request, reply) => {
+    const parsed = parseBody(releaseSchema, request.body);
+    if (parsed.error) return reply.code(400).send({ error: "Invalid request", details: parsed.error });
+    try {
+      return releasePersonalLibrary(request.user!.id, parsed.data.visibility, request.ip);
+    } catch (err) {
+      return sendError(reply, err);
+    }
   });
 
   // Owner, 2026-12-10: an admin turns personal libraries on, never the member. Kept as a

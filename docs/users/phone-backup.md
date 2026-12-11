@@ -55,6 +55,20 @@ empty. If an administrator pauses it, your photos are kept but you can't open it
 phones' backups are refused until it is turned on again. More about the library itself is in
 [Your account](your-account.md#my-library).
 
+### Turning My library into a Public or Private library
+
+**Profile › My library › Convert library…** turns your personal library into an ordinary
+library: **Private** (only you can open it) or **Public** (every member can view it). Nothing
+moves on disk and you stay its manager. Use it for an old phone history that became your
+personal library before it was cleaned up: once it is ordinary, Duplicate cleanup can compare it
+with the family's libraries.
+
+- Administrators see it in their library lists afterwards, like any library. Only you can do
+  this; an administrator can't.
+- Your phones keep backing up, into a new, empty personal library, and skip every photo that is
+  already in the converted one. If personal libraries are switched off, backups wait until an
+  administrator turns a new one on for you.
+
 ## Adding a phone
 
 1. On **Profile › My library**, under **Phones**, press **Add a phone**.
