@@ -1,7 +1,7 @@
 # Faces and private names in personal libraries — plan
 
 Status: **agreed with the owner 2026-12-11** (approach D, with private names). **F1 built 2026-12-11**
-(see "F1 as built"); **F2 built 2026-12-11** (see "F2 as built"); F3 not started. F1 and F2 ship
+(see "F1 as built"); **F2 built 2026-12-11** (see "F2 as built"); **F3 written 2026-12-11**. F1–F3 ship
 together.
 Amends [photo-sync-plan.md](photo-sync-plan.md) decision 5. Companion to
 [people-sharing-plan.md](people-sharing-plan.md), [face-engine-plan.md](face-engine-plan.md) and
@@ -269,6 +269,14 @@ For you, tree wall, grants, review, grant picker, crop URL, search. **F1 is not 
 
 **F3 — docs.** photo-sync-plan.md decision 5 marked amended by this plan; users/phone-backup.md and
 the Faces guide say what turning it on does and who sees which name; gallery-library.md.
+
+**F3 as written (2026-12-11).** photo-sync-plan.md was marked amended with the plan itself.
+users/your-account.md: "Face recognition in My library" (the owner's switch, who sees what,
+turning off). users/library-gallery.md: personal libraries beside the admin's switches, and
+"Your own name for someone" (the rename choice, where the name shows, naming in My library).
+users/phone-backup.md: two rows in "Who sees what". users/phone-sync-setup.md: the admin's
+"Owners may use face recognition" row and its withdraw. gallery-library.md: the one gate,
+`turn-on.ts`, and a **Names** paragraph.
 
 ## Open questions
 

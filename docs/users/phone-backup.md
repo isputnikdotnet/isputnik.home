@@ -18,6 +18,8 @@ comes back the other way. A photo you delete on the phone stays at home.
 | How full the library is | Yes | No | Yes |
 | Your phones and their last contact | Yes | No | Yes |
 | Photos you move to a family library | Yes | Yes | Yes |
+| Faces found in My library, if you turn it on | Yes | No | No |
+| Your own names for people | Yes | No | No |
 
 </div>
 <div class="guide-card">

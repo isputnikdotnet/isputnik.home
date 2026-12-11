@@ -325,6 +325,10 @@ page under **Libraries & Scanning**. The work itself is done by the
 until one is paired the Recognition page says so and the switches stay off. The
 same page switches on [search by what a photo shows](photo-search.md).
 
+A member's own **My library** is not on that list of switches: once an administrator
+allows it, only its owner turns face recognition on there, and only they see what it
+finds ([Your account](your-account.md#face-recognition-in-my-library)).
+
 ![The People page: named groups first, then unnamed ones, with the single-photo groups collapsed](images/33-gallery-people.png)
 
 Once enabled, a background job finds faces and groups them into people. You then
@@ -346,6 +350,26 @@ again.
 
 This is also what connects to the [family tree](family-tree.md): link a family
 member to a face group and their profile fills with photos automatically.
+
+### Your own name for someone
+
+Everyone shares one **People** list, and each person in it has one **family name** —
+the one everybody sees. You can also keep **your own name** for someone: "Mom" for
+the person the family calls Anna. Nobody else ever sees it, administrators included.
+
+On a person's page, the pencil beside the name opens the name with a choice:
+
+- **My name** — yours alone. Leave it empty and save to take yours away.
+- **Family name** — what everyone who can see this person sees. This choice is there
+  only if you may edit People (you can edit a photo library the family shares).
+
+Wherever you meet that person — People, their page, a photo, the filter, search,
+Memories — you see your own name, with the family name on a line under it on their
+page. Searching finds them by either name, but your name finds them only for you.
+
+Naming someone in a photo of your own **My library** always gives them your name, not
+a family one: a person known only from your photos stays unnamed for everyone else.
+Such a person can't be shared with anyone until someone gives them a family name.
 
 ## Housekeeping
 

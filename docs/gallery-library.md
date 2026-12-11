@@ -305,10 +305,16 @@ options and via `sharp.concurrency()`.
   groups whose faces belonged to the same anchored person re-union into it, which makes
   manual merges durable across reclustering. Leftover 1–2-face groups join an anchored
   person at ≥ 0.5 centroid similarity (singleton absorption).
-- `settings.ts` — per-library enable flag + global threshold/K; `model-id.ts` — the active
+- `settings.ts` — per-library enable flag + global threshold/K. `faceRecognitionEnabledForLibrary`
+  is the one gate: a personal library is on only while the admin allows it (personal-library
+  settings, `faces`), its owner switched it on, and it is neither paused nor orphaned
+  (`docs/personal-faces-plan.md`). `turn-on.ts` is the one way to switch a library on (admin
+  switch and owner's `PUT /api/profile/personal-library/faces` alike). `model-id.ts` — the active
   `FACE_EMBEDDING_MODEL` id, isolated so the cluster/status layers can read it without
   loading ORT.
-- `thumbnails.ts` — per-face avatar crops; `clear.ts` — wipe a library's face data.
+- `thumbnails.ts` — per-face avatar crops; `clear.ts` — wipe a library's face data
+  (`keepHandTags` when an owner or the admin's withdraw turns a personal library off).
+- `../people-names.ts` — which name a viewer sees (below, **Names**).
 
 **Fixing a bad cluster.** Three corrections, in increasing precision:
 
@@ -344,9 +350,21 @@ options and via `sharp.concurrency()`.
 **Storage:** `gallery_faces` (one row per detected face — box, embedding, `embedding_model`),
 `gallery_people` (incl. the `curated` anchor flag set on merge targets), `gallery_face_scans`
 (per-photo scan marker with the model used, plus `status`/`attempts` for the bounded
-failure-retry budget), `gallery_face_exclusions` (durable "not this person" removals).
+failure-retry budget), `gallery_face_exclusions` (durable "not this person" removals),
+`gallery_person_private_names` (a member's own name for a person).
 Face-crop thumbnail files are deleted wherever their rows go away (rescan replaces,
 trash teardown, clear), and the recompute job sweeps any `*-face.webp` no row references.
+
+**Names.** `gallery_people.name` is the **family name** ('' while unnamed); each member may
+keep a **private name** nobody else sees. Every query that shows a name selects
+`personNameSql(alias)` (the viewer's private name, else the family one) and every match by
+name uses `personNamedSql(alias)`; the viewer comes from a SQL function,
+`gallery_name_viewer()`, that reads the request (NULL in jobs and admin previews, so family
+names only). A typed name becomes a person only through `resolvePersonByName` — in the
+member's own personal library it makes a person with no family name. Activity log lines,
+people sharing (only a person with a family name is shared) and the tree's link keep the
+family name. `people-guards.test.ts` fails on a new raw `gallery_people.name` read, and on a
+new file writing `gallery_faces`.
 
 **Model-aware incremental scan.** A non-forced scan only processes photos lacking a scan
 marker **for the current model**, so bumping `FACE_EMBEDDING_MODEL` re-embeds stale-model

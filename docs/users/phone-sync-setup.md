@@ -78,7 +78,11 @@ A removed member's library shows on Device Sync with **Delete**; to give it to s
    off). Three rows appear, each saying what it is set to, with **Change**:
    **Personal libraries location** (a library location and a folder name — the dialog shows the
    path before you save), **Who has one** (a pointer to **Users**), and **Size limit for each**.
-   Members see how full theirs is; phones are refused once a library is full.
+   Members see how full theirs is; phones are refused once a library is full. Under them,
+   **Owners may use face recognition** (off by default) lets each member turn it on for their
+   own library; you can't turn it on for them, and you never see what it finds — the Recognition
+   page lists personal libraries only with how far each scan got. Switching the row off while
+   some are on asks first, then removes the faces found in them (hand tags stay).
 3. Turn on each member's library on their page: **Security & Members › Users**, open the
    person, and on **Overview** open **Personal library & phones** and turn on **Personal
    library**. Turning it off pauses it — the

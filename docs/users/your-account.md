@@ -118,7 +118,24 @@ again. Once it is on:
    is full, nothing more can be added until you move or delete something.
 
 Photos leave it only when you take them out: move a folder into a family library, add photos to
-an album and share it, or download them. Face recognition does not run in a personal library.
+an album and share it, or download them.
+
+### Face recognition in My library
+
+Off unless you turn it on, and only once an administrator has allowed it for personal libraries
+(until then the section says so). **Profile › My library › Face recognition › Turn on…** scans
+your photos for faces and matches them with the family's **People**, the same list everyone uses:
+Grandma is one person, whether she is in your photos or the family's.
+
+- **Only you see what it finds.** Your photos show under the people in them for you alone. Nobody
+  else, administrators included, sees your photos or the faces in them, and a person shared with
+  someone never brings your photos along.
+- **Names you give stay yours.** Naming someone in a photo of your own library gives them *your*
+  name for them, not one for the family. More in
+  [Your own name for someone](library-gallery.md#your-own-name-for-someone).
+- **Turn off…** removes the faces found in your library. People you tagged by hand stay, and no
+  photo is touched. If an administrator stops face recognition for personal libraries, the same
+  happens.
 
 If an administrator made an existing library yours — for example, photos brought over from your
 phone — the tab says so.
