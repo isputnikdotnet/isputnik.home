@@ -57,6 +57,9 @@ function renderPicker() {
 // The full web suite runs 50-odd files at once; under that load the debounce → fetch
 // → render chain here can outlast Testing Library's 1 s default and fail at random.
 const SLOW = { timeout: 5000 };
+// A test's own budget must outlast its waits, or the default 5 s test timeout cuts
+// off a wait that would have succeeded (DocumentReminder hit this in 4.101.1).
+vi.setConfig({ testTimeout: 20_000 });
 
 beforeEach(() => {
   vi.useFakeTimers({ shouldAdvanceTime: true });

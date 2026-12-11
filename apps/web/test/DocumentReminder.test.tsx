@@ -16,7 +16,11 @@ vi.mock("../src/app/DashboardShell", () => ({ DashboardShell: ({ children }: { c
 const mockApi = vi.mocked(api);
 // The reminder appears once a date is typed and the people are fetched: past a
 // second on a busy CI runner (the 4.97.0 image build), so these waits get longer.
+// Each test takes ~100ms alone but well over 5s in a loaded full run (the 4.101.1
+// release), so a test's own budget must outlast its waits, or a wait that would
+// have succeeded is cut off by the default 5s test timeout first.
 const SLOW = { timeout: 5000 };
+vi.setConfig({ testTimeout: 20_000 });
 
 const me = { id: "mum", displayName: "Mum", email: "mum@test.local", role: "member" } as PublicUser;
 let detail: DocumentDetail;
@@ -60,7 +64,7 @@ describe("a paper's email reminder", () => {
   it("starts on for the person giving a first date, and is saved with the form", async () => {
     renderPage();
     expect(screen.queryByLabelText("Email a reminder before it expires")).toBeNull();
-    fireEvent.change(await screen.findByLabelText("Valid until"), { target: { value: "2027-03-01" } });
+    fireEvent.change(await screen.findByLabelText("Valid until", undefined, SLOW), { target: { value: "2027-03-01" } });
 
     expect(await screen.findByLabelText("Email a reminder before it expires", undefined, SLOW)).toBeChecked();
     expect(screen.getByLabelText("When")).toHaveValue("30");
@@ -83,7 +87,7 @@ describe("a paper's email reminder", () => {
   it("is sent as cleared when turned off on a paper that has one", async () => {
     detail = { ...detail, expiresOn: "2027-03-01", reminder: { leadDays: 30, onDay: true, recipients: [{ type: "user", id: "mum", name: "Mum" }] } };
     renderPage();
-    await userEvent.click(await screen.findByLabelText("Email a reminder before it expires"));
+    await userEvent.click(await screen.findByLabelText("Email a reminder before it expires", undefined, SLOW));
     await userEvent.click(screen.getByRole("button", { name: "Save changes" }));
     await waitFor(() => expect(saved).toEqual({ reminder: null }));
   });
@@ -91,7 +95,7 @@ describe("a paper's email reminder", () => {
   it("says when this server has no email, and starts off then", async () => {
     detail = { ...detail, reminderDelivery: "noMail" };
     renderPage();
-    fireEvent.change(await screen.findByLabelText("Valid until"), { target: { value: "2027-03-01" } });
+    fireEvent.change(await screen.findByLabelText("Valid until", undefined, SLOW), { target: { value: "2027-03-01" } });
     const toggle = await screen.findByLabelText("Email a reminder before it expires", undefined, SLOW);
     expect(toggle).not.toBeChecked();
     await userEvent.click(toggle);
@@ -102,7 +106,7 @@ describe("a paper's email reminder", () => {
   it("is not offered to someone who may not edit the paper", async () => {
     detail = { ...detail, canEdit: false, expiresOn: "2027-03-01", reminder: null, reminderDelivery: null };
     renderPage();
-    await screen.findByText("Passport");
+    await screen.findByText("Passport", undefined, SLOW);
     expect(screen.queryByLabelText("Email a reminder before it expires")).toBeNull();
   });
 });
