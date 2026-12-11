@@ -3,6 +3,10 @@
 Every release, newest first. Generated from `apps/server/src/changelog.json` (the same
 text the app shows on its About page) by `npm run changelog` — edit that file, not this one.
 
+## 4.101.1 — Home tiles highlight on every side
+
+- **A highlighted cover on Home is outlined all the way round.** In the **In progress** and **Recently added** rows, pointing at a cover or reaching it with the keyboard drew its outline on the sides and bottom only — the top edge was cut off by the row. It now shows on all four sides.
+
 ## 4.101.0 — Phones are no longer sent through your proxy
 
 - **Phones are no longer handed an address they can't back up through.** If phone backup was set up before 4.100 and no server address was saved, a member adding a phone was given the address they had iSputnik open at — for anyone who opens it by a domain name through a reverse proxy, that name. Behind the proxy the server can't see that a phone is at home, so the phone was refused. Now that fallback is only used for a home-network address (an IP, or a name like `tower.local`); at a domain, the **Add a phone** screen asks for the administrator to set the address instead.

@@ -1,5 +1,12 @@
 [
   {
+    "version": "4.101.1",
+    "label": "Home tiles highlight on every side",
+    "changes": [
+      "**A highlighted cover on Home is outlined all the way round.** In the **In progress** and **Recently added** rows, pointing at a cover or reaching it with the keyboard drew its outline on the sides and bottom only — the top edge was cut off by the row. It now shows on all four sides."
+    ]
+  },
+  {
     "version": "4.101.0",
     "label": "Phones are no longer sent through your proxy",
     "changes": [
