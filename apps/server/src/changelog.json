@@ -1,5 +1,14 @@
 [
   {
+    "version": "4.101.0",
+    "label": "Phones are no longer sent through your proxy",
+    "changes": [
+      "**Phones are no longer handed an address they can't back up through.** If phone backup was set up before 4.100 and no server address was saved, a member adding a phone was given the address they had iSputnik open at — for anyone who opens it by a domain name through a reverse proxy, that name. Behind the proxy the server can't see that a phone is at home, so the phone was refused. Now that fallback is only used for a home-network address (an IP, or a name like `tower.local`); at a domain, the **Add a phone** screen asks for the administrator to set the address instead.",
+      "**Device Sync says when phones have no usable address.** While no server address is saved and you have iSputnik open at a domain, the **Server address** row says members are given none until you set one. A saved domain that goes through a proxy the server doesn't trust is flagged too, since phones using it are refused.",
+      "**A warning when you type a domain as the server address.** Under **Another address**, a domain behind a proxy the server doesn't trust is warned about — use the server's own address, which Unraid's **Docker** tab shows, or set `TRUST_PROXY` on the container. Otherwise you're reminded that the address must not be reachable from the internet. Neither stops you from saving it."
+    ]
+  },
+  {
     "version": "4.100.1",
     "label": "Tidying after the new member page",
     "changes": [

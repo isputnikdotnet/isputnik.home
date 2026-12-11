@@ -27,7 +27,12 @@ Beta means your data is looked after: the database migrates itself forward on ev
 
   <Date>1796990400</Date>
   <Changes>
-### 2026.12.11 — 4.100.1 Tidying after the new member page
+### 2026.12.11 — 4.101.0 Phones are no longer sent through your proxy
+- **Phones are no longer handed an address they can't back up through.** If phone backup was set up before 4.100 and no server address was saved, a member adding a phone was given the address they had iSputnik open at — for anyone who opens it by a domain name through a reverse proxy, that name. Behind the proxy the server can't see that a phone is at home, so the phone was refused. Now that fallback is only used for a home-network address (an IP, or a name like `tower.local`); at a domain, the **Add a phone** screen asks for the administrator to set the address instead.
+- **Device Sync says when phones have no usable address.** While no server address is saved and you have iSputnik open at a domain, the **Server address** row says members are given none until you set one. A saved domain that goes through a proxy the server doesn't trust is flagged too, since phones using it are refused.
+- **A warning when you type a domain as the server address.** Under **Another address**, a domain behind a proxy the server doesn't trust is warned about — use the server's own address, which Unraid's **Docker** tab shows, or set `TRUST_PROXY` on the container. Otherwise you're reminded that the address must not be reachable from the internet. Neither stops you from saving it.
+
+### 2026.12.10 — 4.100.1 Tidying after the new member page
 - **The help guide shows the new Users list** — **Add person** at the top, the search and the status filter — instead of the list as it was before the member page was redone.
 - Behind the scenes, the old member tabs that the new page replaced are gone, and the tool that retakes the guide's screenshots finds its database driver again.
 
@@ -48,10 +53,6 @@ Beta means your data is looked after: the database migrates itself forward on ev
 - **Backup activity, on your Profile.** **Profile › My library › Backup activity** shows what your phones actually sent: when the last transfer succeeded (apart from when a phone last made contact), how many files were stored and how many were already there in the last 24 hours, your library’s space, a daily chart for 7, 30 or 90 days, and a list of every attempt that can be narrowed to one phone or one result. Failed attempts are flagged with what went wrong. Only you see it: it never names a file, and an administrator previewing your account cannot open it. Activity is kept for 90 days and starts with this version.
 - **Backup health, for administrators.** **Applications › Gallery › Device Sync › Backup health** lists every member with the state of their phone backup — working, waiting for a first transfer, needing attention, off — with their last successful transfer, last contact and library space, and opens on one member from their page. It shows when backups work, never what was sent: counts, sizes and files stay private to the owner. Device Sync’s **Last backup** is now called **Last contact**, which is what it always measured.
 - **No second copy of a photo the library could not take in at once.** When a phone’s photo was stored but could not be added to the library straight away, the phone was asked for it again and each new send left another copy on disk. Now the stored file is recognised, and the photo joins the library on the next send or scan.
-
-### 2026.12.05 — 4.97.1 Lost photos come back from the phone
-- **A photo whose file went missing can be backed up again.** If a phone’s backed-up photo disappeared from the server outside iSputnik — a folder moved or deleted by hand — and a rescan marked it missing, sending it again from PhotoSync was answered “already backed up” and nothing was stored. Now it is stored again. PhotoSync normally sends only new photos, so you may need to choose the photo for transfer by hand.
-- **A photo you deleted on purpose still stays deleted.** Deleting a photo in iSputnik, by hand or through Duplicate cleanup, is remembered: the phone sending it again does not bring it back, even after the Recycle Bin is emptied. An edited version of it is still backed up as new.
   </Changes>
 
   <Category>MediaApp:Books MediaServer:Books MediaApp:Other</Category>

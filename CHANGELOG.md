@@ -3,6 +3,12 @@
 Every release, newest first. Generated from `apps/server/src/changelog.json` (the same
 text the app shows on its About page) by `npm run changelog` — edit that file, not this one.
 
+## 4.101.0 — Phones are no longer sent through your proxy
+
+- **Phones are no longer handed an address they can't back up through.** If phone backup was set up before 4.100 and no server address was saved, a member adding a phone was given the address they had iSputnik open at — for anyone who opens it by a domain name through a reverse proxy, that name. Behind the proxy the server can't see that a phone is at home, so the phone was refused. Now that fallback is only used for a home-network address (an IP, or a name like `tower.local`); at a domain, the **Add a phone** screen asks for the administrator to set the address instead.
+- **Device Sync says when phones have no usable address.** While no server address is saved and you have iSputnik open at a domain, the **Server address** row says members are given none until you set one. A saved domain that goes through a proxy the server doesn't trust is flagged too, since phones using it are refused.
+- **A warning when you type a domain as the server address.** Under **Another address**, a domain behind a proxy the server doesn't trust is warned about — use the server's own address, which Unraid's **Docker** tab shows, or set `TRUST_PROXY` on the container. Otherwise you're reminded that the address must not be reachable from the internet. Neither stops you from saving it.
+
 ## 4.100.1 — Tidying after the new member page
 
 - **The help guide shows the new Users list** — **Add person** at the top, the search and the status filter — instead of the list as it was before the member page was redone.
