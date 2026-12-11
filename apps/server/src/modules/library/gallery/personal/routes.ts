@@ -17,6 +17,7 @@ import {
   adoptPersonalLibrary, handOverPersonalLibrary, myLibraryView, personalLibrariesForAdmin,
   PersonalLibraryError, pausePersonalLibraryOf, turnOnPersonalLibraryFor
 } from "./service.js";
+import { deleteFamilyCopies, familyCopiesView, startFamilyCopyCheck } from "./family-copies.js";
 import type { LibraryRow, StorageRootRow } from "../../../../db/rows.js";
 
 function sendError(reply: FastifyReply, err: unknown) {
@@ -32,10 +33,36 @@ function adminView() {
 const switchSchema = z.object({ on: z.boolean() });
 const adoptSchema = z.object({ libraryId: z.string().trim().min(1).max(64), userId: z.string().trim().min(1).max(64) });
 const handOverSchema = z.object({ userId: z.string().trim().min(1).max(64) });
+// Either the copies ticked on the page or, with `all`, every copy the check found.
+const deleteCopiesSchema = z.union([
+  z.object({ itemIds: z.array(z.string().trim().min(1).max(64)).min(1).max(5000) }),
+  z.object({ all: z.literal(true) })
+]);
+const NO_LIBRARY = { error: "You have no personal library open to you.", code: "no_library" };
 
 export async function personalLibraryRoutesPlugin(app: FastifyInstance) {
   // ── The member ──
   app.get("/api/profile/personal-library", { preHandler: app.authenticate }, async (request) => myLibraryView(request.user!));
+
+  // "Already in a family library": the owner's own copy check (family-copies.ts). Only
+  // ever about the signed-in member's library — no admin route reads it.
+  app.get("/api/profile/personal-library/family-copies", { preHandler: app.authenticate }, async (request, reply) => {
+    const page = Number((request.query as { page?: string }).page ?? 1);
+    const view = familyCopiesView(request.user!, page);
+    return view ?? reply.code(404).send(NO_LIBRARY);
+  });
+
+  app.post("/api/profile/personal-library/family-copies/check", { preHandler: app.authenticate }, async (request, reply) => {
+    if (!startFamilyCopyCheck(request.user!)) return reply.code(404).send(NO_LIBRARY);
+    return reply.code(202).send(familyCopiesView(request.user!));
+  });
+
+  app.post("/api/profile/personal-library/family-copies/delete", { preHandler: app.authenticate, config: { destructive: true } }, async (request, reply) => {
+    const parsed = parseBody(deleteCopiesSchema, request.body);
+    if (parsed.error) return reply.code(400).send({ error: "Invalid request", details: parsed.error });
+    const counts = await deleteFamilyCopies(request.user!, "all" in parsed.data ? null : parsed.data.itemIds);
+    return counts ?? reply.code(404).send(NO_LIBRARY);
+  });
 
   // Owner, 2026-12-10: an admin turns personal libraries on, never the member. Kept as a
   // route so an older app that still offers the button is told why.

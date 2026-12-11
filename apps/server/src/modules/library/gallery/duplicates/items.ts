@@ -96,7 +96,7 @@ export function duplicatePendingCount(scope?: LibraryScope): number {
 }
 
 // CANDIDATE_SQL keeps size non-NULL (`gd.size IS NOT NULL AND gd.size > 0`).
-type CandidateRow = NonNull<Pick<GalleryDetailRow, "item_id" | "relative_path" | "size" | "content_hash" | "content_hash_at">, "size">
+export type CandidateRow = NonNull<Pick<GalleryDetailRow, "item_id" | "relative_path" | "size" | "content_hash" | "content_hash_at">, "size">
   & Pick<LibraryItemRow, "library_id">
   & Pick<LibraryRow, "source_path">;
 
@@ -151,7 +151,16 @@ export async function hashDuplicateCandidates(
   onProgress?: (processed: number, total: number) => void,
   scope?: LibraryScope
 ): Promise<HashPassResult> {
-  const rows = scanCandidates(scope);
+  return hashCandidateRows(scanCandidates(scope), onProgress);
+}
+
+/** The pass itself, over rows chosen by the caller — a cleanup reads the size-gated
+ *  candidates above, Profile › My library's copy check reads only the files that could
+ *  match across its two sides (personal/family-copies.ts). */
+export async function hashCandidateRows(
+  rows: CandidateRow[],
+  onProgress?: (processed: number, total: number) => void
+): Promise<HashPassResult> {
   // A library whose mount is unavailable throws once and is then skipped wholesale
   // rather than throwing per file.
   const roots = new Map<string, string | null>();
