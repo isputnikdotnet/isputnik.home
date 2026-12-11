@@ -3,6 +3,13 @@
 Every release, newest first. Generated from `apps/server/src/changelog.json` (the same
 text the app shows on its About page) by `npm run changelog` — edit that file, not this one.
 
+## 4.104.0 — Face recognition in your own library, your own names for people, and text files in Documents
+
+- **Face recognition in My library.** Once an administrator allows it (Applications › Gallery › Device Sync › Personal libraries › **Owners may use face recognition**), each member can turn it on for their own library on **Profile › My library**. Faces are matched with the family's one **People** list, so Grandma is one person whether she is in your photos or the family's, but only you see your photos under her: nobody else, administrators included, sees them or the faces in them, and a person shared with someone never brings them along. Before, a personal library had no face recognition at all. Turning it off, or the administrator withdrawing it, removes the faces found and keeps what you tagged by hand.
+- **Your own name for someone.** On a person's page, the name now has a choice: **My name**, which only you ever see ("Mom" for the person the family calls Anna), or **Family name**, what everyone sees, for those who may edit People. You see your own name everywhere you meet them (People, photos, the filter, search, Memories), and search finds them by either. Naming someone in a photo of your own library always gives them your name, so a person known only from your photos stays unnamed for everyone else.
+- **Plain text in Documents.** A documents library now takes `.txt` and `.md` files beside PDFs and page images. They are shown as text, and searchable straight away without the text-reading engine. Before, adding `.txt` to a documents library's extensions did nothing: the library only ever took its fixed kinds. The edit window now lists those kinds instead of offering an editor, and a file is still taken only if it is what its name says.
+- **Fixed:** switching face recognition off in a library while it was scanning let the running batch keep adding faces after they had been cleared.
+
 ## 4.103.1 — Clearer wording for the libraries a phone checks
 
 - **Skip libraries…** on a phone’s card is now **Check libraries…**. The old name read as if a ticked library were skipped, when the phone does the opposite: before saving a photo it checks the ticked libraries, and saves nothing again that is already in one of them. The card now says *Checks … before saving*.
