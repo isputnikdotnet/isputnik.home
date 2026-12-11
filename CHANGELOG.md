@@ -3,6 +3,11 @@
 Every release, newest first. Generated from `apps/server/src/changelog.json` (the same
 text the app shows on its About page) by `npm run changelog` — edit that file, not this one.
 
+## 4.100.1 — Tidying after the new member page
+
+- **The help guide shows the new Users list** — **Add person** at the top, the search and the status filter — instead of the list as it was before the member page was redone.
+- Behind the scenes, the old member tabs that the new page replaced are gone, and the tool that retakes the guide's screenshots finds its database driver again.
+
 ## 4.100.0 — A new member page, one place for personal libraries, and which phone sent a photo
 
 - **A member's page, redone.** **Overview** is now a short list of rows — their profile, who they are in the family tree and the Gallery, their personal library and phones, their access, and deactivating the account — each opening a window of its own instead of a long page of cards. **Access** starts with where their access comes from (everyone, their groups) and then lists each area they can reach — libraries, photos of people, the family tree, stories, the Photo Inbox and what was sent to them — and each library, branch or collection opens the same access window used everywhere else. **Activity** groups what they did by day. The **Users** list gets a search, a filter by status (active, locked, inactive) and **Add person** at the top.

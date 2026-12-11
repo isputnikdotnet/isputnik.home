@@ -1,5 +1,13 @@
 [
   {
+    "version": "4.100.1",
+    "label": "Tidying after the new member page",
+    "changes": [
+      "**The help guide shows the new Users list** — **Add person** at the top, the search and the status filter — instead of the list as it was before the member page was redone.",
+      "Behind the scenes, the old member tabs that the new page replaced are gone, and the tool that retakes the guide's screenshots finds its database driver again."
+    ]
+  },
+  {
     "version": "4.100.0",
     "label": "A new member page, one place for personal libraries, and which phone sent a photo",
     "changes": [

@@ -926,7 +926,8 @@ function send(ws, method, params = {}) {
 // A short-lived session for an existing admin. Nothing is created but the row,
 // and it is removed in the finally block below.
 function mintSession() {
-  const require = createRequire(import.meta.url);
+  // The driver is a dependency of the server workspace, not of the repo root.
+  const require = createRequire(new URL("../apps/server/package.json", import.meta.url));
   const Database = require("better-sqlite3");
   if (!fs.existsSync(DB_PATH)) throw new Error(`No database at ${DB_PATH}`);
   const db = new Database(DB_PATH);
