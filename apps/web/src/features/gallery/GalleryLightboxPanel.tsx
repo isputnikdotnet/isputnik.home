@@ -789,6 +789,19 @@ export function GalleryLightboxPanel({
             {asset.addedAt && (
               <><dt>{t("gallery:lightbox.labelAdded")}</dt><dd>{formatDateTime(asset.addedAt, "medium")}</dd></>
             )}
+            {/* Which of your phones backed it up — the camera above says what took it. */}
+            {asset.backedUpFrom && (
+              <>
+                <dt>{t("gallery:lightbox.labelBackedUp")}</dt>
+                <dd>{t("gallery:lightbox.backedUpValue", {
+                  phone: (() => {
+                    const name = asset.backedUpFrom.phone || t("gallery:lightbox.backedUpUnnamed");
+                    return asset.backedUpFrom.removed ? t("gallery:lightbox.backedUpRemoved", { phone: name }) : name;
+                  })(),
+                  date: formatDateTime(asset.backedUpFrom.at, "medium")
+                })}</dd>
+              </>
+            )}
             <dt>{t("gallery:lightbox.labelFolder")}</dt>
             <dd>
               {onOpenFolder ? (

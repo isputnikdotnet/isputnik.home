@@ -249,18 +249,19 @@ export function GalleryLightbox({
   const toggleFaces = useCallback(() => { setShowFaces((on) => !on); }, []);
   const facesShown = showFaces;
   const [highlightPersonId, setHighlightPersonId] = useState<string | null>(null);
-  const [faceState, setFaceState] = useState<{ id: string; faces: GalleryFace[]; people: GalleryPersonTag[] } | null>(null);
+  const [faceState, setFaceState] = useState<{ id: string; faces: GalleryFace[]; people: GalleryPersonTag[]; backedUpFrom: GalleryAsset["backedUpFrom"] } | null>(null);
   const [facesVersion, setFacesVersion] = useState(0);
   // Bumped when a face is named on the photo, so the panel rereads who is in it.
   const [peopleVersion, setPeopleVersion] = useState(0);
   const [imageEl, setImageEl] = useState<HTMLImageElement | null>(null);
-  const wantFaces = asset?.kind === "photo" && (showFaces || showInfo);
+  // The panel also reads which phone backed it up from here, videos included.
+  const wantFaces = (asset?.kind === "photo" && showFaces) || (asset != null && showInfo);
   const assetRotation = asset?.rotation;
   useEffect(() => {
     if (!wantFaces || !viewedAssetId) return;
     let alive = true;
     api<{ asset: GalleryAsset }>(`/api/library/gallery/assets/${viewedAssetId}`)
-      .then((res) => { if (alive) setFaceState({ id: viewedAssetId, faces: res.asset.faces ?? [], people: res.asset.people ?? [] }); })
+      .then((res) => { if (alive) setFaceState({ id: viewedAssetId, faces: res.asset.faces ?? [], people: res.asset.people ?? [], backedUpFrom: res.asset.backedUpFrom ?? null }); })
       .catch(() => { /* no boxes, the photo still shows */ });
     return () => { alive = false; };
   }, [wantFaces, viewedAssetId, assetRotation, facesVersion]);
@@ -1022,7 +1023,7 @@ export function GalleryLightbox({
                 highlightPersonId={facesShown ? highlightPersonId : null}
                 canEdit={canEdit}
                 onChanged={(updated) => {
-                  setFaceState({ id: updated.id, faces: updated.faces ?? [], people: updated.people ?? [] });
+                  setFaceState((prev) => ({ id: updated.id, faces: updated.faces ?? [], people: updated.people ?? [], backedUpFrom: updated.backedUpFrom ?? (prev?.id === updated.id ? prev.backedUpFrom : null) }));
                   setPeopleVersion((v) => v + 1);
                   onChanged({ kind: "asset", id: updated.id });
                 }}
@@ -1093,7 +1094,7 @@ export function GalleryLightbox({
 
       {showInfo && (
         <GalleryLightboxPanel
-          asset={asset}
+          asset={sameAsset && faceState.backedUpFrom ? { ...asset, backedUpFrom: faceState.backedUpFrom } : asset}
           canEdit={canEdit}
           onChanged={onChanged}
           onOpenFolder={openFolder}

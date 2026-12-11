@@ -24,6 +24,8 @@ import { thumbnailPathSettingKey } from "../src/modules/library/shared/thumbnail
 import { purgeCataloguedItem, purgeTrashedItem, trashBook } from "../src/modules/library/shared/trash.js";
 import { scanGalleryLibrary } from "../src/modules/library/gallery/scanner.js";
 import { bootApp } from "./helpers/boot.js";
+import { runAsViewer } from "../src/core/viewer-context.js";
+import { getGalleryAssetUnscoped } from "../src/modules/library/gallery/catalog-asset.js";
 import { makeLibrary, makeUser, resetDb } from "./helpers/seed.js";
 import "./helpers/media-types.js";
 
@@ -287,6 +289,19 @@ describe("a backup, the way PhotoSync sends it", () => {
     expect(again.statusCode).toBe(204);
     expect(filesOnDisk()).toHaveLength(1);
     expect(items()).toHaveLength(1);
+  });
+
+  it("tells the owner which of their phones backed a photo up, and no one else", async () => {
+    await sendLikePhotoSync("Camera", "20261102_160025.jpg", await jpeg(1), 1793893935);
+    const id = items()[0]!.id;
+    const as = (userId: string) => runAsViewer({ id: userId, role: "member" } as never, () => getGalleryAssetUnscoped(userId, id))?.backedUpFrom;
+    expect(as("mia")).toMatchObject({ phone: "Mia's tablet", removed: false });
+    expect(as("mia")!.at).toMatch(/^\d{4}-/);
+    // Another viewer of the photo is never told.
+    expect(as("olga")).toBeNull();
+    // A revoked phone is still named, marked removed.
+    revokePhone("mia", deviceId, null);
+    expect(as("mia")).toMatchObject({ phone: "Mia's tablet", removed: true });
   });
 
   it("records content already in the library against that item (a second phone, or a reinstall)", async () => {

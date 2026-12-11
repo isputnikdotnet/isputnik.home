@@ -219,7 +219,11 @@
     "liveLabel": "LIVE",
     "livePlay": "Воспроизвести живое фото",
     "liveTitle": "Воспроизвести живое фото — или удерживайте фото на телефоне, наведите мышь на компьютере",
-    "liveAria": "Живое фото: {{title}}"
+    "liveAria": "Живое фото: {{title}}",
+    "labelBackedUp": "Скопировано с",
+    "backedUpValue": "{{phone}} · {{date}}",
+    "backedUpUnnamed": "Телефон",
+    "backedUpRemoved": "{{phone}} (удалён)"
   },
   "locationPicker": {
     "aria": "Выберите местоположение на карте"

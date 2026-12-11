@@ -238,6 +238,11 @@ catches up when you are home again.
 - **Where the photos go.** Each phone has a folder of its own in your library, named after it,
   and inside it a folder per day the photo was taken (`Anna's Pixel/2026/2026-11-05`). The
   date comes from the photo itself, or its name, or what the phone says.
+- **Which phone sent it.** Open a photo, then its info, and on **File** the line **Backed up
+  from** names the phone and when it arrived, even if the photo has since been moved out of
+  that phone's folder. **Camera** above it says what took the picture: a photo someone sent
+  you on WhatsApp was taken by their camera but backed up by your phone. Only you see this
+  line; anyone you share the photo with does not.
 - **Live Photos** arrive as two files, a photo and a short video with the same name, and
   become **one photo** with a *LIVE* mark. To see the motion, open the photo and press
   **LIVE**, hold the photo on a phone, or hover it with the mouse on a computer. Keep both

@@ -73,6 +73,9 @@ export interface GalleryAsset {
   /** "Don't share this photo" (sharing by person), for whoever manages its library.
    *  Detail only; null when the viewer may not change it. */
   shareControl?: { excluded: boolean } | null;
+  /** Which of the viewer's own phones backed it up, and when. Detail only; null
+   *  unless a phone of theirs did. `removed`: that phone was revoked since. */
+  backedUpFrom?: { phone: string | null; at: string; removed: boolean } | null;
 }
 
 /** One detected face on a photo. */

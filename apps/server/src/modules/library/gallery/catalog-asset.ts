@@ -319,8 +319,31 @@ function detailOf(row: AssetRow, language: string, reread: () => AssetRow | unde
     // "Don't share this photo" (people-access.ts): offered to whoever manages its
     // library; null for everyone else and for photos never shared by person.
     shareControl: shareControlFor(row.id, row.library_id),
-    voiceNotes: listVoiceNotes(row.id)
+    voiceNotes: listVoiceNotes(row.id),
+    backedUpFrom: backedUpFromOf(row.id)
   };
+}
+
+// Which of the viewer's own phones backed this photo up, and when (owner,
+// 2026-12-10): the first phone that filed it into its library, from the record
+// Photo Sync keeps of what each phone sent. Only the phone's owner is told — never
+// another viewer of the photo — and a photo a phone merely matched to one already
+// there (a linked library) was not backed up by it.
+const backedUpFromStmt = db.prepare(`
+  SELECT t.label AS phone, f.received_at AS at, t.revoked_at AS revokedAt
+  FROM photo_sync_files f
+  JOIN api_tokens t ON t.id = f.device_id
+  JOIN library_items li ON li.id = f.item_id
+  WHERE f.item_id = ? AND t.user_id = ? AND t.library_id = li.library_id
+    AND f.intentionally_deleted_at IS NULL
+  ORDER BY f.received_at ASC LIMIT 1
+`);
+
+function backedUpFromOf(itemId: string): { phone: string | null; at: string; removed: boolean } | null {
+  const viewer = currentViewer();
+  if (!viewer) return null;
+  const row = backedUpFromStmt.get(itemId, viewer.id) as { phone: string | null; at: string; revokedAt: string | null } | undefined;
+  return row ? { phone: row.phone, at: row.at, removed: row.revokedAt != null } : null;
 }
 
 function shareControlFor(itemId: string, libraryId: string): { excluded: boolean } | null {

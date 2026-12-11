@@ -201,7 +201,11 @@
     "liveLabel": "LIVE",
     "livePlay": "Play the Live Photo",
     "liveTitle": "Play the Live Photo — or hold the photo on a phone, hover it with a mouse",
-    "liveAria": "Live Photo: {{title}}"
+    "liveAria": "Live Photo: {{title}}",
+    "labelBackedUp": "Backed up from",
+    "backedUpValue": "{{phone}} · {{date}}",
+    "backedUpUnnamed": "A phone",
+    "backedUpRemoved": "{{phone}} (removed)"
   },
   "locationPicker": {
     "aria": "Pick a location on the map"
