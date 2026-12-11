@@ -27,6 +27,13 @@ Beta means your data is looked after: the database migrates itself forward on ev
 
   <Date>1796990400</Date>
   <Changes>
+### 2026.12.11 — 4.103.0 Duplicate cleanup for everyone who manages a photo library
+- **Duplicate cleanup is no longer only an administrator’s tool.** Anyone who manages a photo library can now run it over the libraries they manage, including their own personal library: compare the copies side by side and decide what goes. Members who aren’t administrators open it from **Gallery › Find duplicates**. Until now a personal library was never compared at all, so an old phone history that became one couldn’t be cleaned up.
+- **What a cleanup finds is yours.** Everyone has their own cleanup, and only they see its results. An administrator sees that others are running and can cancel one, but can open it only when every library in it is one they could have chosen themselves — never a cleanup over someone’s personal library. Each Photo Inbox check now runs on its own instead of waiting for someone’s cleanup to finish.
+- **Turn your personal library into a Public or Private library.** **Profile › My library › Convert library…** makes it an ordinary library — for an old phone history you’d like to share or have an administrator clean up. Only you can do it. Your phones keep backing up, into a new, empty personal library, and skip every photo already in the converted one.
+- **Choose what each phone skips.** **Skip libraries…** on a phone’s card lets you tick the Public and Private libraries you can open; a photo already in one of them isn’t stored again in My library. Until now only an administrator could link a phone this way.
+- The **Copies in family libraries** page from 4.102.0 is gone: Duplicate cleanup does the same, with a side-by-side look before anything is deleted.
+
 ### 2026.12.11 — 4.102.0 Find your photos that are already in a family library
 - **Profile › My library › Copies in family libraries** finds the photos and videos in your personal library that are, byte for byte, already in a family library you can open — common after an old phone backup or an Immich library became your personal library. Until now nothing could: the duplicate cleanup is an administrator's tool whose results every administrator sees, so it never looks inside a personal library.
 - **Check now** reads only the files that could match, and later checks only what is new or changed. Each copy shows where else it is. Delete the ones you tick, or all of them: only your copies go, to the Recycle Bin where you can restore them; the family copies are never touched, and each file is compared again just before it is deleted.
@@ -42,10 +49,6 @@ Beta means your data is looked after: the database migrates itself forward on ev
 - **Phones are no longer handed an address they can't back up through.** If phone backup was set up before 4.100 and no server address was saved, a member adding a phone was given the address they had iSputnik open at — for anyone who opens it by a domain name through a reverse proxy, that name. Behind the proxy the server can't see that a phone is at home, so the phone was refused. Now that fallback is only used for a home-network address (an IP, or a name like `tower.local`); at a domain, the **Add a phone** screen asks for the administrator to set the address instead.
 - **Device Sync says when phones have no usable address.** While no server address is saved and you have iSputnik open at a domain, the **Server address** row says members are given none until you set one. A saved domain that goes through a proxy the server doesn't trust is flagged too, since phones using it are refused.
 - **A warning when you type a domain as the server address.** Under **Another address**, a domain behind a proxy the server doesn't trust is warned about — use the server's own address, which Unraid's **Docker** tab shows, or set `TRUST_PROXY` on the container. Otherwise you're reminded that the address must not be reachable from the internet. Neither stops you from saving it.
-
-### 2026.12.10 — 4.100.1 Tidying after the new member page
-- **The help guide shows the new Users list** — **Add person** at the top, the search and the status filter — instead of the list as it was before the member page was redone.
-- Behind the scenes, the old member tabs that the new page replaced are gone, and the tool that retakes the guide's screenshots finds its database driver again.
   </Changes>
 
   <Category>MediaApp:Books MediaServer:Books MediaApp:Other</Category>
