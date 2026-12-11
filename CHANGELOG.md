@@ -3,6 +3,12 @@
 Every release, newest first. Generated from `apps/server/src/changelog.json` (the same
 text the app shows on its About page) by `npm run changelog` — edit that file, not this one.
 
+## 4.102.0 — Find your photos that are already in a family library
+
+- **Profile › My library › Copies in family libraries** finds the photos and videos in your personal library that are, byte for byte, already in a family library you can open — common after an old phone backup or an Immich library became your personal library. Until now nothing could: the duplicate cleanup is an administrator's tool whose results every administrator sees, so it never looks inside a personal library.
+- **Check now** reads only the files that could match, and later checks only what is new or changed. Each copy shows where else it is. Delete the ones you tick, or all of them: only your copies go, to the Recycle Bin where you can restore them; the family copies are never touched, and each file is compared again just before it is deleted.
+- **It stays private.** Only you see the list. Tags, albums and people marked on your copies are not carried over to the family copy, so nothing of your library becomes visible to others.
+
 ## 4.101.2 — More reliable image builds
 
 - **Nothing changes in the app.** Two of the web tests could time out when the whole suite ran at once on a busy machine, which can stop a release's image from being published. They now get time to finish.
