@@ -17,6 +17,17 @@ interface PeopleDeps extends GalleryStatus {
   isAdmin: boolean;
 }
 
+/** The open person: the name this viewer sees, and both names behind it. */
+export interface OpenPerson {
+  id: string;
+  name: string;
+  familyName?: string;
+  privateName?: string | null;
+  coverItemId: string | null;
+}
+
+export type RenameScope = "mine" | "family";
+
 /**
  * The People view: the person grid, the open person's photos, and every
  * correction you can make to a face cluster — rename, merge, delete, detach a
@@ -30,14 +41,15 @@ interface PeopleDeps extends GalleryStatus {
 export function useGalleryPeople({ setLoading, setError, setNotice, scopeParams, isAdmin }: PeopleDeps) {
   const { t } = useTranslation(["common", "gallery"]);
   const [people, setPeople] = useState<GalleryPerson[]>([]);
-  const [selectedPerson, setSelectedPerson] = useState<{ id: string; name: string; coverItemId: string | null } | null>(null);
+  const [selectedPerson, setSelectedPerson] = useState<OpenPerson | null>(null);
   const [personAssets, setPersonAssets] = useState<GalleryAsset[]>([]);
   const [personTotal, setPersonTotal] = useState(0);
   // Face recognition (admin): per-library settings, managed from Control
   // Panel → Libraries now — read here only for the "no people yet" hint.
   const [faceSettings, setFaceSettings] = useState<GalleryFaceSettings | null>(null);
-  // Inline rename of the open person.
+  // Inline rename of the open person: your own name for them, or the family's.
   const [renameValue, setRenameValue] = useState<string | null>(null);
+  const [renameScope, setRenameScope] = useState<RenameScope>("mine");
   // "Pick a cover" popup, where clicking a photo sets it as this person's cover.
   const [personCoverPickerOpen, setPersonCoverPickerOpen] = useState(false);
   const [mergeOpen, setMergeOpen] = useState(false);
@@ -79,7 +91,7 @@ export function useGalleryPeople({ setLoading, setError, setNotice, scopeParams,
     // response arrives (the list card the click came from doesn't carry it).
     setSelectedPerson((prev) => (prev && prev.id === person.id ? prev : { ...person, coverItemId: null }));
     try {
-      const payload = await api<{ person: { id: string; name: string; coverItemId: string | null }; assets: GalleryAsset[]; total: number }>(
+      const payload = await api<{ person: OpenPerson; assets: GalleryAsset[]; total: number }>(
         `/api/library/gallery/people/${person.id}?limit=${PAGE_SIZE}&offset=${offset}`
       );
       setSelectedPerson(payload.person);
@@ -101,19 +113,23 @@ export function useGalleryPeople({ setLoading, setError, setNotice, scopeParams,
 
   const anyFaceEnabled = (faceSettings?.libraries ?? []).some((library) => library.enabled);
 
+  // "My name" saves a name only this member sees (empty removes it); "Family name"
+  // names them for everyone and needs the People edit right. Never one for the other.
   const submitRename = useCallback(async () => {
     if (!selectedPerson || renameValue == null) return;
     const name = renameValue.trim();
-    if (!name) return;
+    // Empty only takes your own name away — never a family name, never a no-op call.
+    if (!name && (renameScope === "family" || !selectedPerson.privateName)) return;
     try {
-      await api(`/api/library/gallery/people/${selectedPerson.id}`, { method: "PATCH", body: JSON.stringify({ name }) });
-      setSelectedPerson({ ...selectedPerson, name });
+      const body = renameScope === "mine" ? { privateName: name || null } : { name };
+      const payload = await api<{ person: OpenPerson }>(`/api/library/gallery/people/${selectedPerson.id}`, { method: "PATCH", body: JSON.stringify(body) });
+      setSelectedPerson(payload.person);
       setRenameValue(null);
       void loadPeople();
     } catch (err) {
       setError(err instanceof Error ? err.message : t("gallery:people.errors.rename"));
     }
-  }, [selectedPerson, renameValue, loadPeople, setError, t]);
+  }, [selectedPerson, renameValue, renameScope, loadPeople, setError, t]);
 
   // Set the person's cover (chosen in the cover-picker popup). The list card's
   // cover is cached on `people`, not the detail — refresh it too, or the open
@@ -216,7 +232,7 @@ export function useGalleryPeople({ setLoading, setError, setNotice, scopeParams,
     personAssets, setPersonAssets,
     personTotal, setPersonTotal,
     faceSettings, setFaceSettings,
-    renameValue, setRenameValue,
+    renameValue, setRenameValue, renameScope, setRenameScope,
     personCoverPickerOpen, setPersonCoverPickerOpen, setPersonCover,
     mergeOpen, setMergeOpen,
     personDeleteOpen, setPersonDeleteOpen,

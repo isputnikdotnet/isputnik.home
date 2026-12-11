@@ -14,16 +14,23 @@ import { recomputeClusterCentroid } from "./faces/cluster.js";
 import type { GalleryFaceRow, GalleryPersonRow, ItemMetadataRow } from "../../../db/rows.js";
 import { galleryScopeSql, scopeIsEmpty } from "./app-files-access.js";
 import { deletePersonGrants, movePersonGrants } from "./people-access.js";
+import { movePrivatePersonNames, personNameSql, privateNameSql } from "./people-names.js";
 
 
 export interface GalleryPersonSummary {
   id: string;
+  /** The name this viewer sees: their private name, else the family name ('' unnamed). */
   name: string;
+  /** The family's name for them ('' while unnamed), and this viewer's own, if any. */
+  familyName?: string;
+  privateName?: string | null;
   faceCount: number;
   coverUrl: string | null;
 }
 
 type PersonListRow = Pick<GalleryPersonRow, "id" | "name"> & {
+  family_name: string;
+  private_name: string | null;
   cover: ItemMetadataRow["cover_storage_key"] | null;
   cnt: number;
   face_thumb: GalleryFaceRow["thumb_storage_key"] | null;
@@ -81,17 +88,20 @@ export function listGalleryPeople(libIds: string[], includeHidden = false): Gall
         AND gf.thumb_storage_key IS NOT NULL
         AND (gp2.cover_item_id IS NULL OR gf.item_id = gp2.cover_item_id)
     )
-    SELECT gp.id, gp.name, ranked.cover AS cover, ranked.cnt AS cnt,
+    SELECT gp.id, ${personNameSql("gp")} AS name, gp.name AS family_name, ${privateNameSql("gp")} AS private_name,
+      ranked.cover AS cover, ranked.cnt AS cnt,
       bestface.thumb AS face_thumb
     FROM gallery_people gp
     JOIN ranked ON ranked.person_id = gp.id AND ranked.rn = 1
     LEFT JOIN bestface ON bestface.person_id = gp.id AND bestface.rn = 1
     ${includeHidden ? "" : "WHERE gp.hidden = 0"}
-    ORDER BY (gp.name = '') ASC, ranked.cnt DESC, gp.name COLLATE NOCASE
+    ORDER BY (name = '') ASC, ranked.cnt DESC, name COLLATE NOCASE
   `).all(...scope.params, ...scope.params) as PersonListRow[];
   return rows.map((r) => ({
     id: r.id,
     name: r.name,
+    familyName: r.family_name,
+    privateName: r.private_name,
     faceCount: r.cnt,
     // Prefer a crop of the person's actual face; fall back to the whole-photo cover.
     // Face crops are content-addressed (the key changes when the representative face
@@ -103,6 +113,14 @@ export function listGalleryPeople(libIds: string[], includeHidden = false): Gall
       ? `/api/library/covers/${r.face_thumb}?v=1`
       : r.cover ? `/api/library/covers/${r.cover}` : null
   }));
+}
+
+const personNamesStmt = db.prepare(`SELECT ${personNameSql("gp")} AS name, ${privateNameSql("gp")} AS private_name FROM gallery_people gp WHERE gp.id = ?`);
+
+/** A person as the current viewer is shown them: the name they see, and both names. */
+export function personViewOf(row: { id: string; name: string; cover_item_id: string | null }) {
+  const names = personNamesStmt.get(row.id) as { name: string; private_name: string | null };
+  return { id: row.id, name: names.name, familyName: row.name, privateName: names.private_name, coverItemId: row.cover_item_id };
 }
 
 export function getGalleryPersonRow(personId: string): { id: string; name: string; hidden: number; cover_item_id: string | null } | null {
@@ -122,10 +140,11 @@ export function getGalleryPersonPhotos(
   offset: number,
   includeHidden = false
 ) {
-  const person = getGalleryPersonRow(personId);
-  if (!person) return null;
-  if (person.hidden && !includeHidden) return null;
-  if (scopeIsEmpty(libIds)) return { person: { id: person.id, name: person.name, coverItemId: person.cover_item_id }, assets: [], total: 0 };
+  const row = getGalleryPersonRow(personId);
+  if (!row) return null;
+  if (row.hidden && !includeHidden) return null;
+  const person = personViewOf(row);
+  if (scopeIsEmpty(libIds)) return { person, assets: [], total: 0 };
   // Photos shared by person count here only when THIS person is one of those shared.
   const scope = galleryScopeSql(libIds, "library_items", { onlyForPerson: personId });
   const itemFilter = `
@@ -145,7 +164,7 @@ export function getGalleryPersonPhotos(
     ORDER BY gallery_details.taken_at DESC, library_items.id DESC
     LIMIT ? OFFSET ?
   `).all(userId, personId, ...scope.params, limit, offset) as GalleryAssetRow[];
-  return { person: { id: person.id, name: person.name, coverItemId: person.cover_item_id }, assets: rows.map(mapAsset), total };
+  return { person, assets: rows.map(mapAsset), total };
 }
 
 // Exported for duplicates/items.ts, which moves face rows onto a kept copy and has to
@@ -169,14 +188,8 @@ export function createGalleryPerson(name: string): GalleryPersonSummary {
   return { id, name: name.trim(), faceCount: 0, coverUrl: null };
 }
 
-// Find an existing person by name (case-insensitive). Used so tagging by name links
-// to the same person instead of spawning a duplicate when the client didn't resolve
-// an id first.
-export function findGalleryPersonByName(name: string): { id: string; name: string } | null {
-  const row = db.prepare("SELECT id, name FROM gallery_people WHERE name = ? COLLATE NOCASE")
-    .get(name.trim()) as Pick<GalleryPersonRow, "id" | "name"> | undefined;
-  return row ?? null;
-}
+// Finding a person by a typed name is people-names.ts (findPersonNamedFor,
+// resolvePersonByName): a member's private names count too.
 
 export function renameGalleryPerson(personId: string, name: string): boolean {
   const res = db.prepare(
@@ -235,6 +248,8 @@ export function mergeGalleryPeople(sourceId: string, targetId: string): boolean 
     db.prepare("UPDATE OR IGNORE gallery_face_exclusions SET person_id = ? WHERE person_id = ?").run(targetId, sourceId);
     // Shares of the source now reach the merged person (docs/people-sharing-plan.md).
     movePersonGrants(sourceId, targetId);
+    // Members' private names come along; one already on the target wins (decision 10).
+    movePrivatePersonNames(sourceId, targetId);
     db.prepare("DELETE FROM gallery_people WHERE id = ?").run(sourceId);
     // A merge is deliberate curation — anchor the target so reclustering re-unions the
     // merged groups instead of re-splitting them on the next scan.

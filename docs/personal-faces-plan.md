@@ -1,7 +1,8 @@
 # Faces and private names in personal libraries — plan
 
 Status: **agreed with the owner 2026-12-11** (approach D, with private names). **F1 built 2026-12-11**
-(see "F1 as built"); F2 and F3 not started. F1 is not to be released before F2.
+(see "F1 as built"); **F2 built 2026-12-11** (see "F2 as built"); F3 not started. F1 and F2 ship
+together.
 Amends [photo-sync-plan.md](photo-sync-plan.md) decision 5. Companion to
 [people-sharing-plan.md](people-sharing-plan.md), [face-engine-plan.md](face-engine-plan.md) and
 [library-ownership-duplicates-plan.md](library-ownership-duplicates-plan.md). As in the other plans,
@@ -233,6 +234,38 @@ test. Then one test file, `personal-faces-scope.test.ts`: scan a personal librar
 name it privately, share that person with a member, and check — as the owner, another member, the
 grant recipient and an admin — People list, person page, counts, cover and crop, facet, memories,
 For you, tree wall, grants, review, grant picker, crop URL, search. **F1 is not released without F2.**
+
+**F2 as built (2026-12-11).**
+- `gallery_person_private_names (user_id, person_id, name)` in schema.sql; rows go with the user
+  or the person (cascade).
+- `gallery/people-names.ts` is the one answer to "which name does this viewer see". A SQL function
+  `gallery_name_viewer()` reports the request's viewer (NULL outside a request and while an admin
+  previews as someone), so `personNameSql(alias)`, `privateNameSql(alias)` and `personNamedSql(alias)`
+  drop into the existing prepared statements unchanged. Moved onto it: the People list (with
+  `familyName` and `privateName` beside `name`), the person page (`personViewOf`), a photo's people
+  and faces, the people facet, search, the people filter, memories, For you and the shared-people
+  list. Left on the family name on purpose: activity log wording, people sharing (only a person with
+  a family name can be shared or linked), and the tree's link to a gallery person.
+- Naming by a typed name has one path, `resolvePersonByName(user, name, privately)` (the member's own
+  names first, then family names); it replaced four copies in `people-routes.ts` and
+  `findGalleryPersonByName`. `privately` is true when the photo — or every photo of a bulk tag or
+  move — is in the member's own live personal library: a new person is then made with no family
+  name and only her name. Activity log lines no longer repeat a typed name.
+- `PATCH /people/:id` takes `privateName` (null or "" removes it) from anyone who can see the
+  person; the family `name`, hiding and the cover still need the People edit rule.
+- A private name sets `curated = 1`, so the group keeps its identity when faces are regrouped
+  (decision 9). A merge brings members' private names along; one already on the target wins
+  (decision 10).
+- Web: the rename form has a My name / Family name choice (only for those who may edit People;
+  everyone else gets My name alone). It opens on My name when you have one, says who sees the name,
+  and an empty My name takes yours away. With your own name showing, the family name is a line under
+  the title.
+- Guards: `people-guards.test.ts` fails on a new raw `gallery_people.name` read outside an
+  allowlist, and on a new file writing `gallery_faces`. `personal-faces-scope.test.ts` (10) checks the
+  owner, another member, a grant recipient and an admin on: the People list, counts, the person
+  page, a photo and its faces, the facet, search, the filter, grants, the PATCH and tag routes.
+  Not covered there: memories, For you, the tree wall and crop URLs. Those read through the same
+  scoped queries and the same helper, but no test exercises them with a personal library.
 
 **F3 — docs.** photo-sync-plan.md decision 5 marked amended by this plan; users/phone-backup.md and
 the Faces guide say what turning it on does and who sees which name; gallery-library.md.

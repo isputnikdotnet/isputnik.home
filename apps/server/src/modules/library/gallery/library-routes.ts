@@ -18,6 +18,7 @@ import { FolderMoveError, planFolderMove, queueFolderMove } from "./folder-move.
 import { enqueueFaststartJobs, faststartPage } from "./faststart.js";
 import { folderMoveStatuses } from "../shared/storage-move.js";
 import { sharedPeopleFor } from "./people-access.js";
+import { personNameFor } from "./people-names.js";
 import type { LibraryRow } from "../../../db/rows.js";
 
 const libraryListQuerySchema = z.object({ manage: z.string().optional() }); // presence flag
@@ -65,7 +66,7 @@ export function registerGalleryLibraryRoutes(app: FastifyInstance) {
     // The people shared with this viewer (people-access.ts): a relative with no
     // library still has a Gallery — these are its photos.
     const sharedPeople = user.role === "admin" ? [] : sharedPeopleFor(user)
-      .map((id) => db.prepare("SELECT id, name FROM gallery_people WHERE id = ?").get(id) as { id: string; name: string } | undefined)
+      .map((id) => { const name = personNameFor(id); return name == null ? undefined : { id, name }; })
       .filter((person): person is { id: string; name: string } => person != null);
     // Someone else's personal library shows in the admin's list only as whose it is
     // and how big (docs/photo-sync-plan.md, decision 3).

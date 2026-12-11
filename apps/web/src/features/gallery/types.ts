@@ -321,7 +321,12 @@ export interface GalleryPersonTag {
 // auto-detected cluster that hasn't been named yet has an empty `name`.
 export interface GalleryPerson {
   id: string;
+  /** The name this viewer sees: their own name for the person, else the family's. */
   name: string;
+  /** The family's name ('' while unnamed) and this viewer's own, if any
+   *  (docs/personal-faces-plan.md, decision 7). */
+  familyName?: string;
+  privateName?: string | null;
   faceCount: number;
   coverUrl: string | null;
 }

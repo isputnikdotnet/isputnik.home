@@ -858,6 +858,14 @@ export interface GalleryPersonRow {
   updated_at: string;
 }
 
+/** `gallery_person_private_names` */
+export interface GalleryPersonPrivateNameRow {
+  user_id: string;
+  person_id: string;
+  name: string;
+  updated_at: string;
+}
+
 /** `gallery_places` */
 export interface GalleryPlaceRow {
   item_id: string;
@@ -1974,6 +1982,7 @@ export interface TableRows {
   gallery_faces: GalleryFaceRow;
   gallery_music_tracks: GalleryMusicTrackRow;
   gallery_people: GalleryPersonRow;
+  gallery_person_private_names: GalleryPersonPrivateNameRow;
   gallery_places: GalleryPlaceRow;
   gallery_recent_places: GalleryRecentPlaceRow;
   gallery_saved_places: GallerySavedPlaceRow;

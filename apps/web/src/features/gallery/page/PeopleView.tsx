@@ -3,6 +3,7 @@ import { Trans, useTranslation } from "react-i18next";
 import { ArrowLeft, ChevronRight, Combine, Image as ImageIcon, Pencil, Share2, SquareCheck, Trash2, Users, X } from "lucide-react";
 import { PersonSharingModal } from "../PersonSharingModal";
 import { Button } from "../../../shared/Button";
+import { SegmentedControl } from "../../../shared/SegmentedControl";
 import { SelectField } from "../../../shared/SelectField";
 import { AssetTile, PersonAvatar, type LightboxSource } from "../AssetTile";
 import type { GalleryAsset, GalleryPerson } from "../types";
@@ -38,7 +39,7 @@ export function PeopleView({
   const [sharingOpen, setSharingOpen] = useState(false);
   const {
     people, selectedPerson, setSelectedPerson, personAssets, personTotal,
-    renameValue, setRenameValue, mergeOpen, setMergeOpen,
+    renameValue, setRenameValue, renameScope, setRenameScope, mergeOpen, setMergeOpen,
     setPersonCoverPickerOpen, setPersonDeleteOpen, personPick, setPersonPick,
     moveNewName, setMoveNewName, movingPhotos,
     showSmallGroups, setShowSmallGroups,
@@ -115,23 +116,59 @@ export function PeopleView({
             {renameValue == null ? (
               <div className="gallery-title-row">
                 <h2 className={selectedPerson.name ? undefined : "gallery-person-unnamed"}>{selectedPerson.name || t("gallery:common.unnamed")}</h2>
-                {canCuratePeople && (
-                  <Button
-                    variant="icon"
-                    title={selectedPerson.name ? t("gallery:common.rename") : t("gallery:people.namePersonTitle")}
-                    aria-label={selectedPerson.name ? t("gallery:common.rename") : t("gallery:people.namePersonTitle")}
-                    onClick={() => setRenameValue(selectedPerson.name)}
-                  >
-                    <Pencil size={18} aria-hidden="true" />
-                  </Button>
-                )}
+                {/* Anyone who can see the person may keep their own name for them; the
+                    family name is for those who may edit People. */}
+                <Button
+                  variant="icon"
+                  title={selectedPerson.name ? t("gallery:common.rename") : t("gallery:people.namePersonTitle")}
+                  aria-label={selectedPerson.name ? t("gallery:common.rename") : t("gallery:people.namePersonTitle")}
+                  onClick={() => {
+                    // Your own name when you have one or may not name for the family;
+                    // the family's otherwise. Never one quietly becoming the other.
+                    const scope = selectedPerson.privateName || !canCuratePeople ? "mine" : "family";
+                    setRenameScope(scope);
+                    setRenameValue(scope === "mine" ? selectedPerson.privateName ?? "" : selectedPerson.familyName ?? selectedPerson.name);
+                  }}
+                >
+                  <Pencil size={18} aria-hidden="true" />
+                </Button>
               </div>
             ) : (
-              <form className="gallery-person-rename" onSubmit={(event) => { event.preventDefault(); void submitRename(); }}>
-                <input value={renameValue} onChange={(event) => setRenameValue(event.target.value)} placeholder={t("gallery:common.name")} autoFocus maxLength={120} />
-                <Button variant="primary" compact type="submit" disabled={!renameValue.trim()}>{t("gallery:common.save")}</Button>
-                <Button variant="icon" onClick={() => setRenameValue(null)} aria-label={t("common:common.cancel")}><X size={14} aria-hidden="true" /></Button>
+              <form className="gallery-person-rename-form" onSubmit={(event) => { event.preventDefault(); void submitRename(); }}>
+                {canCuratePeople && (
+                  <SegmentedControl
+                    label={t("gallery:people.names.scopeLabel")}
+                    value={renameScope}
+                    onChange={(scope) => {
+                      setRenameScope(scope);
+                      setRenameValue(scope === "mine" ? selectedPerson.privateName ?? "" : selectedPerson.familyName ?? "");
+                    }}
+                    options={[
+                      { value: "mine", label: t("gallery:people.names.mine") },
+                      { value: "family", label: t("gallery:people.names.family") }
+                    ]}
+                  />
+                )}
+                <div className="gallery-person-rename">
+                  <input
+                    value={renameValue}
+                    onChange={(event) => setRenameValue(event.target.value)}
+                    placeholder={renameScope === "mine" ? t("gallery:people.names.minePlaceholder") : t("gallery:common.name")}
+                    aria-label={renameScope === "mine" ? t("gallery:people.names.mine") : t("gallery:people.names.family")}
+                    autoFocus
+                    maxLength={120}
+                  />
+                  {/* An empty "My name" takes yours away; a family name can't be empty. */}
+                  <Button variant="primary" compact type="submit" disabled={renameScope === "family" ? !renameValue.trim() : !renameValue.trim() && !selectedPerson.privateName}>{t("gallery:common.save")}</Button>
+                  <Button variant="icon" onClick={() => setRenameValue(null)} aria-label={t("common:common.cancel")}><X size={14} aria-hidden="true" /></Button>
+                </div>
+                <p className="gallery-person-rename-hint">{renameScope === "mine" ? t("gallery:people.names.mineHint") : t("gallery:people.names.familyHint")}</p>
               </form>
+            )}
+            {renameValue == null && selectedPerson.privateName && (
+              <p className="gallery-person-family-name">
+                {selectedPerson.familyName ? t("gallery:people.names.familyIs", { name: selectedPerson.familyName }) : t("gallery:people.names.noFamilyName")}
+              </p>
             )}
             <p className="gallery-album-sub">
               {t("gallery:common.counts.photo", { count: personTotal })}

@@ -534,6 +534,16 @@
       "selfLinked": "This is them · doesn't see these photos",
       "selfSees": "This is them · sees these photos",
       "viaBranch": "through the {{branch}} branch"
+    },
+    "names": {
+      "scopeLabel": "Whose name",
+      "mine": "My name",
+      "family": "Family name",
+      "minePlaceholder": "Your name for them",
+      "mineHint": "Only you see this name. Leave it empty to remove yours.",
+      "familyHint": "Everyone who can see this person sees this name.",
+      "familyIs": "Family name: {{name}}",
+      "noFamilyName": "No family name yet — only you see your name."
     }
   },
   "memories": {

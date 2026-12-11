@@ -729,6 +729,19 @@ CREATE TABLE IF NOT EXISTS gallery_people (
   updated_at       TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
 );
 
+-- A member's own name for a person, seen by nobody else (docs/personal-faces-plan.md,
+-- decision 7): "Mom" for the family's "Anna", or "Alex from work" for a person with no
+-- family name. What a viewer sees is theirs, else the family name (gallery_people.name);
+-- every read goes through gallery_person_name() (people-names.ts).
+CREATE TABLE IF NOT EXISTS gallery_person_private_names (
+  user_id    TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  person_id  TEXT NOT NULL REFERENCES gallery_people(id) ON DELETE CASCADE,
+  name       TEXT NOT NULL,
+  updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+  PRIMARY KEY (user_id, person_id)
+);
+CREATE INDEX IF NOT EXISTS idx_gallery_person_private_names_person ON gallery_person_private_names(person_id);
+
 -- Gallery albums: hand-curated photo sets spanning every gallery library (the
 -- everyday organization tool; Collections stay the cross-user presentation
 -- feature). Viewable by every member — items are filtered per viewer's library

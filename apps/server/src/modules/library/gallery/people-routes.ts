@@ -11,7 +11,6 @@ import {
   listGalleryPeople,
   getGalleryPersonPhotos,
   createGalleryPerson,
-  findGalleryPersonByName,
   renameGalleryPerson,
   setGalleryPersonHidden,
   setGalleryPersonCover,
@@ -23,8 +22,11 @@ import {
   getGalleryPersonRow,
   getGalleryFaceRow,
   assignGalleryFace,
-  rejectGalleryFace
+  rejectGalleryFace,
+  personViewOf
 } from "./people.js";
+import { findPersonNamedFor, personNameFor, resolvePersonByName, setPrivatePersonName } from "./people-names.js";
+import { isLivePersonal, personalMarkerOf } from "./personal/personal-libraries.js";
 import {
   faceRecognitionEnabledForLibrary, setFaceRecognitionEnabledForLibrary, enabledFaceLibraryIds,
   faceThreshold, setFaceThreshold, faceGroupingK, setFaceGroupingK
@@ -118,22 +120,36 @@ export async function galleryPeopleRoutesPlugin(app: FastifyInstance) {
   });
 
   const updateSchema = z.object({
+    /** The family name: everyone who can see the person sees it. */
     name: z.string().trim().min(1).max(120).optional(),
+    /** This member's own name for them, seen by nobody else; null or "" removes it
+     *  (docs/personal-faces-plan.md, decision 7). */
+    privateName: z.string().trim().max(120).nullable().optional(),
     hidden: z.boolean().optional(),
     coverItemId: z.string().trim().min(1).max(64).nullable().optional()
   });
 
   app.patch("/api/library/gallery/people/:id", { preHandler: app.authenticate }, async (request, reply) => {
-    if (!canWriteAnyGallery(request.user!)) {
-      return reply.code(403).send({ error: "Write access to a gallery library is required." });
-    }
     const personId = (request.params as { id: string }).id;
     const parsed = parseBody(updateSchema, request.body);
     if (parsed.error) {
       return reply.code(400).send({ error: "Invalid changes", details: parsed.error });
     }
+    // A private name needs only that the person is one this member can see; anything
+    // that changes the person for everyone needs the People edit rule.
+    const shared = parsed.data.name != null || parsed.data.hidden != null || parsed.data.coverItemId !== undefined;
+    if (shared && !canWriteAnyGallery(request.user!)) {
+      return reply.code(403).send({ error: "Write access to a gallery library is required." });
+    }
     if (!getGalleryPersonRow(personId)) {
       return reply.code(404).send({ error: "Person not found" });
+    }
+    if (parsed.data.privateName !== undefined) {
+      const libIds = resolveGalleryBrowseLibraryIds(request.user!, undefined);
+      if (!getGalleryPersonPhotos(request.user!.id, libIds, personId, 1, 0, request.user!.role === "admin")?.total) {
+        return reply.code(404).send({ error: "Person not found" });
+      }
+      setPrivatePersonName(request.user!.id, personId, parsed.data.privateName);
     }
     if (parsed.data.name != null) renameGalleryPerson(personId, parsed.data.name);
     if (parsed.data.hidden != null) setGalleryPersonHidden(personId, parsed.data.hidden);
@@ -141,7 +157,7 @@ export async function galleryPeopleRoutesPlugin(app: FastifyInstance) {
       return reply.code(400).send({ error: "That photo isn't of this person." });
     }
     const updated = getGalleryPersonRow(personId)!;
-    return reply.send({ person: { id: updated.id, name: updated.name, hidden: Boolean(updated.hidden), coverItemId: updated.cover_item_id } });
+    return reply.send({ person: { ...personViewOf(updated), hidden: Boolean(updated.hidden) } });
   });
 
   app.delete("/api/library/gallery/people/:id", { preHandler: app.authenticate }, async (request, reply) => {
@@ -176,6 +192,14 @@ export async function galleryPeopleRoutesPlugin(app: FastifyInstance) {
 
   // The library's edit right, or an album sent to this person with "Ask for
   // notes" (canUserWriteAsset) — naming who is in a photo is part of answering.
+  // Naming someone from a photo in your own personal library gives them your private
+  // name, not a family one (docs/personal-faces-plan.md, "My name for this person").
+  function inOwnPersonalLibrary(userId: string, assetId: string): boolean {
+    const lib = getLibraryForBook(assetId);
+    const marker = lib ? personalMarkerOf(lib.id) : null;
+    return marker != null && isLivePersonal(marker, userId);
+  }
+
   function requireAssetWrite(request: { user?: { id: string; role: string } }, assetId: string) {
     const lib = getLibraryForBook(assetId);
     if (!lib || lib.type !== "gallery") return null;
@@ -194,19 +218,12 @@ export async function galleryPeopleRoutesPlugin(app: FastifyInstance) {
       return reply.code(400).send({ error: "Invalid tag", details: parsed.error });
     }
 
-    // Tagging by name links to an existing same-named person (case-insensitive) and
-    // only creates one when none exists, so the same name never spawns duplicates.
+    // Tagging by name links to someone this member already calls that (case-insensitive)
+    // and only creates one when there is none, so the same name never spawns duplicates.
     let personId = parsed.data.personId ?? null;
-    let createdName: string | null = null;
+    let created = false;
     if (!personId && parsed.data.name) {
-      const existing = findGalleryPersonByName(parsed.data.name);
-      if (existing) {
-        personId = existing.id;
-      } else {
-        const person = createGalleryPerson(parsed.data.name);
-        personId = person.id;
-        createdName = person.name;
-      }
+      ({ id: personId, created } = resolvePersonByName(request.user!, parsed.data.name, inOwnPersonalLibrary(request.user!.id, assetId)));
     }
     if (!personId || !tagAssetPerson(assetId, personId)) {
       return reply.code(404).send({ error: "Person not found" });
@@ -217,7 +234,8 @@ export async function galleryPeopleRoutesPlugin(app: FastifyInstance) {
       actorUserId: request.user!.id,
       targetType: "library_item",
       targetId: assetId,
-      detail: createdName ? `Tagged new person "${createdName}".` : "Tagged a person.",
+      // Never a private name: the log is read by others.
+      detail: created ? "Tagged a new person." : "Tagged a person.",
       ipAddress: request.ip
     });
 
@@ -261,16 +279,13 @@ export async function galleryPeopleRoutesPlugin(app: FastifyInstance) {
     }
 
     let person = parsed.data.personId ? getGalleryPersonRow(parsed.data.personId) : null;
-    let createdName: string | null = null;
+    let created = false;
     if (!person && parsed.data.name) {
-      const existing = findGalleryPersonByName(parsed.data.name);
-      if (existing) {
-        person = getGalleryPersonRow(existing.id);
-      } else {
-        const created = createGalleryPerson(parsed.data.name);
-        person = getGalleryPersonRow(created.id);
-        createdName = created.name;
-      }
+      // Private only when every photo is in the member's own personal library.
+      const privately = allowed.every((id) => inOwnPersonalLibrary(user.id, id));
+      const resolved = resolvePersonByName(user, parsed.data.name, privately);
+      created = resolved.created;
+      person = getGalleryPersonRow(resolved.id);
     }
     if (!person) {
       return reply.code(404).send({ error: "Person not found" });
@@ -290,13 +305,13 @@ export async function galleryPeopleRoutesPlugin(app: FastifyInstance) {
       actorUserId: user.id,
       targetType: "library_item",
       targetId: allowed[0],
-      detail: createdName
-        ? `Tagged new person "${createdName}" in ${updated} photo${updated === 1 ? "" : "s"}.`
-        : `Tagged "${person.name}" in ${updated} photo${updated === 1 ? "" : "s"}.`,
+      detail: created
+        ? `Tagged a new person in ${updated} photo${updated === 1 ? "" : "s"}.`
+        : `Tagged ${person.name ? `"${person.name}"` : "a person"} in ${updated} photo${updated === 1 ? "" : "s"}.`,
       ipAddress: request.ip
     });
 
-    return reply.send({ updated, forbidden, person: { id: person.id, name: person.name } });
+    return reply.send({ updated, forbidden, person: { id: person.id, name: personNameFor(person.id) ?? "" } });
   });
 
   app.delete("/api/library/gallery/assets/:id/people/:personId", { preHandler: app.authenticate }, async (request, reply) => {
@@ -352,21 +367,22 @@ export async function galleryPeopleRoutesPlugin(app: FastifyInstance) {
       return reply.code(403).send({ error: "Write access to a gallery library is required." });
     }
 
+    const privately = inOwnPersonalLibrary(request.user!.id, face.item_id);
     let personId = parsed.data.personId ?? null;
-    let createdName: string | null = null;
+    let created = false;
     if (!personId && parsed.data.name) {
-      const existing = findGalleryPersonByName(parsed.data.name);
+      const existing = findPersonNamedFor(request.user!, parsed.data.name);
       if (existing) {
         personId = existing.id;
       } else if (nameGroup) {
-        // The group itself becomes the new person: no empty person to create first.
-        renameGalleryPerson(group.id, parsed.data.name);
+        // The group itself becomes the new person: no empty person to create first —
+        // named for the family, or, from your own personal library, by your name only.
+        if (privately) setPrivatePersonName(request.user!.id, group.id, parsed.data.name);
+        else renameGalleryPerson(group.id, parsed.data.name);
         personId = group.id;
-        createdName = parsed.data.name;
+        created = true;
       } else {
-        const person = createGalleryPerson(parsed.data.name);
-        personId = person.id;
-        createdName = person.name;
+        ({ id: personId, created } = resolvePersonByName(request.user!, parsed.data.name, privately));
       }
     }
     if (!personId || !getGalleryPersonRow(personId)) {
@@ -380,8 +396,8 @@ export async function galleryPeopleRoutesPlugin(app: FastifyInstance) {
       actorUserId: request.user!.id,
       targetType: "library_item",
       targetId: face.item_id,
-      detail: createdName
-        ? `Named a face as new person "${createdName}"${nameGroup ? " with its group" : ""}.`
+      detail: created
+        ? `Named a face as a new person${nameGroup ? " with its group" : ""}.`
         : `Named a face${nameGroup ? " and its group" : ""}.`,
       ipAddress: request.ip
     });
@@ -449,16 +465,10 @@ export async function galleryPeopleRoutesPlugin(app: FastifyInstance) {
     }
 
     let targetId = parsed.data.intoId ?? null;
-    let createdName: string | null = null;
+    let created = false;
     if (!targetId && parsed.data.name) {
-      const existing = findGalleryPersonByName(parsed.data.name);
-      if (existing) {
-        targetId = existing.id;
-      } else {
-        const person = createGalleryPerson(parsed.data.name);
-        targetId = person.id;
-        createdName = person.name;
-      }
+      const privately = parsed.data.itemIds.every((itemId) => inOwnPersonalLibrary(request.user!.id, itemId));
+      ({ id: targetId, created } = resolvePersonByName(request.user!, parsed.data.name, privately));
     }
     if (!targetId) {
       return reply.code(404).send({ error: "Person not found" });
@@ -474,7 +484,7 @@ export async function galleryPeopleRoutesPlugin(app: FastifyInstance) {
       actorUserId: request.user!.id,
       targetType: "gallery_person",
       targetId: sourceId,
-      detail: `Moved ${moved} ${moved === 1 ? "photo" : "photos"} to ${createdName ? `new person "${createdName}"` : "another person"}.`,
+      detail: `Moved ${moved} ${moved === 1 ? "photo" : "photos"} to ${created ? "a new person" : "another person"}.`,
       ipAddress: request.ip
     });
 

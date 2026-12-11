@@ -8,6 +8,7 @@
 // libraries), catalog-asset.ts (one asset's shape), catalog-filters.ts (the filter
 // panel's WHERE) and catalog-memories.ts (On this day, Just added).
 import { db } from "../../../db.js";
+import { personNameSql, personNamedSql } from "./people-names.js";
 import { locksByLibrary, lockCoveredIn } from "../shared/folder-locks.js";
 import { ASSET_COLUMNS, ASSET_JOINS, getGalleryAssets, mapAsset, type AssetRow } from "./catalog-asset.js";
 import { galleryScopeSql, scopeIsEmpty } from "./app-files-access.js";
@@ -48,9 +49,9 @@ export function queryGalleryTimeline(userId: string, libIds: string[], opts: Gal
     // (audiobook search spans people the same way).
     where.push(`(item_metadata.title LIKE ? OR item_metadata.description LIKE ? OR gallery_details.back_text LIKE ? OR library_items.folder_path LIKE ? OR EXISTS (
       SELECT 1 FROM gallery_faces gf JOIN gallery_people gp ON gp.id = gf.person_id
-      WHERE gf.item_id = library_items.id AND gf.assignment != 'rejected' AND gp.name LIKE ?))`);
+      WHERE gf.item_id = library_items.id AND gf.assignment != 'rejected' AND ${personNamedSql("gp", "LIKE")}))`);
     const like = `%${opts.q}%`;
-    args.push(like, like, like, like, like);
+    args.push(like, like, like, like, like, like);
   }
   if (opts.kinds.length > 0) { where.push(`gallery_details.kind IN (${inClause(opts.kinds.length)})`); args.push(...opts.kinds); }
   const extra = galleryFilterClauses(opts.filters ?? EMPTY_GALLERY_FILTERS, userId);
@@ -293,9 +294,9 @@ export function galleryFacets(libIds: string[], language = "en") {
   // Named, visible people who appear in at least one asset in scope. Auto-clusters
   // are unnamed (name = '') and stay out of the filter list.
   const people = (db.prepare(`
-    SELECT DISTINCT gp.name AS v
+    SELECT DISTINCT ${personNameSql("gp")} AS v
     FROM gallery_people gp
-    WHERE gp.name != '' AND gp.hidden = 0 AND EXISTS (
+    WHERE v != '' AND gp.hidden = 0 AND EXISTS (
       SELECT 1 FROM gallery_faces gf JOIN library_items li ON li.id = gf.item_id
       WHERE gf.person_id = gp.id AND gf.assignment != 'rejected'
         AND li.deleted_at IS NULL AND ${galleryScopeSql(libIds, "li", { faceAlias: "gf" }).sql})

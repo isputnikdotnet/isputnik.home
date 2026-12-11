@@ -12,6 +12,7 @@ import { db } from "../../db.js";
 import { listPhotoInboxItems, listPhotoInboxes } from "../library/gallery/inbox.js";
 import { loadInboxCards, type InboxCardView } from "./routes.js";
 import { newSharedPhotosOf, sharedPeopleSince } from "../library/gallery/people-access.js";
+import { personNameFor } from "../library/gallery/people-names.js";
 import type { InboxDeliverySeenRow, ShareLinkRow, SharedPersonSeenRow } from "../../db/rows.js";
 
 export type SentRow = InboxCardView & { kind: "sent" };
@@ -122,13 +123,13 @@ function personRows(user: { id: string; role: string }): PersonRow[] {
     const from = mark?.cleared_at && mark.cleared_at > grantedAt ? mark.cleared_at : grantedAt;
     const fresh = newSharedPhotosOf(personId, from);
     if (!fresh) continue;
-    const person = db.prepare("SELECT name FROM gallery_people WHERE id = ?").get(personId) as { name: string } | undefined;
-    if (!person?.name.trim()) continue;
+    const name = personNameFor(personId);
+    if (!name?.trim()) continue;
     rows.push({
       kind: "person",
       id: `person:${personId}`,
       personId,
-      name: person.name,
+      name,
       count: fresh.count,
       newestAt: fresh.newestAt,
       seen: mark?.seen_at != null && mark.seen_at >= fresh.newestAt,

@@ -1,3 +1,4 @@
+import { personNamedSql } from "./people-names.js";
 
 const inClause = (n: number) => Array(n).fill("?").join(", ");
 
@@ -67,14 +68,14 @@ export function galleryFilterClauses(filters: GalleryTimelineFilters, userId: st
       for (const name of filters.people) {
         clauses.push(`EXISTS (
           SELECT 1 FROM gallery_faces gf JOIN gallery_people gp ON gp.id = gf.person_id
-          WHERE gf.item_id = library_items.id AND gf.assignment != 'rejected' AND gp.name = ?)`);
-        args.push(name);
+          WHERE gf.item_id = library_items.id AND gf.assignment != 'rejected' AND ${personNamedSql("gp")})`);
+        args.push(name, name);
       }
     } else {
       clauses.push(`EXISTS (
         SELECT 1 FROM gallery_faces gf JOIN gallery_people gp ON gp.id = gf.person_id
-        WHERE gf.item_id = library_items.id AND gf.assignment != 'rejected' AND gp.name IN (${inClause(filters.people.length)}))`);
-      args.push(...filters.people);
+        WHERE gf.item_id = library_items.id AND gf.assignment != 'rejected' AND (${filters.people.map(() => personNamedSql("gp")).join(" OR ")}))`);
+      args.push(...filters.people.flatMap((name) => [name, name]));
     }
   }
   if (filters.tags.length > 0) {

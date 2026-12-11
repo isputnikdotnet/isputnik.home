@@ -82,13 +82,14 @@ describe("useGalleryPeople", () => {
     expect(result.current.personPick).toBeNull();
   });
 
-  it("renames the open person and keeps the header in step", async () => {
+  it("renames the open person for the family and keeps the header in step", async () => {
     const { result } = renderHook(() => useGalleryPeople(deps()));
-    mockApi.mockResolvedValueOnce({ person: { id: "person-1", name: "Unnamed", coverItemId: null }, assets: [], total: 0 });
-    await act(() => result.current.openPerson({ id: "person-1", name: "Unnamed" }));
+    mockApi.mockResolvedValueOnce({ person: { id: "person-1", name: "", familyName: "", privateName: null, coverItemId: null }, assets: [], total: 0 });
+    await act(() => result.current.openPerson({ id: "person-1", name: "" }));
 
-    act(() => result.current.setRenameValue("  Ada Lovelace  "));
-    mockApi.mockResolvedValueOnce({}).mockResolvedValueOnce({ people: [] });
+    act(() => { result.current.setRenameScope("family"); result.current.setRenameValue("  Ada Lovelace  "); });
+    const renamed = { id: "person-1", name: "Ada Lovelace", familyName: "Ada Lovelace", privateName: null, coverItemId: null };
+    mockApi.mockResolvedValueOnce({ person: renamed }).mockResolvedValueOnce({ people: [] });
     await act(() => result.current.submitRename());
 
     expect(JSON.parse(String(mockApi.mock.calls[1][1]?.body))).toEqual({ name: "Ada Lovelace" });
@@ -96,13 +97,37 @@ describe("useGalleryPeople", () => {
     expect(result.current.renameValue).toBeNull();
   });
 
-  it("refuses to rename to blank", async () => {
+  // docs/personal-faces-plan.md, decision 7: "My name" is the default and is never
+  // sent as the family name.
+  it("saves my own name for the person, and empty takes mine away", async () => {
     const { result } = renderHook(() => useGalleryPeople(deps()));
-    mockApi.mockResolvedValueOnce({ person: { id: "person-1", name: "Ada", coverItemId: null }, assets: [], total: 0 });
+    mockApi.mockResolvedValueOnce({ person: { id: "person-1", name: "Anna", familyName: "Anna", privateName: null, coverItemId: null }, assets: [], total: 0 });
+    await act(() => result.current.openPerson({ id: "person-1", name: "Anna" }));
+    expect(result.current.renameScope).toBe("mine");
+
+    act(() => result.current.setRenameValue(" Granny "));
+    const mine = { id: "person-1", name: "Granny", familyName: "Anna", privateName: "Granny", coverItemId: null };
+    mockApi.mockResolvedValueOnce({ person: mine }).mockResolvedValueOnce({ people: [] });
+    await act(() => result.current.submitRename());
+    expect(JSON.parse(String(mockApi.mock.calls[1][1]?.body))).toEqual({ privateName: "Granny" });
+    expect(result.current.selectedPerson).toMatchObject({ name: "Granny", familyName: "Anna" });
+
+    act(() => result.current.setRenameValue(""));
+    mockApi.mockResolvedValueOnce({ person: { ...mine, name: "Anna", privateName: null } }).mockResolvedValueOnce({ people: [] });
+    await act(() => result.current.submitRename());
+    expect(JSON.parse(String(mockApi.mock.calls[3][1]?.body))).toEqual({ privateName: null });
+    expect(result.current.selectedPerson?.name).toBe("Anna");
+  });
+
+  it("refuses a blank family name, and a blank name of mine when I have none", async () => {
+    const { result } = renderHook(() => useGalleryPeople(deps()));
+    mockApi.mockResolvedValueOnce({ person: { id: "person-1", name: "Ada", familyName: "Ada", privateName: null, coverItemId: null }, assets: [], total: 0 });
     await act(() => result.current.openPerson({ id: "person-1", name: "Ada" }));
     mockApi.mockClear();
 
     act(() => result.current.setRenameValue("   "));
+    await act(() => result.current.submitRename());
+    act(() => { result.current.setRenameScope("family"); result.current.setRenameValue("   "); });
     await act(() => result.current.submitRename());
 
     expect(mockApi).not.toHaveBeenCalled();

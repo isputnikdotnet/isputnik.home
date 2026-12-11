@@ -5,6 +5,7 @@ import type { TakenPrecision } from "./taken-precision.js";
 import { listVoiceNotes } from "./voice-notes.js";
 import { galleryScopeSql, scopeIsEmpty } from "./app-files-access.js";
 import { isShareExcluded, peopleOnlyViewOf } from "./people-access.js";
+import { personNameSql } from "./people-names.js";
 import { currentViewer } from "../../../core/viewer-context.js";
 import { canUserManageLibraryMembers } from "../shared/library-access.js";
 import { galleryLibrariesLeftOutOfScope } from "./system-libraries.js";
@@ -225,12 +226,12 @@ function focusOf(row: AssetRow, rotation: number): { x: number; y: number } | nu
 // People tagged in one asset (distinct, name-sorted). Attached only to the
 // single-asset detail — the lightbox needs it, the list/timeline views do not.
 const peopleForAssetStmt = db.prepare(`
-  SELECT DISTINCT gallery_people.id, gallery_people.name
+  SELECT DISTINCT gallery_people.id, ${personNameSql("gallery_people")} AS name
   FROM gallery_faces
   JOIN gallery_people ON gallery_people.id = gallery_faces.person_id
   WHERE gallery_faces.item_id = ? AND gallery_faces.person_id IS NOT NULL
     AND gallery_faces.assignment != 'rejected'
-  ORDER BY gallery_people.name COLLATE NOCASE
+  ORDER BY name COLLATE NOCASE
 `);
 
 // Where each detected face sits, for the lightbox to draw over the photo. Only scan
@@ -239,7 +240,7 @@ const peopleForAssetStmt = db.prepare(`
 const facesForAssetStmt = db.prepare(`
   SELECT gallery_faces.id, gallery_faces.box_x, gallery_faces.box_y, gallery_faces.box_w, gallery_faces.box_h,
     gallery_faces.thumb_storage_key, gallery_faces.assignment,
-    gallery_people.id AS person_id, gallery_people.name AS person_name
+    gallery_people.id AS person_id, ${personNameSql("gallery_people")} AS person_name
   FROM gallery_faces
   LEFT JOIN gallery_people ON gallery_people.id = gallery_faces.person_id
     AND gallery_faces.assignment != 'rejected'

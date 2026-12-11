@@ -6,6 +6,7 @@
 // ML, no new tables, no background job. The shipped date-only "On this day" endpoint
 // stays as-is; this is the richer, slideshow-oriented surface.
 import { db } from "../../../db.js";
+import { personNameSql } from "./people-names.js";
 import { pickVisuallyDistinct } from "./similarity.js";
 import type { GalleryDetailRow, GalleryPersonRow, ItemMetadataRow, LibraryItemRow, NonNull } from "../../../db/rows.js";
 import { galleryScopeSql, scopeIsEmpty } from "./app-files-access.js";
@@ -74,16 +75,15 @@ function sampleEvenly<T>(arr: T[], max: number): T[] {
 function namedPeopleFor(itemIds: string[]): string[] {
   if (itemIds.length === 0) return [];
   return (db.prepare(`
-    SELECT gallery_people.name AS name, COUNT(DISTINCT gallery_faces.item_id) AS n
+    SELECT ${personNameSql("gallery_people")} AS name, COUNT(DISTINCT gallery_faces.item_id) AS n
     FROM gallery_faces
     JOIN gallery_people ON gallery_people.id = gallery_faces.person_id
     WHERE gallery_faces.item_id IN (${inClause(itemIds.length)})
       AND gallery_people.hidden = 0
-      AND gallery_people.name != ''
       AND gallery_faces.assignment IN ('confirmed', 'auto', 'suggested')
     GROUP BY gallery_people.id
-    HAVING n >= 2
-    ORDER BY n DESC, gallery_people.name ASC
+    HAVING n >= 2 AND name != ''
+    ORDER BY n DESC, name ASC
     LIMIT 2
   `).all(...itemIds) as { name: GalleryPersonRow["name"]; n: number }[]).map((row) => row.name);
 }

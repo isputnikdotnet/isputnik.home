@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
+import { findPersonNamedFor } from "../src/modules/library/gallery/people-names.js";
 import { db } from "../src/db.js";
 import { EVERYONE_GROUP_ID } from "../src/core/permissions.js";
 import { ingestGalleryAsset } from "../src/modules/library/gallery/scanner.js";
@@ -7,7 +8,6 @@ import { getGalleryAsset } from "../src/modules/library/gallery/catalog-asset.js
 import { resolveGalleryScopeLibraryIds } from "../src/modules/library/gallery/catalog-scope.js";
 import {
   createGalleryPerson,
-  findGalleryPersonByName,
   listGalleryPeople,
   getGalleryPersonPhotos,
   getGalleryPersonRow,
@@ -122,9 +122,10 @@ describe("gallery people — manual whole-photo tagging", () => {
 
   it("finds a person by name case-insensitively (so tag-by-name links, not duplicates)", () => {
     const made = createGalleryPerson("Grandma");
-    expect(findGalleryPersonByName("grandma")?.id).toBe(made.id);
-    expect(findGalleryPersonByName("GRANDMA")?.id).toBe(made.id);
-    expect(findGalleryPersonByName("Grandpa")).toBeNull();
+    const anyone = { id: "u-any" };
+    expect(findPersonNamedFor(anyone, "grandma")?.id).toBe(made.id);
+    expect(findPersonNamedFor(anyone, "GRANDMA")?.id).toBe(made.id);
+    expect(findPersonNamedFor(anyone, "Grandpa")).toBeNull();
   });
 
   it("scopes a person's photos to libraries the viewer can access", async () => {
