@@ -65,8 +65,8 @@ with the family's libraries.
 
 - Administrators see it in their library lists afterwards, like any library. Only you can do
   this; an administrator can't.
-- Your phones keep backing up, into a new, empty personal library, and skip every photo that is
-  already in the converted one. If personal libraries are switched off, backups wait until an
+- Your phones keep backing up, into a new, empty personal library, and check the converted one
+  first, so nothing already in it is saved again. If personal libraries are switched off, backups wait until an
   administrator turns a new one on for you.
 
 ## Adding a phone
@@ -174,7 +174,7 @@ ever kept, and what arrived is not stored twice.
 If your phone's photos already reach the server some other way (another backup app such as
 Immich, whose folder the family reads as a photo library), the first backup would send every one
 of them again. **Link your phone** to that library **before** you switch PhotoSync on: on its
-card under **Profile › My library › Phones**, choose **Skip libraries…** and tick it (or ask your
+card under **Profile › My library › Phones**, choose **Check libraries…** and tick it (or ask your
 administrator to). Then a photo that is already there counts as backed up and is not stored
 twice. How it works, and what deleting does, is in
 [Linking a phone to a library](phone-backup-linking.md).

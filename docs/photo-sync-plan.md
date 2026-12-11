@@ -587,7 +587,7 @@ liblary, I think it should be done by administrator from liblary control panel")
 "check every library the member can open", which was proposed first.
 
 **Revised 2026-12-11 (owner; [library-ownership-duplicates-plan.md](library-ownership-duplicates-plan.md)
-part 2):** the member links their own phones too — **Skip libraries…** on each phone's card
+part 2):** the member links their own phones too — **Check libraries…** on each phone's card (named *Skip libraries…* in 4.103.0)
 (`PUT /api/profile/phones/:id/links`, `setPhoneLinks`), offered every Public or Private gallery
 library they can open (`linkableLibrariesFor`). The admin's Phone backups tab stays and edits the
 same links. A link the member can no longer see is left as it is when they save.

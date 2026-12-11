@@ -1,5 +1,12 @@
 [
   {
+    "version": "4.103.1",
+    "label": "Clearer wording for the libraries a phone checks",
+    "changes": [
+      "**Skip libraries…** on a phone’s card is now **Check libraries…**. The old name read as if a ticked library were skipped, when the phone does the opposite: before saving a photo it checks the ticked libraries, and saves nothing again that is already in one of them. The card now says *Checks … before saving*."
+    ]
+  },
+  {
     "version": "4.103.0",
     "label": "Duplicate cleanup for everyone who manages a photo library",
     "changes": [

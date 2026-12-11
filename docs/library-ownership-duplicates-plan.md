@@ -77,7 +77,7 @@ On each phone's card (Profile › My library › Phones): *Skip photos already i
 the owner can open that are neither personal nor system. Same table and rules as phase 6
 (`photo_sync_library_links`; a link counts only while the owner can open the library).
 
-**As built:** *Skip libraries…* on each card opens a list of tick boxes (`PhoneSkipLibraries.tsx`);
+**As built:** *Check libraries…* (4.103.0 called it *Skip libraries…*, which read as skipping the library) on each card opens a list of tick boxes (`PhoneSkipLibraries.tsx`);
 `PUT /api/profile/phones/:id/links` `{ libraryIds }` (`setPhoneLinks` in `sync/links.ts`) replaces
 what the member can see and leaves a link they can no longer see as it is. `GET /api/profile/phones`
 carries `linkable`. Each change is logged as `photo_sync.linked` / `photo_sync.unlinked`.

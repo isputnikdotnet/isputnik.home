@@ -42,10 +42,10 @@ backed up, and only photos that aren't there yet go to My library.
 1. Add the phone on **Profile › My library › Phones** as usual (see
    [Backing up your phone](phone-backup.md#adding-a-phone)), but don't start the first backup
    yet.
-2. On the phone's card choose **Skip libraries…**, tick the library that already holds your
+2. On the phone's card choose **Check libraries…**, tick the library that already holds your
    photos and save. Every Public or Private library you can open is listed — your own Private
    one too, such as an old phone history. (Your administrator can also do it for you.)
-3. Once linked, the phone's card says so: *Photos already in Family Photos aren't stored again.*
+3. Once linked, the phone's card says so: *Checks Family Photos before saving.*
 4. **Stop the old app's backup on the phone**, then switch PhotoSync on. Otherwise every new
    photo arrives twice: once in My library, once through the old app.
 

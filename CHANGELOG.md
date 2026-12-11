@@ -3,6 +3,10 @@
 Every release, newest first. Generated from `apps/server/src/changelog.json` (the same
 text the app shows on its About page) by `npm run changelog` — edit that file, not this one.
 
+## 4.103.1 — Clearer wording for the libraries a phone checks
+
+- **Skip libraries…** on a phone’s card is now **Check libraries…**. The old name read as if a ticked library were skipped, when the phone does the opposite: before saving a photo it checks the ticked libraries, and saves nothing again that is already in one of them. The card now says *Checks … before saving*.
+
 ## 4.103.0 — Duplicate cleanup for everyone who manages a photo library
 
 - **Duplicate cleanup is no longer only an administrator’s tool.** Anyone who manages a photo library can now run it over the libraries they manage, including their own personal library: compare the copies side by side and decide what goes. Members who aren’t administrators open it from **Gallery › Find duplicates**. Until now a personal library was never compared at all, so an old phone history that became one couldn’t be cleaned up.

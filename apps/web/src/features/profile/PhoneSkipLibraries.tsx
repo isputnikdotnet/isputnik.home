@@ -5,8 +5,8 @@ import { Button } from "../../shared/Button";
 import { MessageBox } from "../../shared/MessageBox";
 import { Modal } from "../../shared/Modal";
 
-// Profile › My library › Phones: which shared libraries one phone checks before storing a
-// photo (docs/library-ownership-duplicates-plan.md, part 2). A photo already in one of them
+// Profile › My library › Phones › Check libraries…: which shared libraries one phone checks
+// before saving a photo (docs/library-ownership-duplicates-plan.md, part 2). A photo already in one of them
 // counts as backed up and is not stored again in the personal library. Offered: the Public
 // and Private libraries the member can open — never a personal or system library.
 export function PhoneSkipLibraries({ phoneName, libraries, linked, onSave, onClose }: {

@@ -46,7 +46,7 @@ interface Phone {
   lastSeen: string | null;
   lastIp: string | null;
   status: PhoneStatus | null;
-  /** Libraries it skips (Photo Sync phase 6; the member or an admin chooses): photos already there aren't stored again. */
+  /** Libraries it checks before saving (Photo Sync phase 6; the member or an admin chooses): photos already there aren't saved again. */
   links?: Array<{ libraryId: string; name: string }>;
 }
 
