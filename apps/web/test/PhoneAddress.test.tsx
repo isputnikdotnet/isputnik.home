@@ -3,10 +3,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // The server a phone is told (docs/photo-sync-plan.md, decision 2): the admin's
 // address when one is set, else the address the member has iSputnik open at — only
-// from home, never localhost. Home never guesses its own LAN address.
+// from home, only a home-network address (never a domain: a proxy hides the phone,
+// owner 2026-12-10), never localhost. Home never guesses its own LAN address.
 
 vi.mock("../src/api", () => ({ api: vi.fn() }));
-let here = { protocol: "https:", hostname: "photos.example.org", port: "" };
+let here = { protocol: "http:", hostname: "192.168.2.10", port: "4000" };
 const actual = await vi.importActual<typeof import("../src/features/profile/phoneAddress")>("../src/features/profile/phoneAddress");
 vi.mock("../src/features/profile/phoneAddress", async (original) => {
   const real = await original<typeof import("../src/features/profile/phoneAddress")>();
@@ -25,12 +26,17 @@ describe("which address a phone is told", () => {
     expect(phoneAddress({ ...saved, atHome: false }, here)).toEqual({ ...saved, fromBrowser: false });
   });
 
-  it("is the page's own address from home — a domain behind a proxy too", () => {
-    expect(phoneAddress({ ...unset, atHome: true }, here)).toEqual({ host: "photos.example.org", port: 443, ssl: true, fromBrowser: true });
+  it("is the page's own address from home, when it is a home-network one", () => {
+    expect(phoneAddress({ ...unset, atHome: true }, { protocol: "https:", hostname: "tower.local", port: "" }))
+      .toEqual({ host: "tower.local", port: 443, ssl: true, fromBrowser: true });
     expect(phoneAddress({ ...unset, atHome: true }, { protocol: "http:", hostname: "192.168.2.10", port: "4000" }))
       .toEqual({ host: "192.168.2.10", port: 4000, ssl: false, fromBrowser: true });
     expect(phoneAddress({ ...unset, atHome: true }, { protocol: "http:", hostname: "[fd00::5]", port: "8080" }))
       .toMatchObject({ host: "fd00::5", port: 8080 });
+  });
+
+  it("is nothing at a domain name, which is usually a proxy the phone can't back up through", () => {
+    expect(phoneAddress({ ...unset, atHome: true }, { protocol: "https:", hostname: "hub.example.com", port: "" })).toBeNull();
   });
 
   it("is nothing away from home, or at localhost", () => {
@@ -43,7 +49,7 @@ describe("which address a phone is told", () => {
 
 describe("the Phones setup card", () => {
   beforeEach(() => {
-    here = { protocol: "https:", hostname: "photos.example.org", port: "" };
+    here = { protocol: "http:", hostname: "192.168.2.10", port: "4000" };
     mockApi.mockReset();
   });
 
@@ -57,12 +63,12 @@ describe("the Phones setup card", () => {
 
   it("shows the address it is open at, from home, before and after adding a phone", async () => {
     await addPhone(true);
-    expect(await screen.findByText("PhotoSync server: photos.example.org, port 443, SSL on.")).toBeInTheDocument();
+    expect(await screen.findByText("PhotoSync server: 192.168.2.10, port 4000, SSL off.")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Add a phone" }));
     fireEvent.change(screen.getByLabelText("Phone name"), { target: { value: "Pixel" } });
     fireEvent.click(screen.getAllByRole("button", { name: "Add a phone" }).at(-1)!);
-    expect(await screen.findByText("photos.example.org")).toBeInTheDocument();
-    expect(screen.getByText("443")).toBeInTheDocument();
+    expect(await screen.findByText("192.168.2.10")).toBeInTheDocument();
+    expect(screen.getByText("4000")).toBeInTheDocument();
     expect(screen.queryByText(/No server address/)).toBeNull();
   });
 
@@ -72,6 +78,6 @@ describe("the Phones setup card", () => {
     fireEvent.change(screen.getByLabelText("Phone name"), { target: { value: "Pixel" } });
     fireEvent.click(screen.getAllByRole("button", { name: "Add a phone" }).at(-1)!);
     expect(await screen.findByText("Open this at home to see the server")).toBeInTheDocument();
-    expect(screen.queryByText("photos.example.org")).toBeNull();
+    expect(screen.queryByText("192.168.2.10")).toBeNull();
   });
 });

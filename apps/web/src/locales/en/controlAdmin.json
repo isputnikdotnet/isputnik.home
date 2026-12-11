@@ -3113,7 +3113,13 @@
       "notSet": "Not set",
       "notSetSub": "Members see the address they opened iSputnik at, until you set one",
       "savedSub": "Every phone is told this address",
-      "set": "Set"
+      "set": "Set",
+      "proxyTitle": "Phones can't back up through your proxy",
+      "proxyBody": "{{host}} goes through a proxy the server doesn't trust, so it can't see that a phone is at home and refuses it. Use the server's own address instead, such as http://192.168.2.10:4000 (the Docker tab on Unraid shows it), or set TRUST_PROXY on the container.",
+      "nameBody": "Use {{host}} only if it can't be reached from the internet: phone backup is for your home network and VPN only.",
+      "notSetName": "Members who open iSputnik at {{host}} are given no address until you set one",
+      "savedProxy": "Phones going through your proxy are refused: set the server's own address",
+      "nameTitle": "Keep it off the internet"
     }
   },
   "diagnostics": {

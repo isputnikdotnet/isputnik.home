@@ -21,7 +21,7 @@ import { logsHref } from "../links";
 import { DeviceSyncSetup } from "./DeviceSyncSetup";
 import { DeviceSyncStats } from "./DeviceSyncStats";
 import { homeNetworkAddress } from "./homeAddress";
-import { chosenAddress, initialAddressAnswer, ServerAddressChoice } from "./ServerAddressChoice";
+import { chosenAddress, initialAddressAnswer, outsideHost, ServerAddressChoice, type ProxyState } from "./ServerAddressChoice";
 import { BackupHealth } from "./BackupHealth";
 import { PersonalLibrariesPanel } from "./storage/PersonalLibrariesPanel";
 import type { StorageRoot } from "../types";
@@ -65,6 +65,8 @@ interface NetworksView {
   /** "Address phones use", e.g. http://192.168.2.10:4000; null until an admin types it. */
   address: string | null;
   addressOutsideNetworks: boolean;
+  /** How this page reached the server: through a proxy it trusts or not, or straight. */
+  proxy?: ProxyState;
 }
 
 interface PersonalView {
@@ -163,6 +165,8 @@ export function PhoneSyncSection() {
   /** A change: made, the page read again, and back where it was asked for. */
   // Where this page is open, when phones at home could use it: offered, not saved.
   const here = useMemo(() => homeNetworkAddress(), []);
+  // A saved name that goes through the proxy this page came through, untrusted.
+  const savedBehindProxy = networks?.proxy === "untrusted" && networks.address != null && outsideHost(networks.address) != null;
   const saveAddress = (address: string | null) =>
     act(() => api("/api/photo-sync/address", { method: "PUT", body: JSON.stringify({ address }) }), { page: "list" });
 
@@ -495,13 +499,16 @@ export function PhoneSyncSection() {
 
             <GroupedList title={t("controlAdmin:deviceSync.cardAddress")}>
               {/* ONE saved address, shown as itself (owner, 2026-12-10). Until one is
-                  saved, members are shown the address they open iSputnik at. */}
+                  saved, members are shown the address they open iSputnik at — only a
+                  home-network one, so here at a domain the row says nobody gets one.
+                  A saved name behind a proxy the server doesn't trust is refused. */}
               <CommandRow
                 icon={<Link2 size={17} />}
-                iconTone={!networks.address || networks.addressOutsideNetworks ? "warn" : "ok"}
+                iconTone={!networks.address || networks.addressOutsideNetworks || savedBehindProxy ? "warn" : "ok"}
                 label={networks.address ?? t("controlAdmin:deviceSync.address.notSet")}
                 sub={!networks.address
-                  ? t("controlAdmin:deviceSync.address.notSetSub")
+                  ? (here ? t("controlAdmin:deviceSync.address.notSetSub") : t("controlAdmin:deviceSync.address.notSetName", { host: window.location.hostname }))
+                  : savedBehindProxy ? t("controlAdmin:deviceSync.address.savedProxy")
                   : networks.addressOutsideNetworks ? t("controlAdmin:phoneSync.outsideTitle") : t("controlAdmin:deviceSync.address.savedSub")}
                 value={networks.address ? t("controlAdmin:personalLibraries.change") : t("controlAdmin:deviceSync.address.set")}
                 onClick={() => go({ page: "address" })}
@@ -617,7 +624,7 @@ function AddressDialog({ errors, busy, view, here, onSave, onClose }: {
       }}
     >
       {errors}
-      <ServerAddressChoice here={here} value={answer} onChange={setAnswer} disabled={busy} className="device-sync-address-choices" />
+      <ServerAddressChoice here={here} proxy={view.proxy} value={answer} onChange={setAnswer} disabled={busy} className="device-sync-address-choices" />
       {view.address && view.addressOutsideNetworks && address === view.address && (
         <MessageBox tone="warning" title={t("controlAdmin:phoneSync.outsideTitle")}>{t("controlAdmin:phoneSync.outsideBody")}</MessageBox>
       )}

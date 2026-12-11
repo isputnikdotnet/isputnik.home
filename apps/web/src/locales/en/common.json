@@ -575,7 +575,7 @@
       "password": "Password",
       "copy": "Copy {{label}}",
       "noAddressTitle": "No server address to show",
-      "noAddressBody": "Open iSputnik at the address you use at home (not localhost) and the server to type shows here — or ask your administrator for it. Keep this password safe meanwhile.",
+      "noAddressBody": "Your administrator hasn't set the address phones use yet, and the one you opened iSputnik at can't be used for backups — ask them to set it in Device Sync. Keep this password safe meanwhile.",
       "homeOnly": "Backups only work from your home network or a VPN your administrator has listed.",
       "guide": "Step-by-step setup is in the <guide>guide</guide>.",
       "sslOn": "On",

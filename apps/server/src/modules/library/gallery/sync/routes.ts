@@ -5,7 +5,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { logActivity } from "../../../../db.js";
 import { parseBody } from "../../../../core/shared.js";
-import { isHomeRequest, listTrustedNetworks } from "../../../../core/security.js";
+import { hasForwardedHeader, isHomeRequest, isProxyTrustConfigured, listTrustedNetworks } from "../../../../core/security.js";
 import { personalLibraryIdOf, personalLibraryOf } from "../personal/personal-libraries.js";
 import { getPersonalSettings, personalParentFolder } from "../personal/settings.js";
 import {
@@ -78,8 +78,18 @@ function setupHints(request: FastifyRequest) {
   const range = suggestedRangeOf(ip);
   return {
     here: ip && range ? { ip, range, listed: syncNetworkOf(ip) != null } : null,
-    trusted: listTrustedNetworks().map((network) => ({ cidr: network.cidr, label: network.label }))
+    trusted: listTrustedNetworks().map((network) => ({ cidr: network.cidr, label: network.label })),
+    proxy: proxyOf(request)
   };
+}
+
+/** How this page reached the server (owner, 2026-12-10): "untrusted" — through a
+ *  proxy the server does not trust (no TRUST_PROXY), so a phone using a name that goes
+ *  through it is refused, its own address unseen; "trusted" — through one it trusts;
+ *  "none" — straight to the server. The setup warns from this; it never blocks. */
+function proxyOf(request: FastifyRequest): "none" | "trusted" | "untrusted" {
+  if (!hasForwardedHeader(request.headers)) return "none";
+  return isProxyTrustConfigured() ? "trusted" : "untrusted";
 }
 
 /** Security › Phone sync: every member's phones on one page — whose, last contact, the

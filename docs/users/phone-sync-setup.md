@@ -105,13 +105,21 @@ Phones are refused unless they come from a **phone-backup network**.
 3. That is all phone backup needs: the **Phone backup** card says **On** once a network is
    listed. Then set the **Server address**, the one address every phone is told: the row shows
    it, or **Not set**. **Set** (or **Change**) offers the address you have iSputnik open at,
-   recommended, since your browser just reached the server with it, or **Another address** to
-   type, such as the server's IP rather than the domain name you open it at. Until one is set,
-   a member adding a phone at home is shown the address they opened iSputnik at.
+   recommended, when it is a home-network one (an IP such as `http://192.168.2.10:4000`, or a
+   name like `tower.local`), or **Another address** to type. Until one is set, a member adding
+   a phone at home is shown the address they opened iSputnik at, again only when it is a
+   home-network one.
 
-If you open iSputnik by a domain name through a reverse proxy, phones are told that name. It
-has to reach the proxy from inside the house (local DNS, or a router that loops it back), and
-the proxy has to pass on the phone's own address so the network check can see it.
+**If you open iSputnik by a domain name** (such as `https://hub.example.com` through a reverse
+proxy), that name is never offered or handed to phones by itself: set the server's own address
+instead, which the **Docker** tab on Unraid shows. Behind a proxy the server can't see that a
+phone is at home, and refuses it. You can still type the name under **Another address**:
+
+- If the server doesn't trust the proxy (`TRUST_PROXY` is not set), the window warns that
+  phones will be refused, and Device Sync keeps saying so until the address is changed.
+- If it does, the window only reminds you that the name must not be reachable from the
+  internet. It also has to reach the proxy from inside the house (local DNS, or a router that
+  loops it back).
 
 The list is separate from Trusted networks, so adding a VPN range for phones does not relax
 sign-in for it.

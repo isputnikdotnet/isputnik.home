@@ -272,6 +272,20 @@ describe("through the API", () => {
 
   const as = async (userId: string, extra: Record<string, string> = {}) => ({ cookie: await signIn(userId), ...extra });
 
+  it("says whether the admin's page came through a proxy, and whether it is trusted", async () => {
+    const proxyOf = async (extra: Record<string, string> = {}) =>
+      (await app.inject({ method: "GET", url: "/api/photo-sync/networks", headers: await as("admin", extra) })).json().proxy;
+    expect(await proxyOf()).toBe("none");
+    // Through a proxy the server doesn't trust: a phone using that name is refused.
+    expect(await proxyOf({ "x-forwarded-for": "192.168.1.20" })).toBe("untrusted");
+    process.env.TRUST_PROXY = "172.18.0.2";
+    try {
+      expect(await proxyOf({ "x-forwarded-for": "192.168.1.20" })).toBe("trusted");
+    } finally {
+      delete process.env.TRUST_PROXY;
+    }
+  });
+
   it("lets only an admin keep the networks", async () => {
     expect((await app.inject({ method: "GET", url: "/api/photo-sync/networks", headers: await as("mia") })).statusCode).toBe(403);
     const added = await app.inject({ method: "POST", url: "/api/photo-sync/networks", headers: await as("admin"), payload: { cidr: "192.168.1.0/24", label: "Home" } });

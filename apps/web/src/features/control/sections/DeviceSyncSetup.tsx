@@ -12,7 +12,7 @@ import { MessageBox } from "../../../shared/MessageBox";
 import { Modal } from "../../../shared/Modal";
 import { SegmentedControl } from "../../../shared/SegmentedControl";
 import { homeNetworkAddress } from "./homeAddress";
-import { chosenAddress, initialAddressAnswer, ServerAddressChoice, type AddressAnswer } from "./ServerAddressChoice";
+import { chosenAddress, initialAddressAnswer, ServerAddressChoice, type AddressAnswer, type ProxyState } from "./ServerAddressChoice";
 import type { StorageRoot } from "../types";
 
 // Device Sync's setup wizard (docs/photo-sync-plan.md, "Setting it up"; mockup in
@@ -35,6 +35,7 @@ interface SetupView {
   /** Where this browser is, when the server judges it at home; null otherwise. */
   here: { ip: string; range: string; listed: boolean } | null;
   trusted: Array<{ cidr: string; label: string | null }>;
+  proxy?: ProxyState;
 }
 
 type Limit = "none" | "100" | "250" | "custom";
@@ -376,7 +377,7 @@ export function DeviceSyncSetup({ onClose }: { onClose: () => void }) {
       case "address":
         return (
           <>
-            <ServerAddressChoice here={pageAddress} value={addressAnswer} onChange={setAddressAnswer} />
+            <ServerAddressChoice here={pageAddress} proxy={view?.proxy} value={addressAnswer} onChange={setAddressAnswer} />
             <MessageBox tone="info" title={t("controlAdmin:deviceSync.setup.domainTitle")}>{t("controlAdmin:deviceSync.setup.domainBody")}</MessageBox>
           </>
         );
