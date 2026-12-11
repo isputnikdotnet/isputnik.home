@@ -9,7 +9,7 @@
 import path from "node:path";
 import type { FastifyRequest } from "fastify";
 import { UploadError, type UploadPolicy } from "../../../uploads/index.js";
-import { formatForExtension, sniffDocumentFormat, type DocumentFormat } from "../formats.js";
+import { contentMatches, formatForExtension, type DocumentFormat } from "../formats.js";
 import { DocumentsLockedError, beginIncoming, discardIncoming, documentsLocked, documentsLockEpoch, type IncomingDocument } from "./library.js";
 import type { SealWriter } from "./format.js";
 
@@ -67,7 +67,7 @@ export async function receiveSealedBatch(
       const start = () => {
         const first = Buffer.concat(head);
         head = [];
-        if (sniffDocumentFormat(first.subarray(0, HEAD_BYTES)) !== claimed.id) {
+        if (!contentMatches(first.subarray(0, HEAD_BYTES), claimed)) {
           const err = new UploadError(`"${filename}" is not what its name says: its content is not a .${extension} file. Nothing was uploaded.`, 415);
           (err as UploadError & { code?: string }).code = "document.content_mismatch";
           throw err;

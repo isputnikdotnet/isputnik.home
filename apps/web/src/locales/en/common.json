@@ -1769,7 +1769,8 @@
       "jpeg": "JPEG",
       "png": "PNG",
       "tiff": "TIFF",
-      "heic": "HEIC"
+      "heic": "HEIC",
+      "text": "Text"
     },
     "field": {
       "title": "Title",
@@ -2089,7 +2090,10 @@
       "title": "Documents won't send papers over this connection yet",
       "body": "This address is HTTP, so the connection isn't encrypted. Documents sends this engine readable copies of papers to read their text, so it waits until you allow this exact address."
     },
-    "saveChanges": "Save changes"
+    "saveChanges": "Save changes",
+    "textFile": {
+      "failed": "Unable to show this file. Download it to open it."
+    }
   },
   "setupPrompt": {
     "notNow": "Not now"

@@ -316,7 +316,7 @@ export interface DocumentItemRow {
   title: string | null;
   sort_title: string | null;
   title_manual: number;
-  format: "pdf" | "jpeg" | "png" | "tiff" | "heic";
+  format: "pdf" | "jpeg" | "png" | "tiff" | "heic" | "text";
   size: number;
   mtime_ms: number | null;
   page_count: number | null;

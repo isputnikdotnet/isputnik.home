@@ -69,7 +69,7 @@ beforeEach(async () => {
   fs.writeFileSync(path.join(drop(), "scan0001.pdf"), PDF);
   fs.writeFileSync(path.join(drop(), "2026", "card.png"), PNG);
   fs.writeFileSync(path.join(drop(), "fake.pdf"), HTML);
-  fs.writeFileSync(path.join(drop(), "notes.txt"), "x");
+  fs.writeFileSync(path.join(drop(), "notes.docx"), "x");
   fs.writeFileSync(path.join(drop(), ".hidden.pdf"), PDF);
 
   // No engine in these tests: filing queues reading, which then simply waits.

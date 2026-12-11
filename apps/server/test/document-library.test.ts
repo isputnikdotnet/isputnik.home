@@ -77,7 +77,7 @@ beforeEach(async () => {
   write("Taxes/receipt.JPG", JPEG);
   write("card.png", PNG);
   write("evil.pdf", HTML);            // says PDF, is a web page
-  write("notes.txt", Buffer.from("x")); // not a listed kind
+  write("notes.docx", Buffer.from("x")); // not a listed kind
   write(".trash/t1/Old.pdf", PDF);    // the app's own folder
 
   booted = await bootApp({ plugins: [documentRoutesPlugin, opdsPlugin, coversPlugin] });

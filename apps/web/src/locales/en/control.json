@@ -1406,7 +1406,9 @@
       "failed": "The move could not be started.",
       "started": "It runs as a task in the background; Tasks shows how far it has got and what it did.",
       "startedLink": "Moving · Tasks"
-    }
+    },
+    "documentKindsTitle": "File kinds",
+    "documentKindsBody": "A documents library takes PDF, JPEG, PNG, TIFF and HEIC files, and plain text (.txt, .md). Each file is checked by what it holds, not only by its name, so the list can't be changed."
   },
   "libraryMembers": {
     "viewerTagline": "View only",

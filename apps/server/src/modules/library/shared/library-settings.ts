@@ -169,9 +169,10 @@ export const LIBRARY_TYPE_DEFAULTS: Partial<Record<LibraryType, { extensions: st
     extensions: ["jpg", "jpeg", "png", "webp", "gif", "heic", "heif", "tiff", "bmp", "avif", "mp4", "mov", "m4v", "webm", "avi", "mkv"],
     companions: []
   },
-  // Documents: PDFs and page images, each checked by content (document/formats.ts).
-  // The list is fixed by that table; a library's own extension setting is ignored.
-  document: { extensions: ["pdf", "jpg", "jpeg", "png", "tif", "tiff", "heic", "heif"], companions: [] }
+  // Documents: PDFs, page images and plain text, each checked by content
+  // (document/formats.ts). The list is fixed by that table; a library's own extension
+  // setting is ignored, and the control panel shows the list instead of an editor.
+  document: { extensions: ["pdf", "jpg", "jpeg", "png", "tif", "tiff", "heic", "heif", "txt", "md"], companions: [] }
 };
 
 export function defaultCompanionExtensions(type: LibraryType): string[] {
@@ -237,14 +238,17 @@ export function normalizeLibrarySettings(type: LibraryType, settingsJson: string
   } catch {
     // fall through to defaults
   }
-  const extensions = normalizeExtensions(raw.scan_extensions);
+  // A document library's kinds are fixed (document/formats.ts): whatever list it has
+  // stored is never what it scans or accepts, so it is never what it reports either.
+  const fixed = type === "document";
+  const extensions = fixed ? [] : normalizeExtensions(raw.scan_extensions);
   return {
     ...raw,
     default_language: typeof raw.default_language === "string" && raw.default_language.trim() ? raw.default_language.trim() : undefined,
     scan_extensions: extensions.length > 0 ? extensions : defaultScanExtensions(type),
     // Absent key (library predates the setting) → type defaults; an explicit
     // empty list means "no companion files" and is respected.
-    companion_extensions: raw.companion_extensions === undefined
+    companion_extensions: fixed || raw.companion_extensions === undefined
       ? defaultCompanionExtensions(type)
       : normalizeExtensions(raw.companion_extensions),
     scan_sources: normalizeScanSources(type, raw.scan_sources),

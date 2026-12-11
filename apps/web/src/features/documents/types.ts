@@ -30,7 +30,7 @@ export interface DocumentItem {
   fileName: string;
   /** The folder inside the library, "" for its top. */
   folder: string;
-  format: "pdf" | "jpeg" | "png" | "tiff" | "heic";
+  format: "pdf" | "jpeg" | "png" | "tiff" | "heic" | "text";
   /** A page image rather than a PDF. */
   image: boolean;
   sizeBytes: number;

@@ -1,5 +1,7 @@
 // What a document library holds (docs/documents-plan.md, R5): a short list of file
-// kinds, each recognised by its CONTENT as well as its extension. A file whose first
+// kinds, each recognised by its CONTENT as well as its extension. Plain text has no
+// signature of its own: it is recognised by being readable UTF-8 with no binary
+// bytes, and is served as text/plain in a sandbox, so it can never run as a page. A file whose first
 // bytes are not what its extension promises is not catalogued and not accepted as
 // an upload — "invoice.pdf" that is really an HTML page or a program never reaches
 // a browser under this app's origin.
@@ -10,7 +12,7 @@ import fs from "node:fs";
 
 export interface DocumentFormat {
   /** Stored in document_items.format. */
-  id: "pdf" | "jpeg" | "png" | "tiff" | "heic";
+  id: "pdf" | "jpeg" | "png" | "tiff" | "heic" | "text";
   mime: string;
   extensions: readonly string[];
   /** A page image a browser shows directly; a PDF opens in its viewer instead. */
@@ -22,7 +24,8 @@ export const DOCUMENT_FORMATS: readonly DocumentFormat[] = [
   { id: "jpeg", mime: "image/jpeg", extensions: ["jpg", "jpeg"], image: true },
   { id: "png", mime: "image/png", extensions: ["png"], image: true },
   { id: "tiff", mime: "image/tiff", extensions: ["tif", "tiff"], image: true },
-  { id: "heic", mime: "image/heic", extensions: ["heic", "heif"], image: true }
+  { id: "heic", mime: "image/heic", extensions: ["heic", "heif"], image: true },
+  { id: "text", mime: "text/plain; charset=utf-8", extensions: ["txt", "md"], image: false }
 ];
 
 /** Dotless lowercase extensions a document library scans and accepts. */
@@ -58,6 +61,34 @@ export function sniffDocumentFormat(head: Buffer): DocumentFormat["id"] | null {
   return null;
 }
 
+// Tab, line feed, vertical tab, form feed, carriage return and escape are the
+// only control bytes a text file has a reason to hold.
+const TEXT_CONTROLS = new Set([0x09, 0x0a, 0x0b, 0x0c, 0x0d, 0x1b]);
+
+/** Whether these leading bytes read as plain UTF-8 text: no NUL or other binary
+ *  control bytes, and valid UTF-8 up to a character cut off at the end. */
+export function looksLikeText(head: Buffer): boolean {
+  if (head.length === 0) return false;
+  for (const byte of head) {
+    if ((byte < 0x20 && !TEXT_CONTROLS.has(byte)) || byte === 0x7f) return false;
+  }
+  try {
+    // stream: a character cut off by the 1 KB read is not an error.
+    new TextDecoder("utf-8", { fatal: true }).decode(head, { stream: true });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Whether a file's leading bytes are what its claimed format says. */
+export function contentMatches(head: Buffer, claimed: DocumentFormat): boolean {
+  const sniffed = sniffDocumentFormat(head);
+  // Text is what is left: readable, and not any of the signed formats.
+  if (claimed.id === "text") return sniffed === null && looksLikeText(head);
+  return sniffed === claimed.id;
+}
+
 /** Read a file's first kilobyte and check it against the format its extension
  *  claims. Returns the format, or null when the file is unreadable, empty, of an
  *  unlisted kind, or not what its name says. */
@@ -77,5 +108,5 @@ export function verifiedFormat(absolutePath: string, extension: string): Documen
   } catch {
     return null;
   }
-  return sniffDocumentFormat(head) === claimed.id ? claimed : null;
+  return contentMatches(head, claimed) ? claimed : null;
 }

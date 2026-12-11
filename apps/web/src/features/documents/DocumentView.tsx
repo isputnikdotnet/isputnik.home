@@ -25,6 +25,7 @@ import { useTagSuggestions } from "../../shared/tags/useTagSuggestions";
 import { SessionContext } from "../../app/SessionContext";
 import { DEFAULT_LEAD_DAYS, ReminderFields, type ReminderDraft } from "./ReminderFields";
 import { DeleteDocuments } from "./DeleteDocuments";
+import { TextFile } from "./TextFile";
 import { DocumentHistoryList } from "./DocumentHistory";
 import { MoveDocuments, type MoveOutcome } from "./MoveDocuments";
 import { moveSummary } from "./moveSummary";
@@ -274,6 +275,8 @@ export function DocumentPage({ id }: { id: string }) {
               // Fit to the frame's width, without the thumbnail rail a narrow frame
               // cannot spare (the PDF open parameters; ignored where unknown).
               <iframe src={`${doc.fileUrl}#view=FitH&navpanes=0&pagemode=none`} title={doc.title} />
+            ) : doc.format === "text" ? (
+              <TextFile url={doc.fileUrl} />
             ) : canPreview(doc.format) || doc.previewUrl ? (
               <img src={doc.previewUrl ?? doc.fileUrl} alt={doc.title} />
             ) : doc.coverUrl ? (

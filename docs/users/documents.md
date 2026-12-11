@@ -1,8 +1,9 @@
 # Documents
 
 A place for the household's papers: passports, tax returns, contracts, receipts,
-letters. Files are PDFs and scanned or photographed pages. The app reads the text
-out of them, so a paper can be found by what it says.
+letters. Files are PDFs, scanned or photographed pages (JPEG, PNG, TIFF, HEIC) and plain
+text (`.txt`, `.md`). The app reads the text out of them, so a paper can be found by
+what it says.
 
 ![The Documents page: a search box, Filter, Sort, To file, Select and Upload over a grid of papers, each with its first page, title, date and library](images/134-documents.png)
 
@@ -133,6 +134,11 @@ on a document retries it, or the next scheduled text-reading job picks it up.
   picture and read like any other page, in the To file tray and in every
   library, encrypted ones included. The picture is made in memory each time;
   no unencrypted copy is written anywhere.
+- **Plain text** files are shown as text and searchable at once: they need no reading,
+  so they are found even without the **isputnik.faces** engine. A file is taken only if it
+  is what its name says — a `.txt` that is really a picture or a program is turned away.
+  The kinds are fixed, so a documents library's edit window lists them rather than
+  offering extensions to add.
 - **Search** looks at titles, at who a document is from, at notes, and at what
   documents say. A word in the text finds its other forms, in English and Russian.
 - **Filter** by category, tag, correspondent, library, year and file kind.

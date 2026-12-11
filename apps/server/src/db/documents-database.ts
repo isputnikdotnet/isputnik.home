@@ -60,7 +60,7 @@ CREATE TABLE IF NOT EXISTS ${schema}.document_items (
   title         TEXT,
   sort_title    TEXT,
   title_manual  INTEGER NOT NULL DEFAULT 0,
-  format        TEXT NOT NULL CHECK (format IN ('pdf', 'jpeg', 'png', 'tiff', 'heic')),
+  format        TEXT NOT NULL CHECK (format IN ('pdf', 'jpeg', 'png', 'tiff', 'heic', 'text')),
   size          INTEGER NOT NULL DEFAULT 0,
   mtime_ms      INTEGER,
   -- Pages in the file; NULL until the engine has read it.
@@ -362,10 +362,34 @@ function attachFile(db: Database.Database, file: string, keyHex: string | null):
     db.exec(`PRAGMA ${DOCS}.journal_mode = WAL`);
     db.exec(`PRAGMA ${DOCS}.synchronous = NORMAL`);
     db.exec(documentsSchema());
+    upgradeDocumentsSchema(db);
   } catch (err) {
     detach(db, DOCS);
     throw err;
   }
+}
+
+// A file made before a change to a table's rules keeps the old ones: CREATE TABLE
+// IF NOT EXISTS leaves an existing table as it is. Each upgrade here looks at the
+// table's own definition and is a no-op once done, so it runs on every attach.
+//
+// Plain text joined the formats (2026-12-11): document_items' format CHECK is
+// widened by rebuilding the table. Nothing refers to it (no foreign keys, views or
+// triggers in this database), so the copy keeps every row and column as they are,
+// and documentsSchema() puts its indexes back.
+export function upgradeDocumentsSchema(db: Database.Database, schema: string = DOCS): void {
+  const row = db.prepare(`SELECT sql FROM ${schema}.sqlite_master WHERE type = 'table' AND name = 'document_items'`)
+    .get() as { sql: string } | undefined;
+  if (!row || row.sql.includes("'text'")) return;
+  const widened = row.sql.replace(/'heic'\s*\)/, "'heic', 'text')");
+  if (widened === row.sql) throw new Error("The documents database's document_items table has a format rule this version does not recognise.");
+  db.transaction(() => {
+    db.exec(widened.replace(/^CREATE TABLE\s+("?document_items"?)/i, `CREATE TABLE ${schema}.document_items_upgrade`));
+    db.exec(`INSERT INTO ${schema}.document_items_upgrade SELECT * FROM ${schema}.document_items`);
+    db.exec(`DROP TABLE ${schema}.document_items`);
+    db.exec(`ALTER TABLE ${schema}.document_items_upgrade RENAME TO document_items`);
+    db.exec(documentsSchema(schema));
+  })();
 }
 
 /** Open the documents database unencrypted: the file, or, with the main

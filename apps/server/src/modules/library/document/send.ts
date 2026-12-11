@@ -50,10 +50,10 @@ function documentHeaders(format: DocumentFormat, fileName: string, download: boo
     "Cache-Control": "private, no-store",
     "Referrer-Policy": "no-referrer",
     "X-Robots-Tag": "noindex, nofollow",
-    // Shown only inside this app's own pages. An image gets the full sandbox; a
-    // PDF cannot (a sandboxed frame has no PDF viewer), so it gets everything
-    // short of it: no script, no network, no forms, no framing elsewhere.
-    "Content-Security-Policy": format.image
+    // Shown only inside this app's own pages. An image or text gets the full
+    // sandbox; a PDF cannot (a sandboxed frame has no PDF viewer), so it gets
+    // everything short of it: no script, no network, no forms, no framing elsewhere.
+    "Content-Security-Policy": format.image || format.id === "text"
       ? "sandbox; default-src 'none'; frame-ancestors 'self'"
       : "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'self'; form-action 'none'"
   };

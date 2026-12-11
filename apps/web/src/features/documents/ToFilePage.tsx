@@ -21,6 +21,7 @@ import { formatBytes } from "../../shared/utils";
 import { useIsMobile } from "../../shared/useIsMobile";
 import { PanelRow, PanelSection, usePanelChoices } from "./panel";
 import { DOCUMENTS_HREF, TO_FILE_HREF, canPreview, documentHref, trayPaperHref, type DocumentItem, type DocumentTray, type TrayItem } from "./types";
+import { TextFile } from "./TextFile";
 import "../../styles/documents.css";
 
 // To file: the papers the scanner left in the household's folder, waiting for
@@ -211,6 +212,8 @@ function TrayPaperPage({ id }: { id: string }) {
                 </div>
               ) : item.format === "pdf" ? (
                 <iframe src={`${item.fileUrl}#view=FitH&navpanes=0&pagemode=none`} title={item.fileName} />
+              ) : item.format === "text" ? (
+                <TextFile url={item.fileUrl} />
               ) : item.previewUrl || (item.format && canPreview(item.format as DocumentItem["format"])) ? (
                 <img src={item.previewUrl ?? item.fileUrl} alt={item.fileName} />
               ) : (

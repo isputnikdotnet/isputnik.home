@@ -138,6 +138,9 @@ export interface TextScanResult {
   pagesRead?: number;
   failed?: number;
   remaining?: number;
+  /** Documents left for the engine when there was none: text files are read
+   *  without one. Not a `reason`: that stops every library's reading. */
+  waitingForEngine?: number;
   skipped?: boolean;
   reason?: string;
 }
@@ -164,23 +167,30 @@ async function scanLibraryText(libraryId: string, onProgress?: (processed: numbe
   forgetDocumentText();
 
   // New documents before retries, so a file that keeps failing never holds up the rest.
-  const documents = db.prepare(`
+  const unread = db.prepare(`
     SELECT li.id AS id, di.relative_path AS relative_path, di.format AS format
     ${UNREAD_SQL}
     ORDER BY (s.item_id IS NOT NULL), li.id
   `).all(OCR_MODEL, libraryId) as DocumentRow[];
-  if (documents.length === 0) return { documents: 0, read: 0 };
+  if (unread.length === 0) return { documents: 0, read: 0 };
 
+  // A text file is its own text: read without the engine. Without one, only those
+  // are read now, and the rest wait for it.
   const engine = documentEngine();
-  let pagesPerRequest: number;
+  let pagesPerRequest = 0;
+  let noEngine: string | null = null;
   try {
     pagesPerRequest = (await engine.ensure()).pagesPerRequest;
     if (interrupted()) throw new NoDocumentEngineError("Documents were locked.");
   } catch (err) {
     if (!(err instanceof NoDocumentEngineError)) throw err;
-    log.warn(`document text: skipped — ${err.message}`);
-    return { documents: 0, read: 0, skipped: true, reason: err.message };
+    if (interrupted() || !unread.some((document) => document.format === "text")) {
+      log.warn(`document text: skipped — ${err.message}`);
+      return { documents: 0, read: 0, skipped: true, reason: err.message };
+    }
+    noEngine = err.message;
   }
+  const documents = noEngine ? unread.filter((document) => document.format === "text") : unread;
 
   const markDone = db.prepare(`
     INSERT INTO item_model_scans (item_id, pass, model, status, attempts, scanned_at)
@@ -207,8 +217,9 @@ async function scanLibraryText(libraryId: string, onProgress?: (processed: numbe
     onProgress?.(idx, documents.length);
     const document = documents[idx];
     const heic = document.format === "heic";
+    const plainText = document.format === "text";
     const type = heic ? "image/jpeg" : TYPES[document.format];
-    if (!type) { fail(document, `${document.format} files are not read`, true); continue; }
+    if (!type && !plainText) { fail(document, `${document.format} files are not read`, true); continue; }
 
     let bytes: Buffer;
     if (sealed) {
@@ -256,10 +267,15 @@ async function scanLibraryText(libraryId: string, onProgress?: (processed: numbe
     let total = 0;
     let thumbnail: Buffer | null = null;
     let unreadable: string | null = null;
-    try {
+    if (plainText) {
+      // One page: the file as it is, a byte-order mark dropped, anything that is
+      // not UTF-8 past the first kilobyte (which was checked) shown as U+FFFD.
+      pages.push({ page: 1, source: "layer", text: new TextDecoder("utf-8").decode(bytes) });
+      total = 1;
+    } else try {
       for (let from = 1; ; from += pagesPerRequest) {
         if (interrupted()) throw new DocumentsLockedError();
-        const answer = await engine.read(bytes, type, { from, count: pagesPerRequest, thumbnail: from === 1 });
+        const answer = await engine.read(bytes, type!, { from, count: pagesPerRequest, thumbnail: from === 1 });
         if (interrupted()) throw new DocumentsLockedError();
         total = answer.pages;
         if (from === 1) thumbnail = answer.thumbnail;
@@ -325,12 +341,15 @@ async function scanLibraryText(libraryId: string, onProgress?: (processed: numbe
   const remaining = documents.length - stoppedAt;
   if (failed > 0) log.warn(`document text: ${failed} of ${stoppedAt} documents could not be read.`);
   if (engineLost) log.warn(`document text: the engine stopped answering (${engineLost}); ${remaining} documents wait for the next run.`);
+  const waitingForEngine = unread.length - documents.length;
+  if (noEngine) log.warn(`document text: read text files only; ${waitingForEngine} documents wait for the engine — ${noEngine}`);
   return {
     documents: stoppedAt,
     read,
     ...(pagesRead > 0 ? { pagesRead } : {}),
     ...(failed > 0 ? { failed } : {}),
     ...(remaining > 0 ? { remaining } : {}),
+    ...(waitingForEngine > 0 ? { waitingForEngine } : {}),
     ...(engineLost ? { reason: engineLost } : {})
   };
 }

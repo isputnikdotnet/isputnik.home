@@ -945,19 +945,29 @@ export function LibrariesSection({ libraryId }: { libraryId?: string } = {}) {
                     { value: "external", label: t("control:libraries.modeExternalFull") }
                   ]}
                 />
-                <ExtensionsEditor
-                  extensions={editExtensions}
-                  onChange={setEditExtensions}
-                  defaults={typeDefaults[library.type]?.extensions ?? []}
-                  label={t("control:libraries.extensionsLabel")}
-                />
-                <ExtensionsEditor
-                  extensions={editCompanions}
-                  onChange={setEditCompanions}
-                  defaults={typeDefaults[library.type]?.companions ?? []}
-                  label={t("control:libraries.companionsLabel")}
-                  emptyHint={t("control:libraries.companionsEmptyHint")}
-                />
+                {library.type === "document" ? (
+                  // Fixed by the server (document/formats.ts): each file is checked by
+                  // its content, so there is no list here to edit.
+                  <MessageBox tone="info" title={t("control:libraries.documentKindsTitle")}>
+                    {t("control:libraries.documentKindsBody")}
+                  </MessageBox>
+                ) : (
+                  <>
+                    <ExtensionsEditor
+                      extensions={editExtensions}
+                      onChange={setEditExtensions}
+                      defaults={typeDefaults[library.type]?.extensions ?? []}
+                      label={t("control:libraries.extensionsLabel")}
+                    />
+                    <ExtensionsEditor
+                      extensions={editCompanions}
+                      onChange={setEditCompanions}
+                      defaults={typeDefaults[library.type]?.companions ?? []}
+                      label={t("control:libraries.companionsLabel")}
+                      emptyHint={t("control:libraries.companionsEmptyHint")}
+                    />
+                  </>
+                )}
                 <UploadSettingsFields
                   maxUploadMB={editMaxUploadMB}
                   onChange={setEditMaxUploadMB}
