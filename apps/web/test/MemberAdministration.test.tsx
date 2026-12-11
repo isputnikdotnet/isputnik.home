@@ -11,7 +11,7 @@ const { MemberPhonesCard } = await import("../src/features/control/members/Membe
 const { AddPersonDialog } = await import("../src/features/control/members/AddPersonDialog");
 const mockApi = vi.mocked(api);
 
-type Library = { id: string; sizeBytes: number; paused: boolean } | null;
+type Library = { id: string; sizeBytes: number; paused: boolean; empty?: boolean } | null;
 let library: Library = null;
 let cannotTurnOn: "off" | "no_folder" | null = null;
 let writes: Array<{ path: string; method: string; body: unknown }> = [];
@@ -61,6 +61,21 @@ describe("a member's personal library", () => {
     await user.click(within(confirm).getByRole("button", { name: "Make it personal" }));
     await waitFor(() => expect(writes).toEqual([{ path: "/api/storage/personal-libraries/adopt", method: "POST", body: { libraryId: "g1", userId: "mia" } }]));
     await waitFor(() => expect(screen.getByRole("switch", { name: /Personal library/ })).toBeChecked());
+  });
+
+  it("offers an existing library instead while theirs is empty, saying it replaces it", async () => {
+    library = { id: "lib", sizeBytes: 0, paused: false, empty: true };
+    const user = userEvent.setup();
+    render(<MemberPhonesCard userId="mia" name="Mia" />);
+    await user.click(await screen.findByRole("button", { name: /Use an existing library instead/ }));
+    expect(await screen.findByText(/Mia's current library is empty: it is removed/)).toBeInTheDocument();
+  });
+
+  it("offers no other library once theirs holds photos", async () => {
+    library = { id: "lib", sizeBytes: 2048, paused: false, empty: false };
+    render(<MemberPhonesCard userId="mia" name="Mia" />);
+    await screen.findByRole("switch", { name: /Personal library/ });
+    expect(screen.queryByRole("button", { name: /Use an existing library/ })).toBeNull();
   });
 
   it("is turned on by the admin with one switch", async () => {

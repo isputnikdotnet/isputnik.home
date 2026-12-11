@@ -28,7 +28,7 @@ export interface AccessOverview {
     | { subjectType: "user"; subjectId: string; name: string; email: string; role: "admin" | "member"; isActive: boolean }
     | { subjectType: "group"; subjectId: string; name: string; system: boolean; members: { id: string; name: string; email: string }[] };
   groups: { id: string; name: string }[];
-  libraries: (GrantView & { id: string; name: string; type: string })[];
+  libraries: (GrantView & { id: string; name: string; type: string; visibility: "public" | "private"; publicRole: "viewer" | "member" | "contributor" })[];
   branches: (GrantView & { id: string; name: string; people: number })[];
   collections: (GrantView & { id: string; name: string })[];
   inbox: GrantView | null;

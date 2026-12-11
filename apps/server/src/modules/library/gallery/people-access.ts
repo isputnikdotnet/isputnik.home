@@ -118,6 +118,13 @@ export function isFamilyBranch(tagId: string): boolean {
   return familyBranchMemberIds(tagId).length > 0;
 }
 
+/** Direct recipients, for the same shared access editor used by individual people. */
+export function branchGrantSubjects(tagId: string): Subject[] {
+  return (db.prepare("SELECT subject_type, subject_id FROM assignments WHERE object_type = ? AND object_id = ? AND role != 'deny'")
+    .all(BRANCH_GRANT_OBJECT, tagId) as Pick<AssignmentRow, "subject_type" | "subject_id">[])
+    .map(row => ({ subjectType: row.subject_type, subjectId: row.subject_id }));
+}
+
 /** Share or stop sharing a branch's photos with a user or group. False when the
  *  tag is not a branch of the tree. */
 export function setBranchGrant(subject: Subject, tagId: string, granted: boolean, byUserId: string): boolean {

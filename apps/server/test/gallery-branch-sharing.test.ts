@@ -54,6 +54,22 @@ const timelineOf = async (userId: string) => ((await app.inject({
 })).json().assets as { id: string }[]).map((a) => a.id).sort();
 
 describe("sharing a branch of the family tree", () => {
+  it("lists direct branch recipients for admins, without granting members access to the editor", async () => {
+    await admin("PUT", `/api/library/gallery/branches/${branchId}/sharing/user/cousin`);
+    await admin("PUT", `/api/library/gallery/branches/${branchId}/sharing/group/relatives`);
+    const url = `/api/library/gallery/branches/${branchId}/sharing`;
+    const result = await admin("GET", url);
+    expect(result.statusCode).toBe(200);
+    expect(result.json().subjects).toEqual(expect.arrayContaining([
+      expect.objectContaining({ subjectType: "user", subjectId: "cousin" }),
+      expect.objectContaining({ subjectType: "group", subjectId: "relatives" })
+    ]));
+    expect(result.json().subjects).toHaveLength(2);
+    expect((await app.inject({ method: "GET", url, headers: { cookie: await signIn("cousin") } })).statusCode).toBe(403);
+    expect((await admin("GET", "/api/library/gallery/branches/missing/sharing")).statusCode).toBe(404);
+    await admin("DELETE", `/api/library/gallery/branches/${branchId}/sharing/user/cousin`);
+    expect((await admin("GET", url)).json().subjects).toEqual([expect.objectContaining({ subjectId: "relatives" })]);
+  });
   it("shares every linked member, and relatives tagged into it later", async () => {
     expect((await admin("PUT", `/api/library/gallery/branches/${branchId}/sharing/user/cousin`)).statusCode).toBe(200);
     expect(await timelineOf("cousin")).toEqual(["p-ivan", "p-olga"]);

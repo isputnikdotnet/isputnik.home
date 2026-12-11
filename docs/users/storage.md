@@ -292,7 +292,9 @@ is in one (a member's own page shows their phones and when each last made contac
 
 **Use an existing library**, on a member's page under **Users**, turns an existing gallery library
 into their personal library — for example, the photos imported from their phone. You confirm it,
-and it takes effect at once:
+and it takes effect at once. If they already have a personal library that is empty, it is
+replaced (**Use an existing library instead**) and their phones move across; one with photos in
+it stays theirs until you delete it. In both cases
 every other grant to it is removed, yours too, and photos in it shared by anyone else stop being
 shared. The files stay where they are.
 

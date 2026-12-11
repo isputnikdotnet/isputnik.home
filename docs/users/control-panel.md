@@ -876,21 +876,23 @@ you have sent.
 
 - **Users** — one row per person, with a search above the list: their initials,
   name, any marks (**Current**, **Protected**, **Locked**), address and role.
-  **Add person** comes first. It sends an **invite link** by default: you get a link to
+  **Add person** is at the top, beside a search and a filter (all, active, locked,
+  inactive). It sends an **invite link** by default: you get a link to
   send, they choose their own name and password, and they arrive in the groups you
   tick. Pick **Create the account myself** instead to type their name, address, a first
   password and their role.
 
   A row opens the person's page, on four tabs:
-  - **Overview** — their name, address and role (**Save changes**); their **personal
-    library and phones**, with the switch that turns their library on or pauses it;
-    a summary of their access; their groups; who they are in the family tree and the
-    Gallery; and **Delete account**. Pausing keeps the library and every photo in
-    it, but they can't open it and their phones' backups are refused until you turn
-    it on again.
-  - **Access** — everything they can open, section by section: libraries, photos of
-    people, the family tree, stories, and what was sent to them, under **Where their
-    access comes from**.
+  - **Overview** — rows, each opening a window: their **Profile** (name, address,
+    role — **Edit**); who they are in the family tree and their face in the Gallery;
+    **Personal library & phones** (**View**), with the switch that turns their library
+    on or pauses it and **Use an existing library**; their groups and access; and
+    **Deactivate account**. Pausing keeps the library and every photo in it, but they
+    can't open it and their phones' backups are refused until you turn it on again.
+  - **Access** — where their access comes from (Everyone, their groups), then each
+    area they can reach: libraries, photos of people, the family tree, stories, the
+    Photo Inbox and what was sent to them. Each opens a window, and each library,
+    branch or collection in it opens the same access window used everywhere else.
   - **Sign-in & security** — a new password, resetting two-step verification (when
     they've lost both their phone and their backup codes), removing passkeys,
     clearing a lockout, and an hour to link a device from outside home; and where
@@ -929,12 +931,12 @@ lost, or when a sign-in alert names a device you don't recognise.
 
 #### Everything one person can reach
 
-Tap a person in the Users list to open
-their page: who they are at the top, with **Preview as …**, a ⋮ menu of the
-occasional things (password, two-factor, passkeys, remote linking, lockout) and
-**Save changes**; then tabs, each with its own address:
+Tap a person in the Users list to open their page: who they are at the top, with
+**Preview as …**, then the four tabs described above (Overview, Access, Sign-in &
+security, Activity), each with its own address. Older addresses of the earlier tabs
+below still open the matching area of **Access**:
 
-| Tab | What it shows |
+| Earlier tab | What it showed |
 | --- | --- |
 | **Account** | Their profile (name, email, role, whether the account is active), the groups they're in as chips you can remove or add to, **Who they are** — their person in the family tree and their face in the Gallery — and an **Access summary**. Beside them: their recent activity from the log, **Personal library and phones** (the size of their personal library and the phones that back up into it — when each last made contact, a problem such as a refusal from an unlisted network or a full disk, and **Revoke**; never what is in it — see [Setting up phone backups](phone-sync-setup.md#watching-the-phones)), **Where their access comes from** (each group and what it gives, the people whose photos they see, what was sent to them, what was given to them by name) and, apart from the rest, **Delete account** |
 | **Libraries** | A table of every library: the access they have and where it comes from ("from the household", a group, or given by name), then the choice made for them by name; **Same as their groups** gives them nothing extra. The Photo Inbox reviewer level is its own card |

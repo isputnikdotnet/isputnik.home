@@ -44,6 +44,9 @@ describe("GET /api/access/:subjectType/:subjectId", () => {
     expect(archive).toMatchObject({ direct: null, effective: "member", inherited: [{ via: "group", groupId: "petrov", role: "member" }] });
     const books = body.libraries.find((l: { id: string }) => l.id === "books");
     expect(books).toMatchObject({ direct: "deny", effective: null, inherited: [{ via: "everyone", role: "viewer" }] });
+    // Public or private, read from the Everyone grant (there is no column for it).
+    expect(archive).toMatchObject({ visibility: "private", publicRole: "member" });
+    expect(books).toMatchObject({ visibility: "public", publicRole: "viewer" });
     expect(body.inbox).toMatchObject({ direct: null });
   });
 

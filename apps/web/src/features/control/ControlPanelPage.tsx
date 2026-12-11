@@ -277,7 +277,7 @@ function ControlSectionBody({
     case "genres":          return <GenresSection />;
 
     case "users":           return member
-      ? <MemberPage userId={member.userId} tab={member.tab} section={member.section} currentUser={currentUser} />
+      ? <MemberPage key={member.userId} userId={member.userId} tab={member.tab} section={member.section} currentUser={currentUser} />
       : <UsersSection currentUser={currentUser} />;
     case "groups":          return group ? <GroupPage groupId={group.groupId} /> : <GroupsSection />;
     case "invites":         return <InvitesSection />;

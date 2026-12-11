@@ -82,7 +82,11 @@ export function useGrantWords() {
   const access = (view: GrantView, label: (role: GrantRole) => string): { role: string; source: string; none: boolean; blocked: boolean } => {
     if (view.effective == null) {
       const blocked = view.direct === "deny" || view.inherited.some((g) => g.role === "deny");
-      return { role: blocked ? t("controlAdmin:access.blocked") : t("controlAdmin:access.none"), source: "", none: !blocked, blocked };
+      const from = view.inherited.find(grant => grant.role === "deny");
+      const source = view.direct === "deny" ? t("controlAdmin:member.design.sourceDirect")
+        : from?.via === "group" ? t("controlAdmin:member.design.sourceGroup", { group: from.groupName ?? "" })
+        : from ? t("controlAdmin:member.design.sourceEveryone") : "";
+      return { role: blocked ? t("controlAdmin:access.blocked") : t("controlAdmin:access.none"), source, none: !blocked, blocked };
     }
     const role = label(view.effective);
     if (view.direct === view.effective) return { role, source: t("controlAdmin:member.libraries.givenDirectly"), none: false, blocked: false };

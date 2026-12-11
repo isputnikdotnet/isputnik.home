@@ -110,6 +110,13 @@ export function revokePhonesOfLibrary(libraryId: string): number {
     .run(libraryId, PHONE_SCOPE).changes;
 }
 
+/** A member's library was swapped for another (personal/service.ts): their phones
+ *  keep their passwords and back up into the new one. */
+export function movePhonesToLibrary(fromLibraryId: string, toLibraryId: string): number {
+  return db.prepare("UPDATE api_tokens SET library_id = ? WHERE library_id = ? AND scope = ? AND revoked_at IS NULL")
+    .run(toLibraryId, fromLibraryId, PHONE_SCOPE).changes;
+}
+
 // ── Per request (phase 3's /dav routes call this) ────────────────────────────
 
 export interface PhoneIdentity {

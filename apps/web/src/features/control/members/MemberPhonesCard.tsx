@@ -27,7 +27,7 @@ interface MemberPhone {
 }
 
 interface MemberPhonesView {
-  library: { id: string; sizeBytes: number; paused: boolean } | null;
+  library: { id: string; sizeBytes: number; paused: boolean; empty?: boolean } | null;
   /** Why a new library can't be turned on: personal libraries aren't set up. */
   cannotTurnOn: "off" | "no_folder" | null;
   usage?: { usedBytes: number; limitBytes: number; nearLimit: boolean; atLimit: boolean } | null;
@@ -136,12 +136,13 @@ export function MemberPhonesCard({ userId, name }: { userId: string; name: strin
               }}
             />
             {!view.library && view.cannotTurnOn && <NavRow label={t("controlAdmin:member.phones.setUp")} href={deviceSyncHref} />}
-            {/* Linking a library is done here too, and only here (owner, 2026-12-10). */}
-            {!view.library && !view.cannotTurnOn && (
+            {/* Linking a library is done here too, and only here (owner, 2026-12-10) —
+                also while theirs is empty, which it then replaces. */}
+            {((!view.library && !view.cannotTurnOn) || view.library?.empty) && (
               <CommandRow
                 icon={<BookOpen size={17} />}
-                label={t("controlAdmin:member.phones.useExisting")}
-                sub={t("controlAdmin:member.phones.useExistingSub")}
+                label={view.library ? t("controlAdmin:member.phones.useExistingInstead") : t("controlAdmin:member.phones.useExisting")}
+                sub={view.library ? t("controlAdmin:member.phones.replacesEmpty") : t("controlAdmin:member.phones.useExistingSub")}
                 value={t("controlAdmin:personalLibraries.choose")}
                 disabled={switching}
                 onClick={() => setUseExisting(true)}
@@ -203,6 +204,7 @@ export function MemberPhonesCard({ userId, name }: { userId: string; name: strin
         <UseExistingLibrary
           userId={userId}
           name={name}
+          replacing={Boolean(view?.library)}
           onClose={() => setUseExisting(false)}
           onDone={() => { setUseExisting(false); void load(); }}
         />
@@ -243,9 +245,11 @@ interface Candidate { value: string; label: string; name: string; kind: "gallery
 /** Makes an existing library this member's personal one: a gallery library (photos
  *  imported from their phone, say) or the library of a member who was removed. Chosen
  *  in a window, then confirmed with what changes. */
-function UseExistingLibrary({ userId, name, onClose, onDone }: {
+function UseExistingLibrary({ userId, name, replacing, onClose, onDone }: {
   userId: string;
   name: string;
+  /** They have an empty library, which the chosen one replaces. */
+  replacing: boolean;
   onClose: () => void;
   onDone: () => void;
 }) {
@@ -308,6 +312,7 @@ function UseExistingLibrary({ userId, name, onClose, onDone }: {
       >
         <p>{t("controlAdmin:personalLibraries.confirmAdoptBody", { name })}</p>
         <p>{t("controlAdmin:personalLibraries.confirmAdoptKept")}</p>
+        {replacing && <p>{t("controlAdmin:member.phones.replacesEmptyBody", { member: name })}</p>}
       </ConfirmDialog>
     ) : (
       <ConfirmDialog
@@ -320,6 +325,7 @@ function UseExistingLibrary({ userId, name, onClose, onDone }: {
         onCancel={() => setConfirming(false)}
       >
         <p>{t("controlAdmin:personalLibraries.confirmHandOverBody", { name })}</p>
+        {replacing && <p>{t("controlAdmin:member.phones.replacesEmptyBody", { member: name })}</p>}
       </ConfirmDialog>
     );
   }
@@ -331,6 +337,7 @@ function UseExistingLibrary({ userId, name, onClose, onDone }: {
       onSubmit={(event) => { event.preventDefault(); if (chosen) setConfirming(true); }}
     >
       <p className="muted">{t("controlAdmin:member.phones.useExistingIntro", { member: name })}</p>
+      {replacing && <p className="muted">{t("controlAdmin:member.phones.replacesEmptyBody", { member: name })}</p>}
       {error && <MessageBox tone="error" title={t("controlAdmin:member.phones.loadFailed")}>{error}</MessageBox>}
       {candidates === null && !error && <p className="access-muted">{t("controlAdmin:access.loading")}</p>}
       {candidates && (

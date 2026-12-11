@@ -8,7 +8,8 @@ import { deleteAssignmentsForObject } from "../../../../core/permissions.js";
 import { createLibraryRecord } from "../../shared/library-crud.js";
 import { enqueueGalleryScan, processGalleryScanQueue } from "../scanner.js";
 import { personalLibraryIdOf, personalLibraryOf } from "./personal-libraries.js";
-import { revokePhonesOfLibrary } from "../sync/devices.js";
+import { movePhonesToLibrary, revokePhonesOfLibrary } from "../sync/devices.js";
+import { deleteGalleryLibraryRecord } from "../library-delete.js";
 import { getPersonalSettings, personalParentFolder, sizeLimitBytes } from "./settings.js";
 import type { LibraryRow, UserRow } from "../../../../db/rows.js";
 
@@ -169,6 +170,39 @@ export function pausePersonalLibraryOf(memberId: string, actorId: string, ip: st
   });
 }
 
+// ── Replacing an empty one ───────────────────────────────────────────────────
+
+/** A member has ONE personal library. Linking another to them replaces the one they
+ *  have — paused too — only while it holds nothing (owner, 2026-12-10): it is then
+ *  removed and their phones move across. One with photos in it is refused; delete it
+ *  first. Returns the library to remove, or null when they have none. */
+function emptyLibraryToReplace(member: Member): string | null {
+  const current = personalLibraryOf(member.id);
+  if (!current) return null;
+  if (librarySize(current.id).items > 0) {
+    throw new PersonalLibraryError(
+      `${member.display_name} already has a personal library with photos in it. Only an empty one is replaced.`,
+      409, "member_has_one"
+    );
+  }
+  return current.id;
+}
+
+/** Makes `libraryId` the member's, removing the empty one it replaces (its folder on
+ *  disk stays). */
+function makeTheirs(libraryId: string, member: Member, replaced: string | null): void {
+  // One transaction: a member owns one personal library at a time (a unique index),
+  // so the empty one goes before the new one becomes theirs. It holds nothing, so
+  // there are no thumbnails for its removal to touch outside the transaction.
+  db.transaction(() => {
+    if (replaced) {
+      movePhonesToLibrary(replaced, libraryId);
+      deleteGalleryLibraryRecord(replaced);
+    }
+    markPersonal(libraryId, member.id, true);
+  })();
+}
+
 // ── Adopt (an admin, from Library › Storage) ─────────────────────────────────
 
 /** Make an existing gallery library a member's personal library. Takes effect at once
@@ -181,17 +215,15 @@ export function adoptPersonalLibrary(libraryId: string, userId: string, actorId:
   if (library.role) throw new PersonalLibraryError("A system library can't become a personal library.", 409, "system_library");
   if (library.personal_user_id) throw new PersonalLibraryError("This already is a personal library.", 409, "already_personal");
   const member = activeMember(userId);
-  if (personalLibraryIdOf(member.id)) {
-    throw new PersonalLibraryError(`${member.display_name} already has a personal library.`, 409, "member_has_one");
-  }
+  const replaced = emptyLibraryToReplace(member);
 
-  db.transaction(() => markPersonal(library.id, member.id, true))();
+  makeTheirs(library.id, member, replaced);
   logActivity({
     event: "library.personal.adopted",
     actorUserId: actorId,
     targetType: "library",
     targetId: library.id,
-    detail: `Made "${library.name}" ${member.display_name}'s personal library; every other grant to it was removed.`,
+    detail: `Made "${library.name}" ${member.display_name}'s personal library; every other grant to it was removed.${replaced ? " Their empty personal library was removed." : ""}`,
     ipAddress: ip
   });
 }
@@ -229,17 +261,15 @@ export function handOverPersonalLibrary(libraryId: string, toUserId: string, act
     throw new PersonalLibraryError("Only a personal library whose member was removed can be handed over.", 409, "not_orphaned");
   }
   const member = activeMember(toUserId);
-  if (personalLibraryIdOf(member.id)) {
-    throw new PersonalLibraryError(`${member.display_name} already has a personal library.`, 409, "member_has_one");
-  }
+  const replaced = emptyLibraryToReplace(member);
 
-  db.transaction(() => markPersonal(library.id, member.id, true))();
+  makeTheirs(library.id, member, replaced);
   logActivity({
     event: "library.personal.handed_over",
     actorUserId: actorId,
     targetType: "library",
     targetId: library.id,
-    detail: `Handed an orphaned personal library to ${member.display_name}.`,
+    detail: `Handed an orphaned personal library to ${member.display_name}.${replaced ? " Their empty personal library was removed." : ""}`,
     ipAddress: ip
   });
 }

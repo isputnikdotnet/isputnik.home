@@ -15,7 +15,7 @@ import { confirmPersonPhotos, getGalleryPersonRow } from "./people.js";
 import {
   accessSettingsOf, directPersonGrants, isShareExcluded, personGrantSubjects, personReviewItemIds,
   personShareCounts, selfLinkedUser, selfLinkOf, setPersonGrant, setSelfLink, setShareExcluded, setShowLocation,
-  sharedPeopleFor, sharedPhotoCount, branchPeople, branchSubjectsOf, directBranchGrants, setBranchGrant
+  sharedPeopleFor, sharedPhotoCount, branchPeople, branchSubjectsOf, directBranchGrants, setBranchGrant, branchGrantSubjects
 } from "./people-access.js";
 import { listFamilyTags } from "../../familytree/access.js";
 import type { GroupMemberRow, UserGroupRow, UserRow } from "../../../db/rows.js";
@@ -54,6 +54,15 @@ function assetsByIds(userId: string, itemIds: string[]) {
 }
 
 export async function galleryPeopleAccessRoutesPlugin(app: FastifyInstance) {
+  app.get("/api/library/gallery/branches/:tagId/sharing", { preHandler: app.requireAdmin }, async (request, reply) => {
+    const { tagId } = request.params as { tagId: string };
+    const branch = listFamilyTags().find(tag => tag.id === tagId);
+    if (!branch) return reply.code(404).send({ error: "Branch not found" });
+    const subjects = branchGrantSubjects(tagId)
+      .map(subject => ({ ...subject, name: subjectName(subject.subjectType, subject.subjectId) }))
+      .filter(subject => subject.name != null);
+    return reply.send({ subjects });
+  });
   // ── From the person's side: who can see photos of them ──
 
   app.get("/api/library/gallery/people/:id/sharing", { preHandler: app.requireAdmin }, async (request, reply) => {

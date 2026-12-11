@@ -190,6 +190,26 @@ describe("adopt, orphan, hand over", () => {
     expect(() => adoptPersonalLibrary("in", "olga", "admin", null)).toThrow(/system library/);
   });
 
+  // Owner, 2026-12-10: linking a library replaces the member's own only while it is
+  // empty — paused or not — and their phones move across to the new one.
+  it("replaces an empty library, moving its phones, and refuses one with photos", () => {
+    makeLibrary("blank", { createdBy: "olga", type: "gallery" });
+    markPersonal("blank", "olga");
+    db.prepare("UPDATE libraries SET personal_paused_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = 'blank'").run();
+    db.prepare("INSERT INTO api_tokens (id, user_id, token_hash, scope, library_id) VALUES ('ph1', 'olga', 'h1', 'photo-sync', 'blank')").run();
+
+    adoptPersonalLibrary("phone", "olga", "admin", null);
+    expect(personalLibraryIdOf("olga")).toBe("phone");
+    expect(db.prepare("SELECT id FROM libraries WHERE id = 'blank'").get()).toBeUndefined();
+    expect(db.prepare("SELECT library_id, revoked_at FROM api_tokens WHERE id = 'ph1'").get()).toEqual({ library_id: "phone", revoked_at: null });
+
+    // Mia's holds two photos: refused, and nothing changes.
+    makeLibrary("other", { createdBy: "admin", type: "gallery" });
+    expect(() => adoptPersonalLibrary("other", "mia", "admin", null)).toThrow(/photos in it/);
+    expect(personalLibraryIdOf("mia")).toBe("mine");
+    expect(db.prepare("SELECT personal_user_id FROM libraries WHERE id = 'other'").get()).toEqual({ personal_user_id: null });
+  });
+
   it("hands an orphaned library to a member with none — and only an orphaned one", () => {
     expect(() => handOverPersonalLibrary("mine", "olga", "admin", null)).toThrow(/removed/);
     orphanPersonalLibraryOf("mia", "admin", null);

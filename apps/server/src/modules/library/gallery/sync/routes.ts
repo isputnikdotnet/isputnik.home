@@ -144,7 +144,9 @@ function memberView(userId: string) {
   const links = linksOfPhones(phones.map((phone) => phone.id));
   const settings = getPersonalSettings();
   return {
-    library: own ? { id: own.id, sizeBytes: librarySize(own.id).bytes, paused: own.paused } : null,
+    // Its size, and whether it is empty (an empty one can be replaced by an existing
+    // library) — never how many photos are in it.
+    library: own ? (() => { const size = librarySize(own.id); return { id: own.id, sizeBytes: size.bytes, empty: size.items === 0, paused: own.paused }; })() : null,
     // Why a new one can't be turned on yet: personal libraries aren't set up.
     cannotTurnOn: own ? null : !settings.enabled ? "off" : !personalParentFolder(settings) ? "no_folder" : null,
     usage: usageOf(libraryId),

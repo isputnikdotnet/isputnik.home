@@ -80,10 +80,13 @@ A removed member's library shows on Device Sync with **Delete**; to give it to s
    path before you save), **Who has one** (a pointer to **Users**), and **Size limit for each**.
    Members see how full theirs is; phones are refused once a library is full.
 3. Turn on each member's library on their page: **Security & Members › Users**, open the
-   person, and on **Overview** turn on **Personal library**. Turning it off pauses it — the
+   person, and on **Overview** open **Personal library & phones** and turn on **Personal
+   library**. Turning it off pauses it — the
    library and its photos stay, but they can't open it and their phones are refused until it is
    on again. **Use an existing library**, on the same card, makes a gallery library theirs (say,
-   photos imported from their phone) or hands them a removed member's library. The setup wizard
+   photos imported from their phone) or hands them a removed member's library. While their own
+   library is still empty it offers **Use an existing library instead**, which replaces it and
+   moves their phones across. The setup wizard
    ends on your own page, so you turn yours on the same way.
 
 ![Applications › Gallery › Device Sync › Personal libraries: on, the folder, a size limit](images/123-personal-libraries.png)

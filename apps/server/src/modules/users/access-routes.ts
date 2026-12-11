@@ -109,8 +109,20 @@ export async function accessRoutesPlugin(app: FastifyInstance) {
 
     // Every library (D20), system ones aside — the Inbox is its own row below and
     // App files follows what owns each file.
-    const libraries = (db.prepare("SELECT id, name, type FROM libraries WHERE role IS NULL AND personal_user_id IS NULL ORDER BY type, name COLLATE NOCASE").all() as { id: string; name: string; type: string }[])
-      .map((library) => ({ ...library, ...grantView("library", library.id, subject, groups, user) }));
+    // Public or private is the Everyone group's grant on it, as the library serializer
+    // reads it — there is no column for it.
+    const libraries = (db.prepare(`
+      SELECT l.id, l.name, l.type, a.role AS everyoneRole FROM libraries l
+      LEFT JOIN assignments a ON a.object_type = 'library' AND a.object_id = l.id
+        AND a.subject_type = 'group' AND a.subject_id = ? AND a.role != 'deny'
+      WHERE l.role IS NULL AND l.personal_user_id IS NULL ORDER BY l.type, l.name COLLATE NOCASE
+    `).all(EVERYONE_GROUP_ID) as { id: string; name: string; type: string; everyoneRole: string | null }[])
+      .map(({ everyoneRole, ...library }) => ({
+        ...library,
+        visibility: everyoneRole ? "public" as const : "private" as const,
+        publicRole: everyoneRole ?? "member",
+        ...grantView("library", library.id, subject, groups, user)
+      }));
 
     const branches = listFamilyTags()
       .map((tag) => ({ id: tag.id, name: tag.name, people: tag.count, ...grantView(FAMILY_TAG_OBJECT_TYPE, tag.id, subject, groups, user) }));
