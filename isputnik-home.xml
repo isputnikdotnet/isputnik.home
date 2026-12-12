@@ -27,7 +27,13 @@ Beta means your data is looked after: the database migrates itself forward on ev
 
   <Date>1797076800</Date>
   <Changes>
-### 2026.12.12 — 4.106.1 An on-page console for checking the app on an iPhone or iPad
+### 2026.12.12 — 4.107.0 Photos of paper go from Gallery to Documents
+- Receipts, letters and passports photographed with the phone no longer have to stay among your photos. Select them in Gallery and choose **Documents**: they arrive in Documents › **To file**, where you give them a library, a title and a category as you would a scan.
+- With several photos selected, the window asks what they become: **one document** with a page per photo, in the order you selected them (a contract's pages), or **a document for each photo** (a pile of receipts). One PDF can be given a name; otherwise it takes the first photo's. Pages are turned upright, including any turn made in Gallery, and iPhone HEIC photos work too.
+- The photos then move to Gallery's **Recycle Bin**, so they leave the timeline but can be restored, and phone backup does not send them again. A photo the app may not delete, in an external library or a locked folder, stays in Gallery and To file gets a copy; the message afterwards says how many. Nothing leaves Gallery until every paper is in To file.
+- The button is offered to the people who sort scans, on the home network, once an administrator has set up the scanner's folder. The window says that everyone who sorts scans sees what waits in To file.
+
+### 2026.12.11 — 4.106.1 An on-page console for checking the app on an iPhone or iPad
 - Open any page with **?debug** at the end of its address and a small console appears in the corner, showing the page's messages, its requests to the server and what it keeps in the browser. It is for tracking down a problem on an iPhone or iPad, which have no developer tools of their own. The choice is remembered in that browser, so the app added to the Home Screen keeps it; **?debug=0** turns it off. Nobody else downloads anything for it.
 
 ### 2026.12.11 — 4.106.0 A tidier document page, and Documents that say why they are away
@@ -44,12 +50,6 @@ Beta means your data is looked after: the database migrates itself forward on ev
 ### 2026.12.11 — 4.105.0 Photo sharing at a glance, and a clearer list of whom each member sees
 - **Photo sharing** is a new page under Security &amp; Members › User Management: who sees photos of whom, for everyone at once, 25 at a time. Look **by person** (who sees them, how many photos, how many wait for review) or **by member** (how many people and photos each member or group sees), search by name or by who sees them, and filter to people shared, not shared, waiting for review or linked to a member. A person opens the usual Access window; a member opens their own page.
 - A member's **Photos of other people** now lists only the people they already see, in the same Access window used everywhere else: search to add someone, tick rows to remove several at once, and see each person's photos and what waits for review. Before, it listed everyone in People. People a member sees through a group, or their own photos, are shown but changed where they come from.
-
-### 2026.12.11 — 4.104.0 Face recognition in your own library, your own names for people, and text files in Documents
-- **Face recognition in My library.** Once an administrator allows it (Applications › Gallery › Device Sync › Personal libraries › **Owners may use face recognition**), each member can turn it on for their own library on **Profile › My library**. Faces are matched with the family's one **People** list, so Grandma is one person whether she is in your photos or the family's, but only you see your photos under her: nobody else, administrators included, sees them or the faces in them, and a person shared with someone never brings them along. Before, a personal library had no face recognition at all. Turning it off, or the administrator withdrawing it, removes the faces found and keeps what you tagged by hand.
-- **Your own name for someone.** On a person's page, the name now has a choice: **My name**, which only you ever see ("Mom" for the person the family calls Anna), or **Family name**, what everyone sees, for those who may edit People. You see your own name everywhere you meet them (People, photos, the filter, search, Memories), and search finds them by either. Naming someone in a photo of your own library always gives them your name, so a person known only from your photos stays unnamed for everyone else.
-- **Plain text in Documents.** A documents library now takes `.txt` and `.md` files beside PDFs and page images. They are shown as text, and searchable straight away without the text-reading engine. Before, adding `.txt` to a documents library's extensions did nothing: the library only ever took its fixed kinds. The edit window now lists those kinds instead of offering an editor, and a file is still taken only if it is what its name says.
-- **Fixed:** switching face recognition off in a library while it was scanning let the running batch keep adding faces after they had been cleared.
   </Changes>
 
   <Category>MediaApp:Books MediaServer:Books MediaApp:Other</Category>

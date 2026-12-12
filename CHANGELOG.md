@@ -3,6 +3,13 @@
 Every release, newest first. Generated from `apps/server/src/changelog.json` (the same
 text the app shows on its About page) by `npm run changelog` — edit that file, not this one.
 
+## 4.107.0 — Photos of paper go from Gallery to Documents
+
+- Receipts, letters and passports photographed with the phone no longer have to stay among your photos. Select them in Gallery and choose **Documents**: they arrive in Documents › **To file**, where you give them a library, a title and a category as you would a scan.
+- With several photos selected, the window asks what they become: **one document** with a page per photo, in the order you selected them (a contract's pages), or **a document for each photo** (a pile of receipts). One PDF can be given a name; otherwise it takes the first photo's. Pages are turned upright, including any turn made in Gallery, and iPhone HEIC photos work too.
+- The photos then move to Gallery's **Recycle Bin**, so they leave the timeline but can be restored, and phone backup does not send them again. A photo the app may not delete, in an external library or a locked folder, stays in Gallery and To file gets a copy; the message afterwards says how many. Nothing leaves Gallery until every paper is in To file.
+- The button is offered to the people who sort scans, on the home network, once an administrator has set up the scanner's folder. The window says that everyone who sorts scans sees what waits in To file.
+
 ## 4.106.1 — An on-page console for checking the app on an iPhone or iPad
 
 - Open any page with **?debug** at the end of its address and a small console appears in the corner, showing the page's messages, its requests to the server and what it keeps in the browser. It is for tracking down a problem on an iPhone or iPad, which have no developer tools of their own. The choice is remembered in that browser, so the app added to the Home Screen keeps it; **?debug=0** turns it off. Nobody else downloads anything for it.
