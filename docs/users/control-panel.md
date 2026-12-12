@@ -14,7 +14,7 @@ locations**. Under it are five groups:
 | **Infrastructure** | Services (the containers beside this server), Video streaming, Tasks, Scheduled jobs, Logs, Diagnostics, Activity |
 | **Libraries & Scanning** | Libraries — their folders, scanning rules and schedules — and Library statistics |
 | **Applications** | Gallery, Videos, Ebooks, Audiobooks, Stories, Family Tree, Games and Shared tools, each with everything about it in one place |
-| **Security & Members** | Two sections: **User Management** (Users, Groups, Invite links, App access) and **Security Policies** (Overview, Policies, Trusted networks, Blocked IPs) |
+| **Security & Members** | Two sections: **User Management** (Users, Groups, Invite links, App access, Photo sharing) and **Security Policies** (Overview, Policies, Trusted networks, Blocked IPs) |
 | **System Settings** | Appearance, Email, Notifications, Storage, Maps, Backup, Recycle Bin, Quotes, About |
 
 The group you are in opens in the nav and lists its pages underneath; under
@@ -858,13 +858,13 @@ stay separate, so a novel is never offered *Taxes*.
 ## Security & Members
 
 Who the people are, and the rules that decide who may get in. Choosing the group opens
-a page listing its two sections: **User Management** — Users, Groups, Invite links and
-App access — and **Security Policies** — Overview, Policies, Trusted networks and
+a page listing its two sections: **User Management** — Users, Groups, Invite links, App
+access and Photo sharing — and **Security Policies** — Overview, Policies, Trusted networks and
 Blocked IPs. Each section has its own row of tabs, and the nav lists the two sections
 under the group. Who signed in, and from where, is on the Dashboard's **Sign-ins** and
 **Sign-in locations** tabs.
 
-![Security & Members: User Management with Users, Groups, Invite links and App access, and Security Policies with Overview, Policies, Trusted networks and Blocked IPs](images/129-security-members.png)
+![Security & Members: User Management with Users, Groups, Invite links, App access and Photo sharing, and Security Policies with Overview, Policies, Trusted networks and Blocked IPs](images/129-security-members.png)
 
 ### Members, groups and invites
 
@@ -961,8 +961,14 @@ collection's Access, the tree's branch editors — and both places show the same
 
 #### Sharing photos by person
 
-Instead of a whole library, a relative can be given **the people in the photos**:
-on **Photos of people**, **Share photos of** someone. From then on they see every
+Instead of a whole library, a relative can be given **the people in the photos**.
+On their page, **Access › Photos of people › Photos of other people** opens the
+usual access window, holding only the people they already see — each with how many
+photos it shares and how many wait for review. Type a name in **Add people** to find
+someone in People and press **Add**; **Remove** on a row, or tick several rows and
+remove them together, takes them away. Someone they see through a group, or
+themselves, is listed too, but is changed on the group or with **Show them photos of
+themselves**. Only a person with a family name can be shared. From then on they see every
 photo where that person is *confirmed*, in their own Gallery like any other
 photo — the timeline, the map, memories, the family tree's photo walls — and new
 ones appear as they're confirmed. They can download them and leave notes or voice
@@ -989,6 +995,20 @@ branch, say), **Share photos of a branch** on the same tab shares everyone in th
 branch who is linked to a face in People, and relatives added to the branch later,
 in one step, for a person or a group. A person blocked for someone stays blocked,
 and **Access to photos of …** lists who gets that person through a branch.
+
+**Who sees whom, for everyone.** **User Management › Photo sharing** answers it
+without opening each member, 25 rows at a time:
+
+- **By person** — every named person in People, with who sees their photos (members,
+  groups, a branch, or themselves), how many photos that is and how many wait for
+  review. A row opens the person's **Access to photos of …** window.
+- **By member** — every member and group, with how many people and photos they see,
+  groups and branches included. A row opens their page (a group, its page).
+
+Search finds people by their name or by who sees them; the filters show people who
+are shared, not shared, waiting for review or linked to a member (and members who see
+someone or no one), each with its count. **Most photos** sorts the busiest people
+first. Administrators aren't listed: they see every photo anyway.
 
 **What they can do with them.** A relative can put the photos shared with them in
 their own albums and slideshows, and send them to other members with **Send to** —
