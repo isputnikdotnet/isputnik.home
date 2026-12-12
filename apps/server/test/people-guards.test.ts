@@ -52,6 +52,8 @@ describe("one path for person names", () => {
       "modules/library/gallery/people-access.ts": 4,
       // The activity log's wording: read by others, so the family name.
       "modules/library/gallery/people-access-routes.ts": 1,
+      // Photo sharing for everyone (an admin page): whom each grant shares, by the family name.
+      "modules/library/gallery/sharing-overview.ts": 1,
       // A tree person's link to a gallery person, shown to the tree's editors.
       "modules/familytree/persons.ts": 1
     });
