@@ -89,6 +89,7 @@
       "documentSettings": "Document settings",
       "documentCategories": "Document categories",
       "appsAccess": "App access",
+      "photoSharing": "Photo sharing",
       "services": "Services",
       "appsSetup": "Pairing",
       "videoSettings": "Video streaming",
@@ -1612,6 +1613,45 @@
     "storiesWhere": "App storage",
     "storiesWhereNote": "Narration is kept in the App files library, under Story recordings, chosen on Storage."
   },
+  "photoSharing": {
+    "description": "Who sees photos of whom, for everyone at once. Open a person to change who sees them, or a member to change whom they see.",
+    "viewLabel": "Show",
+    "viewPeople": "By person",
+    "viewMembers": "By member",
+    "sortLabel": "Sort",
+    "sortName": "Name",
+    "sortPhotos": "Most photos",
+    "searchLabel": "Search",
+    "searchPeople": "Search people, or who sees them",
+    "searchMembers": "Search members and groups",
+    "filterLabel": "Filter",
+    "filters": {
+      "shared": "Shared · {{n}}",
+      "unshared": "Not shared · {{n}}",
+      "review": "To review · {{n}}",
+      "linked": "Linked to a member · {{n}}",
+      "all": "All · {{n}}"
+    },
+    "seenByNone": "Nobody sees their photos",
+    "seenBy": "Seen by {{names}}",
+    "more_one": "{{count}} more",
+    "more_other": "{{count}} more",
+    "groupName": "{{name}} (group)",
+    "viaBranch": "{{name}} (branch {{branch}})",
+    "themselves": "{{name}} (themselves)",
+    "isMember": "Is {{name}}",
+    "seesNone": "Sees nobody's photos",
+    "sees_one": "Sees {{count}} person",
+    "sees_other": "Sees {{count}} people",
+    "givenPeople_one": "{{count}} person given",
+    "givenPeople_other": "{{count}} people given",
+    "empty": "Nothing matches.",
+    "range": "{{from}}–{{to}} of {{total}}",
+    "errors": {
+      "title": "Unable to load photo sharing",
+      "load": "Unable to load photo sharing"
+    }
+  },
   "securityMembers": {
     "description": "The people who use this server, and the rules that protect it.",
     "rows": {
@@ -1619,6 +1659,7 @@
       "groups": "Sets of members who share the same access",
       "invites": "Links that let someone new join",
       "appsAccess": "Who may use each application",
+      "photoSharing": "Who sees photos of whom, for everyone at once",
       "security": "How the server is protected, at a glance",
       "securityPolicies": "Lockouts, two-factor, alerts and passwords",
       "securityTrusted": "Networks treated as home",

@@ -27,6 +27,8 @@ export interface AccessGrant {
   role: string;
   /** The user or group is gone — its role is frozen, removing it still works. */
   missing?: boolean;
+  /** A second line under the name, where the place has one worth showing ("11 photos"). */
+  detail?: string;
 }
 
 /** Somebody who has access only through a group: shown, not changed, here. */
@@ -39,6 +41,10 @@ export interface AccessInherited {
   via?: string;
   /** Said instead, when it is not a group ("Through the Posse branch", "Their own account"). */
   note?: string;
+  /** In the access column instead of "Through a group", when it comes another way. */
+  state?: string;
+  /** See AccessGrant.detail. */
+  detail?: string;
 }
 
 export interface AccessCandidate {
@@ -272,6 +278,10 @@ interface Row {
   missing: boolean;
   /** How they have it when not directly ("via Kids"). */
   via?: string;
+  /** See AccessGrant.detail. */
+  detail?: string;
+  /** See AccessInherited.state. */
+  state?: string;
 }
 
 /** An on/off list's one level. */
@@ -302,7 +312,9 @@ export function AccessControl({
   onRevoke,
   onRevokeMany,
   showLegend = true,
-  emptyHint
+  emptyHint,
+  addPlaceholder,
+  subjectsHead
 }: {
   /** The vocabulary for grants, in the order it escalates. Empty = on/off: a row
    *  either has access or not. */
@@ -327,6 +339,10 @@ export function AccessControl({
   showLegend?: boolean;
   /** Shown when nobody is on the list at all. */
   emptyHint?: string;
+  /** The Add field's words where what is added is not people or groups ("Add people"). */
+  addPlaceholder?: string;
+  /** The list's column heading, likewise ("People"). */
+  subjectsHead?: string;
 }) {
   const { t } = useTranslation(["common"]);
   const toggle = roles.length === 0;
@@ -347,7 +363,7 @@ export function AccessControl({
       const key = `${member.subjectType}:${member.subjectId}`;
       map.set(key, {
         key, kind: member.subjectType, id: member.subjectId, name: member.name,
-        sub: member.sub ?? sub.get(key), role: toggle ? HAS : member.role, missing: Boolean(member.missing)
+        sub: member.sub ?? sub.get(key), role: toggle ? HAS : member.role, missing: Boolean(member.missing), detail: member.detail
       });
     }
     for (const entry of inherited) {
@@ -355,7 +371,7 @@ export function AccessControl({
       const key = `${kind}:${entry.subjectId}`;
       if (map.has(key)) continue;
       map.set(key, { key, kind, id: entry.subjectId, name: entry.name, sub: sub.get(key), role: null, missing: false,
-        via: entry.note ?? t("common:access.via", { group: entry.via ?? "" }) });
+        via: entry.note ?? t("common:access.via", { group: entry.via ?? "" }), detail: entry.detail, state: entry.state });
     }
     const all = [...map.values()];
     return [...all.filter((row) => row.kind === "group").sort(byName), ...all.filter((row) => row.kind === "user").sort(byName)];
@@ -462,8 +478,8 @@ export function AccessControl({
               role="combobox"
               aria-expanded={open && !picked && matches.length > 0}
               aria-controls="ax-add-list"
-              aria-label={t("common:access.addPlaceholder")}
-              placeholder={t("common:access.addPlaceholder")}
+              aria-label={addPlaceholder ?? t("common:access.addPlaceholder")}
+              placeholder={addPlaceholder ?? t("common:access.addPlaceholder")}
               value={picked ? picked.name : query}
               disabled={busy}
               // Opens on a click, typing or Down — not on focus: the window focuses this
@@ -522,7 +538,7 @@ export function AccessControl({
             aria-label={t("common:access.selectAll")}
           />
           <span className="ax-head-name">
-            {chosen.length > 0 ? t("common:access.selected", { count: chosen.length }) : t("common:access.subjectsHead")}
+            {chosen.length > 0 ? t("common:access.selected", { count: chosen.length }) : subjectsHead ?? t("common:access.subjectsHead")}
           </span>
           {/* With rows ticked, the column's heading becomes the control that acts on
               all of them — no second bar under the list. */}
@@ -591,11 +607,11 @@ export function AccessControl({
               </span>
               {/* A second line only for what the row cannot be read without: that
                   its subject is gone, or where its access comes from. */}
-              {row.missing ? <small>{t("common:access.deleted")}</small> : row.via ? <small>{row.via}</small> : null}
+              {row.missing ? <small>{t("common:access.deleted")}</small> : row.via || row.detail ? <small>{[row.via, row.detail].filter(Boolean).join(" · ")}</small> : null}
             </span>
             {row.role === null ? (
               // Through a group: changed there, not here.
-              <small className="ax-state">{t("common:access.throughGroup")}</small>
+              <small className="ax-state">{row.state ?? t("common:access.throughGroup")}</small>
             ) : toggle ? (
               <Button variant="secondary" compact disabled={busy} onClick={() => void removeRows([row])} aria-label={t("common:access.removeFor", { name: row.name })}>
                 {t("common:access.remove")}

@@ -146,6 +146,8 @@ const TAB_KEYWORDS: Partial<Record<ControlSection, string>> = {
     "настройки галереи входящие фото разбор сканирование карты",
   maps: "maps map settings caching offline privacy openfreemap tiles basemap set up turn on off limit named places geonames villages sign-in locations geoip road routes openrouteservice " +
     "карты настройки карт кэширование карт офлайн конфиденциальность тайлы подложка настроить включить выключить названия мест сёла расположение входов маршруты по дорогам",
+  photoSharing: "photo sharing photos of people who sees whom faces person shared with members groups branch review overview all " +
+    "фото людей кто видит кого лица человек поделиться участники группы ветка проверка обзор все",
   appsAccess: "apps containers access who may use members managers deny everyone groups network rules trusted home network anywhere outside internet lan restrict games " +
     "приложения контейнеры доступ кто может участники менеджеры запретить все группы сеть правила доверенные домашняя сеть откуда снаружи интернет ограничить игры",
   appsSetup: "apps containers setup pair pairing secret gateway secret generate rotate replace forget template unraid connect test connection games " +

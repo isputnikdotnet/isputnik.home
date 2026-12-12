@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import { Ban, Gauge, House, LayoutGrid, Link2, ShieldCheck, SlidersHorizontal, UserRound, UsersRound, type LucideIcon } from "lucide-react";
+import { Ban, Gauge, House, Images, LayoutGrid, Link2, ShieldCheck, SlidersHorizontal, UserRound, UsersRound, type LucideIcon } from "lucide-react";
 import { controlHref, type ControlSection } from "../../../router";
 import { GroupedList, NavRow } from "../../../shared/GroupedList";
 import { ControlSectionHead } from "../ControlSectionHead";
@@ -12,13 +12,14 @@ import { SECURITY_AREAS, areaLabel, tabLabel } from "../nav";
 // nothing is more than a click from the group. Sign-ins and Sign-in locations are
 // the Dashboard's tabs now, not this group's.
 
-type AreaSection = "users" | "groups" | "invites" | "appsAccess" | "security" | "securityPolicies" | "securityTrusted" | "securityBlocked";
+type AreaSection = "users" | "groups" | "invites" | "appsAccess" | "photoSharing" | "security" | "securityPolicies" | "securityTrusted" | "securityBlocked";
 
 const ROW_ICON: Record<AreaSection, LucideIcon> = {
   users: UserRound,
   groups: UsersRound,
   invites: Link2,
   appsAccess: LayoutGrid,
+  photoSharing: Images,
   security: Gauge,
   securityPolicies: SlidersHorizontal,
   securityTrusted: House,

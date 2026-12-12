@@ -42,7 +42,7 @@ describe("control panel nav", () => {
     expect(CONTROL_PATHS.securityMembers).toBe("/control/security");
     expect(placeOf("securityMembers")).toMatchObject({ area: null, app: null, selected: "securityMembers" });
     expect(SECURITY_AREAS.map((area) => [area.key, area.tabs.map((tab) => tab.section)])).toEqual([
-      ["userManagement", ["users", "groups", "invites", "appsAccess"]],
+      ["userManagement", ["users", "groups", "invites", "appsAccess", "photoSharing"]],
       ["securityPolicies", ["security", "securityPolicies", "securityTrusted", "securityBlocked"]]
     ]);
     for (const area of SECURITY_AREAS) {

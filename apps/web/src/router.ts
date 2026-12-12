@@ -20,7 +20,7 @@ export type ControlSection =
   | "tags"
   // Security & Members: the directory, then its two sections' tabs
   | "securityMembers"
-  | "users" | "groups" | "invites" | "appsAccess"
+  | "users" | "groups" | "invites" | "appsAccess" | "photoSharing"
   | "security" | "securityPolicies" | "securityTrusted" | "securityBlocked"
   // System Settings
   | "appearance" | "email" | "notifications" | "storage" | "storageContents" | "maps" | "backup" | "recycleBin" | "quotes" | "about";
@@ -87,6 +87,8 @@ export const CONTROL_PATHS: Record<ControlSection, string> = {
   users: "/control/members",
   groups: "/control/members/groups",
   invites: "/control/members/invites",
+  // Who sees photos of whom, for everyone; after the table, so not a member's id.
+  photoSharing: "/control/members/photo-sharing",
 
   // The group's directory took its root; the Overview moved one step down.
   securityMembers: "/control/security",

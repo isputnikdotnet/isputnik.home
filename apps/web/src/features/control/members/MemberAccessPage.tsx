@@ -6,8 +6,9 @@ import { memberHref, navigate, type MemberAccessSection } from "../../../router"
 import { Button } from "../../../shared/Button";
 import { Modal } from "../../../shared/Modal";
 import { MessageBox } from "../../../shared/MessageBox";
+import { AccessControl } from "../../../shared/AccessControl";
 import { CheckChoice } from "../../../shared/ChoiceGroup";
-import { CheckRow, CommandRow, GroupedList, GroupedSearch, InfoRow, NavRow, ToggleRow } from "../../../shared/GroupedList";
+import { CheckRow, CommandRow, GroupedList, InfoRow, NavRow, ToggleRow } from "../../../shared/GroupedList";
 import { inboxLevel, useGrantWords, type AccessSubjectState } from "../access/AccessTabs";
 import { MemberResourceDialog, type MemberResource } from "./MemberResourceDialog";
 
@@ -19,16 +20,16 @@ export function MemberAccessPage({state, name, userId, section}: {state:AccessSu
   const { access, libraryRole } = useGrantWords();
   const [area, setArea] = useState<Area|null>(section ?? null);
   const [resource, setResource] = useState<MemberResource|null>(null);
-  const [allPeople, setAllPeople] = useState<{id:string;name:string}[]|null>(null);
+  const [allPeople, setAllPeople] = useState<{id:string;name:string;photos:number}[]|null>(null);
   const [allGroups, setAllGroups] = useState<{id:string;name:string}[]|null>(null);
-  const [search, setSearch] = useState("");
   useEffect(() => { setArea(section ?? null); }, [section, userId]);
   useEffect(() => {
     if (area !== "people" && area !== "groups") return;
     let live = true;
-    setSearch("");
     const load = area === "people"
-      ? api<{people:{id:string;name:string}[]}>("/api/library/gallery/people").then(p => { if (live) setAllPeople(p.people.filter(person=>person.name.trim())); })
+      // The family's names: an admin's own name for someone is theirs alone, and only
+      // a person the family has named can be shared.
+      ? api<{people:{id:string;name:string;familyName?:string;faceCount:number}[]}>("/api/library/gallery/people").then(p => { if (live) setAllPeople(p.people.map(person=>({id:person.id,name:(person.familyName ?? person.name).trim(),photos:person.faceCount})).filter(person=>person.name)); })
       : api<{groups:{id:string;name:string}[]}>("/api/groups").then(p => { if (live) setAllGroups(p.groups.filter(group=>!['grp-everyone','grp-system-admins'].includes(group.id))); });
     load.catch(err => {if(live)setError(err instanceof Error?err.message:t("controlAdmin:access.errors.load"));});
     return () => { live = false; };
@@ -42,6 +43,7 @@ export function MemberAccessPage({state, name, userId, section}: {state:AccessSu
   const inbox = overview.inbox;
   const inboxEffective = inbox?.effective === "manager" ? t("controlAdmin:appStorage.reviewers.levels.keep") : inbox?.effective === "contributor" ? t("controlAdmin:appStorage.reviewers.levels.details") : t("controlAdmin:access.family.notReviewer");
   const roleForStory = (role:Parameters<typeof libraryRole>[0]) => t(`stories:collections.roles.${role==='member'?'viewer':role}`);
+  const personDetail = (counts:{shared:number;toReview:number}) => [t("controlAdmin:access.photos.count",{count:counts.shared}),counts.toReview?t("controlAdmin:access.photos.toReview",{count:counts.toReview}):""].filter(Boolean).join(" · ");
   const photoSource = (direct:boolean, groups:{name:string}[]) => [direct?t("controlAdmin:member.libraries.givenDirectly"):"",...groups.map(group=>t("controlAdmin:access.fromGroup",{group:group.name}))].filter(Boolean).join(" · ");
   return <div className="grouped-page">
     <p className="access-muted">{t("controlAdmin:member.design.accessHint",{name})}</p>
@@ -95,10 +97,26 @@ export function MemberAccessPage({state, name, userId, section}: {state:AccessSu
         <p className="access-muted">{t("controlAdmin:access.photos.total",{count:people.photoCount,name})}</p>
         <GroupedList>{people.people.filter(item=>item.counts.toReview>0).map(item=><CommandRow key={item.id} label={item.name} sub={t("controlAdmin:access.photos.count",{count:item.counts.shared})} value={t("controlAdmin:access.photos.review",{count:item.counts.toReview})} onClick={()=>setResource({kind:"person",item})}/>)}</GroupedList>
       </>}
+      {/* The people this member sees, in the shared Access box (on/off): Add searches
+          People, the list holds only theirs. Given through a group or as themselves,
+          a row is shown and changed elsewhere. */}
       {area==='people'&&people&&<>
-        <GroupedSearch label={t("controlAdmin:access.photos.choose")} value={search} onChange={setSearch}/>
+        <p className="access-muted">{t("controlAdmin:access.photos.hint",{name})}</p>
         {!allPeople&&!error&&<p className="access-muted">{t("controlAdmin:access.loading")}</p>}
-        <GroupedList>{allPeople?.filter(item=>item.name.toLocaleLowerCase().includes(search.toLocaleLowerCase())).map(item=>{const grant=people.people.find(p=>p.id===item.id);return <CommandRow key={item.id} label={item.name} sub={grant?[grant.self?t("controlAdmin:access.photos.selfBadge"):"",photoSource(grant.direct,grant.viaGroups)].filter(Boolean).join(" · "):t("controlAdmin:access.none")} value={t("controlAdmin:member.design.manageAccess")} onClick={()=>setResource({kind:"person",item})}/>;})}</GroupedList>
+        <AccessControl
+          roles={[]}
+          busy={busy}
+          addPlaceholder={t("controlAdmin:access.photos.addPeople")}
+          subjectsHead={t("controlAdmin:access.photos.peopleHead")}
+          emptyHint={t("controlAdmin:access.photos.none")}
+          candidates={allPeople?{users:allPeople.map(person=>({id:person.id,name:person.name,sub:t("controlAdmin:access.photos.count",{count:person.photos})})),groups:[]}:undefined}
+          members={people.people.filter(item=>item.direct).map(item=>({subjectType:"user" as const,subjectId:item.id,name:item.name,role:"",detail:personDetail(item.counts)}))}
+          inherited={people.people.filter(item=>!item.direct).map(item=>({subjectId:item.id,name:item.name,detail:personDetail(item.counts),
+            ...(item.self?{note:t("controlAdmin:access.photos.selfBadge"),state:t("controlAdmin:access.photos.selfState")}:{via:item.viaGroups.map(group=>group.name).join(", ")})}))}
+          onGrant={(_type,personId)=>write(()=>api(`/api/library/gallery/people/${encodeURIComponent(personId)}/sharing/user/${encodeURIComponent(userId)}`,{method:"PUT"}))}
+          onRevoke={(_type,personId)=>write(()=>api(`/api/library/gallery/people/${encodeURIComponent(personId)}/sharing/user/${encodeURIComponent(userId)}`,del))}
+          showLegend={false}
+        />
       </>}
       {area==='branches'&&people&&<GroupedList>{people.allBranches.map(item=>{const grant=people.branches.find(b=>b.id===item.id);return <CommandRow key={item.id} icon={<GitBranch size={18}/>} label={item.name} sub={grant?photoSource(grant.direct,grant.viaGroups):t("controlAdmin:access.none")} value={t("controlAdmin:member.design.manageAccess")} onClick={()=>setResource({kind:"branchPhotos",item})}/>;})}</GroupedList>}
       </div>

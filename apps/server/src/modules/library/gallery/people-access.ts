@@ -268,7 +268,7 @@ function neverSharedLibraryIds(): Set<string> {
   return new Set([...galleryLibrariesLeftOutOfScope(), ...personalLibraryIds()]);
 }
 
-function neverSharedLibraries(): string {
+export function neverSharedLibraries(): string {
   return JSON.stringify([...neverSharedLibraryIds()]);
 }
 

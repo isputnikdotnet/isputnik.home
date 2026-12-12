@@ -4173,3 +4173,11 @@ tr.control-anchor-flash > td {
    each reads on a line or two; the title names it, so the legend is for readers only. */
 .device-sync-address-modal { width: min(100%, 560px); display: grid; gap: 16px; }
 .device-sync-address-choices > legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* Photo sharing (Security & Members): the view and sort switches side by side. */
+.photo-sharing-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}

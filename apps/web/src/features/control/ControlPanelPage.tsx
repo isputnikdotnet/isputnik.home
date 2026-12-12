@@ -79,6 +79,7 @@ const DocumentCategoriesSection = lazy(() => import("./sections/DocumentCategori
 const DocumentCorrespondentsSection = lazy(() => import("./sections/DocumentCorrespondentsSection").then((m) => ({ default: m.DocumentCorrespondentsSection })));
 const DocumentSettingsSection = lazy(() => import("./sections/DocumentSettingsSection").then((m) => ({ default: m.DocumentSettingsSection })));
 const StorySettingsSection = lazy(() => import("./sections/StorySettingsSection").then((m) => ({ default: m.StorySettingsSection })));
+const PhotoSharingSection = lazy(() => import("./sections/PhotoSharingSection").then((m) => ({ default: m.PhotoSharingSection })));
 const AppsAccessSection = lazy(() => import("./sections/AppsSection").then((m) => ({ default: m.AppsAccessSection })));
 const PairingSection = lazy(() => import("./sections/PairingSection").then((m) => ({ default: m.PairingSection })));
 const VideoSettingsSection = lazy(() => import("./sections/VideoSettingsSection").then((m) => ({ default: m.VideoSettingsSection })));
@@ -299,6 +300,7 @@ function ControlSectionBody({
     case "recognition":     return <RecognitionSection />;
 
     case "appsAccess":      return <AppsAccessSection />;
+    case "photoSharing":    return <PhotoSharingSection />;
     case "services":        return <ServicesSection />;
     case "appsSetup":       return <PairingSection />;
     case "videoSettings":   return <VideoSettingsSection />;

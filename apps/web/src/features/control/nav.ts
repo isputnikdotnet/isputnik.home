@@ -118,7 +118,7 @@ export const SECURITY_AREAS: AreaDef[] = [
     // Who the people are, and what each may open — the applications too.
     key: "userManagement",
     icon: UsersRound,
-    tabs: [{ section: "users" }, { section: "groups" }, { section: "invites" }, { section: "appsAccess" }]
+    tabs: [{ section: "users" }, { section: "groups" }, { section: "invites" }, { section: "appsAccess" }, { section: "photoSharing" }]
   },
   {
     // How the server is protected, and the rules that decide who gets in.

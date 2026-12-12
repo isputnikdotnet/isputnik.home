@@ -18,6 +18,7 @@ import {
   sharedPeopleFor, sharedPhotoCount, branchPeople, branchSubjectsOf, directBranchGrants, setBranchGrant, branchGrantSubjects
 } from "./people-access.js";
 import { listFamilyTags } from "../../familytree/access.js";
+import { sharingOverviewMembers, sharingOverviewPeople } from "./sharing-overview.js";
 import type { GroupMemberRow, UserGroupRow, UserRow } from "../../../db/rows.js";
 
 type SubjectType = "user" | "group";
@@ -63,6 +64,29 @@ export async function galleryPeopleAccessRoutesPlugin(app: FastifyInstance) {
       .filter(subject => subject.name != null);
     return reply.send({ subjects });
   });
+  // ── Everyone at once: Security & Members › User Management › Photo sharing ──
+  const overviewQuery = z.object({
+    view: z.enum(["people", "members"]).default("people"),
+    q: z.string().max(200).default(""),
+    filter: z.string().default("shared"),
+    sort: z.enum(["name", "photos"]).default("name"),
+    offset: z.string().optional(),
+    limit: z.string().optional()
+  });
+  app.get("/api/library/gallery/sharing-overview", { preHandler: app.requireAdmin }, async (request, reply) => {
+    const parsed = parseQuery(overviewQuery, request.query);
+    if (parsed.error) return reply.code(400).send({ error: "Invalid query", details: parsed.error });
+    const { view, q, filter, sort } = parsed.data;
+    const limit = Math.min(Math.max(Number.parseInt(parsed.data.limit ?? "25", 10) || 25, 1), 100);
+    const offset = Math.max(Number.parseInt(parsed.data.offset ?? "0", 10) || 0, 0);
+    if (view === "members") {
+      const memberFilter = (["all", "shared", "unshared"] as const).find((value) => value === filter) ?? "all";
+      return reply.send({ view, ...sharingOverviewMembers({ q, offset, limit, filter: memberFilter }) });
+    }
+    const peopleFilter = (["all", "shared", "unshared", "review", "linked"] as const).find((value) => value === filter) ?? "shared";
+    return reply.send({ view, ...sharingOverviewPeople({ q, offset, limit, filter: peopleFilter, sort }) });
+  });
+
   // ── From the person's side: who can see photos of them ──
 
   app.get("/api/library/gallery/people/:id/sharing", { preHandler: app.requireAdmin }, async (request, reply) => {
