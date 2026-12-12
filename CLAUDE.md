@@ -15,6 +15,11 @@ and `apps/web` (React + Vite PWA).
   admin account, like `docs:shots`; pass path fragments to do a subset. First time on
   a machine: `npx playwright install webkit`. Not a real iPhone (no PWA mode, Safari
   HLS or touch) — it catches engine differences, a phone is still needed.
+- **On-page console for phones**: open any page with `?debug` to load Eruda
+  (`app/debugConsole.ts`; remembered per browser so the home-screen app keeps it,
+  `?debug=0` turns it off). It is a lazy chunk outside the precache, so nobody
+  downloads it otherwise. The CSP has no `unsafe-eval`: logs, network, elements and
+  storage work, typing JavaScript into its console does not — don't loosen the CSP for it.
 - `npm test` — both suites. `npm run test:server` (Vitest, in-memory SQLite; tests in
   `apps/server/test/`) and `npm run test:web` (Vitest + jsdom + Testing Library; tests
   in `apps/web/test/`, typechecked with the source). Never run `npx vitest` from the
