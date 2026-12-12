@@ -162,9 +162,10 @@ export function FieldRow({ children }: { children: ReactNode }) {
 }
 
 /** An on/off switch, the whole row its target; it saves when it is moved. */
-export function ToggleRow({ label, sub, checked, onChange, disabled = false }: { label: ReactNode; sub?: ReactNode; checked: boolean; onChange: (next: boolean) => void; disabled?: boolean }) {
+export function ToggleRow({ icon, iconTone, label, sub, checked, onChange, disabled = false }: { icon?: ReactNode; iconTone?: RowText["iconTone"]; label: ReactNode; sub?: ReactNode; checked: boolean; onChange: (next: boolean) => void; disabled?: boolean }) {
   return (
     <Button variant="bare" className="grouped-row" role="switch" aria-checked={checked} disabled={disabled} onClick={() => onChange(!checked)}>
+      {icon && <span className={`grouped-row-icon${iconTone ? ` is-${iconTone}` : ""}`} aria-hidden="true">{icon}</span>}
       <span className="grouped-row-label">
         <strong>{label}</strong>
         {sub && <small>{sub}</small>}

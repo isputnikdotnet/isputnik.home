@@ -262,6 +262,7 @@ describe("what documents say", () => {
     render(<DocumentPage id="d1" />);
     await screen.findByRole("heading", { name: "Passport" });
     const page = () => document.querySelector(".document-view-page")!;
+    await userEvent.click(await screen.findByRole("tab", { name: "File" }));
     await userEvent.click(screen.getByRole("button", { name: "Show text" }));
     expect(await screen.findByText("Passport of the bearer")).toBeInTheDocument();
     expect(screen.getByText("Visas and stamps")).toBeInTheDocument();
@@ -273,6 +274,7 @@ describe("what documents say", () => {
   it("says so when a document has not been read yet", async () => {
     text = { state: "waiting", pages: [] };
     render(<DocumentPage id="d1" />);
+    await userEvent.click(await screen.findByRole("tab", { name: "File" }));
     await userEvent.click(await screen.findByRole("button", { name: "Show text" }));
     expect(await screen.findByText(/has not been read yet/)).toBeInTheDocument();
   });
@@ -412,6 +414,7 @@ describe("deleting documents", () => {
       return serve(path, options);
     });
     render(<DocumentPage id="d1" />);
+    await userEvent.click(await screen.findByRole("tab", { name: "Keep" }));
     await userEvent.click(await screen.findByRole("switch", { name: "Protect from deletion" }));
     expect(mockApi).toHaveBeenCalledWith("/api/library/documents/d1/protect", { method: "POST", body: JSON.stringify({ protected: true }) });
     await waitFor(() => expect(screen.getByRole("switch", { name: "Protect from deletion" })).toBeChecked());
@@ -466,6 +469,15 @@ describe("when documents are locked", () => {
   });
 });
 
+describe("away from home", () => {
+  it("says documents open only at home, not that there are none", async () => {
+    catalog = { ...catalog, documents: [], total: 0, outside: true };
+    render(<DocumentsPage />);
+    expect(await screen.findByText("Documents open only at home")).toBeInTheDocument();
+    expect(screen.queryByText("No documents yet")).toBeNull();
+  });
+});
+
 describe("the documents routes", () => {
   it("has a list and one address per paper", () => {
     window.history.replaceState({}, "", "/documents");
@@ -501,6 +513,17 @@ describe("a document's correspondent, note, history and text", () => {
     expect(await screen.findByText("Tax Office")).toBeInTheDocument();
     expect(screen.getByText("Paid")).toBeInTheDocument();
     expect(await actions()).not.toContain("Read again");
+    expect(screen.queryByRole("button", { name: /Read the text again/ })).toBeNull();
+  });
+
+  it("names every part of the panel as a tab, and keeps unsaved changes in reach", async () => {
+    render(<DocumentPage id="d1" />);
+    const tabs = await screen.findByRole("tablist", { name: "Document details" });
+    expect(within(tabs).getAllByRole("tab").map((tab) => tab.textContent)).toEqual(["Details", "Access", "Keep", "File"]);
+    await userEvent.clear(screen.getByLabelText("Title"));
+    await userEvent.type(screen.getByLabelText("Title"), "Old passport");
+    await userEvent.click(within(tabs).getByRole("tab", { name: "File" }));
+    expect(screen.getByRole("button", { name: "Save changes" })).toBeEnabled();
   });
 
   it("offers History to an administrator only", async () => {
@@ -546,13 +569,32 @@ describe("a document's correspondent, note, history and text", () => {
       .toEqual(["Opened · 3 times", "Opened", "Filed from To file"]);
   });
 
+  it("reads it again from the OCR badge, not from the ⋯ menu", async () => {
+    render(<DocumentPage id="d1" />);
+    expect(await screen.findByRole("button", { name: "OCR: Available. Read the text again" })).toBeEnabled();
+    expect(await actions()).not.toContain("Read again");
+  });
+
   it("sends it to be read again and says so", async () => {
     render(<DocumentPage id="d1" />);
-    await userEvent.click(await action("Read again"));
+    await userEvent.click(await screen.findByRole("button", { name: /Read the text again/ }));
     expect(mockApi).toHaveBeenCalledWith("/api/library/documents/d1/read-text", { method: "POST" });
     expect(await screen.findByText("It will be read again in the background.")).toBeInTheDocument();
+    await userEvent.click(await screen.findByRole("tab", { name: "File" }));
     expect(within(document.querySelector(".document-panel") as HTMLElement).getByText("Waiting")).toBeInTheDocument();
   });
+
+  it("shows the new reading when it is done, without a reload", async () => {
+    render(<DocumentPage id="d1" />);
+    await userEvent.click(await screen.findByRole("button", { name: /Read the text again/ }));
+    await userEvent.click(await screen.findByRole("tab", { name: "File" }));
+    const panel = document.querySelector(".document-panel") as HTMLElement;
+    expect(await within(panel).findByText("Waiting")).toBeInTheDocument();
+    // The background read finishes.
+    detail = { ...detail, textState: "read" };
+    expect(await within(panel).findByText("Available", {}, { timeout: 6000 })).toBeInTheDocument();
+    expect(screen.queryByText("It will be read again in the background.")).toBeNull();
+  }, 10000);
 });
 
 describe("expiry and archiving (lifecycle L1)", () => {

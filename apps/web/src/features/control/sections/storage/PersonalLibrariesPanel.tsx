@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { BookOpen, FolderOpen, Gauge, Users } from "lucide-react";
+import { BookOpen, FolderOpen, Gauge, ScanFace, Users } from "lucide-react";
 import { api } from "../../../../api";
 import { controlHref, libraryManageHref, memberHref, queryParam, replaceQuery } from "../../../../router";
 import { Button } from "../../../../shared/Button";
@@ -259,6 +259,7 @@ export function PersonalLibrariesPanel({ storageRoots, part = "all", onChanged }
             {/* Owners may use face recognition; withdrawing it clears every library that
                 had it on, so that is asked first, with how many. */}
             <ToggleRow
+              icon={<ScanFace size={17} />}
               label={t("controlAdmin:personalLibraries.facesRow")}
               sub={t("controlAdmin:personalLibraries.facesRowSub")}
               checked={settings.faces === true}

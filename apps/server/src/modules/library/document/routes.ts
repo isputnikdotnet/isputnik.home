@@ -26,7 +26,7 @@ import {
 } from "../shared/library-access.js";
 import { coreLibraryCreateSchema, coreLibraryUpdateSchema, createLibraryRecord, resolveUploadMaxBytes, updateLibraryRecord } from "../shared/library-crud.js";
 import { publicLibrary } from "../shared/library-serializer.js";
-import { ignoringLibraryHiders, setLibraryNetworkRule } from "../shared/library-network.js";
+import { ignoringLibraryHiders, ignoringNetworkRule, setLibraryNetworkRule } from "../shared/library-network.js";
 import { validateLibrarySource, LibrarySourceError } from "../shared/library-source.js";
 import { sendDocument, sendDocumentPicture, sendSealedDocument } from "./send.js";
 import { forgetDocuments } from "../../../db/documents-database.js";
@@ -945,6 +945,12 @@ export async function documentRoutesPlugin(app: FastifyInstance) {
     // Encrypted libraries wait for the passphrase and are absent from everything
     // below. Said only inside the house, where a document library answers at all.
     const locked = anyLibraryLocked() && networkClass(request as { ip: string; headers: Record<string, unknown> }) !== "internet";
+    // From outside, a home-only library is simply absent. Whoever would have one at
+    // home is told so, where "no documents yet" would be untrue (R2). Only ids are
+    // compared here; nothing of a library's content is read.
+    const outside = networkClass(request as { ip: string; headers: Record<string, unknown> }) === "internet"
+      && [...ignoringLibraryHiders(() => ignoringNetworkRule(() => accessibleLibraryIds(user.id, user.role, "document")))]
+        .some((id) => !allowed.includes(id));
 
     // Facets describe everything the person can open, whatever is filtered now.
     const inAllowed = allowed.map(() => "?").join(", ");
@@ -1007,7 +1013,7 @@ export async function documentRoutesPlugin(app: FastifyInstance) {
     // A library filter can only narrow what the person may open, never widen it.
     const wanted = (filters.libraries ?? []).length > 0 ? allowed.filter((id) => filters.libraries!.includes(id)) : allowed;
     if (wanted.length === 0) {
-      return reply.send({ documents: [], total: 0, facets, locked });
+      return reply.send({ documents: [], total: 0, facets, locked, outside });
     }
     const wantedCategories = filters.categories ?? [];
     const wantedTags = [...new Set((filters.tags ?? []).map(normalizeText).filter(Boolean))];
@@ -1093,7 +1099,8 @@ export async function documentRoutesPlugin(app: FastifyInstance) {
       due: documentsDue(allowed, now),
       // How many of this person's deletable documents wait in the recycle bin.
       binned: binCount(allowed.filter((id) => libraryCapabilities({ id }, user.id, user.role).canDelete)),
-      locked
+      locked,
+      outside
     });
   });
 

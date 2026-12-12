@@ -45,6 +45,20 @@ export function PanelRow({ children }: { children: ReactNode }) {
   return <div className="document-panel-row">{children}</div>;
 }
 
+/** One tab of a document's panel: its name and what it comes to, then the rest. */
+export function PanelPane({ icon, title, value, children }: { icon: ReactNode; title: string; value: ReactNode; children: ReactNode }) {
+  return (
+    <section className="document-panel-pane">
+      <header className="document-panel-pane-head">
+        <span className="document-panel-icon" aria-hidden="true">{icon}</span>
+        <h2 className="document-panel-section-title">{title}</h2>
+        <span className="document-panel-section-value">{value}</span>
+      </header>
+      <div className="document-panel-pane-body">{children}</div>
+    </section>
+  );
+}
+
 /** A folded part of the panel: its name and what it comes to, opened for the rest. */
 export function PanelSection({ icon, title, value, children }: { icon: ReactNode; title: string; value: ReactNode; children: ReactNode }) {
   return (

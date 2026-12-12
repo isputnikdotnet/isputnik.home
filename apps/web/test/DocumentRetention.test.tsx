@@ -51,11 +51,13 @@ beforeEach(() => {
 describe("a document's retention rule", () => {
   it("says it is kept forever by default", async () => {
     render(<DocumentPage id="d1" />);
+    await userEvent.click(await screen.findByRole("tab", { name: "Keep" }));
     expect(await screen.findByText("This document will never be deleted automatically.")).toBeInTheDocument();
   });
 
   it("is saved with the rest of the details, and then says when it goes to the bin", async () => {
     render(<DocumentPage id="d1" />);
+    await userEvent.click(await screen.findByRole("tab", { name: "Keep" }));
     await userEvent.selectOptions(await screen.findByLabelText("When it is deleted"), "delete");
     expect(screen.getByLabelText("Counted from")).toHaveValue("paper");
     expect(screen.getByLabelText("After")).toHaveValue("m84");
@@ -69,6 +71,7 @@ describe("a document's retention rule", () => {
 
   it("asks for a date when the rule counts to a chosen day", async () => {
     render(<DocumentPage id="d1" />);
+    await userEvent.click(await screen.findByRole("tab", { name: "Keep" }));
     await userEvent.selectOptions(await screen.findByLabelText("When it is deleted"), "delete");
     await userEvent.selectOptions(screen.getByLabelText("Counted from"), "date");
     expect(screen.getByLabelText("Delete on")).toBeInTheDocument();
@@ -78,6 +81,7 @@ describe("a document's retention rule", () => {
   it("is shown but not offered to someone who may not delete", async () => {
     detail = { ...detail, canDelete: false, canProtect: false, retention: { mode: "category", source: "category", rule: { from: "paper", months: 84, days: 0, disposeOn: null }, disposeDate: "2025-04-15", missing: null, protected: false } };
     render(<DocumentPage id="d1" />);
+    await userEvent.click(await screen.findByRole("tab", { name: "Keep" }));
     expect(await screen.findByText(/by its category's rule/)).toBeInTheDocument();
     expect(screen.queryByLabelText("When it is deleted")).toBeNull();
   });

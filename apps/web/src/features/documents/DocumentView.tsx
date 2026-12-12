@@ -29,7 +29,7 @@ import { TextFile } from "./TextFile";
 import { DocumentHistoryList } from "./DocumentHistory";
 import { MoveDocuments, type MoveOutcome } from "./MoveDocuments";
 import { moveSummary } from "./moveSummary";
-import { FromTheText, PanelRow, PanelSection, usePanelChoices } from "./panel";
+import { FromTheText, PanelPane, PanelRow, usePanelChoices } from "./panel";
 import { FROMS, PERIODS, periodKey, periodLabel, periodValue, type PeriodKey, type RetentionFrom, type RetentionMode } from "./retention";
 import {
   DOCUMENTS_HREF, canPreview, type DocumentDetail, type DocumentLibrary, type DocumentSuggestions, type DocumentText, type FilingField
@@ -42,6 +42,13 @@ import "../../styles/documents.css";
 // straight from the server each time (it is never cached), in a frame for a PDF
 // and as a picture for a scan; a kind a browser cannot show is offered as a
 // download instead.
+/** How reading the text went, as the OCR badge's last mark. */
+function ocrStateIcon(state: DocumentDetail["textState"]) {
+  if (state === "read") return <Check size={13} aria-hidden="true" />;
+  if (state === "failed") return <AlertTriangle size={13} aria-hidden="true" />;
+  return <Clock size={13} aria-hidden="true" />;
+}
+
 export function DocumentPage({ id }: { id: string }) {
   const { t } = useTranslation();
   const [doc, setDoc] = useState<DocumentDetail | null>(null);
@@ -60,6 +67,9 @@ export function DocumentPage({ id }: { id: string }) {
   const [showText, setShowText] = useState(false);
   const phone = useIsMobile();
   const [text, setText] = useState<DocumentText | null>(null);
+  // Bumped when what the document says may have changed (it was read again), so
+  // an open text panel fetches it anew rather than staying empty.
+  const [textVersion, setTextVersion] = useState(0);
 
   useEffect(() => {
     if (!showText) return undefined;
@@ -68,7 +78,7 @@ export function DocumentPage({ id }: { id: string }) {
       .then((answer) => { if (live) setText(answer); })
       .catch(() => { if (live) setText({ state: "failed", pages: [] }); });
     return () => { live = false; };
-  }, [showText, id]);
+  }, [showText, id, textVersion]);
 
   useEffect(() => {
     let live = true;
@@ -126,7 +136,8 @@ export function DocumentPage({ id }: { id: string }) {
       const answer = await api<{ document: DocumentDetail }>(`/api/library/documents/${encodeURIComponent(doc.id)}/read-text`, { method: "POST" });
       // Only what the server knows about reading: an edit in progress stays.
       setDoc((current) => current && { ...current, textState: answer.document.textState });
-      if (showText) setText(null);
+      setText(null);
+      setTextVersion((version) => version + 1);
       setReading("queued");
     } catch (err) {
       setReadError(err instanceof Error ? err.message : t("documents.panel.readAgainFailed"));
@@ -134,15 +145,35 @@ export function DocumentPage({ id }: { id: string }) {
     }
   };
 
+  // Read again happens in the background: while it waits, look every few seconds,
+  // so the page shows the new text when it is done instead of only after a reload.
+  const awaitingRead = reading === "queued" && doc?.textState === "waiting";
+  useEffect(() => {
+    if (!awaitingRead) return undefined;
+    let live = true;
+    const timer = window.setInterval(() => {
+      api<{ document: DocumentDetail }>(`/api/library/documents/${encodeURIComponent(id)}`)
+        .then((answer) => {
+          if (!live || answer.document.textState === "waiting") return;
+          // Only what reading changes: an edit in progress stays.
+          setDoc((current) => current && { ...current, textState: answer.document.textState, pageCount: answer.document.pageCount });
+          setText(null);
+          setTextVersion((version) => version + 1);
+          setReading("idle");
+        })
+        .catch(() => undefined);
+    }, 4000);
+    return () => { live = false; window.clearInterval(timer); };
+  }, [awaitingRead, id]);
+
   // Download stays a button of its own; the rest of what can be done waits in ⋯.
-  const readLabel = reading === "busy" ? t("documents.panel.readingAgain") : t("documents.panel.readAgain");
+  // Read again is the OCR badge itself, for whoever may edit (owner, 2026-12-11).
   const archiveLabel = archiving
     ? t(archived ? "documents.lifecycle.restoring" : "documents.lifecycle.archiving")
     : t(archived ? "documents.lifecycle.restore" : "documents.lifecycle.archive");
   const menu: ActionMenuItem[] = !doc ? [] : [
     ...(doc.canMove ? [{ key: "move", label: t("documents.panel.moveShort"), icon: <FolderInput size={16} />, onSelect: openMove }] : []),
     ...(doc.canEdit ? [
-      { key: "read", label: readLabel, icon: <ScanText size={16} />, disabledReason: reading === "busy" ? readLabel : undefined, onSelect: () => void readAgain() },
       {
         key: "archive", label: archiveLabel, icon: archived ? <ArchiveRestore size={16} /> : <Archive size={16} />,
         disabledReason: archiving ? archiveLabel : undefined, onSelect: () => void toggleArchive()
@@ -179,13 +210,29 @@ export function DocumentPage({ id }: { id: string }) {
             <ul className="document-badges" aria-label={t("documents.page.about")}>
               {doc.encrypted && <li className="is-good"><Lock size={13} aria-hidden="true" />{t("documents.panel.encrypted")}</li>}
               {archived && <li><Archive size={13} aria-hidden="true" />{t("documents.status.archived")}</li>}
-              <li className={doc.textState === "read" ? "is-good" : doc.textState === "failed" ? "is-bad" : undefined} title={`${t("documents.panel.text")}: ${textStateLabel}`}>
-                <ScanText size={13} aria-hidden="true" />
-                {t("documents.page.ocr")}
-                {doc.textState === "read" ? <Check size={13} aria-hidden="true" />
-                  : doc.textState === "failed" ? <AlertTriangle size={13} aria-hidden="true" />
-                  : <Clock size={13} aria-hidden="true" />}
-                <span className="sr-only">{textStateLabel}</span>
+              <li className={[doc.textState === "read" ? "is-good" : doc.textState === "failed" ? "is-bad" : "", doc.canEdit ? "is-action" : ""].filter(Boolean).join(" ") || undefined}>
+                {doc.canEdit ? (
+                  // The badge is the action: it says how reading went, and reads it again.
+                  <Button
+                    variant="bare"
+                    className="document-badge-button"
+                    disabled={reading === "busy" || awaitingRead}
+                    title={t("documents.page.ocrReadAgain", { state: textStateLabel })}
+                    aria-label={t("documents.page.ocrReadAgain", { state: textStateLabel })}
+                    onClick={() => void readAgain()}
+                  >
+                    <ScanText size={13} aria-hidden="true" />
+                    {t("documents.page.ocr")}
+                    {ocrStateIcon(doc.textState)}
+                  </Button>
+                ) : (
+                  <span className="document-badge-label" title={`${t("documents.panel.text")}: ${textStateLabel}`}>
+                    <ScanText size={13} aria-hidden="true" />
+                    {t("documents.page.ocr")}
+                    {ocrStateIcon(doc.textState)}
+                    <span className="sr-only">{textStateLabel}</span>
+                  </span>
+                )}
               </li>
               <li>{fileSummaryOf(t, doc, formatLabel)}</li>
             </ul>
@@ -377,6 +424,8 @@ function changesOf(saved: Draft, draft: Draft): Record<string, unknown> {
   return changes;
 }
 
+type PanelTab = "details" | "access" | "keep" | "file" | "activity";
+
 function DocumentPanel({ doc, formatLabel, showText, onToggleText, onChanged }: {
   doc: DocumentDetail;
   formatLabel: string;
@@ -385,9 +434,9 @@ function DocumentPanel({ doc, formatLabel, showText, onToggleText, onChanged }: 
   onChanged: (doc: DocumentDetail) => void;
 }) {
   const { t } = useTranslation();
-  // Details, and for an administrator what has happened to it (asked for when opened).
-  const [tab, setTab] = useState<"details" | "activity">("details");
-  const showTabs = doc.canSeeHistory === true;
+  // Every part of the panel is a tab, named at its top, so nothing waits below the
+  // fold (owner, 2026-12-11); Activity only for an administrator (asked for when opened).
+  const [tab, setTab] = useState<PanelTab>("details");
   // Keyed by value: a change that is not a detail (the text being queued) must
   // not reset a form someone is in the middle of.
   const savedKey = JSON.stringify(draftOf(doc));
@@ -481,19 +530,20 @@ function DocumentPanel({ doc, formatLabel, showText, onToggleText, onChanged }: 
 
   return (
     <form className="document-panel" onSubmit={(event) => void save(event)} aria-label={t("documents.panel.title")}>
-      {showTabs && (
-        <div className="document-panel-tabs">
-          <TabStrip
-            ariaLabel={t("documents.panel.title")}
-            active={tab}
-            onChange={setTab}
-            items={[
-              { key: "details", label: t("documents.panel.detailsTab"), icon: FileText },
-              { key: "activity", label: t("documents.panel.activityTab"), icon: History }
-            ]}
-          />
-        </div>
-      )}
+      <div className="document-panel-tabs">
+        <TabStrip
+          ariaLabel={t("documents.panel.title")}
+          active={tab}
+          onChange={setTab}
+          items={[
+            { key: "details", label: t("documents.panel.detailsTab"), icon: FileText },
+            { key: "access", label: t("documents.panel.accessTab"), icon: ShieldCheck },
+            { key: "keep", label: t("documents.panel.keepTab"), icon: Hourglass },
+            { key: "file", label: t("documents.panel.fileTab"), icon: Info },
+            ...(doc.canSeeHistory === true ? [{ key: "activity" as const, label: t("documents.panel.activityTab"), icon: History }] : [])
+          ]}
+        />
+      </div>
 
       {tab === "activity" ? (
         <div className="document-panel-body">
@@ -512,14 +562,9 @@ function DocumentPanel({ doc, formatLabel, showText, onToggleText, onChanged }: 
             {t("documents.lifecycle.archivedBody")}
           </MessageBox>
         )}
+        {error && <MessageBox tone="error" title={t("errors.unableToSave")}>{error}</MessageBox>}
+        {tab === "details" && (
         <section className="document-panel-details">
-          {!showTabs && (
-            <header className="document-panel-head">
-              <FileText size={18} aria-hidden="true" />
-              <h2>{t("documents.panel.title")}</h2>
-            </header>
-          )}
-          {error && <MessageBox tone="error" title={t("errors.unableToSave")}>{error}</MessageBox>}
 
           {doc.canEdit ? (
             <>
@@ -668,8 +713,10 @@ function DocumentPanel({ doc, formatLabel, showText, onToggleText, onChanged }: 
             </dl>
           )}
         </section>
+        )}
 
-        <PanelSection
+        {tab === "access" && (
+        <PanelPane
           icon={<ShieldCheck size={18} />}
           title={t("documents.panel.security")}
           value={doc.encrypted
@@ -679,9 +726,11 @@ function DocumentPanel({ doc, formatLabel, showText, onToggleText, onChanged }: 
           <p>{doc.encrypted ? t("documents.panel.encryptedBody") : t("documents.panel.standardBody")}</p>
           <p>{t("documents.panel.whoOpens", { library: doc.libraryName })}</p>
           <p className="muted">{t("documents.homeOnlyNote")}</p>
-        </PanelSection>
+        </PanelPane>
+        )}
 
-        <PanelSection
+        {tab === "keep" && (
+        <PanelPane
           icon={<Hourglass size={18} />}
           title={t("documents.lifecycle.sectionTitle")}
           value={doc.protected ? <><ShieldCheck size={14} aria-hidden="true" />{t("documents.lifecycle.protectedShort")}</>
@@ -737,9 +786,12 @@ function DocumentPanel({ doc, formatLabel, showText, onToggleText, onChanged }: 
             <p>{doc.protected ? t("documents.lifecycle.protectedShort") : t("documents.lifecycle.notProtected")}</p>
           )}
           <p className="muted">{t("documents.lifecycle.protectBody")}</p>
-        </PanelSection>
+        </PanelPane>
+        )}
 
-        <PanelSection icon={<Info size={18} />} title={t("documents.panel.fileInfo")} value={fileSummary}>
+        {tab === "file" && (
+        <>
+        <PanelPane icon={<Info size={18} />} title={t("documents.panel.fileInfo")} value={fileSummary}>
           <dl className="document-panel-facts">
             <dt>{t("documents.field.file")}</dt>
             <dd>{doc.fileName}</dd>
@@ -758,9 +810,9 @@ function DocumentPanel({ doc, formatLabel, showText, onToggleText, onChanged }: 
             <dt>{t("documents.field.source")}</dt>
             <dd>{t(`documents.panel.source.${doc.source}`)}</dd>
           </dl>
-        </PanelSection>
+        </PanelPane>
 
-        <PanelSection icon={<ScanText size={18} />} title={t("documents.panel.text")} value={t(`documents.panel.textState.${doc.textState}`)}>
+        <PanelPane icon={<ScanText size={18} />} title={t("documents.panel.text")} value={t(`documents.panel.textState.${doc.textState}`)}>
           {doc.textState !== "read" && (
             <p className="muted">{doc.textState === "failed" ? t("documents.text.failed") : t("documents.text.waiting")}</p>
           )}
@@ -769,11 +821,15 @@ function DocumentPanel({ doc, formatLabel, showText, onToggleText, onChanged }: 
               {showText ? t("documents.text.showPage") : t("documents.text.show")}
             </Button>
           </div>
-        </PanelSection>
+        </PanelPane>
+        </>
+        )}
       </div>
       )}
 
-      {doc.canEdit && tab === "details" && (
+      {/* Save where something can be changed (Details, Keep), and wherever there
+          are unsaved changes, so they are never left behind by switching tabs. */}
+      {doc.canEdit && tab !== "activity" && (tab === "details" || tab === "keep" || dirty) && (
         <div className="document-panel-foot">
           <Button variant="secondary" disabled={!dirty || busy} onClick={() => { setDraft(saved); setError(""); }}>
             {t("common.cancel")}

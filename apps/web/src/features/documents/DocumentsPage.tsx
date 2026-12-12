@@ -350,8 +350,14 @@ export function DocumentsPage() {
           </MessageBox>
         )}
 
-        {/* Locked: the notice above says why there is nothing; "no documents yet" would be untrue. */}
-        {data?.locked && documents.length === 0 ? null : data && documents.length === 0 && !error ? (
+        {data?.outside && (
+          <MessageBox tone="info" title={t("documents.outsideTitle")}>
+            {t("documents.outsideBody")}
+          </MessageBox>
+        )}
+
+        {/* Locked or away from home: the notice above says why there is nothing; "no documents yet" would be untrue. */}
+        {(data?.locked || data?.outside) && documents.length === 0 ? null : data && documents.length === 0 && !error ? (
           <div className="empty-state library-empty">
             <FileText size={48} aria-hidden="true" />
             <h2>{filtered ? t("documents.emptyFilteredTitle") : t("documents.emptyTitle")}</h2>

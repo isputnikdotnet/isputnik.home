@@ -251,7 +251,7 @@ describe("every other way in", () => {
     for (const who of ["mum", "admin"]) {
       const cookie = await booted.signIn(who);
       const list = (await catalog(cookie, OUTSIDE)).json() as { total: number; facets: { libraries: unknown[] } };
-      expect(list).toMatchObject({ total: 0, documents: [], facets: { libraries: [] } });
+      expect(list).toMatchObject({ total: 0, documents: [], facets: { libraries: [] }, outside: true });
       for (const url of [`/api/library/documents/${id}`, `/api/library/documents/${id}/file`, `/api/library/documents/${id}/file?download=1`]) {
         expect((await app.inject({ method: "GET", url, remoteAddress: OUTSIDE, headers: { cookie } })).statusCode).toBe(404);
       }
@@ -263,6 +263,11 @@ describe("every other way in", () => {
       }
     }
     expect(db.prepare("SELECT COUNT(*) AS n FROM activity_logs WHERE event LIKE 'library.document.%'").get()).toEqual({ n: 0 });
+  });
+
+  it("says why the list is empty only to someone who has documents at home", async () => {
+    expect((await catalog(await booted.signIn("mum"), HOME)).json()).toMatchObject({ outside: false });
+    expect((await catalog(await booted.signIn("guest"), OUTSIDE)).json()).toMatchObject({ total: 0, outside: false });
   });
 
   it("is closed behind a proxy whose trust is not configured", async () => {

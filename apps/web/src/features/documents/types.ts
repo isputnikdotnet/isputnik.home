@@ -133,6 +133,8 @@ export interface DocumentCatalog {
   total: number;
   /** Encrypted libraries are waiting for the passphrase and are not in this list. */
   locked?: boolean;
+  /** Opened from outside the home network: some of this person's libraries answer only at home. */
+  outside?: boolean;
   facets: {
     libraries: { id: string; name: string; count: number }[];
     formats: { id: string; count: number }[];

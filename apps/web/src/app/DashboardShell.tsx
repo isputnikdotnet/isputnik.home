@@ -107,7 +107,7 @@ function GamesNavLink({ className, size, badgeClassName }: { className: string; 
 // describe book-like libraries, so they don't belong beside the media types.
 // Each media section carries the switch that governs it (app/sections.ts); Home
 // and Tags have none and are always there.
-function mainNavItems(active: DashboardActive, t: TFunction, sections: Sections, videoOn: boolean): MainNavItem[] {
+function mainNavItems(active: DashboardActive, t: TFunction, sections: Sections, videoOn: boolean, documentsOn: boolean): MainNavItem[] {
   const items: (MainNavItem & { section?: SectionKey })[] = [
     { label: t("nav.home"), href: "/", icon: Home, active: active === "home" },
     { label: t("nav.audiobooks"), href: "/audiobooks", icon: Headphones, active: active === "audiobooks", section: "audiobooks" },
@@ -116,8 +116,10 @@ function mainNavItems(active: DashboardActive, t: TFunction, sections: Sections,
     // Pages of this app (the engine has none), so a route like any other — but
     // only where the video engine is set up and this person may use it.
     ...(videoOn ? [{ label: t("nav.video"), href: "/videos", icon: Clapperboard, active: active === "video", section: "video" as const }] : []),
-    // Documents are reached from Home's cards and the Media menu, which draw the
-    // entry only where there is a document library to open from here.
+    // Documents only where there is a document library to open from here — the
+    // same answer the top bar's Media menu and the phone's Media sheet use. Classic
+    // has neither, so without this row its papers could only be reached by address.
+    ...(documentsOn ? [{ label: t("nav.documents"), href: "/documents", icon: FileText, active: active === "documents" }] : []),
     { label: t("nav.familyTree"), href: "/family", icon: Network, active: active === "family", section: "familyTree" },
     { label: t("nav.stories"), href: "/stories", icon: BookText, active: active === "stories", section: "stories" },
     { label: t("nav.tags"), href: "/tags", icon: Tag, active: active === "tags" }
@@ -432,6 +434,7 @@ export function DashboardShell({
   const unseen = useInboxSummary();
   const sections = useSections();
   const videoAvailable = useVideoAvailable();
+  const documentsReachable = useDocumentsReachable();
   const userMenuRef = useRef<HTMLDivElement>(null);
   // The About menu is portaled to <body> (see the render below) rather than
   // absolutely positioned in place — .home-primary-nav scrolls once it's long
@@ -555,7 +558,7 @@ export function DashboardShell({
           <div className="home-control-nav-wrap">{sideNav}</div>
         ) : (
           <nav className="home-primary-nav" aria-label={t("nav.aria.primary")}>
-            {mainNavItems(active, t, sections, videoAvailable).map((item) => (
+            {mainNavItems(active, t, sections, videoAvailable, documentsReachable).map((item) => (
               <DashboardNavLink item={item} key={item.href} />
             ))}
             <GamesNavLink className="home-nav-link" size={21} badgeClassName="home-nav-badge" />

@@ -63,12 +63,13 @@ export function registerLibraryHider(hider: (libraryId: string) => boolean): voi
 }
 
 // For ONE kind of question only: "would this person have a role on a library
-// here, if it were not hidden by its media type?" Two places ask it: the menu,
+// here, if it were not hidden by its media type?" Three places ask it: the menu,
 // so it can say "Documents are locked" to someone who has documents instead of
 // showing them nothing at all; and a change to a document library's settings,
 // so an administrator who gives themselves a way in while documents are locked
-// is recorded as one (document/routes.ts). The network rule and the
-// linked-display rule still apply inside it. Never wrap anything that reads or
+// is recorded as one (document/routes.ts); and the documents list, with
+// ignoringNetworkRule, to tell someone away from home why it is empty. The network
+// rule (unless that is lifted too) and the linked-display rule still apply inside it. Never wrap anything that reads or
 // returns a library's content in this.
 let hidersOff = 0;
 export function ignoringLibraryHiders<T>(question: () => T): T {
@@ -77,6 +78,21 @@ export function ignoringLibraryHiders<T>(question: () => T): T {
     return question();
   } finally {
     hidersOff -= 1;
+  }
+}
+
+// For ONE question only: "would this person have a role on a home-only library
+// if this request came from inside?" The documents list asks it to say "documents
+// open only at home" to someone who has some, where "no documents yet" would be
+// untrue. Same care as ignoringLibraryHiders: never wrap anything that reads or
+// returns a library's content in this.
+let networkOff = 0;
+export function ignoringNetworkRule<T>(question: () => T): T {
+  networkOff += 1;
+  try {
+    return question();
+  } finally {
+    networkOff -= 1;
   }
 }
 
@@ -91,7 +107,7 @@ export function libraryHiddenHere(libraryId: string | null | undefined): boolean
   // media type's own check where it matters.
   if (hidersOff === 0 && currentRequest() && hiders.some((hider) => hider(libraryId))) return true;
   if (fromLinkedDisplay() && documentLibraryIds().has(libraryId)) return true;
-  return fromOutside() && homeOnlyLibraryIds().has(libraryId);
+  return networkOff === 0 && fromOutside() && homeOnlyLibraryIds().has(libraryId);
 }
 
 export function libraryNetworkRule(libraryId: string): LibraryNetworkRule {

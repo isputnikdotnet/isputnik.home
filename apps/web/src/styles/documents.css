@@ -520,6 +520,38 @@ button.document-card {
   border-color: color-mix(in srgb, var(--rose) 45%, var(--line));
 }
 
+/* The OCR badge, for whoever may edit: the badge is the Read again button. */
+.document-badges li.is-action {
+  padding: 0;
+}
+
+.document-badge-label,
+.document-badge-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.document-badge-button {
+  padding: 3px 9px;
+  border: 0;
+  border-radius: inherit;
+  color: inherit;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+}
+
+.document-badges li.is-action:hover:not(:has(:disabled)) {
+  border-color: var(--mint);
+  background: var(--active);
+}
+
+.document-badge-button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
 /* Download and ⋯, on the right of the name. */
 .document-head-actions {
   display: flex;
@@ -551,7 +583,10 @@ button.document-card {
     grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
     gap: 22px 16px;
   }
+}
 
+/* A phone: the page and its details one under the other, each as tall as it is. */
+@media (max-width: 740px) {
   .document-page .document-view {
     height: auto;
   }
@@ -646,14 +681,65 @@ button.document-card {
   border-color: var(--rose);
 }
 
+/* Every part of the panel is a tab: an icon over a short word, sharing the width,
+   so all of them are on screen in a panel as narrow as a tablet's. */
 .document-panel-tabs {
-  padding: 12px 16px 0;
+  padding: 10px 8px 0;
   border-bottom: 1px solid var(--line);
 }
 
+.document-panel-tabs .tab-strip {
+  flex-wrap: nowrap;
+  gap: 2px;
+}
+
 .document-panel-tabs .tab-strip button {
-  padding-bottom: 9px;
-  font-size: 0.92rem;
+  flex: 1 1 0;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  padding: 0 2px 8px;
+  font-size: 0.78rem;
+  white-space: nowrap;
+}
+
+.document-panel-tabs .tab-strip button svg {
+  width: 17px;
+  height: 17px;
+}
+
+/* One part of the panel on its tab: its name and what it comes to, then the rest. */
+.document-panel-pane {
+  display: grid;
+  gap: 12px;
+  padding-bottom: 14px;
+}
+
+.document-panel-pane + .document-panel-pane {
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+
+.document-panel-pane-head {
+  display: grid;
+  grid-template-columns: 22px auto minmax(0, 1fr);
+  gap: 10px;
+  align-items: center;
+}
+
+.document-panel-pane-head h2 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.document-panel-pane-body {
+  display: grid;
+  gap: 10px;
+  font-size: 0.9rem;
+}
+
+.document-panel-pane-body p {
+  margin: 0;
 }
 
 /* Save at the foot of the form, always in reach however long the form is. */
@@ -895,12 +981,25 @@ button.document-card {
   white-space: nowrap;
 }
 
-@media (max-width: 900px) {
+/* A tablet: the details stay beside the page, narrower, so they are on screen
+   from the start rather than below the page (owner, 2026-12-11). */
+@media (max-width: 900px) and (min-width: 741px) {
+  .document-page .document-view {
+    grid-template-columns: minmax(270px, 300px) minmax(0, 1fr);
+    gap: 12px;
+  }
+
+  .document-page .document-view-page {
+    height: auto;
+  }
+}
+
+@media (max-width: 740px) {
   .document-page .document-view {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  /* On a narrow screen the page comes first; the details follow it. */
+  /* On a phone the page comes first; the details follow it. */
   .document-page .document-view-page {
     order: -1;
   }

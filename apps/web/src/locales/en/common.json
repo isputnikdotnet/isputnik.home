@@ -1629,6 +1629,8 @@
     },
     "loadFailedTitle": "Unable to load documents",
     "lockedTitle": "Documents are locked",
+    "outsideTitle": "Documents open only at home",
+    "outsideBody": "Your document libraries answer only on the home network or a trusted one. Connect at home, or through your home VPN, to see them.",
     "lockedBody": "Document libraries are closed until an administrator enters the passphrase, as they are after every restart.",
     "keptEncrypted": "Encrypted on this server",
     "select": "Select",
@@ -1673,6 +1675,7 @@
       "where": "Where this document is",
       "about": "About this document",
       "ocr": "OCR",
+      "ocrReadAgain": "OCR: {{state}}. Read the text again",
       "more": "More actions"
     },
     "openFailedTitle": "Unable to open this document",
@@ -1844,6 +1847,9 @@
       "readAgainQueued": "It will be read again in the background.",
       "readAgainFailed": "Unable to read it again",
       "detailsTab": "Details",
+      "accessTab": "Access",
+      "keepTab": "Keep",
+      "fileTab": "File",
       "activityTab": "Activity"
     },
     "history": {
