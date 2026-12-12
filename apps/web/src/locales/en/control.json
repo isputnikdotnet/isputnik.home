@@ -564,6 +564,7 @@
     "activityBody": "One page each in Infrastructure, for everything on this server. These open them showing {{app}} only.",
     "activityLink": "Activity",
     "tasksLink": "Tasks",
+    "scheduledJobsLink": "Scheduled jobs",
     "logsLink": "Logs",
     "unavailableBody": "We could not check the current status. Try again to refresh it.",
     "noLibraries": "No libraries",

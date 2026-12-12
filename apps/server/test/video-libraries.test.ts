@@ -267,7 +267,7 @@ describe("after a restore of the engine", () => {
     await runAfterRestore("video");
 
     expect([...known.keys()]).toEqual([row]);
-    expect(calls.find((call) => call.url === "/video/api/admin/libraries/sync")?.body).toEqual({ ids: [row] });
+    expect(calls.find((call) => call.url === "/video/api/admin/libraries/sync")?.body).toEqual({ ids: [row], sweepByHome: true });
   });
 });
 
@@ -276,7 +276,7 @@ describe("syncing", () => {
     // Started on ready without waiting for it, so it lands a moment later.
     await vi.waitFor(() => {
       const sync = calls.find((call) => call.url === "/video/api/admin/libraries/sync");
-      expect(sync?.body).toEqual({ ids: [] });
+      expect(sync?.body).toEqual({ ids: [], sweepByHome: true });
     });
   });
 });

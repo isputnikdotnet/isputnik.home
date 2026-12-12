@@ -7,6 +7,10 @@ import { seedScheduledJobDefaults, startScheduledJobsWorker } from "./scheduler.
 export async function maintenancePlugin(app: FastifyInstance) {
   registerMaintenanceRoutes(app);
   seedScheduledJobDefaults();
+  // Again once every plugin is in: a module registered after this one (Videos)
+  // brings its jobs through registerScheduledJobs(). Seeding never touches a row
+  // that is already there.
+  app.addHook("onReady", async () => { seedScheduledJobDefaults(); });
   const stopWorker = startScheduledJobsWorker();
   app.addHook("onClose", async () => { stopWorker(); });
 }

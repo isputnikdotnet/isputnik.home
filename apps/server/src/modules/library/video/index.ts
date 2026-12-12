@@ -25,6 +25,7 @@ import { EngineError, engineClient, type EngineTarget } from "./engine.js";
 import { getHouseholdLayout, getProfileLayout, getVideoLayout, resetVideoLayout, saveProfileRows, saveVideoLayout, videoLayoutSchema } from "./home-layout.js";
 import { canReadCollectionRow, registerVideoListRoutes } from "./lists.js";
 import { registerCopyNotices } from "./copy-notices.js";
+import { registerVideoScheduledJobs } from "./scheduled-jobs.js";
 import { VIDEO_ENTITY_TYPES, forgetVideoLibrary, refreshVideoRefs } from "./refs.js";
 import { setSubjectPreparer } from "../../social/subjects.js";
 import { notePlaybackFailed, notePlayResponse } from "./play-log.js";
@@ -81,6 +82,9 @@ export async function videoPlugin(app: FastifyInstance, opts: VideoPluginOptions
     void engine.call("DELETE", `/admin/history/profiles/${encodeURIComponent(id)}`).catch(() => undefined);
   });
 
+  // Infrastructure › Scheduled jobs: Scan video libraries and Tidy the video app.
+  registerVideoScheduledJobs(engine, configured);
+
   const fail = (reply: FastifyReply, err: unknown) => {
     if (err instanceof EngineError || err instanceof VideoLibraryError) return reply.code(err.status).send({ error: err.message });
     throw err;
@@ -90,7 +94,9 @@ export async function videoPlugin(app: FastifyInstance, opts: VideoPluginOptions
   const sync = async () => {
     if (!configured()) return;
     try {
-      await engine.call("POST", "/admin/libraries/sync", { body: { ids: listVideoLibraries().map((row) => row.id) } });
+      // sweepByHome: the engine's daily tidy runs on Scheduled jobs › Tidy the video
+      // app (engine 0.43+; an older one ignores it and keeps its own timer).
+      await engine.call("POST", "/admin/libraries/sync", { body: { ids: listVideoLibraries().map((row) => row.id), sweepByHome: true } });
     } catch (err) {
       app.log.warn({ err }, "Video: could not sync the library list with the video app");
     }

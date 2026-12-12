@@ -1,7 +1,9 @@
 // Recurring maintenance tasks. The set of jobs is fixed at startup: the system jobs
 // are defined here, and each media type brings its own (its library scan, and for
 // the gallery its photo/video/face chores) through the media-type registry
-// (library/shared/media-types.ts) — so this module imports no media type. The
+// (library/shared/media-types.ts), and a feature that is no media type here — Videos,
+// whose libraries live in the video engine — brings its own through
+// registerScheduledJobs() — so this module imports no media type. The
 // scheduled_jobs table only stores per-key state (enabled, schedule, last/next run).
 // Each job ships with a built-in default schedule (enabled + frequency + clock time);
 // those defaults are seeded into the table on startup for any job the admin hasn't
@@ -21,15 +23,16 @@ const KEEP_JOB_LOGS = 100;
 
 // What the job is about, so the admin page can group and colour-code a long list
 // at a glance instead of making you read every label.
-export type ScheduledJobCategory = MediaJobCategory | "system";
+export type ScheduledJobCategory = MediaJobCategory | "videos" | "system";
 
 export interface ScheduledJobDef {
   key: string;
   label: string;
   description: string;
   category: ScheduledJobCategory;
-  // Runs the task and returns a human-readable summary. Throws on failure.
-  run: () => string;
+  // Runs the task and returns a human-readable summary. Throws (or rejects) on
+  // failure. A job that asks a container returns a promise and is awaited.
+  run: () => string | Promise<string>;
   // Built-in defaults, applied when the admin hasn't configured this job yet.
   defaultEnabled: boolean;
   defaultFrequency: Frequency;
@@ -172,7 +175,17 @@ const SYSTEM_DEFINITIONS: ScheduledJobDef[] = [
 // time, never at import — the media types register from their plugins, which the
 // server registers before this one.
 export function definitions(): ScheduledJobDef[] {
-  return [...SYSTEM_DEFINITIONS, ...listMediaTypes().flatMap((mediaType) => mediaType.scheduledJobs ?? [])];
+  return [...SYSTEM_DEFINITIONS, ...listMediaTypes().flatMap((mediaType) => mediaType.scheduledJobs ?? []), ...registered.values()];
+}
+
+// Jobs a module brings that is not a media type (Videos: its libraries are the video
+// engine's). Registered from the module's plugin; maintenance seeds their defaults when
+// the server is ready, so a plugin registered after it is still seeded. A key
+// registered again (tests boot the plugin many times) replaces the earlier one.
+const registered = new Map<string, ScheduledJobDef>();
+
+export function registerScheduledJobs(jobs: ScheduledJobDef[]): void {
+  for (const job of jobs) registered.set(job.key, job);
 }
 
 export type Frequency = "daily" | "weekly" | "monthly";

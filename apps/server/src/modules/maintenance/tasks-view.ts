@@ -251,6 +251,14 @@ export function withNewTaskIds<T>(action: () => T): { result: T; taskIds: string
   return { result, taskIds: [...idsNow()].filter((id) => !before.has(id)) };
 }
 
+/** withNewTaskIds for an action that waits (a scheduled job asking a container). */
+export async function withNewTaskIdsAsync<T>(action: () => Promise<T>): Promise<{ result: T; taskIds: string[] }> {
+  const idsNow = () => new Set((db.prepare("SELECT id FROM jobs").all() as Pick<JobRow, "id">[]).map((row) => row.id));
+  const before = idsNow();
+  const result = await action();
+  return { result, taskIds: [...idsNow()].filter((id) => !before.has(id)) };
+}
+
 // How the finished history may be narrowed. Each facet is optional and they
 // AND together; the in-flight rows above the history are never filtered, since
 // "what is running right now" is the one answer the page must always give.

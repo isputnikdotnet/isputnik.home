@@ -30,7 +30,7 @@ export interface MediaScheduledJob {
   description: string;
   category: MediaJobCategory;
   /** Runs the task and returns a human-readable summary. Throws on failure. */
-  run: () => string;
+  run: () => string | Promise<string>;
   /** Built-in defaults, applied when the admin hasn't configured this job yet. */
   defaultEnabled: boolean;
   defaultFrequency: "daily" | "weekly" | "monthly";

@@ -118,8 +118,8 @@ const TAB_KEYWORDS: Partial<Record<ControlSection, string>> = {
     "задания задача задачи сканирование прогресс очередь выполняется история отменить фоновая работа",
   backup: "restore zip archive download snapshot schedule retention export full minimal quick database copy sqlite " +
     "восстановить архив скачать снимок расписание хранение экспорт резервная копия полная минимальная быстрая копия базы",
-  scheduledJobs: "cron schedule nightly automatic recurring timer " +
-    "расписание ночное автоматическое повторяющееся таймер задания",
+  scheduledJobs: "cron schedule nightly automatic recurring timer scan video libraries rescan new films episodes tidy video app cleanup kept video retention " +
+    "расписание ночное автоматическое повторяющееся таймер задания сканировать видеотеки пересканировать новые фильмы серии навести порядок видеоприложение очистка хранимое видео",
   recycleBin: "trash deleted restore purge retention undelete how long keep days cleanup expiry location folder path custom bin " +
     "корзина удалено восстановить очистить хранение сколько дней очистка истечение расположение папка путь",
   quotes: "quotes quote of the day import pack json wikiquote widget home card sayings " +

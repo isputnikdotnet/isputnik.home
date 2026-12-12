@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { Activity, CheckCircle2, Copy, Database, Film, ImageOff, Images, Library, ListChecks, Map as MapIcon, Power, ScanFace, ScanSearch, ScrollText, Smartphone, Stethoscope, Tags, Users } from "lucide-react";
+import { Activity, CalendarClock, CheckCircle2, Copy, Database, Film, ImageOff, Images, Library, ListChecks, Map as MapIcon, Power, ScanFace, ScanSearch, ScrollText, Smartphone, Stethoscope, Tags, Users } from "lucide-react";
 import { api } from "../../../api";
 import { controlHref, controlHrefFrom, diagnosticsPartHref } from "../../../router";
 import { mapsHref } from "./maps/MapStatusList";
@@ -9,9 +9,9 @@ import { StatTiles, type StatTile } from "../../../shared/StatTiles";
 import { formatNumber } from "../../../shared/dates";
 import { relativeTime } from "../../../shared/relativeTime";
 import { formatBytes } from "../../../shared/utils";
-import { activityHref, librariesHref, logsHref, storageHref, tasksHref } from "../links";
+import { activityHref, librariesHref, logsHref, scheduledJobsHref, storageHref, tasksHref } from "../links";
 import { sectionTitle, type AppKey } from "../nav";
-import { APP_LOG_PREFIXES, APP_TASK_SCOPE, containerRunning } from "../applications";
+import { APP_JOB_CATEGORY, APP_LOG_PREFIXES, APP_TASK_SCOPE, containerRunning } from "../applications";
 import type { OverviewProps } from "./AppOverviews";
 
 // Gallery's Overview, laid out as a Diagnostics part page (owner, 2026-11-19): cards
@@ -207,7 +207,7 @@ export function AppVisibility({ name, menu, access }: {
   );
 }
 
-/** The right-hand column of a workspace's Overview: its events, tasks and logs —
+/** The right-hand column of a workspace's Overview: its events, tasks, scheduled jobs and logs —
  *  each narrowed to this application. No Backup (owner, 2026-11-19): what is backed
  *  up is a server's or a container's, not an application's. */
 export function AppOverviewSide({ app, name }: { app: Exclude<AppKey, "shared">; name: string }) {
@@ -218,6 +218,7 @@ export function AppOverviewSide({ app, name }: { app: Exclude<AppKey, "shared">;
         <GroupedList title={t("control:appSetup.activityTitle")} note={t("control:appSetup.overview.eventsNote", { app: name })}>
           <NavRow icon={<Activity size={17} />} label={t("control:appSetup.activityLink")} href={activityHref({ application: app })} />
           {APP_TASK_SCOPE[app] && <NavRow icon={<ListChecks size={17} />} label={t("control:appSetup.tasksLink")} href={tasksHref({ application: app })} />}
+          {APP_JOB_CATEGORY[app] && <NavRow icon={<CalendarClock size={17} />} label={t("control:appSetup.scheduledJobsLink")} href={scheduledJobsHref({ application: app })} />}
           <NavRow icon={<ScrollText size={17} />} label={t("control:appSetup.logsLink")} href={logsHref({ application: app })} />
           <NavRow icon={<Stethoscope size={17} />} label={sectionTitle("diagnostics")} href={diagnosticsPartHref("home")} />
         </GroupedList>

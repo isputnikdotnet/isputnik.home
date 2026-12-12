@@ -211,8 +211,8 @@ Security & Members until the Dashboard took them in).
 ## Infrastructure
 
 What runs, whether it is connected, and what it has been doing — one page each for
-the whole server. Every application links to Tasks, Logs and Activity already
-narrowed to itself.
+the whole server. Every application links to Tasks, Scheduled jobs, Logs and
+Activity already narrowed to itself.
 
 ### Services
 
@@ -283,8 +283,9 @@ way an application's Overview opens it.
 The recurring work, one row each: scanning each library type for new files, scanning
 new photos for faces, looking for duplicate photos, purging missing photos, cleaning
 task history, purging expired recycle bin items, converting unplayable videos,
-tidying the thumbnail store, and the two backups — full and minimal — that the
-Backup page shows as well.
+tidying the thumbnail store, scanning the video libraries and tidying the video
+app (both are asked of the Video engine, which does the work), and the two
+backups — full and minimal — that the Backup page shows as well.
 Sensible defaults ship enabled, except the two backups, which are off until you
 choose one; the face scan runs after the nightly library scans so the day's new
 photos are already cataloged.
@@ -295,9 +296,11 @@ emptying the bin outright stays a button on the Recycle Bin page, where you can 
 what you're about to lose.
 
 Jobs are grouped by what they look after — the system chores, then the gallery,
-ebooks and audiobooks — one row each, saying how often and when it runs (*Weekly on
+videos, ebooks, audiobooks and documents — one row each, saying how often and when it runs (*Weekly on
 Sunday, 03:30*) and flagging a last run that failed. The switch at the end of a row
-turns that job on or off right there.
+turns that job on or off right there. **Application** narrows the list to one
+application's jobs, the way **Scheduled jobs** on an application's Overview opens
+it; the system chores belong to none, so they are left out while it is set.
 
 The rest of the row opens the job: what it does, its switch, **Repeat**, **Day** and
 **Time**, when it last ran and what it reported, when it runs next, and **Run now**.
@@ -591,7 +594,7 @@ list. Under them: **Visibility & access** — whether it is in the menu, and who
 use it (**Manage libraries** where each library decides); **Features**, each with
 whether it is on; and **Organize** or **Tools**, its own pages and the shared lists
 it is sorted by. Beside them, **Activity & troubleshooting** opens Activity, Tasks,
-Logs and Diagnostics showing that application only. An application has no Organize
+Scheduled jobs, Logs and Diagnostics showing that application only. An application has no Organize
 tab: those pages open from its Overview and keep it selected. Backups are not an
 application's: each server and container has its own, on Infrastructure → Services.
 
@@ -623,8 +626,8 @@ Every application opens on Overview:
 - **Manage** — access and Backup. Videos and Games open their own
   backup details; other applications open Home backups. Original media files need
   their own backup.
-- **Activity & troubleshooting** — Infrastructure's Activity, Tasks and Logs, opened
-  already narrowed to this application.
+- **Activity & troubleshooting** — Infrastructure's Activity, Tasks, Scheduled jobs
+  and Logs, opened already narrowed to this application.
 
 On its other tabs, a line at the top says whether the application is ready, with the
 way back to Overview. Switching tabs keeps one workspace visit in history. Back

@@ -265,6 +265,16 @@ export const APP_TASK_SCOPE: Partial<Record<AppKey, { types: string[]; libraryTy
   documents: { types: ["SCAN_DOCUMENT_LIBRARY", "SCAN_DOCUMENT_TEXT", "MOVE_DOCUMENT_LIBRARY"], libraryType: "document" }
 };
 
+/** Its rows on Scheduled jobs: the server's job category (modules/maintenance). The
+ *  System jobs belong to no application, so a filtered page leaves them out. */
+export const APP_JOB_CATEGORY: Partial<Record<AppKey, "gallery" | "videos" | "ebooks" | "audiobooks" | "documents">> = {
+  gallery: "gallery",
+  videos: "videos",
+  ebooks: "ebooks",
+  audiobooks: "audiobooks",
+  documents: "documents"
+};
+
 /** ?application= as an application the page can filter by, or "". */
 export function applicationParam(value: string | null, map: Partial<Record<AppKey, unknown>>): AppKey | "" {
   // Own keys only: `in` would also take "toString" and the rest of the prototype.

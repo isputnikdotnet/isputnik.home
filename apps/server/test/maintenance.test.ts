@@ -7,7 +7,7 @@ import {
   processDueScheduledJobs,
   seedScheduledJobDefaults
 } from "../src/modules/maintenance/scheduler.js";
-import { listTasks, withNewTaskIds } from "../src/modules/maintenance/tasks-view.js";
+import { listTasks, withNewTaskIdsAsync } from "../src/modules/maintenance/tasks-view.js";
 import { makeUser, makeLibrary } from "./helpers/seed.js";
 import "./helpers/media-types.js";
 
@@ -28,7 +28,7 @@ function insertJob(id: string, status: "completed" | "failed" | "pending" | "run
 }
 
 describe("scheduled jobs registry", () => {
-  it("ships every job enabled by default with its clock-time schedule and a future next run", () => {
+  it("ships every job enabled by default with its clock-time schedule and a future next run", async () => {
     const jobs = listScheduledJobs();
     expect(jobs.map((j) => j.key).sort()).toEqual([
       "backup_full",
@@ -70,7 +70,7 @@ describe("scheduled jobs registry", () => {
     }
   });
 
-  it("prunes activity and sign-in history older than the retention window, and nothing newer", () => {
+  it("prunes activity and sign-in history older than the retention window, and nothing newer", async () => {
     db.prepare("DELETE FROM activity_logs").run();
     db.prepare("DELETE FROM login_attempts").run();
     const old = new Date(Date.now() - 400 * 86_400_000).toISOString();
@@ -79,20 +79,20 @@ describe("scheduled jobs registry", () => {
       db.prepare("INSERT INTO activity_logs (id, event, detail, ip_address, created_at) VALUES (?, 'auth.login', 'x', '203.0.113.9', ?)").run(id, at);
       db.prepare("INSERT INTO login_attempts (id, email, ip_address, created_at) VALUES (?, 'a@b.c', '203.0.113.9', ?)").run(id, at);
     }
-    const job = runScheduledJob("prune_activity_log", null);
+    const job = await runScheduledJob("prune_activity_log", null);
     expect(job).not.toBeNull();
     expect((db.prepare("SELECT id FROM activity_logs WHERE id IN ('old','recent')").all() as { id: string }[]).map((r) => r.id)).toEqual(["recent"]);
     expect((db.prepare("SELECT id FROM login_attempts").all() as { id: string }[]).map((r) => r.id)).toEqual(["recent"]);
   });
 
-  it("returns null for an unknown key", () => {
+  it("returns null for an unknown key", async () => {
     expect(configureScheduledJob("nope", true, { frequency: "daily" }, null)).toBeNull();
-    expect(runScheduledJob("nope", null)).toBeNull();
+    expect(await runScheduledJob("nope", null)).toBeNull();
   });
 
   // The admin page lists them in this order, so the library scans sit together
   // rather than being scattered among the housekeeping jobs.
-  it("lists jobs grouped by category, then by name", () => {
+  it("lists jobs grouped by category, then by name", async () => {
     const jobs = listScheduledJobs();
     expect(jobs.map((j) => j.category)).toEqual([
       "audiobooks", "ebooks", "gallery", "gallery", "gallery", "gallery", "gallery", "system", "system", "system", "system", "system", "system"
@@ -107,7 +107,7 @@ describe("scheduled jobs registry", () => {
   });
 
   // The page groups and colour-codes the list by this, so every job needs one.
-  it("gives every job a category", () => {
+  it("gives every job a category", async () => {
     const byKey = Object.fromEntries(listScheduledJobs().map((j) => [j.key, j.category]));
     expect(byKey).toEqual({
       backup_full: "system",
@@ -126,7 +126,7 @@ describe("scheduled jobs registry", () => {
     });
   });
 
-  it("seeding writes default rows the worker can see, without overriding admin choices", () => {
+  it("seeding writes default rows the worker can see, without overriding admin choices", async () => {
     // Admin has already turned one job off; the others were never configured.
     configureScheduledJob("purge_expired_trash", false, { frequency: "weekly" }, null);
     seedScheduledJobDefaults();
@@ -153,7 +153,7 @@ describe("scheduled jobs registry", () => {
     expect(rows.find((r) => r.key === "purge_expired_trash")!.enabled).toBe(0);
   });
 
-  it("seeding gives nightly library scans a persisted random quiet-hours time", () => {
+  it("seeding gives nightly library scans a persisted random quiet-hours time", async () => {
     seedScheduledJobDefaults();
 
     const scanKeys = ["scan_audiobook_libraries", "scan_ebook_libraries", "scan_gallery_libraries"];
@@ -171,7 +171,7 @@ describe("scheduled jobs registry", () => {
 });
 
 describe("configuring a scheduled job", () => {
-  it("enabling sets a future next run; disabling clears it", () => {
+  it("enabling sets a future next run; disabling clears it", async () => {
     const enabled = configureScheduledJob("cleanup_job_logs", true, { frequency: "weekly" }, null);
     expect(enabled?.enabled).toBe(true);
     expect(enabled?.frequency).toBe("weekly");
@@ -183,7 +183,7 @@ describe("configuring a scheduled job", () => {
     expect(disabled?.nextRunAt).toBeNull();
   });
 
-  it("stores a chosen day and time, and omitted fields keep their current value", () => {
+  it("stores a chosen day and time, and omitted fields keep their current value", async () => {
     const job = configureScheduledJob(
       "cleanup_job_logs",
       true,
@@ -197,7 +197,7 @@ describe("configuring a scheduled job", () => {
     expect(again).toMatchObject({ dayOfWeek: 3, time: "06:15" });
   });
 
-  it("a weekly job's next run lands on the chosen weekday at the chosen time", () => {
+  it("a weekly job's next run lands on the chosen weekday at the chosen time", async () => {
     const job = configureScheduledJob(
       "cleanup_job_logs",
       true,
@@ -213,7 +213,7 @@ describe("configuring a scheduled job", () => {
     expect(next.getTime() - Date.now()).toBeLessThanOrEqual(7 * 24 * 3600 * 1000);
   });
 
-  it("a monthly job's next run lands on the chosen day of month", () => {
+  it("a monthly job's next run lands on the chosen day of month", async () => {
     const job = configureScheduledJob(
       "purge_expired_trash",
       true,
@@ -226,7 +226,7 @@ describe("configuring a scheduled job", () => {
     expect(next.getHours()).toBe(2);
   });
 
-  it("a daily job's next run is within 24 hours at the chosen time", () => {
+  it("a daily job's next run is within 24 hours at the chosen time", async () => {
     const job = configureScheduledJob(
       "scan_new_faces",
       true,
@@ -242,14 +242,14 @@ describe("configuring a scheduled job", () => {
 });
 
 describe("clean task history", () => {
-  it("keeps the newest 100 and deletes older terminal records, never active ones", () => {
+  it("keeps the newest 100 and deletes older terminal records, never active ones", async () => {
     // 120 completed jobs, newest first (j0 is most recent).
     for (let i = 0; i < 120; i++) insertJob(`j${i}`, i % 2 === 0 ? "completed" : "failed", i + 10);
     // Two active jobs that are older than everything — must survive regardless.
     insertJob("run-old", "running", 5000);
     insertJob("pend-old", "pending", 6000);
 
-    const result = runScheduledJob("cleanup_job_logs", null);
+    const result = await runScheduledJob("cleanup_job_logs", null);
     expect(result?.lastStatus).toBe("success");
 
     const remaining = db.prepare("SELECT id, status FROM jobs").all() as { id: string; status: string }[];
@@ -262,9 +262,9 @@ describe("clean task history", () => {
     expect(remaining.some((r) => r.id === "j0")).toBe(true);
   });
 
-  it("records the count in the run message", () => {
+  it("records the count in the run message", async () => {
     for (let i = 0; i < 105; i++) insertJob(`c${i}`, "completed", i + 1);
-    const result = runScheduledJob("cleanup_job_logs", null);
+    const result = await runScheduledJob("cleanup_job_logs", null);
     expect(result?.lastMessage).toContain("Removed 5 old job records");
   });
 });
@@ -285,23 +285,23 @@ describe("purge expired recycle bin items", () => {
     else statement.run(...args, shift);
   }
 
-  it("leaves items that are still inside their retention window", () => {
+  it("leaves items that are still inside their retention window", async () => {
     trashRow("a", "+10 days");
     trashRow("b", null); // keep for ever
 
-    const result = runScheduledJob("purge_expired_trash", null);
+    const result = await runScheduledJob("purge_expired_trash", null);
     expect(result?.lastStatus).toBe("success");
     expect(result?.lastMessage).toContain("Nothing in the recycle bin has outlived");
     expect((db.prepare("SELECT COUNT(*) AS n FROM trashed_items").get() as { n: number }).n).toBe(2);
   });
 
-  it("reports the ones it could not reach rather than dropping their rows", () => {
+  it("reports the ones it could not reach rather than dropping their rows", async () => {
     // The source volume in these rows does not exist, which is how an offline disk
     // looks — the files must not be orphaned, so the rows stay and are retried.
     trashRow("a", "-1 day");
     trashRow("b", "+10 days");
 
-    const result = runScheduledJob("purge_expired_trash", null);
+    const result = await runScheduledJob("purge_expired_trash", null);
     expect(result?.lastStatus).toBe("success");
     expect(result?.lastMessage).toContain("Purged 0 of 1 expired item");
     expect((db.prepare("SELECT COUNT(*) AS n FROM trashed_items").get() as { n: number }).n).toBe(2);
@@ -311,12 +311,12 @@ describe("purge expired recycle bin items", () => {
 // What the admin page's "Run now" follows: most jobs only queue the real work, so
 // the run has to report the tasks it created for the page to know when it's done.
 describe("tasks created by a manual run", () => {
-  it("names the queue entries a scan job created", () => {
+  it("names the queue entries a scan job created", async () => {
     makeUser("admin", "admin");
     makeLibrary("ab1", { createdBy: "admin", type: "audiobook" });
     makeLibrary("ab2", { createdBy: "admin", type: "audiobook" });
 
-    const { result, taskIds } = withNewTaskIds(() => runScheduledJob("scan_audiobook_libraries", null));
+    const { result, taskIds } = await withNewTaskIdsAsync(() => runScheduledJob("scan_audiobook_libraries", null));
     expect(result?.lastStatus).toBe("success");
 
     const queued = (db.prepare("SELECT id FROM jobs").all() as { id: string }[]).map((row) => row.id);
@@ -324,42 +324,42 @@ describe("tasks created by a manual run", () => {
     expect(taskIds).toHaveLength(2);
   });
 
-  it("reports none for a job that does its work inline", () => {
+  it("reports none for a job that does its work inline", async () => {
     db.prepare(
       "INSERT INTO trashed_items (id, library_id, library_type, library_name, source_path, title, origin_path, trash_path) VALUES ('t1', 'lib', 'audiobook', 'Lib', '/nope/src', 'Item', '/nope/src/item', '.trash/tok')"
     ).run();
-    const { result, taskIds } = withNewTaskIds(() => runScheduledJob("purge_expired_trash", null));
+    const { result, taskIds } = await withNewTaskIdsAsync(() => runScheduledJob("purge_expired_trash", null));
     expect(result?.lastStatus).toBe("success");
     expect(taskIds).toEqual([]);
   });
 
-  it("ignores task rows that already existed", () => {
+  it("ignores task rows that already existed", async () => {
     insertJob("older", "completed", 60);
     makeUser("admin", "admin");
     makeLibrary("ab1", { createdBy: "admin", type: "audiobook" });
 
-    const { taskIds } = withNewTaskIds(() => runScheduledJob("scan_audiobook_libraries", null));
+    const { taskIds } = await withNewTaskIdsAsync(() => runScheduledJob("scan_audiobook_libraries", null));
     expect(taskIds).toHaveLength(1);
     expect(taskIds).not.toContain("older");
   });
 });
 
 describe("nightly library scans", () => {
-  it("reports nothing to scan when no libraries of the type exist", () => {
-    const result = runScheduledJob("scan_audiobook_libraries", null);
+  it("reports nothing to scan when no libraries of the type exist", async () => {
+    const result = await runScheduledJob("scan_audiobook_libraries", null);
     expect(result?.lastStatus).toBe("success");
     expect(result?.lastMessage).toContain("No audiobook libraries exist");
     expect((db.prepare("SELECT COUNT(*) AS n FROM jobs").get() as { n: number }).n).toBe(0);
   });
 
-  it("queues a scan for every idle library of its type, skipping ones mid-scan", () => {
+  it("queues a scan for every idle library of its type, skipping ones mid-scan", async () => {
     makeUser("admin", "admin");
     makeLibrary("ab1", { createdBy: "admin", type: "audiobook" });
     makeLibrary("ab2", { createdBy: "admin", type: "audiobook" });
     makeLibrary("eb1", { createdBy: "admin", type: "ebook" });
     db.prepare("UPDATE libraries SET scan_status = 'scanning' WHERE id = 'ab2'").run();
 
-    const result = runScheduledJob("scan_audiobook_libraries", null);
+    const result = await runScheduledJob("scan_audiobook_libraries", null);
     expect(result?.lastStatus).toBe("success");
     expect(result?.lastMessage).toContain("Queued a scan for 1 library");
     expect(result?.lastMessage).toContain("1 already scanning");
@@ -371,29 +371,29 @@ describe("nightly library scans", () => {
     expect(JSON.parse(queued[0].payload).libraryId).toBe("ab1");
   });
 
-  it("each media type's job queues its own scanner's jobs", () => {
+  it("each media type's job queues its own scanner's jobs", async () => {
     makeUser("admin", "admin");
     makeLibrary("eb", { createdBy: "admin", type: "ebook" });
     makeLibrary("ph", { createdBy: "admin", type: "gallery" });
 
-    expect(runScheduledJob("scan_ebook_libraries", null)?.lastStatus).toBe("success");
-    expect(runScheduledJob("scan_gallery_libraries", null)?.lastStatus).toBe("success");
+    expect((await runScheduledJob("scan_ebook_libraries", null))?.lastStatus).toBe("success");
+    expect((await runScheduledJob("scan_gallery_libraries", null))?.lastStatus).toBe("success");
 
     const types = (db.prepare("SELECT type FROM jobs ORDER BY type").all() as { type: string }[]).map((r) => r.type);
     expect(types).toEqual(["SCAN_EBOOK_LIBRARY", "SCAN_GALLERY_LIBRARY"]);
   });
 
-  it("skips scheduled scans while a library or face task is already running", () => {
+  it("skips scheduled scans while a library or face task is already running", async () => {
     makeUser("admin", "admin");
     makeLibrary("ab1", { createdBy: "admin", type: "audiobook" });
     // A running library/face job holds the one-at-a-time lock (libraryJobRunning());
     // both the library-scan and face-scan schedules must skip rather than pile on.
     db.prepare("INSERT INTO jobs (id, type, payload, status) VALUES ('busy', 'SCAN_GALLERY_FACES', '{}', 'running')").run();
 
-    const lib = runScheduledJob("scan_audiobook_libraries", null);
+    const lib = await runScheduledJob("scan_audiobook_libraries", null);
     expect(lib?.lastStatus).toBe("success");
     expect(lib?.lastMessage).toContain("Skipped");
-    const faces = runScheduledJob("scan_new_faces", null);
+    const faces = await runScheduledJob("scan_new_faces", null);
     expect(faces?.lastMessage).toContain("Skipped");
 
     // Nothing new was queued — only the pre-existing running job remains.
@@ -408,7 +408,7 @@ describe("tasks view", () => {
     ).run(id, type, JSON.stringify(payload), status, `-${secondsAgo} seconds`);
   }
 
-  it("exposes startedAt (when the job began running), distinct from createdAt", () => {
+  it("exposes startedAt (when the job began running), distinct from createdAt", async () => {
     db.prepare(`
       INSERT INTO jobs (id, type, payload, status, created_at, started_at, completed_at)
       VALUES ('j', 'SCAN_EBOOK_LIBRARY', '{}', 'completed',
@@ -425,7 +425,7 @@ describe("tasks view", () => {
 
   // Control panel v2: "Gallery tasks" — its job types, or any job on a gallery
   // library — applies to the tasks in flight as well as the history.
-  it("narrows to one application by job type or library type, active tasks too", () => {
+  it("narrows to one application by job type or library type, active tasks too", async () => {
     makeUser("boss", "admin");
     makeLibrary("photos", { createdBy: "boss", type: "gallery" });
     makeLibrary("books", { createdBy: "boss", type: "ebook" });
@@ -448,7 +448,7 @@ describe("tasks view", () => {
     expect(junk.jobs).toHaveLength(5);
   });
 
-  it("lists active tasks first (oldest first), then finished ones newest first", () => {
+  it("lists active tasks first (oldest first), then finished ones newest first", async () => {
     insertTask("done-old", "SCAN_EBOOK_LIBRARY", "completed", { result: { books: 3 } }, 300);
     insertTask("done-new", "SCAN_EBOOK_LIBRARY", "completed", { result: { books: 7 } }, 100);
     insertTask("run-1", "SCAN_AUDIOBOOK_LIBRARY", "running", {}, 200);
@@ -458,7 +458,7 @@ describe("tasks view", () => {
     expect(ids).toEqual(["run-1", "pend-1", "done-new", "done-old"]);
   });
 
-  it("pages the finished history while always returning every active task", () => {
+  it("pages the finished history while always returning every active task", async () => {
     for (let i = 0; i < 5; i++) insertTask(`done-${i}`, "SCAN_EBOOK_LIBRARY", "completed", {}, 100 + i);
     insertTask("run-1", "SCAN_AUDIOBOOK_LIBRARY", "running", {}, 500);
 
@@ -473,7 +473,7 @@ describe("tasks view", () => {
     expect(listTasks(99, 2).page).toBe(3);
   });
 
-  it("narrows the finished history by outcome, kind and library, never the active rows", () => {
+  it("narrows the finished history by outcome, kind and library, never the active rows", async () => {
     const owner = makeUser('owner', 'admin');
     makeLibrary('lib-a', { createdBy: owner, type: 'ebook' });
     makeLibrary('lib-b', { createdBy: owner, type: 'ebook' });
@@ -501,7 +501,7 @@ describe("tasks view", () => {
     expect(all.summary.lastFinished?.id).toBe("ok-a");
   });
 
-  it("normalizes each job type's progress shape into processed/total with a unit and ETA", () => {
+  it("normalizes each job type's progress shape into processed/total with a unit and ETA", async () => {
     const startedAt = new Date(Date.now() - 60_000).toISOString();
     insertTask("ab", "SCAN_AUDIOBOOK_LIBRARY", "running", { progress: { booksProcessed: 3, booksTotal: 12 } }, 10);
     insertTask("ab2", "SCAN_AUDIOBOOK_LIBRARY", "running", { progress: { booksProcessed: 12, booksTotal: 12, authorsProcessed: 1, authorsTotal: 4 } }, 9);
@@ -531,7 +531,7 @@ describe("tasks view", () => {
     expect(byId.ab.progress!.etaSeconds).toBeGreaterThan(0);
   });
 
-  it("exposes batch numbering for pre-queued batch groups, hiding it for single jobs", () => {
+  it("exposes batch numbering for pre-queued batch groups, hiding it for single jobs", async () => {
     insertTask("b2", "SCAN_GALLERY_FACES", "pending", { libraryId: "L", batch: 2, batches: 5 }, 10);
     insertTask("solo", "SCAN_GALLERY_FACES", "pending", { libraryId: "L", batch: 1, batches: 1 }, 9);
     insertTask("plain", "SCAN_EBOOK_LIBRARY", "pending", { libraryId: "L" }, 8);
@@ -542,7 +542,7 @@ describe("tasks view", () => {
     expect(byId.plain.batch).toBeNull();
   });
 
-  it("summarizes each job type's result shape, exposing skipped-book details", () => {
+  it("summarizes each job type's result shape, exposing skipped-book details", async () => {
     insertTask("ab", "SCAN_AUDIOBOOK_LIBRARY", "completed", { result: { discoveredBooks: 5, discoveredFiles: 60, bookErrors: ["a", "b"] } }, 10);
     insertTask("eb", "SCAN_EBOOK_LIBRARY", "completed", { result: { books: 1 } }, 9);
     insertTask("ph", "SCAN_GALLERY_LIBRARY", "completed", { result: { assets: 42 } }, 8);
@@ -566,12 +566,12 @@ describe("tasks view", () => {
 });
 
 describe("due-job worker", () => {
-  it("runs an enabled job once due and rolls the next run forward", () => {
+  it("runs an enabled job once due and rolls the next run forward", async () => {
     configureScheduledJob("cleanup_job_logs", true, { frequency: "weekly" }, null);
     // Force it due.
     db.prepare("UPDATE scheduled_jobs SET next_run_at = strftime('%Y-%m-%dT%H:%M:%fZ','now','-1 hour') WHERE key = 'cleanup_job_logs'").run();
 
-    processDueScheduledJobs();
+    await processDueScheduledJobs();
 
     const [job] = listScheduledJobs().filter((j) => j.key === "cleanup_job_logs");
     expect(job.lastRunAt).not.toBeNull();
@@ -579,9 +579,9 @@ describe("due-job worker", () => {
     expect(new Date(job.nextRunAt!).getTime()).toBeGreaterThan(Date.now());
   });
 
-  it("leaves disabled jobs untouched", () => {
+  it("leaves disabled jobs untouched", async () => {
     configureScheduledJob("purge_expired_trash", false, { frequency: "weekly" }, null);
-    processDueScheduledJobs();
+    await processDueScheduledJobs();
     const [job] = listScheduledJobs().filter((j) => j.key === "purge_expired_trash");
     expect(job.lastRunAt).toBeNull();
   });
@@ -612,17 +612,17 @@ describe("tasks view flags stuck work and explains a held queue", () => {
 
   const taskById = (id: string) => listTasks().jobs.find((task) => task.id === id)!;
 
-  it("leaves a task that is reporting progress alone, however long it has run", () => {
+  it("leaves a task that is reporting progress alone, however long it has run", async () => {
     runningTask("busy", "SCAN_GALLERY_LIBRARY", { startedSecondsAgo: 4 * 3600, progressSecondsAgo: 3 });
     expect(taskById("busy").stalledSeconds).toBeNull();
   });
 
-  it("flags a running task whose progress stopped moving", () => {
+  it("flags a running task whose progress stopped moving", async () => {
     runningTask("wedged", "SCAN_GALLERY_LIBRARY", { startedSecondsAgo: 3 * 3600, progressSecondsAgo: 40 * 60 });
     expect(taskById("wedged").stalledSeconds).toBeGreaterThan(39 * 60);
   });
 
-  it("judges a task that never reported progress by when it was claimed", () => {
+  it("judges a task that never reported progress by when it was claimed", async () => {
     runningTask("silent", "SCAN_GALLERY_LIBRARY", { startedSecondsAgo: 40 * 60 });
     expect(taskById("silent").stalledSeconds).toBeGreaterThan(39 * 60);
     // Freshly claimed and still quiet is normal, not stuck.
@@ -630,7 +630,7 @@ describe("tasks view flags stuck work and explains a held queue", () => {
     expect(taskById("young").stalledSeconds).toBeNull();
   });
 
-  it("gives ffmpeg work a wider window than a catalog scan", () => {
+  it("gives ffmpeg work a wider window than a catalog scan", async () => {
     // One long video can hold the encoder well past the scan threshold without
     // anything being wrong, so the same silence means different things per type.
     runningTask("scan", "SCAN_GALLERY_LIBRARY", { startedSecondsAgo: 3600, progressSecondsAgo: 20 * 60 });
@@ -639,14 +639,14 @@ describe("tasks view flags stuck work and explains a held queue", () => {
     expect(taskById("encode").stalledSeconds).toBeNull();
   });
 
-  it("never flags a task that is not running", () => {
+  it("never flags a task that is not running", async () => {
     insertTask("queued", "SCAN_GALLERY_LIBRARY", "pending", {}, 10 * 3600);
     insertTask("old-news", "SCAN_GALLERY_LIBRARY", "completed", {}, 10 * 3600);
     expect(taskById("queued").stalledSeconds).toBeNull();
     expect(taskById("old-news").stalledSeconds).toBeNull();
   });
 
-  it("names the job holding the library queue and counts what waits behind it", () => {
+  it("names the job holding the library queue and counts what waits behind it", async () => {
     runningTask("holder", "SCAN_GALLERY_LIBRARY", { startedSecondsAgo: 60, progressSecondsAgo: 2 });
     insertTask("wait-1", "SCAN_AUDIOBOOK_LIBRARY", "pending", {}, 30);
     insertTask("wait-2", "SCAN_GALLERY_FACES", "pending", {}, 20);
@@ -658,7 +658,7 @@ describe("tasks view flags stuck work and explains a held queue", () => {
     expect(queue.waiting).toBe(2);
   });
 
-  it("reports no holder when the queue is free", () => {
+  it("reports no holder when the queue is free", async () => {
     insertTask("wait-1", "SCAN_GALLERY_LIBRARY", "pending", {}, 30);
     const { queue } = listTasks();
     expect(queue.holder).toBeNull();

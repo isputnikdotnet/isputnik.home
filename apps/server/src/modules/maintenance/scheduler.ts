@@ -133,12 +133,13 @@ function saveConfig(key: string, enabled: boolean, schedule: JobSchedule) {
 
 // Run one job now and record the outcome. When the job is enabled its next run is
 // rolled forward; a disabled job (manual "Run now") keeps its null next run.
-function runJob(def: ScheduledJobDef, trigger: "scheduled" | "manual", actorUserId: string | null): ScheduledJobState {
+async function runJob(def: ScheduledJobDef, trigger: "scheduled" | "manual", actorUserId: string | null): Promise<ScheduledJobState> {
   const before = getState(def.key);
   let status: "success" | "error";
   let message: string;
   try {
-    message = def.run();
+    // Most jobs answer at once; one that asks a container (video) waits for it.
+    message = await def.run();
     status = "success";
   } catch (err) {
     message = err instanceof Error ? err.message : "Job failed";
@@ -213,7 +214,7 @@ export function seedScheduledJobDefaults(): void {
 // Grouped by what the job is about, then by name — the admin page lists them in
 // this order, so the three library scans sit together instead of being scattered
 // among the housekeeping jobs. Media types come before the system chores.
-const CATEGORY_ORDER: ScheduledJobCategory[] = ["audiobooks", "ebooks", "gallery", "documents", "system"];
+const CATEGORY_ORDER: ScheduledJobCategory[] = ["audiobooks", "ebooks", "gallery", "documents", "videos", "system"];
 
 export function listScheduledJobs(): ScheduledJobView[] {
   return definitions().map(view).sort((a, b) =>
@@ -252,10 +253,10 @@ export function configureScheduledJob(
 }
 
 // Run a job immediately. Returns null for an unknown key.
-export function runScheduledJob(key: string, actorUserId: string | null, trigger: "scheduled" | "manual" = "manual"): ScheduledJobView | null {
+export async function runScheduledJob(key: string, actorUserId: string | null, trigger: "scheduled" | "manual" = "manual"): Promise<ScheduledJobView | null> {
   const def = definitions().find((d) => d.key === key);
   if (!def) return null;
-  runJob(def, trigger, actorUserId);
+  await runJob(def, trigger, actorUserId);
   return view(def);
 }
 
@@ -265,22 +266,22 @@ export function runScheduledJob(key: string, actorUserId: string | null, trigger
 // that came due while the server was down.
 const TICK_MS = 5 * 60 * 1000;
 
-export function processDueScheduledJobs() {
+export async function processDueScheduledJobs(): Promise<void> {
   const due = db.prepare(
     "SELECT key FROM scheduled_jobs WHERE enabled = 1 AND next_run_at IS NOT NULL AND next_run_at <= strftime('%Y-%m-%dT%H:%M:%fZ', 'now')"
   ).all() as Pick<DbScheduledJobRow, "key">[];
   for (const { key } of due) {
-    try { runScheduledJob(key, null, "scheduled"); } catch { /* recorded as error; retried next due window */ }
+    try { await runScheduledJob(key, null, "scheduled"); } catch { /* recorded as error; retried next due window */ }
   }
 }
 
 export function startScheduledJobsWorker(): () => void {
   const timer = setInterval(() => {
-    try { processDueScheduledJobs(); } catch { /* swallow; retried next tick */ }
+    processDueScheduledJobs().catch(() => { /* swallow; retried next tick */ });
   }, TICK_MS);
   timer.unref?.();
   const kickoff = setTimeout(() => {
-    try { processDueScheduledJobs(); } catch { /* ignore */ }
+    processDueScheduledJobs().catch(() => { /* ignore */ });
   }, 60 * 1000);
   kickoff.unref?.();
   return () => { clearInterval(timer); clearTimeout(kickoff); };

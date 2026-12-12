@@ -353,7 +353,7 @@ describe("the schedule moved to the Scheduled jobs page", () => {
     const { runScheduledJob } = await import("../src/modules/maintenance/scheduler.js");
     const { backupRunSettled } = await import("../src/modules/backups/index.js");
 
-    const view = runScheduledJob("backup_minimal", null);
+    const view = await runScheduledJob("backup_minimal", null);
     expect(view?.lastStatus).toBe("success");
     expect(view?.lastMessage).toMatch(/Started a minimal backup/);
     await backupRunSettled();

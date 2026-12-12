@@ -50,6 +50,11 @@ export function logsHref(filters: { ip?: string; user?: string; event?: string; 
   return withQuery(controlHref("logs"), filters);
 }
 
+/** Infrastructure › Scheduled jobs, narrowed to one application's jobs (`?application=`). */
+export function scheduledJobsHref(filters: { application?: AppKey } = {}): string {
+  return withQuery(controlHref("scheduledJobs"), filters);
+}
+
 /** Infrastructure › Activity, narrowed to one application (`?application=`). */
 export function activityHref(filters: { application?: AppKey } = {}): string {
   return withQuery(controlHref("activity"), filters);

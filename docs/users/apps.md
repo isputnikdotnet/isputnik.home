@@ -193,6 +193,17 @@ The engine scans the library straight away; its counts and scan state appear on
 the Libraries page. A file still being copied is left for the next scan, so a
 half-copied season is never catalogued as something else.
 
+After that, **Scan video libraries** under **Infrastructure → Scheduled jobs**
+asks the engine to scan every video library once a night, so films and episodes
+copied in during the day turn up by the morning, with their posters and details
+and any episodes **Keep ready** should prepare. **Rescan** on a library's page
+does the same for one library at once. The same page holds **Tidy the video
+app**, at 04:15 to start with: the engine forgets old events, libraries detached
+for over 30 days and records of files that are gone, removes kept video past its
+**Retention**, and works out film sets and cast & crew again. A Video engine older
+than 0.43.0 can't be told when, and tidies itself once a day at the hour it
+started; the job says so until the engine is updated.
+
 Deleting a video library removes its catalog from the engine; your video files
 are never touched. If the engine is down when you delete it, it lets the library
 go on its next sync.
@@ -270,7 +281,7 @@ Then:
   for download may take together. Past it, what was used longest ago goes first.
 - **Retention** — *Never* to start with: kept video stays until the room runs
   out. Set to a number of days, kept video nobody has used for that long is
-  removed, once a day.
+  removed, once a day, by the **Tidy the video app** scheduled job.
 
 Everything saves as you change it; a slider when you let go. Two changes delete
 kept video at once — less room than is in use, and a shorter retention — so those

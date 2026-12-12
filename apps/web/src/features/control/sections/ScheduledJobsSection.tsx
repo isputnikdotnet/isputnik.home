@@ -10,8 +10,12 @@ import { queryPageHref, useQueryPage } from "../../../shared/useQueryPage";
 import { ControlSectionHead } from "../ControlSectionHead";
 import { JobScheduleRows, useScheduleSummary, type JobFrequency, type JobScheduleFields } from "../JobScheduleControls";
 import { formatManagedDate } from "../../../shared/utils";
+import { SelectMenu } from "../../../shared/SelectMenu";
+import { APP_JOB_CATEGORY, applicationParam } from "../applications";
+import { initialParam } from "../links";
+import { appLabel, type AppKey } from "../nav";
 
-type Category = "audiobooks" | "ebooks" | "gallery" | "documents" | "system";
+type Category = "audiobooks" | "ebooks" | "gallery" | "documents" | "videos" | "system";
 
 interface ScheduledJob {
   key: string;
@@ -39,12 +43,13 @@ interface RunState {
   phase: "working" | "done" | "failed";
 }
 
-const CATEGORIES: Category[] = ["system", "gallery", "ebooks", "audiobooks", "documents"];
-const CATEGORY_LABEL_KEYS: Record<Category, "catAudiobooks" | "catEbooks" | "catGallery" | "catDocuments" | "catSystem"> = {
+const CATEGORIES: Category[] = ["system", "gallery", "videos", "ebooks", "audiobooks", "documents"];
+const CATEGORY_LABEL_KEYS: Record<Category, "catAudiobooks" | "catEbooks" | "catGallery" | "catDocuments" | "catVideos" | "catSystem"> = {
   audiobooks: "catAudiobooks",
   ebooks: "catEbooks",
   gallery: "catGallery",
   documents: "catDocuments",
+  videos: "catVideos",
   system: "catSystem"
 };
 
@@ -62,6 +67,23 @@ export function ScheduledJobsSection() {
   const [saving, setSaving] = useState(false);
   const [show, go] = useQueryPage();
   const scheduleSummary = useScheduleSummary();
+  // One application's jobs, from its workspace's Overview (scheduledJobsHref), kept
+  // in the address as it changes so Back and a pasted link land on the same list.
+  const [application, setApplication] = useState<AppKey | "">(() => applicationParam(initialParam("application"), APP_JOB_CATEGORY));
+  useEffect(() => {
+    const query = new URLSearchParams(window.location.search);
+    if (application) query.set("application", application);
+    else query.delete("application");
+    const next = `${window.location.pathname}${query.size ? `?${query}` : ""}`;
+    if (next !== `${window.location.pathname}${window.location.search}`) {
+      window.history.replaceState(window.history.state, "", next);
+    }
+  }, [application, show]);
+  const applicationOptions = [
+    { value: "", label: t("controlAdmin:scheduledJobs.applicationAll") },
+    ...(Object.keys(APP_JOB_CATEGORY) as AppKey[]).map((key) => ({ value: key, label: appLabel(key) }))
+  ];
+  const shownCategories = application ? CATEGORIES.filter((category) => category === APP_JOB_CATEGORY[application]) : CATEGORIES;
 
   const load = useCallback(async () => {
     const payload = await api<{ jobs: ScheduledJob[] }>("/api/scheduled-jobs");
@@ -260,8 +282,16 @@ export function ScheduledJobsSection() {
         <p className="grouped-list-note">
           <Trans i18nKey="scheduledJobs.intro" ns="controlAdmin" components={{ bold: <strong /> }} />
         </p>
+        <div className="task-filter-row">
+          <SelectMenu
+            value={application}
+            options={applicationOptions}
+            label={t("controlAdmin:scheduledJobs.application")}
+            onChange={(value) => setApplication(applicationParam(value, APP_JOB_CATEGORY))}
+          />
+        </div>
         {notices}
-        {CATEGORIES.map((category) => {
+        {shownCategories.map((category) => {
           const inCategory = jobs.filter((job) => job.category === category);
           if (inCategory.length === 0) return null;
           return (

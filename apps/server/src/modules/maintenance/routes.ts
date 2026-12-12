@@ -3,7 +3,7 @@ import { z } from "zod";
 import { db } from "../../db.js";
 import { parseBody, parseQuery } from "../../core/shared.js";
 import { configureScheduledJob, listScheduledJobs, runScheduledJob } from "./scheduler.js";
-import { listTasks, withNewTaskIds } from "./tasks-view.js";
+import { listTasks, withNewTaskIdsAsync } from "./tasks-view.js";
 import type { JobRow } from "../../db/rows.js";
 
 const configSchema = z.object({
@@ -105,7 +105,7 @@ export function registerMaintenanceRoutes(app: FastifyInstance) {
 
   app.post("/api/scheduled-jobs/:key/run", { preHandler: app.requireAdmin }, async (request, reply) => {
     const key = (request.params as { key: string }).key;
-    const { result: job, taskIds } = withNewTaskIds(() => runScheduledJob(key, request.user!.id, "manual"));
+    const { result: job, taskIds } = await withNewTaskIdsAsync(() => runScheduledJob(key, request.user!.id, "manual"));
     if (!job) {
       return reply.code(404).send({ error: "Unknown scheduled job" });
     }
