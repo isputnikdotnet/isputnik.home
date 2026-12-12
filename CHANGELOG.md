@@ -3,6 +3,10 @@
 Every release, newest first. Generated from `apps/server/src/changelog.json` (the same
 text the app shows on its About page) by `npm run changelog` — edit that file, not this one.
 
+## 4.105.1 — The guide covers Photo sharing
+
+- The **Control panel** guide in Help now explains the **Photo sharing** page (who sees photos of whom, by person or by member) and the new **Photos of other people** window on a member's page: adding people by searching, removing several at once, and why people seen through a group are changed on the group.
+
 ## 4.105.0 — Photo sharing at a glance, and a clearer list of whom each member sees
 
 - **Photo sharing** is a new page under Security & Members › User Management: who sees photos of whom, for everyone at once, 25 at a time. Look **by person** (who sees them, how many photos, how many wait for review) or **by member** (how many people and photos each member or group sees), search by name or by who sees them, and filter to people shared, not shared, waiting for review or linked to a member. A person opens the usual Access window; a member opens their own page.

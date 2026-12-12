@@ -1,5 +1,12 @@
 [
   {
+    "version": "4.105.1",
+    "label": "The guide covers Photo sharing",
+    "changes": [
+      "The **Control panel** guide in Help now explains the **Photo sharing** page (who sees photos of whom, by person or by member) and the new **Photos of other people** window on a member's page: adding people by searching, removing several at once, and why people seen through a group are changed on the group."
+    ]
+  },
+  {
     "version": "4.105.0",
     "label": "Photo sharing at a glance, and a clearer list of whom each member sees",
     "changes": [
