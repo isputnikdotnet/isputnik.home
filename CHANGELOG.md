@@ -3,6 +3,13 @@
 Every release, newest first. Generated from `apps/server/src/changelog.json` (the same
 text the app shows on its About page) by `npm run changelog` — edit that file, not this one.
 
+## 4.109.0 — Documents notices sensitive papers
+
+- **Documents points out papers that belong somewhere safer.** A passport, a bank card, bank details, a tax or social number, a medical paper or a list of passwords kept in a **Standard** library is kept as a plain file that anyone with the disk can read. Once a document's text is read, its card now says what it looks like ("Looks like a bank card"), the Documents page counts such papers with **Show them**, and the Filter has **Looks sensitive**, by kind. Papers already in an encrypted library are left alone.
+- **It only suggests.** An open document that looks sensitive offers **Move to an encrypted library** and **Not sensitive**; nothing is moved, hidden or locked by itself. Anyone who may edit a document can say it is not sensitive, and it then stays quiet.
+- **Numbers count only when they add up.** A card number, an IBAN, a passport's machine-readable lines, an ИНН, a СНИЛС or a Russian account number is taken as certain only when its check digits agree, so a receipt full of figures is not mistaken for a card; words alone make a guess. Only the kind of paper is noted, never the number or words that were found, and nothing leaves the server.
+- **On by default, and yours to turn off.** Administrators find **Notice sensitive papers** under **Applications › Documents › Overview**. New documents are checked as they are read; **Check documents for sensitive papers** on **Infrastructure › Scheduled jobs** looks at the ones already there, weekly.
+
 ## 4.108.0 — Videos on Scheduled jobs
 
 - **New films and episodes turn up by themselves.** Until now the video app read a library's folder only when the library was added or someone pressed **Rescan**, so whatever was copied in later stayed out of sight. **Infrastructure › Scheduled jobs** now has **Scan video libraries**, on and nightly to start with, at a quiet hour of its own. Posters and details, and the episodes **Keep ready** should prepare, follow each scan.

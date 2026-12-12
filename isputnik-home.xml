@@ -27,6 +27,12 @@ Beta means your data is looked after: the database migrates itself forward on ev
 
   <Date>1797076800</Date>
   <Changes>
+### 2026.12.12 — 4.109.0 Documents notices sensitive papers
+- **Documents points out papers that belong somewhere safer.** A passport, a bank card, bank details, a tax or social number, a medical paper or a list of passwords kept in a **Standard** library is kept as a plain file that anyone with the disk can read. Once a document's text is read, its card now says what it looks like ("Looks like a bank card"), the Documents page counts such papers with **Show them**, and the Filter has **Looks sensitive**, by kind. Papers already in an encrypted library are left alone.
+- **It only suggests.** An open document that looks sensitive offers **Move to an encrypted library** and **Not sensitive**; nothing is moved, hidden or locked by itself. Anyone who may edit a document can say it is not sensitive, and it then stays quiet.
+- **Numbers count only when they add up.** A card number, an IBAN, a passport's machine-readable lines, an ИНН, a СНИЛС or a Russian account number is taken as certain only when its check digits agree, so a receipt full of figures is not mistaken for a card; words alone make a guess. Only the kind of paper is noted, never the number or words that were found, and nothing leaves the server.
+- **On by default, and yours to turn off.** Administrators find **Notice sensitive papers** under **Applications › Documents › Overview**. New documents are checked as they are read; **Check documents for sensitive papers** on **Infrastructure › Scheduled jobs** looks at the ones already there, weekly.
+
 ### 2026.12.12 — 4.108.0 Videos on Scheduled jobs
 - **New films and episodes turn up by themselves.** Until now the video app read a library's folder only when the library was added or someone pressed **Rescan**, so whatever was copied in later stayed out of sight. **Infrastructure › Scheduled jobs** now has **Scan video libraries**, on and nightly to start with, at a quiet hour of its own. Posters and details, and the episodes **Keep ready** should prepare, follow each scan.
 - **The video app's daily tidy runs at a time you choose.** **Tidy the video app** (04:15 to start with) forgets old events, libraries detached for over 30 days and records of files that are gone, and removes kept video past its **Retention**. Before, it ran at whatever hour the container started. It needs Video engine 0.43.0; an older engine keeps tidying on its own, and the job says to update it.
@@ -48,9 +54,6 @@ Beta means your data is looked after: the database migrates itself forward on ev
 - Opened from outside the home network, **Documents** now says documents open only at home, to whoever has some there. Before, it said "No documents yet".
 - The classic sidebar now has a **Documents** entry wherever there is a document library to open. Before, documents could only be reached by their address in that layout.
 - The **Owners may use face recognition** setting under Gallery › Device Sync › Personal libraries has an icon, like its neighbours.
-
-### 2026.12.11 — 4.105.1 The guide covers Photo sharing
-- The **Control panel** guide in Help now explains the **Photo sharing** page (who sees photos of whom, by person or by member) and the new **Photos of other people** window on a member's page: adding people by searching, removing several at once, and why people seen through a group are changed on the group.
   </Changes>
 
   <Category>MediaApp:Books MediaServer:Books MediaApp:Other</Category>
