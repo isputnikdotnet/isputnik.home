@@ -3,6 +3,15 @@
 Every release, newest first. Generated from `apps/server/src/changelog.json` (the same
 text the app shows on its About page) by `npm run changelog` — edit that file, not this one.
 
+## 4.106.0 — A tidier document page, and Documents that say why they are away
+
+- A document's panel is now a row of tabs: **Details**, **Access**, **Keep**, **File** and, for administrators, **Activity**. Before, security, retention, file information and the extracted text were folded under the details, where on a tablet you had to scroll to find them. Unsaved changes keep **Save** in reach on whichever tab you are on.
+- On a tablet the panel now stays beside the document instead of dropping below it. Phones still show the page first and the details under it.
+- The **OCR** badge on a document is now the **Read again** button for whoever may edit it, and Read again has left the ⋯ menu. After reading again, the page shows the new text by itself when it is ready. Before, it stayed on Waiting until you reloaded it.
+- Opened from outside the home network, **Documents** now says documents open only at home, to whoever has some there. Before, it said "No documents yet".
+- The classic sidebar now has a **Documents** entry wherever there is a document library to open. Before, documents could only be reached by their address in that layout.
+- The **Owners may use face recognition** setting under Gallery › Device Sync › Personal libraries has an icon, like its neighbours.
+
 ## 4.105.1 — The guide covers Photo sharing
 
 - The **Control panel** guide in Help now explains the **Photo sharing** page (who sees photos of whom, by person or by member) and the new **Photos of other people** window on a member's page: adding people by searching, removing several at once, and why people seen through a group are changed on the group.

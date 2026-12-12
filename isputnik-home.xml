@@ -27,7 +27,15 @@ Beta means your data is looked after: the database migrates itself forward on ev
 
   <Date>1797076800</Date>
   <Changes>
-### 2026.12.12 — 4.105.1 The guide covers Photo sharing
+### 2026.12.12 — 4.106.0 A tidier document page, and Documents that say why they are away
+- A document's panel is now a row of tabs: **Details**, **Access**, **Keep**, **File** and, for administrators, **Activity**. Before, security, retention, file information and the extracted text were folded under the details, where on a tablet you had to scroll to find them. Unsaved changes keep **Save** in reach on whichever tab you are on.
+- On a tablet the panel now stays beside the document instead of dropping below it. Phones still show the page first and the details under it.
+- The **OCR** badge on a document is now the **Read again** button for whoever may edit it, and Read again has left the ⋯ menu. After reading again, the page shows the new text by itself when it is ready. Before, it stayed on Waiting until you reloaded it.
+- Opened from outside the home network, **Documents** now says documents open only at home, to whoever has some there. Before, it said "No documents yet".
+- The classic sidebar now has a **Documents** entry wherever there is a document library to open. Before, documents could only be reached by their address in that layout.
+- The **Owners may use face recognition** setting under Gallery › Device Sync › Personal libraries has an icon, like its neighbours.
+
+### 2026.12.11 — 4.105.1 The guide covers Photo sharing
 - The **Control panel** guide in Help now explains the **Photo sharing** page (who sees photos of whom, by person or by member) and the new **Photos of other people** window on a member's page: adding people by searching, removing several at once, and why people seen through a group are changed on the group.
 
 ### 2026.12.11 — 4.105.0 Photo sharing at a glance, and a clearer list of whom each member sees
@@ -42,13 +50,6 @@ Beta means your data is looked after: the database migrates itself forward on ev
 
 ### 2026.12.11 — 4.103.1 Clearer wording for the libraries a phone checks
 - **Skip libraries…** on a phone’s card is now **Check libraries…**. The old name read as if a ticked library were skipped, when the phone does the opposite: before saving a photo it checks the ticked libraries, and saves nothing again that is already in one of them. The card now says *Checks … before saving*.
-
-### 2026.12.11 — 4.103.0 Duplicate cleanup for everyone who manages a photo library
-- **Duplicate cleanup is no longer only an administrator’s tool.** Anyone who manages a photo library can now run it over the libraries they manage, including their own personal library: compare the copies side by side and decide what goes. Members who aren’t administrators open it from **Gallery › Find duplicates**. Until now a personal library was never compared at all, so an old phone history that became one couldn’t be cleaned up.
-- **What a cleanup finds is yours.** Everyone has their own cleanup, and only they see its results. An administrator sees that others are running and can cancel one, but can open it only when every library in it is one they could have chosen themselves — never a cleanup over someone’s personal library. Each Photo Inbox check now runs on its own instead of waiting for someone’s cleanup to finish.
-- **Turn your personal library into a Public or Private library.** **Profile › My library › Convert library…** makes it an ordinary library — for an old phone history you’d like to share or have an administrator clean up. Only you can do it. Your phones keep backing up, into a new, empty personal library, and skip every photo already in the converted one.
-- **Choose what each phone skips.** **Skip libraries…** on a phone’s card lets you tick the Public and Private libraries you can open; a photo already in one of them isn’t stored again in My library. Until now only an administrator could link a phone this way.
-- The **Copies in family libraries** page from 4.102.0 is gone: Duplicate cleanup does the same, with a side-by-side look before anything is deleted.
   </Changes>
 
   <Category>MediaApp:Books MediaServer:Books MediaApp:Other</Category>

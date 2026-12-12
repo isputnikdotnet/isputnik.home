@@ -1,5 +1,17 @@
 [
   {
+    "version": "4.106.0",
+    "label": "A tidier document page, and Documents that say why they are away",
+    "changes": [
+      "A document's panel is now a row of tabs: **Details**, **Access**, **Keep**, **File** and, for administrators, **Activity**. Before, security, retention, file information and the extracted text were folded under the details, where on a tablet you had to scroll to find them. Unsaved changes keep **Save** in reach on whichever tab you are on.",
+      "On a tablet the panel now stays beside the document instead of dropping below it. Phones still show the page first and the details under it.",
+      "The **OCR** badge on a document is now the **Read again** button for whoever may edit it, and Read again has left the ⋯ menu. After reading again, the page shows the new text by itself when it is ready. Before, it stayed on Waiting until you reloaded it.",
+      "Opened from outside the home network, **Documents** now says documents open only at home, to whoever has some there. Before, it said \"No documents yet\".",
+      "The classic sidebar now has a **Documents** entry wherever there is a document library to open. Before, documents could only be reached by their address in that layout.",
+      "The **Owners may use face recognition** setting under Gallery › Device Sync › Personal libraries has an icon, like its neighbours."
+    ]
+  },
+  {
     "version": "4.105.1",
     "label": "The guide covers Photo sharing",
     "changes": [
