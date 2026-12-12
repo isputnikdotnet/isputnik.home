@@ -1,6 +1,14 @@
 # Sensitive information plan
 
-*2026-12-12. Status: proposed, nothing built. Open questions for the owner at the end.*
+*2026-12-12. Status: proposed, nothing built. Owner's decisions below; one question still open at the end.*
+
+## Decisions (owner, 2026-12-12)
+
+| Question | Decision |
+|---|---|
+| On by default? | **On.** It runs only on this server, and it only suggests. The feature rows under Documents and Gallery can switch it off. |
+| Sharing | **Warn only.** A `checked` finding asks before sharing, and **Share anyway** always works. Nothing is ever refused. |
+| Who may dismiss | **Anyone who can edit the item** may mark it "Not sensitive". |
 
 A passport photographed for a form, a bank card snapped to read its number, a
 scan of a medical letter: such papers end up among ordinary photos, or in a
@@ -74,8 +82,8 @@ the sharing warning in phase 3.
   never counted on a page that includes items the person cannot open, never
   shown in search results to someone without access, and never sent to guests.
 - **"Not sensitive"** on an item dismisses its findings for good, until the
-  detector version changes the kinds it knows. Dismissing is per item, and a
-  person who can edit the item may do it.
+  detector version changes the kinds it knows. Dismissing is per item, and any
+  person who can edit the item may do it (owner, 2026-12-12).
 - **Backups:** the findings follow their database: in the main backup for
   Gallery, in the documents database for Documents. A personal document
   library's text is kept out of backups (documents plan), and so are its findings.
@@ -152,13 +160,12 @@ and a chosen item has a `checked` finding:
   see them.
 - Guests and outside access never see the finding itself.
 
-Whether this ever **blocks** (no public link for a `checked` identity document)
-is the owner's call; see the questions below.
+It never blocks: warn only (owner, 2026-12-12).
 
 ## Settings
 
 Applications › Documents and › Gallery each get one feature row, **Sensitive
-information** (on/off), with the shared kinds list on a page under it. The kinds
+information** (on/off, **on** to start with), with the shared kinds list on a page under it. The kinds
 can be switched one by one, and the keyword lists extended. Search terms go in
 `features/control/search-index.ts`. No container settings.
 
@@ -183,12 +190,10 @@ can be switched one by one, and the keyword lists extended. Search terms go in
 - **OCR load in P2.** Only candidates are read, one at a time, through the
   existing queue. The job's report says how many were read.
 
-## Questions for the owner
+## Still open
 
 1. **Kinds:** are the six above right for the family? Anything to add, such as
-   vehicle documents, property deeds or insurance policies?
-2. **On by default?** It all runs locally, but the house rule so far has been
-   that privacy-related features are opt-in.
-3. **Sharing:** only warn (as planned), or also refuse a public link for a
-   `checked` identity document or payment card?
-4. **Who may dismiss:** anyone who can edit the item (as planned), or admins only?
+   vehicle documents, property deeds or insurance policies? Until the owner says,
+   the six above are built.
+
+Answered 2026-12-12: on by default, warn only, any editor can dismiss (see Decisions).
