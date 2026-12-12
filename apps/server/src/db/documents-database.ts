@@ -252,6 +252,27 @@ CREATE TABLE IF NOT EXISTS ${schema}.document_sealed_files (
 CREATE TABLE IF NOT EXISTS ${schema}.document_sealed_covers (
   item_id TEXT PRIMARY KEY
 );
+
+-- What KIND of sensitive paper a document looks like (docs/sensitive-info-plan.md,
+-- library/document/sensitive.ts): a passport, a bank card… Never the number that
+-- matched. Here, not in the main database: which papers are passports says
+-- what the household keeps, and goes with the rest while documents are locked.
+CREATE TABLE IF NOT EXISTS ${schema}.document_sensitive (
+  item_id    TEXT NOT NULL,
+  kind       TEXT NOT NULL,
+  confidence TEXT NOT NULL CHECK (confidence IN ('checked', 'likely')),
+  PRIMARY KEY (item_id, kind)
+);
+
+-- Which documents the detector has looked at, with which version of it, and
+-- whether someone said "Not sensitive" (dismissed_at; then nothing is shown
+-- until a new version finds a kind it did not find before).
+CREATE TABLE IF NOT EXISTS ${schema}.document_sensitive_checked (
+  item_id      TEXT PRIMARY KEY,
+  version      INTEGER NOT NULL,
+  dismissed_at TEXT,
+  dismissed_by TEXT
+);
 `;
 }
 
@@ -259,7 +280,8 @@ CREATE TABLE IF NOT EXISTS ${schema}.document_sealed_covers (
  *  full-text index is copied by its columns: its shadow tables are its own. */
 const PLAIN_TABLES = [
   "document_items", "document_pages", "document_item_category", "document_tags",
-  "document_item_correspondent", "document_notes", "document_auto_filled", "document_lifecycle", "document_reminders", "document_reminders_sent", "document_disposal_notices", "document_bin", "document_sealed_files", "document_sealed_covers"
+  "document_item_correspondent", "document_notes", "document_auto_filled", "document_lifecycle", "document_reminders", "document_reminders_sent", "document_disposal_notices", "document_bin", "document_sealed_files", "document_sealed_covers",
+  "document_sensitive", "document_sensitive_checked"
 ] as const;
 /** Tables that belong to no one document: copied with the rest, but not
  *  forgotten or swept by document id. */

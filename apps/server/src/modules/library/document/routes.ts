@@ -60,6 +60,8 @@ import {
   removeCorrespondent, renameCorrespondent, setCorrespondentWords, setDocumentCorrespondent, setDocumentNote
 } from "./details.js";
 import { autoFilledFields, clearAutoFilled, documentSuggestions, fillAllFromText, type AutoField } from "./filing.js";
+import { checkPendingDocuments, dismissSensitive, sensitiveByIds, sensitiveCheckOn, sensitiveCondition, setSensitiveCheck, type SensitiveView } from "./sensitive.js";
+import { SENSITIVE_KINDS } from "../shared/sensitive.js";
 import { DOCUMENT_STATUSES, NOT_ARCHIVED, documentsDue, setDocumentArchived, setDocumentExpiry, statusCondition, today } from "./lifecycle.js";
 import {
   MAX_REMINDER_RECIPIENTS, REMINDER_LEAD_DAYS, documentReminder, namedRecipients, reminderCandidates, reminderDelivery, setDocumentReminder
@@ -150,7 +152,7 @@ const DOCUMENT_FROM = `
   LEFT JOIN document_sealed_covers ON document_sealed_covers.item_id = library_items.id
 `;
 
-function publicDocument(row: DocumentRow, match?: TextMatch, tags: string[] = []) {
+function publicDocument(row: DocumentRow, match?: TextMatch, tags: string[] = [], sensitive?: SensitiveView) {
   const fileName = row.relative_path.split("/").pop() ?? row.relative_path;
   const folder = row.relative_path.includes("/") ? row.relative_path.slice(0, row.relative_path.lastIndexOf("/")) : "";
   return {
@@ -192,7 +194,10 @@ function publicDocument(row: DocumentRow, match?: TextMatch, tags: string[] = []
     coverUrl: row.sealed_cover ? `/api/library/documents/${row.id}/cover?v=${encodeURIComponent(row.updated_at)}`
       : row.cover_storage_key ? `/api/library/covers/${row.cover_storage_key}?v=${encodeURIComponent(row.updated_at)}` : null,
     // Where a search found its words in the text: the page, and a few words around them.
-    match: match ? { page: match.page, snippet: match.snippet } : null
+    match: match ? { page: match.page, snippet: match.snippet } : null,
+    // What kind of sensitive paper it looks like (sensitive.ts), unless someone
+    // said it is not; the kinds only, never what matched.
+    sensitive: sensitive?.kinds ?? []
   };
 }
 
@@ -250,8 +255,10 @@ const catalogSchema = z.object({
     // Correspondents by name; a document is from any one of them.
     correspondents: z.array(z.string().trim().min(1).max(MAX_CORRESPONDENT)).max(50).default([]),
     // Active, expiring soon, expired, archived; none = the everyday view (not archived).
-    status: z.array(z.enum(["active", "expiring", "expired", "archived", "scheduled"])).max(5).default([])
-  }).default({ libraries: [], formats: [], years: [], categories: [], tags: [], correspondents: [], status: [] })
+    status: z.array(z.enum(["active", "expiring", "expired", "archived", "scheduled"])).max(5).default([]),
+    // Looks like a sensitive paper and is not kept encrypted: these kinds, or any.
+    sensitive: z.array(z.enum([...SENSITIVE_KINDS, "any"])).max(SENSITIVE_KINDS.length + 1).default([])
+  }).default({ libraries: [], formats: [], years: [], categories: [], tags: [], correspondents: [], status: [], sensitive: [] })
 });
 
 const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
@@ -940,7 +947,7 @@ export async function documentRoutesPlugin(app: FastifyInstance) {
     }
     const user = request.user!;
     const query = parsed.data;
-    const filters = query.filters ?? { libraries: [], formats: [], years: [], categories: [], tags: [], correspondents: [], status: [] };
+    const filters = query.filters ?? { libraries: [], formats: [], years: [], categories: [], tags: [], correspondents: [], status: [], sensitive: [] };
     const allowed = [...accessibleLibraryIds(user.id, user.role, "document")];
     // Encrypted libraries wait for the passphrase and are absent from everything
     // below. Said only inside the house, where a document library answers at all.
@@ -958,7 +965,7 @@ export async function documentRoutesPlugin(app: FastifyInstance) {
     // Sent to the bin by a rule within 30 days (or due now): worked out, not stored.
     let scheduled: Map<string, string> | null = null;
     const scheduledSoon = () => (scheduled ??= scheduledDisposals(allowed, addPeriod(today(now), 0, 30)));
-    const facets = allowed.length === 0 ? { libraries: [], formats: [], years: [], categories: [], tags: [], correspondents: [], status: [] } : {
+    const facets = allowed.length === 0 ? { libraries: [], formats: [], years: [], categories: [], tags: [], correspondents: [], status: [], sensitive: [] } : {
       // How many are in each status, archived included: the one facet that counts them.
       status: [...DOCUMENT_STATUSES.map((id) => {
         const condition = statusCondition(id, now);
@@ -968,6 +975,16 @@ export async function documentRoutesPlugin(app: FastifyInstance) {
             .get(...allowed, ...condition.params) as { n: number }).n
         };
       }), { id: "scheduled" as const, count: scheduledSoon().size }],
+      // Papers that look sensitive and are NOT kept encrypted, by kind: what a
+      // move would protect. Only kinds with any; none while the check is off.
+      sensitive: !sensitiveCheckOn() ? [] : SENSITIVE_KINDS.map((id) => {
+        const condition = sensitiveCondition([id]);
+        return {
+          id,
+          count: (db.prepare(`SELECT COUNT(*) AS n ${DOCUMENT_FROM} WHERE library_items.deleted_at IS NULL AND library_items.library_id IN (${inAllowed}) AND ${NOT_ARCHIVED} AND document_library_keys.library_id IS NULL AND ${condition.sql}`)
+            .get(...allowed, ...condition.params) as { n: number }).n
+        };
+      }).filter((facet) => facet.count > 0),
       // Every category there is, in the list's order, with how many of this
       // person's documents are in each; "none" last when any are in none.
       categories: [
@@ -1076,6 +1093,12 @@ export async function documentRoutesPlugin(app: FastifyInstance) {
       where.push(`(${parts.map((part) => part.sql).join(" OR ")})`);
       params.push(...parts.flatMap((part) => part.params));
     }
+    const sensitive = filters.sensitive ?? [];
+    if (sensitive.length > 0) {
+      const condition = sensitiveCondition(sensitive.includes("any") ? [] : sensitive);
+      where.push("document_library_keys.library_id IS NULL", sensitiveCheckOn() ? condition.sql : "0");
+      params.push(...condition.params);
+    }
     if (wantedCorrespondents.length > 0) {
       where.push(`document_item_correspondent.key IN (${wantedCorrespondents.map(() => "?").join(", ")})`);
       params.push(...wantedCorrespondents);
@@ -1091,8 +1114,9 @@ export async function documentRoutesPlugin(app: FastifyInstance) {
     `).all(...params, query.limit ?? 60, query.offset ?? 0) as DocumentRow[];
 
     const tagsOf = documentTagsByIds(rows.map((row) => row.id));
+    const sensitiveOf = sensitiveByIds(rows.map((row) => row.id));
     return reply.send({
-      documents: rows.map((row) => publicDocument(row, inText.get(row.id), tagsOf.get(row.id) ?? [])),
+      documents: rows.map((row) => publicDocument(row, inText.get(row.id), tagsOf.get(row.id) ?? [], sensitiveOf.get(row.id))),
       total,
       facets,
       // What needs looking at, of what this person may open: worked out now, never stored.
@@ -1129,7 +1153,9 @@ export async function documentRoutesPlugin(app: FastifyInstance) {
     const user = request.user!;
     const caps = libraryCapabilities({ id: row.library_id }, user.id, user.role);
     return {
-      ...publicDocument(row, undefined, documentTags(row.id)),
+      ...publicDocument(row, undefined, documentTags(row.id), sensitiveByIds([row.id]).get(row.id)),
+      // "Not sensitive": whoever may edit it (owner, 2026-12-12).
+      canDismissSensitive: caps.canEdit,
       note: documentNote(row.id),
       textState: textState(row.id),
       // Details the app filled in from the text and no one has saved since.
@@ -1174,6 +1200,37 @@ export async function documentRoutesPlugin(app: FastifyInstance) {
     const row = readableDocument(request, (request.params as { id: string }).id);
     if (!row) return reply.code(404).send({ error: "Document not found" });
     return reply.send({ document: documentDetail(request, row) });
+  });
+
+  // "Not sensitive": the document's findings are not shown again, until a newer
+  // detector finds a kind it had not. Anyone who may edit it (owner, 2026-12-12).
+  app.post("/api/library/documents/:id/not-sensitive", { preHandler: guarded }, async (request, reply) => {
+    const id = (request.params as { id: string }).id;
+    const row = readableDocument(request, id);
+    if (!row) return reply.code(404).send({ error: "Document not found" });
+    const user = request.user!;
+    if (!canUserWriteLibrary({ id: row.library_id }, user.id, user.role)) {
+      return reply.code(403).send({ error: "You can't edit documents in this library." });
+    }
+    const dismissed = dismissSensitive(id, user.id);
+    // That someone said so; never what kind it looked like.
+    if (dismissed) {
+      logActivity({ event: "library.document.not_sensitive", actorUserId: user.id, targetType: "document", targetId: id, detail: "Marked a document as not sensitive.", ipAddress: request.ip });
+    }
+    return reply.send({ document: documentDetail(request, row) });
+  });
+
+  // Whether documents are checked for sensitive papers: Applications › Documents › Overview.
+  app.get("/api/library/document-sensitive/settings", { preHandler: app.requireAdmin }, async () => ({ on: sensitiveCheckOn() }));
+  app.put("/api/library/document-sensitive/settings", { preHandler: app.requireAdmin }, async (request, reply) => {
+    const parsed = parseBody(z.object({ on: z.boolean() }), request.body);
+    if (parsed.error) return reply.code(400).send({ error: "Say on or off.", details: parsed.error });
+    const wasOn = sensitiveCheckOn();
+    setSensitiveCheck(parsed.data.on, request.user!.id);
+    // Turned on: what was read while it was off is looked at now, not next week.
+    if (parsed.data.on && !wasOn) setImmediate(() => { try { checkPendingDocuments(); } catch (err) { request.log.warn({ err }, "Checking documents for sensitive papers failed"); } });
+    logActivity({ event: "library.document.sensitive_settings", actorUserId: request.user!.id, targetType: "settings", targetId: "documents.sensitive", detail: `Turned ${parsed.data.on ? "on" : "off"} the check for sensitive papers.`, ipAddress: request.ip });
+    return reply.send({ on: sensitiveCheckOn() });
   });
 
   // What has happened to one document: who opened, downloaded, edited, moved it

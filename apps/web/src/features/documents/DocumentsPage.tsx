@@ -1,6 +1,6 @@
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Check, CheckCheck, CheckSquare, FileImage, FileText, FolderClosed, FolderInput, Inbox, LockOpen, Tags, Trash2, Upload, X } from "lucide-react";
+import { Check, CheckCheck, CheckSquare, FileImage, FileText, FolderClosed, FolderInput, Inbox, LockOpen, ShieldAlert, Tags, Trash2, Upload, X } from "lucide-react";
 import { api } from "../../api";
 import { DashboardShell } from "../../app/DashboardShell";
 import { SessionContext } from "../../app/SessionContext";
@@ -20,12 +20,12 @@ import { DeleteDocuments, deleteSummary, type DeleteOutcome } from "./DeleteDocu
 import { MoveDocuments, type MoveOutcome } from "./MoveDocuments";
 import { TagDocuments, tagSummary, type TagOutcome } from "./TagDocuments";
 import { moveSummary } from "./moveSummary";
-import { BIN_HREF, TO_FILE_HREF, documentHref, type DocumentCatalog, type DocumentFilters, type DocumentItem, type DocumentLibrary, type DocumentSort, type DocumentTray } from "./types";
+import { BIN_HREF, SENSITIVE_KINDS, TO_FILE_HREF, documentHref, type DocumentCatalog, type DocumentFilters, type DocumentItem, type DocumentLibrary, type DocumentSort, type DocumentTray } from "./types";
 import { DocumentCategoryIcon } from "../audiobooks/categoryIcons";
 import "../../styles/documents.css";
 
 const PAGE = 60;
-const EMPTY: DocumentFilters = { status: [], categories: [], tags: [], correspondents: [], libraries: [], years: [], formats: [] };
+const EMPTY: DocumentFilters = { status: [], sensitive: [], categories: [], tags: [], correspondents: [], libraries: [], years: [], formats: [] };
 const UNLOCK_HREF = `${controlHref("documentSettings")}#document-encryption`;
 const LIST_STATE = "documents.list";
 /** Set once the experimental notice has been acknowledged in this browser. */
@@ -44,6 +44,11 @@ function inUseOrChosen(options: { id: string; count: number }[] | undefined, cho
 }
 
 function readListState(): { search: string; sort: DocumentSort; filters: DocumentFilters } {
+  // ?sensitive: opened from Documents › Overview on the papers that look sensitive.
+  if (new URLSearchParams(window.location.search).has("sensitive")) {
+    window.history.replaceState(window.history.state, "", window.location.pathname);
+    return { search: "", sort: "recent", filters: { ...EMPTY, sensitive: ["any"] } };
+  }
   try {
     const kept = JSON.parse(sessionStorage.getItem(LIST_STATE) ?? "null") as { search?: unknown; sort?: unknown; filters?: Record<string, unknown> } | null;
     if (!kept) throw new Error("nothing kept");
@@ -52,7 +57,7 @@ function readListState(): { search: string; sort: DocumentSort; filters: Documen
       search: typeof kept.search === "string" ? kept.search : "",
       sort: SORTS.includes(kept.sort as DocumentSort) ? kept.sort as DocumentSort : "recent",
       filters: {
-        status: list(kept.filters?.status), categories: list(kept.filters?.categories), tags: list(kept.filters?.tags), correspondents: list(kept.filters?.correspondents),
+        status: list(kept.filters?.status), sensitive: list(kept.filters?.sensitive), categories: list(kept.filters?.categories), tags: list(kept.filters?.tags), correspondents: list(kept.filters?.correspondents),
         libraries: list(kept.filters?.libraries),
         years: list(kept.filters?.years), formats: list(kept.filters?.formats)
       }
@@ -141,7 +146,7 @@ export function DocumentsPage() {
     } catch (err) {
       if (mine !== request.current) return;
       setError(err instanceof Error ? err.message : t("documents.loadFailed"));
-      if (offset === 0) setData({ documents: [], total: 0, facets: { libraries: [], formats: [], years: [], categories: [], tags: [], correspondents: [], status: [] } });
+      if (offset === 0) setData({ documents: [], total: 0, facets: { libraries: [], formats: [], years: [], categories: [], tags: [], correspondents: [], status: [], sensitive: [] } });
     }
   }, [query, sort, filters, t]);
 
@@ -151,6 +156,7 @@ export function DocumentsPage() {
   const facets = data?.facets;
   const order: FacetDef<keyof DocumentFilters>[] = useMemo(() => [
     { key: "status", title: t("documents.filter.status"), searchable: false },
+    { key: "sensitive", title: t("documents.sensitive.filter"), searchable: false },
     { key: "categories", title: t("documents.filter.categories"), searchable: false },
     { key: "tags", title: t("documents.filter.tags"), searchable: true },
     { key: "correspondents", title: t("documents.filter.correspondents"), searchable: true },
@@ -161,12 +167,15 @@ export function DocumentsPage() {
   const libraryNames = useMemo(() => Object.fromEntries((facets?.libraries ?? []).map((library) => [library.id, library.name])), [facets]);
   const labels = useMemo(() => ({
     status: Object.fromEntries((["active", "expiring", "expired", "archived", "scheduled"] as const).map((id) => [id, t(`documents.status.${id}`)])),
+    sensitive: Object.fromEntries([...SENSITIVE_KINDS.map((id) => [id, t(`documents.sensitive.kind.${id}`)]), ["any", t("documents.sensitive.any")]]),
     categories: Object.fromEntries((facets?.categories ?? []).map((category) => [category.id, category.id === "none" ? t("documents.filter.noCategory") : category.name])),
     libraries: libraryNames,
     years: { none: t("documents.filter.noDate") },
     formats: Object.fromEntries((facets?.formats ?? []).map((format) => [format.id, formatLabel(format.id)]))
   }), [libraryNames, facets, formatLabel, t]);
-  const chipLabels = useMemo(() => ({ ...labels.libraries, ...labels.formats, ...labels.years, ...labels.categories, ...labels.status }), [labels]);
+  const chipLabels = useMemo(() => ({ ...labels.libraries, ...labels.formats, ...labels.years, ...labels.categories, ...labels.status, ...labels.sensitive }), [labels]);
+  // Papers that look sensitive and are kept as plain files: what a move would protect.
+  const sensitiveCount = (data?.facets.sensitive ?? []).reduce((sum, facet) => sum + facet.count, 0);
   // Papers that expire soon or have expired, of what this person may open:
   // worked out by the server when asked, never stored. Shown on the everyday view.
   const due = data?.due;
@@ -224,6 +233,7 @@ export function DocumentsPage() {
                   // this person's — but what is ticked always stays, even at none, or the
                   // box could no longer untick a filter the page is still applying.
                   status: inUseOrChosen(facets?.status, filters.status),
+                  sensitive: inUseOrChosen(facets?.sensitive, filters.sensitive),
                   categories: inUseOrChosen(facets?.categories, filters.categories),
                   tags: (facets?.tags ?? []).map((tag) => tag.name),
                   correspondents: (facets?.correspondents ?? []).map((correspondent) => correspondent.name),
@@ -315,6 +325,19 @@ export function DocumentsPage() {
               due!.expiring > 0 ? t("documents.lifecycle.dueExpiring", { count: due!.expiring }) : null,
               due!.expired > 0 ? t("documents.lifecycle.dueExpired", { count: due!.expired }) : null
             ].filter(Boolean).join(" · ")}
+          </MessageBox>
+        )}
+        {sensitiveCount > 0 && filters.sensitive.length === 0 && (
+          <MessageBox
+            tone="info"
+            title={t("documents.sensitive.noticeTitle", { count: sensitiveCount })}
+            action={(
+              <Button variant="secondary" compact onClick={() => setFilters({ ...filters, sensitive: ["any"] })}>
+                {t("documents.sensitive.noticeShow")}
+              </Button>
+            )}
+          >
+            {t("documents.sensitive.noticeBody")}
           </MessageBox>
         )}
         {notice && <MessageBox tone="success" title={t("documents.upload.doneTitle")}>{notice}</MessageBox>}
@@ -486,6 +509,7 @@ function DocumentCard({ item, formatLabel, selected, onToggle }: {
             </span>
           </small>
           <LifecycleBadge item={item} />
+          <SensitiveBadge item={item} />
           {(item.category || item.tags.length > 0) && (
             <small className="document-card-labels">
               {item.category && <span className="document-card-category"><DocumentCategoryIcon icon={item.category.icon} size={12} />{item.category.name}</span>}
@@ -505,6 +529,20 @@ function DocumentCard({ item, formatLabel, selected, onToggle }: {
         </span>
       </a>
     </li>
+  );
+}
+
+/** "Looks like a passport": on a paper kept as a plain file that looks sensitive.
+ *  Nothing on one kept encrypted, which is where such papers belong. */
+function SensitiveBadge({ item }: { item: DocumentItem }) {
+  const { t } = useTranslation();
+  const first = item.sensitive?.[0];
+  if (item.encrypted || !first) return null;
+  return (
+    <small className="document-card-life is-sensitive" title={t("documents.sensitive.badgeTitle")}>
+      <ShieldAlert size={12} aria-hidden="true" />
+      {t("documents.sensitive.looksLike", { kind: t(`documents.sensitive.kind.${first.kind}`) })}
+    </small>
   );
 }
 

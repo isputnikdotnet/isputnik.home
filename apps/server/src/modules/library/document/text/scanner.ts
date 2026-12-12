@@ -31,6 +31,7 @@ import {
 } from "./engine-client.js";
 import { forgetDocumentText, storeDocumentPages } from "./search.js";
 import { fillFromText } from "../filing.js";
+import { checkDocumentSensitive } from "../sensitive.js";
 import { heicToJpeg } from "../../shared/heic.js";
 import { DocumentsLockedError, documentsLocked, documentsLockEpoch, isEncryptedLibrary, openSealedDocument, storeSealedCover } from "../sealed/library.js";
 
@@ -332,6 +333,8 @@ async function scanLibraryText(libraryId: string, onProgress?: (processed: numbe
       // Now that it says something: its date, correspondent and category, where
       // it has none (filing.ts).
       fillFromText(document.id);
+      // …and whether it looks like a sensitive paper (sensitive.ts).
+      checkDocumentSensitive(document.id);
       read += 1;
       pagesRead += pages.filter((page) => page.source === "ocr").length;
     })();

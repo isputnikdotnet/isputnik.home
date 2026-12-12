@@ -115,6 +115,18 @@ the sharing warning in phase 3.
 Done when a passport scan dropped into a Standard library shows the badge and
 moves to an encrypted library in two clicks, and dismissing it keeps it quiet.
 
+**Built 2026-12-12** (not released), with these differences from the list above:
+the pure detector is `library/shared/sensitive.ts` (Gallery will share it), and
+`library/document/sensitive.ts` runs it and keeps findings in the documents
+database (`document_sensitive`, `document_sensitive_checked`). The viewer's
+**Move to an encrypted library** opens the existing `MoveDocuments` dialog, which
+already picks an encrypted library and says the plain original is deleted, so the
+badge does not name a library. The filter is called *Looks sensitive*. The
+Overview has a Features row, **Notice sensitive papers**, with the on/off switch
+and a link to the filter, but no count; the Documents page itself shows the count
+("2 papers look sensitive…", **Show them**). The job is **Check documents for
+sensitive papers**.
+
 ### P2 — Gallery (photos of paper)
 
 Scene search's own notes (`scene/search.ts`) say SigLIP scores are low and

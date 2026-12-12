@@ -2,12 +2,12 @@ import { useEffect, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Activity, BookOpen, FolderPlus, ChefHat, CheckCircle2, Clapperboard, Clock, Database, FileText, FileType, Film, HousePlus, Link2Off, ScanText, ScrollText, FolderOpen, Gamepad2, Gauge, GitFork, Headphones,
-  Heart, Images, Layers, Library, Link2, MapPin, Mic, MonitorPlay, Network, NotebookPen, Pen, Power, Route, Shapes, Sparkles, Tags, Timer, Users, UsersRound
+  Heart, Images, Layers, Library, Link2, MapPin, Mic, MonitorPlay, Network, NotebookPen, Pen, Power, Route, Shapes, ShieldAlert, Sparkles, Tags, Timer, Users, UsersRound
 } from "lucide-react";
 import { api } from "../../../api";
 import { controlHref, controlHrefFrom, diagnosticsPartHref, followRoute, libraryManageHref } from "../../../router";
 import { MapStatusList, mapsHref } from "./maps/MapStatusList";
-import { CommandRow, GroupedList, InfoRow, NavRow } from "../../../shared/GroupedList";
+import { CommandRow, GroupedList, InfoRow, NavRow, NavToggleRow } from "../../../shared/GroupedList";
 import { MessageBox } from "../../../shared/MessageBox";
 import { MemberLibraryDialog, type MemberLibraryMade } from "./MemberLibraryDialog";
 import { ocrConnectionHref, useReadingPaused } from "../../documents/ReadingPrompt";
@@ -308,6 +308,24 @@ export function DocumentsOverviewBody({ state, visibility, side }: OverviewProps
       setFilling(false);
     }
   };
+  // Whether documents are checked for sensitive papers (docs/sensitive-info-plan.md).
+  const [sensitiveOn, setSensitiveOn] = useState<boolean | null>(null);
+  const [sensitiveError, setSensitiveError] = useState("");
+  useEffect(() => {
+    let active = true;
+    api<{ on: boolean }>("/api/library/document-sensitive/settings")
+      .then((answer) => { if (active) setSensitiveOn(answer.on); })
+      .catch(() => { if (active) setSensitiveOn(null); });
+    return () => { active = false; };
+  }, []);
+  const switchSensitive = async (on: boolean) => {
+    setSensitiveError("");
+    try {
+      setSensitiveOn((await api<{ on: boolean }>("/api/library/document-sensitive/settings", { method: "PUT", body: JSON.stringify({ on }) })).on);
+    } catch (err) {
+      setSensitiveError(err instanceof Error ? err.message : t("control:appSetup.documents.sensitiveFailed"));
+    }
+  };
   const documents = state.libraries?.every((library) => library.items !== null)
     ? state.libraries.reduce((sum, library) => sum + (library.items ?? 0), 0) : null;
   const tiles: StatTile[] = [
@@ -333,6 +351,22 @@ export function DocumentsOverviewBody({ state, visibility, side }: OverviewProps
             : <NavRow icon={<Link2 size={17} />} label={t("control:appSetup.documents.readerAway")} sub={reading.engine.reason ?? undefined} href={controlHref("services")} />}
         </GroupedList>
       )}
+      {sensitiveOn !== null && (
+        <GroupedList title={t("control:appSetup.overview.featuresTitle")}>
+          <NavToggleRow
+            icon={<ShieldAlert size={17} />}
+            iconTone={sensitiveOn ? undefined : "muted"}
+            label={t("control:appSetup.documents.sensitiveTitle")}
+            sub={t("control:appSetup.documents.sensitiveSub")}
+            value={t(sensitiveOn ? "control:appSetup.documents.sensitiveShow" : "control:appSetup.documents.sensitiveOff")}
+            href="/documents?sensitive"
+            checked={sensitiveOn}
+            onToggle={(next) => void switchSensitive(next)}
+            toggleLabel={t("control:appSetup.documents.sensitiveTitle")}
+          />
+        </GroupedList>
+      )}
+      {sensitiveError && <MessageBox tone="error" title={t("control:appSetup.documents.sensitiveFailed")}>{sensitiveError}</MessageBox>}
       <GroupedList title={t("control:nav.workspace.organize")}>
         <NavRow icon={<Shapes size={17} />} label={sectionTitle("documentCategories")} sub={t("control:appSetup.documents.categoriesSub")} href={controlHref("documentCategories")} />
         <NavRow icon={<UsersRound size={17} />} label={sectionTitle("documentCorrespondents")} sub={t("control:appSetup.documents.correspondentsSub")} href={controlHref("documentCorrespondents")} />

@@ -9,7 +9,13 @@ export const documentHref = (id: string): string => `/documents/${encodeURICompo
 
 export type DocumentSort = "recent" | "date" | "title" | "size" | "expires";
 
-export type DocumentFilters = Record<"status" | "categories" | "tags" | "correspondents" | "libraries" | "years" | "formats", string[]>;
+export type DocumentFilters = Record<"status" | "sensitive" | "categories" | "tags" | "correspondents" | "libraries" | "years" | "formats", string[]>;
+
+/** What kind of sensitive paper a document looks like (docs/sensitive-info-plan.md). */
+export type SensitiveKind = "identity" | "payment_card" | "bank" | "tax_social" | "medical" | "secret";
+export const SENSITIVE_KINDS: SensitiveKind[] = ["identity", "payment_card", "bank", "tax_social", "medical", "secret"];
+/** checked: a number whose check digits agree; likely: words alone. */
+export interface SensitiveFinding { kind: SensitiveKind; confidence: "checked" | "likely" }
 
 /** Where a document is in its life (docs/documents-plan.md, "Document lifecycle"). */
 export type DocumentStatus = "active" | "expiring" | "expired" | "archived" | "scheduled";
@@ -64,6 +70,9 @@ export interface DocumentItem {
   coverUrl: string | null;
   /** Where a search found its words in the text; the match sits between ‹ and ›. */
   match: { page: number; snippet: string } | null;
+  /** What kind of sensitive paper it looks like, surest first; [] for none or
+   *  when someone said it is not. The kind only, never what was found. */
+  sensitive?: SensitiveFinding[];
 }
 
 /** What a document says, page by page (GET …/text). */
@@ -82,6 +91,8 @@ export interface DocumentDetail extends DocumentItem {
   autoFilled?: FilingField[];
   canEdit: boolean;
   canDownload: boolean;
+  /** May say "Not sensitive" (whoever may edit it). */
+  canDismissSensitive?: boolean;
   /** May take it out of its library, to move it to another. */
   canMove?: boolean;
   /** May delete it, file and all. */
@@ -145,6 +156,8 @@ export interface DocumentCatalog {
     correspondents: { name: string; count: number }[];
     /** How many are in each status; archived ones are counted only here. */
     status: { id: DocumentStatus; count: number }[];
+    /** Papers that look sensitive and are not kept encrypted, by kind; only kinds with any. */
+    sensitive?: { id: SensitiveKind; count: number }[];
   };
   /** Of what this person may open: how many expire within 60 days, and have expired. */
   due?: { expiring: number; expired: number };

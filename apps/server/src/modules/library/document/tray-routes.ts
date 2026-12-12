@@ -21,6 +21,7 @@ import { setDocumentTags } from "./tags.js";
 import { MAX_CORRESPONDENT, MAX_NOTE, setDocumentCorrespondent, setDocumentNote } from "./details.js";
 import { setDocumentExpiry } from "./lifecycle.js";
 import { fillFromText } from "./filing.js";
+import { checkDocumentSensitive } from "./sensitive.js";
 import { sendDocument, sendDocumentPicture } from "./send.js";
 import { heicToJpeg } from "../shared/heic.js";
 import { MAX_DOCUMENT_BYTES } from "./text/engine-client.js";
@@ -210,6 +211,8 @@ export async function documentTrayRoutesPlugin(app: FastifyInstance) {
       // What the filer left empty: from its file name, title and correspondent
       // now, from its text once that is read (filing.ts, text/scanner.ts).
       fillFromText(id);
+      // Its title may already say what it is; its text is checked once read.
+      checkDocumentSensitive(id);
     })();
     if (enqueueDocumentTextScans([library.id]).length > 0) void processDocumentTextQueue();
 

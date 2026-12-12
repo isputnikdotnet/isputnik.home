@@ -11,6 +11,8 @@ import { runDocumentLifecycle } from "./lifecycle.js";
 import { sendDisposalNotices, sendExpiryReminders } from "./reminders.js";
 import { purgeExpiredBin } from "./bin.js";
 import { runRetention } from "./retention.js";
+import { documentsLocked } from "./sealed/library.js";
+import { checkPendingDocuments, sensitiveCheckOn } from "./sensitive.js";
 
 export function registerDocumentMediaType(): void {
   registerMediaType({
@@ -42,6 +44,24 @@ export function registerDocumentMediaType(): void {
         run: () => {
           const queued = enqueueDocumentTextScans().length;
           return queued > 0 ? `Queued reading for ${queued} librar${queued === 1 ? "y" : "ies"}.` : "Every document has been read.";
+        }
+      },
+      {
+        // docs/sensitive-info-plan.md, P1. Each document is checked as its text is
+        // read; this covers what was there before, and a newer detector.
+        key: "check_document_sensitive",
+        label: "Check documents for sensitive papers",
+        description: "Look at documents not yet checked for what kind of paper they are — a passport, a bank card, bank details, tax or social numbers, a medical paper, passwords — so those kept in a Standard library can be offered a move to an encrypted one. Only the kind is recorded, never what was found on it. Waits while documents are locked.",
+        category: "documents",
+        defaultEnabled: true,
+        defaultFrequency: "weekly",
+        defaultTime: "06:15",
+        run: () => {
+          if (!sensitiveCheckOn()) return "The check for sensitive papers is off (Applications › Documents › Overview).";
+          if (documentsLocked()) return "Documents are locked; nothing was checked.";
+          const { checked, flagged } = checkPendingDocuments();
+          if (checked === 0) return "Every document has been checked.";
+          return `Checked ${checked} document${checked === 1 ? "" : "s"}; ${flagged} look${flagged === 1 ? "s" : ""} like a sensitive paper.`;
         }
       },
       {

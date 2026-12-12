@@ -270,6 +270,34 @@ time with the same checks. Documents in the recycle bin stay with their library,
 and you need the right to take documents out of one library and add them to the
 other.
 
+## Papers that look sensitive
+
+Once a document's text has been read, the app looks at what it says for signs
+of a sensitive paper: an identity document (a passport's machine-readable lines),
+a bank card number, bank details (an IBAN, a Russian account with its БИК), a tax
+or social number (ИНН, СНИЛС, a US social security number), a medical paper, or
+passwords and codes. Numbers count only when their check digits agree, so a
+receipt full of figures is not taken for a card; words alone make a guess.
+
+A paper that looks sensitive and sits in a **Standard** library is pointed out:
+
+- its card on the Documents page says what it looks like ("Looks like a bank card");
+- the Documents page says how many such papers there are, with **Show them**;
+- **Looks sensitive** in the Filter picks them by kind;
+- the document itself offers **Move to an encrypted library** (see above) and
+  **Not sensitive**.
+
+It only suggests: nothing is moved, hidden or locked unless someone does it.
+Anyone who may edit a document can say **Not sensitive**; it then stays quiet,
+unless a later version of the check finds a kind on it that it did not find before.
+Papers already in an encrypted library are not pointed out.
+
+Only the kind is noted, never the number or words that were found, and nothing
+leaves the server. Administrators turn the check on or off on Control panel ›
+Applications › Documents › Overview (**Notice sensitive papers**; on by default).
+New documents are checked as they are read; **Check documents for sensitive
+papers** on Infrastructure › Scheduled jobs looks at the rest once a week.
+
 ## Deleting a document
 
 **Delete** on an open document, or Select and Delete for several, moves it to the

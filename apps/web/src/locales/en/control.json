@@ -410,7 +410,12 @@
       "memberLibFailed": "Unable to create the library",
       "memberLibDoneTitle": "Library created",
       "memberLibDone": "\"{{library}}\" is ready for {{name}}. Only they can open it.",
-      "memberLibOpen": "Library settings"
+      "memberLibOpen": "Library settings",
+      "sensitiveTitle": "Notice sensitive papers",
+      "sensitiveSub": "Points out passports, bank cards, account details and the like kept in a Standard library, and offers a move to an encrypted one. Only the kind is noted, never what was found; nothing leaves the server.",
+      "sensitiveShow": "Show them",
+      "sensitiveOff": "Off",
+      "sensitiveFailed": "Unable to save"
     },
     "overview": {
       "tilesTitle": "At a glance",
@@ -686,7 +691,8 @@
       "videoHardwareAcceleration": "Video hardware acceleration",
       "savedReports": "Saved diagnostics reports",
       "documentEncryption": "Document encryption",
-      "documentOcrConnection": "OCR connection"
+      "documentOcrConnection": "OCR connection",
+      "documentSensitive": "Notice sensitive papers"
     }
   },
   "about": {

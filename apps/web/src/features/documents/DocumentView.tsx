@@ -276,6 +276,7 @@ export function DocumentPage({ id }: { id: string }) {
       {moved && (
         <MessageBox tone={moved.failed + moved.forbidden > 0 ? "warning" : "success"} title={t("documents.move.doneTitle")}>{moveSummary(t, moved)}</MessageBox>
       )}
+      {doc && <SensitiveNotice doc={doc} onMove={openMove} onChange={setDoc} />}
       {doc && (
         <div className="document-view">
           <DocumentPanel
@@ -846,5 +847,47 @@ function DocumentPanel({ doc, formatLabel, showText, onToggleText, onChanged }: 
         </div>
       )}
     </form>
+  );
+}
+
+/** A paper kept as a plain file that looks sensitive (docs/sensitive-info-plan.md):
+ *  what it looks like, a move to an encrypted library, and "Not sensitive". It
+ *  only suggests; nothing happens unless someone chooses. */
+function SensitiveNotice({ doc, onMove, onChange }: { doc: DocumentDetail; onMove: () => void; onChange: (doc: DocumentDetail) => void }) {
+  const { t } = useTranslation();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const found = doc.sensitive ?? [];
+  if (doc.encrypted || found.length === 0) return null;
+  const kinds = found.map((finding) => t(`documents.sensitive.kind.${finding.kind}`));
+  const dismiss = async () => {
+    setBusy(true);
+    setError("");
+    try {
+      const answer = await api<{ document: DocumentDetail }>(`/api/library/documents/${encodeURIComponent(doc.id)}/not-sensitive`, { method: "POST", body: "{}" });
+      onChange(answer.document);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t("documents.sensitive.dismissFailed"));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <>
+      <MessageBox
+        tone="warning"
+        title={t("documents.sensitive.viewTitle", { kind: kinds[0] })}
+        action={(doc.canMove || doc.canDismissSensitive) ? (
+          <>
+            {doc.canMove && <Button variant="primary" compact onClick={onMove} disabled={busy}>{t("documents.sensitive.move")}</Button>}
+            {doc.canDismissSensitive && <Button variant="secondary" compact onClick={() => void dismiss()} disabled={busy}>{busy ? t("documents.sensitive.dismissing") : t("documents.sensitive.dismiss")}</Button>}
+          </>
+        ) : undefined}
+      >
+        {kinds.length > 1 ? `${t("documents.sensitive.alsoLooksLike", { kinds: kinds.slice(1).join(", ") })} ` : ""}
+        {t("documents.sensitive.viewBody")}
+      </MessageBox>
+      {error && <MessageBox tone="error" title={t("documents.sensitive.dismissFailed")}>{error}</MessageBox>}
+    </>
   );
 }

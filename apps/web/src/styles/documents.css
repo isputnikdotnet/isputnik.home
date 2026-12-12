@@ -1058,6 +1058,15 @@ button.document-card {
   background: var(--active);
 }
 
+/* Looks like a sensitive paper, kept as a plain file (docs/sensitive-info-plan.md). */
+.document-card-life.is-sensitive {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--gold);
+  background: color-mix(in srgb, var(--gold) 14%, transparent);
+}
+
 /* The card's second line: who it is from, then its date; the name gives way first. */
 .document-card-meta {
   display: flex;

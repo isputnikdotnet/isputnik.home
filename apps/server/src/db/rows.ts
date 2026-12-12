@@ -393,6 +393,21 @@ export interface DocumentSealedFileRow {
   file_id: string;
 }
 
+/** `document_sensitive` */
+export interface DocumentSensitiveRow {
+  item_id: string;
+  kind: string;
+  confidence: "checked" | "likely";
+}
+
+/** `document_sensitive_checked` */
+export interface DocumentSensitiveCheckedRow {
+  item_id: string;
+  version: number;
+  dismissed_at: string | null;
+  dismissed_by: string | null;
+}
+
 /** `document_tags` */
 export interface DocumentTagRow {
   item_id: string;
@@ -1943,6 +1958,8 @@ export interface TableRows {
   document_reminders_sent: DocumentRemindersSentRow;
   document_sealed_covers: DocumentSealedCoverRow;
   document_sealed_files: DocumentSealedFileRow;
+  document_sensitive: DocumentSensitiveRow;
+  document_sensitive_checked: DocumentSensitiveCheckedRow;
   document_tags: DocumentTagRow;
   document_text: DocumentTextRow;
   document_text_config: DocumentTextConfigRow;
