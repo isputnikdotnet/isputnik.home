@@ -23,6 +23,7 @@
     "optimize:images": "node scripts/optimize-static-images.mjs",
     "test": "npm run test --workspace apps/server && npm run test --workspace apps/web",
     "docs:shots": "node scripts/doc-screenshots.mjs",
+    "test:webkit": "node scripts/webkit-smoke.mjs",
     "test:server": "npm run test --workspace apps/server",
     "test:web": "npm run test --workspace apps/web",
     "changelog": "node scripts/changelog-md.mjs",
@@ -38,6 +39,7 @@
     "eslint": "^10.15.0",
     "eslint-plugin-react-hooks": "^7.1.1",
     "globals": "^17.14.0",
+    "playwright": "^1.66.0",
     "typescript-eslint": "^8.73.0"
   },
   "overrides": {
