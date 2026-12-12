@@ -27,6 +27,11 @@ Beta means your data is looked after: the database migrates itself forward on ev
 
   <Date>1797076800</Date>
   <Changes>
+### 2026.12.12 — 4.108.0 Videos on Scheduled jobs
+- **New films and episodes turn up by themselves.** Until now the video app read a library's folder only when the library was added or someone pressed **Rescan**, so whatever was copied in later stayed out of sight. **Infrastructure › Scheduled jobs** now has **Scan video libraries**, on and nightly to start with, at a quiet hour of its own. Posters and details, and the episodes **Keep ready** should prepare, follow each scan.
+- **The video app's daily tidy runs at a time you choose.** **Tidy the video app** (04:15 to start with) forgets old events, libraries detached for over 30 days and records of files that are gone, and removes kept video past its **Retention**. Before, it ran at whatever hour the container started. It needs Video engine 0.43.0; an older engine keeps tidying on its own, and the job says to update it.
+- **Scheduled jobs can show one application's jobs.** An **Application** menu narrows the list, and every application's Overview now opens Scheduled jobs that way, beside Activity, Tasks and Logs.
+
 ### 2026.12.12 — 4.107.0 Photos of paper go from Gallery to Documents
 - Receipts, letters and passports photographed with the phone no longer have to stay among your photos. Select them in Gallery and choose **Documents**: they arrive in Documents › **To file**, where you give them a library, a title and a category as you would a scan.
 - With several photos selected, the window asks what they become: **one document** with a page per photo, in the order you selected them (a contract's pages), or **a document for each photo** (a pile of receipts). One PDF can be given a name; otherwise it takes the first photo's. Pages are turned upright, including any turn made in Gallery, and iPhone HEIC photos work too.
@@ -46,10 +51,6 @@ Beta means your data is looked after: the database migrates itself forward on ev
 
 ### 2026.12.11 — 4.105.1 The guide covers Photo sharing
 - The **Control panel** guide in Help now explains the **Photo sharing** page (who sees photos of whom, by person or by member) and the new **Photos of other people** window on a member's page: adding people by searching, removing several at once, and why people seen through a group are changed on the group.
-
-### 2026.12.11 — 4.105.0 Photo sharing at a glance, and a clearer list of whom each member sees
-- **Photo sharing** is a new page under Security &amp; Members › User Management: who sees photos of whom, for everyone at once, 25 at a time. Look **by person** (who sees them, how many photos, how many wait for review) or **by member** (how many people and photos each member or group sees), search by name or by who sees them, and filter to people shared, not shared, waiting for review or linked to a member. A person opens the usual Access window; a member opens their own page.
-- A member's **Photos of other people** now lists only the people they already see, in the same Access window used everywhere else: search to add someone, tick rows to remove several at once, and see each person's photos and what waits for review. Before, it listed everyone in People. People a member sees through a group, or their own photos, are shown but changed where they come from.
   </Changes>
 
   <Category>MediaApp:Books MediaServer:Books MediaApp:Other</Category>

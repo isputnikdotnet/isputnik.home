@@ -3,6 +3,12 @@
 Every release, newest first. Generated from `apps/server/src/changelog.json` (the same
 text the app shows on its About page) by `npm run changelog` — edit that file, not this one.
 
+## 4.108.0 — Videos on Scheduled jobs
+
+- **New films and episodes turn up by themselves.** Until now the video app read a library's folder only when the library was added or someone pressed **Rescan**, so whatever was copied in later stayed out of sight. **Infrastructure › Scheduled jobs** now has **Scan video libraries**, on and nightly to start with, at a quiet hour of its own. Posters and details, and the episodes **Keep ready** should prepare, follow each scan.
+- **The video app's daily tidy runs at a time you choose.** **Tidy the video app** (04:15 to start with) forgets old events, libraries detached for over 30 days and records of files that are gone, and removes kept video past its **Retention**. Before, it ran at whatever hour the container started. It needs Video engine 0.43.0; an older engine keeps tidying on its own, and the job says to update it.
+- **Scheduled jobs can show one application's jobs.** An **Application** menu narrows the list, and every application's Overview now opens Scheduled jobs that way, beside Activity, Tasks and Logs.
+
 ## 4.107.0 — Photos of paper go from Gallery to Documents
 
 - Receipts, letters and passports photographed with the phone no longer have to stay among your photos. Select them in Gallery and choose **Documents**: they arrive in Documents › **To file**, where you give them a library, a title and a category as you would a scan.
