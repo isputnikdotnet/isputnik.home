@@ -130,6 +130,11 @@ on a document retries it, or the next scheduled text-reading job picks it up.
   folder are not encrypted until they are filed. Administrators always sort the
   tray; **Who sorts new scans** on the same page adds other people. They see
   every scan that is waiting, and can file only into libraries they may add to.
+- **From Gallery**: photos of paper already in your photos — select them in
+  Gallery and choose **Documents** in the toolbar. They arrive in **To file**, as
+  one PDF with a page per photo or as a paper each (you choose), and the photos
+  move to Gallery's Recycle Bin. Photos the app may not delete stay in Gallery
+  and To file gets a copy. Offered to the people who sort scans.
 - **Phone photos** in HEIC (the iPhone camera's usual format) are shown as a
   picture and read like any other page, in the To file tray and in every
   library, encrypted ones included. The picture is made in memory each time;

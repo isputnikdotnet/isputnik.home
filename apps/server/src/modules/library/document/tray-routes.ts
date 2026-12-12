@@ -30,6 +30,7 @@ import {
   TRAY_LIST_LIMIT, TrayError, addTrayFiler, listTray, moveFile, publicTrayItem, removeTrayFiler,
   setTrayFolder, trayFilersView, trayFolder, trayItem, trayOpenTo
 } from "./tray.js";
+import { MAX_PHOTOS_PER_SEND, sendPhotosToTray, sendingAvailable } from "./from-gallery.js";
 import type { LibraryRow } from "../../../db/rows.js";
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -57,6 +58,13 @@ const fileIntoSchema = z.object({
 const settingsSchema = z.object({
   /** The folder on the server; null turns the tray off. */
   path: z.string().trim().min(1).max(1000).nullable()
+});
+
+const fromGallerySchema = z.object({
+  itemIds: z.array(z.string().trim().min(1).max(64)).min(1).max(MAX_PHOTOS_PER_SEND),
+  /** One PDF with a page per photo; otherwise a paper per photo. */
+  together: z.boolean(),
+  title: z.string().trim().min(1).max(150).optional()
 });
 
 const filerSchema = z.object({
@@ -236,6 +244,42 @@ export async function documentTrayRoutesPlugin(app: FastifyInstance) {
       ipAddress: request.ip
     });
     return reply.send({ discarded: true });
+  });
+
+  // ── From Gallery (from-gallery.ts) ─────────────────────────────────────────
+
+  // Whether Gallery offers "Send to Documents" to this person. Asked once by the
+  // Gallery page; cheaper than the list, which walks the folder.
+  app.get("/api/library/document-tray/from-gallery", { preHandler: app.authenticate, config: { previewSafe: true } }, async (request) => ({
+    available: trayOpenTo(request) && sendingAvailable()
+  }));
+
+  // Photos of paper into the tray: one PDF, or a paper each; then out of Gallery
+  // through its Recycle Bin. destructive: the photos are deleted there.
+  app.post("/api/library/document-tray/from-gallery", { preHandler: app.authenticate, config: { destructive: true } }, async (request, reply) => {
+    if (!trayOpenTo(request)) return reply.code(404).send({ error: "Not found" });
+    const parsed = parseBody(fromGallerySchema, request.body);
+    if (parsed.error) return reply.code(400).send({ error: "Invalid request", details: parsed.error });
+    const user = request.user!;
+    try {
+      const result = await sendPhotosToTray({ id: user.id, role: user.role }, parsed.data.itemIds, {
+        together: parsed.data.together,
+        title: parsed.data.title
+      });
+      logActivity({
+        event: "library.document.tray_from_gallery",
+        actorUserId: user.id,
+        targetType: "document_tray",
+        targetId: null,
+        detail: `Sent ${parsed.data.itemIds.length} photo${parsed.data.itemIds.length === 1 ? "" : "s"} from Gallery to the To file tray as ${result.files.length} paper${result.files.length === 1 ? "" : "s"}; ${result.moved} moved to Gallery's Recycle Bin, ${result.kept} kept in Gallery.`,
+        ipAddress: request.ip
+      });
+      return reply.code(201).send(result);
+    } catch (err) {
+      if (err instanceof TrayError) return reply.code(err.statusCode).send({ error: err.message });
+      request.log.warn({ err }, "Sending photos to the To file tray failed");
+      return reply.code(500).send({ error: "The photos could not be sent." });
+    }
   });
 
   // ── Setting it up (administrators) ─────────────────────────────────────────

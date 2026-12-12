@@ -57,6 +57,7 @@ import { GallerySelectionActions } from "./page/GallerySelectionActions";
 import { SuggestionPreviewModal } from "./page/SuggestionPreviewModal";
 import { CreateAlbumModal, CreateSlideshowModal } from "./page/CreateSetModals";
 import { CoverPickerModal } from "./page/CoverPickerModal";
+import { SendToDocumentsModal } from "./SendToDocumentsModal";
 import { BulkDeleteDialog, DeleteAlbumDialog, DeleteMovieDialog, DeletePersonDialog, DeleteSlideshowDialog } from "./page/GalleryConfirmDialogs";
 
 // Leaflet (~140 KB) is only needed for the Map view, so it loads on demand — keeping
@@ -307,6 +308,17 @@ export function GalleryPage({
   const [bulkLocationOpen, setBulkLocationOpen] = useState(false);
   const [bulkTagsOpen, setBulkTagsOpen] = useState(false);
   const [bulkPeopleOpen, setBulkPeopleOpen] = useState(false);
+  const [toDocumentsOpen, setToDocumentsOpen] = useState(false);
+  // Whether this person files papers and the scanner's folder is set up: only
+  // then does the selection offer "Send to Documents". Asked once.
+  const [canSendToDocuments, setCanSendToDocuments] = useState(false);
+  useEffect(() => {
+    let live = true;
+    api<{ available: boolean }>("/api/library/document-tray/from-gallery")
+      .then((answer) => { if (live) setCanSendToDocuments(answer.available); })
+      .catch(() => { /* not offered */ });
+    return () => { live = false; };
+  }, []);
   // Share is opened over an explicit id set — the bulk bar passes the current
   // selection, a day/year header passes just that group. null = closed.
   const [shareIds, setShareIds] = useState<string[] | null>(null);
@@ -1040,6 +1052,7 @@ export function GalleryPage({
                     onDate={openBulk(() => setBulkDateOpen(true))}
                     onPlace={openBulk(() => setBulkLocationOpen(true))}
                     onAskSomeone={openBulk(() => setAskSomeone({ kind: "items", itemIds: [...selectedIds] }))}
+                    onSendToDocuments={canSendToDocuments ? openBulk(() => setToDocumentsOpen(true)) : undefined}
                     onDelete={openBulk(() => setBulkDeleteOpen(true))}
                     onDone={exitSelection}
                   />
@@ -1474,6 +1487,30 @@ export function GalleryPage({
           }}
         />
       )}
+
+      {toDocumentsOpen && (() => {
+        // Videos and sound stay behind; an id not on screen is sent as it is and
+        // the server answers for it.
+        const kinds = new Map(displayedAssets.map((asset) => [asset.id, asset.kind]));
+        const ids = [...selectedIds];
+        const photoIds = ids.filter((id) => (kinds.get(id) ?? "photo") === "photo");
+        return (
+          <SendToDocumentsModal
+            photoIds={photoIds}
+            leftOut={ids.length - photoIds.length}
+            onClose={() => setToDocumentsOpen(false)}
+            onSent={(result) => {
+              setToDocumentsOpen(false);
+              exitSelection();
+              const parts = [t("gallery:bulk.toDocumentsNotice", { count: result.files.length })];
+              if (result.moved > 0) parts.push(t("gallery:bulk.toDocumentsMoved", { count: result.moved }));
+              if (result.kept > 0) parts.push(t("gallery:bulk.toDocumentsKept", { count: result.kept }));
+              setNotice(`${parts.join(" · ")}.`);
+              refreshView();
+            }}
+          />
+        );
+      })()}
 
       {bulkDeleteOpen && (
         <BulkDeleteDialog

@@ -1,10 +1,10 @@
 import { useTranslation } from "react-i18next";
-import { CalendarClock, CheckCheck, Film, Heart, ImagePlus, ListMusic, MapPinned, MessageSquareText, Share2, Tags, Trash2, Users, X } from "lucide-react";
+import { CalendarClock, CheckCheck, FileText, Film, Heart, ImagePlus, ListMusic, MapPinned, MessageSquareText, Share2, Tags, Trash2, Users, X } from "lucide-react";
 import { Button } from "../../../shared/Button";
 
 // What the gallery toolbar holds while photos are selected: select all, then every
 // bulk verb — like, add to an album / slideshow / collection, share, tag, people,
-// date, place, ask someone, delete — and Done. Labelled, as on the book pages: an
+// date, place, ask someone, send to Documents, delete — and Done. Labelled, as on the book pages: an
 // unlabelled trash icon is exactly where hesitation costs the most.
 export function GallerySelectionActions({
   selectedCount,
@@ -24,6 +24,7 @@ export function GallerySelectionActions({
   onDate,
   onPlace,
   onAskSomeone,
+  onSendToDocuments,
   onDelete,
   onDone
 }: {
@@ -45,6 +46,8 @@ export function GallerySelectionActions({
   onDate: () => void;
   onPlace: () => void;
   onAskSomeone: () => void;
+  /** Offered only to people who file papers, while the scanner's folder is set up. */
+  onSendToDocuments?: () => void;
   onDelete: () => void;
   onDone: () => void;
 }) {
@@ -161,6 +164,17 @@ export function GallerySelectionActions({
         <MessageSquareText size={18} aria-hidden="true" />
         <span className="toolbar-label">{t("gallery:bulk.askSomeoneLabel")}</span>
       </Button>
+      {onSendToDocuments && (
+        <Button
+          variant="toolbar"
+          onClick={onSendToDocuments}
+          disabled={idle}
+          title={t("gallery:bulk.toDocumentsTitle")}
+        >
+          <FileText size={18} aria-hidden="true" />
+          <span className="toolbar-label">{t("gallery:bulk.toDocumentsLabel")}</span>
+        </Button>
+      )}
       {canDeleteAny && (
         <Button
           variant="toolbar" danger

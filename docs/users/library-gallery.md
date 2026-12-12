@@ -170,6 +170,17 @@ keeps the order and spacing the camera recorded — the fix for a camera left on
 the wrong timezone or a clock that was hours out. Photos with no date at all
 can't be shifted, and the message afterwards says how many that was.
 
+**Documents** sends photos of paper — receipts, letters, a passport — to
+Documents › **To file**, where you give them a library, a title and a category
+(see [Documents](documents.md)). With several photos selected, the window asks
+what they become: one document with a page per photo (a contract's pages, in
+the order you selected them), or a document for each photo (a pile of
+receipts). The photos then move to the Recycle Bin, so they leave the timeline
+but can be restored; a photo the app may not delete — in an external library or
+a locked folder — stays in Gallery and To file gets a copy. Videos are left out.
+The button appears only to people who sort scans, once an administrator has set
+up the scanner's folder, and only on the home network.
+
 **Set location** drops one pin for the whole selection, and they join the Map
 view. Rather than hunting across a world map, type a place, address or postcode
 into the search box and pick from the results — the map jumps there with the pin
