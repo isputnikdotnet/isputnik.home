@@ -3,6 +3,11 @@
 Every release, newest first. Generated from `apps/server/src/changelog.json` (the same
 text the app shows on its About page) by `npm run changelog` — edit that file, not this one.
 
+## 4.105.0 — Photo sharing at a glance, and a clearer list of whom each member sees
+
+- **Photo sharing** is a new page under Security & Members › User Management: who sees photos of whom, for everyone at once, 25 at a time. Look **by person** (who sees them, how many photos, how many wait for review) or **by member** (how many people and photos each member or group sees), search by name or by who sees them, and filter to people shared, not shared, waiting for review or linked to a member. A person opens the usual Access window; a member opens their own page.
+- A member's **Photos of other people** now lists only the people they already see, in the same Access window used everywhere else: search to add someone, tick rows to remove several at once, and see each person's photos and what waits for review. Before, it listed everyone in People. People a member sees through a group, or their own photos, are shown but changed where they come from.
+
 ## 4.104.0 — Face recognition in your own library, your own names for people, and text files in Documents
 
 - **Face recognition in My library.** Once an administrator allows it (Applications › Gallery › Device Sync › Personal libraries › **Owners may use face recognition**), each member can turn it on for their own library on **Profile › My library**. Faces are matched with the family's one **People** list, so Grandma is one person whether she is in your photos or the family's, but only you see your photos under her: nobody else, administrators included, sees them or the faces in them, and a person shared with someone never brings them along. Before, a personal library had no face recognition at all. Turning it off, or the administrator withdrawing it, removes the faces found and keeps what you tagged by hand.

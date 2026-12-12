@@ -25,8 +25,12 @@ Private self-hosted family media library, now in Beta (4.0.0 and later). Audiobo
 Beta means your data is looked after: the database migrates itself forward on every upgrade, a copy of it is saved before each new version starts, and backups can be scheduled from the Control panel. Features are still moving. On first run, open the web UI on your home network to create the administrator account.
   </Overview>
 
-  <Date>1796990400</Date>
+  <Date>1797076800</Date>
   <Changes>
+### 2026.12.12 — 4.105.0 Photo sharing at a glance, and a clearer list of whom each member sees
+- **Photo sharing** is a new page under Security &amp; Members › User Management: who sees photos of whom, for everyone at once, 25 at a time. Look **by person** (who sees them, how many photos, how many wait for review) or **by member** (how many people and photos each member or group sees), search by name or by who sees them, and filter to people shared, not shared, waiting for review or linked to a member. A person opens the usual Access window; a member opens their own page.
+- A member's **Photos of other people** now lists only the people they already see, in the same Access window used everywhere else: search to add someone, tick rows to remove several at once, and see each person's photos and what waits for review. Before, it listed everyone in People. People a member sees through a group, or their own photos, are shown but changed where they come from.
+
 ### 2026.12.11 — 4.104.0 Face recognition in your own library, your own names for people, and text files in Documents
 - **Face recognition in My library.** Once an administrator allows it (Applications › Gallery › Device Sync › Personal libraries › **Owners may use face recognition**), each member can turn it on for their own library on **Profile › My library**. Faces are matched with the family's one **People** list, so Grandma is one person whether she is in your photos or the family's, but only you see your photos under her: nobody else, administrators included, sees them or the faces in them, and a person shared with someone never brings them along. Before, a personal library had no face recognition at all. Turning it off, or the administrator withdrawing it, removes the faces found and keeps what you tagged by hand.
 - **Your own name for someone.** On a person's page, the name now has a choice: **My name**, which only you ever see ("Mom" for the person the family calls Anna), or **Family name**, what everyone sees, for those who may edit People. You see your own name everywhere you meet them (People, photos, the filter, search, Memories), and search finds them by either. Naming someone in a photo of your own library always gives them your name, so a person known only from your photos stays unnamed for everyone else.
@@ -47,9 +51,6 @@ Beta means your data is looked after: the database migrates itself forward on ev
 - **Profile › My library › Copies in family libraries** finds the photos and videos in your personal library that are, byte for byte, already in a family library you can open — common after an old phone backup or an Immich library became your personal library. Until now nothing could: the duplicate cleanup is an administrator's tool whose results every administrator sees, so it never looks inside a personal library.
 - **Check now** reads only the files that could match, and later checks only what is new or changed. Each copy shows where else it is. Delete the ones you tick, or all of them: only your copies go, to the Recycle Bin where you can restore them; the family copies are never touched, and each file is compared again just before it is deleted.
 - **It stays private.** Only you see the list. Tags, albums and people marked on your copies are not carried over to the family copy, so nothing of your library becomes visible to others.
-
-### 2026.12.10 — 4.101.2 More reliable image builds
-- **Nothing changes in the app.** Two of the web tests could time out when the whole suite ran at once on a busy machine, which can stop a release's image from being published. They now get time to finish.
   </Changes>
 
   <Category>MediaApp:Books MediaServer:Books MediaApp:Other</Category>
