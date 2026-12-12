@@ -3,6 +3,10 @@
 Every release, newest first. Generated from `apps/server/src/changelog.json` (the same
 text the app shows on its About page) by `npm run changelog` — edit that file, not this one.
 
+## 4.106.1 — An on-page console for checking the app on an iPhone or iPad
+
+- Open any page with **?debug** at the end of its address and a small console appears in the corner, showing the page's messages, its requests to the server and what it keeps in the browser. It is for tracking down a problem on an iPhone or iPad, which have no developer tools of their own. The choice is remembered in that browser, so the app added to the Home Screen keeps it; **?debug=0** turns it off. Nobody else downloads anything for it.
+
 ## 4.106.0 — A tidier document page, and Documents that say why they are away
 
 - A document's panel is now a row of tabs: **Details**, **Access**, **Keep**, **File** and, for administrators, **Activity**. Before, security, retention, file information and the extracted text were folded under the details, where on a tablet you had to scroll to find them. Unsaved changes keep **Save** in reach on whichever tab you are on.

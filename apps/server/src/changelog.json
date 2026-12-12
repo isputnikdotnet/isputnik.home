@@ -1,5 +1,12 @@
 [
   {
+    "version": "4.106.1",
+    "label": "An on-page console for checking the app on an iPhone or iPad",
+    "changes": [
+      "Open any page with **?debug** at the end of its address and a small console appears in the corner, showing the page's messages, its requests to the server and what it keeps in the browser. It is for tracking down a problem on an iPhone or iPad, which have no developer tools of their own. The choice is remembered in that browser, so the app added to the Home Screen keeps it; **?debug=0** turns it off. Nobody else downloads anything for it."
+    ]
+  },
+  {
     "version": "4.106.0",
     "label": "A tidier document page, and Documents that say why they are away",
     "changes": [
