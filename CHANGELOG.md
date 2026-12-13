@@ -3,6 +3,14 @@
 Every release, newest first. Generated from `apps/server/src/changelog.json` (the same
 text the app shows on its About page) by `npm run changelog` — edit that file, not this one.
 
+## 4.110.0 — Gallery notices photos of sensitive papers
+
+- **Gallery points out photos of papers that belong somewhere safer.** A passport photographed for a form, a bank card snapped to read its number or a medical letter sits among your photos where everyone who sees them can read it. Such a photo now has a small shield on its tile, the lightbox's Details say what it looks like ("This looks like an identity document") with **Send to Documents** and **Not sensitive**, and the Filter has **Looks sensitive**, by kind.
+- **Only likely photos are read.** Search by what a photo shows already tells papers from people, food and landscapes; only photos that look like paper have their text read by isputnik.faces, and the same check as Documents decides what kind of paper it is. Only the kind is noted, never what was read, and nothing leaves the server. It is shown only to people who open the photo's library, never to someone who sees the photo because a person in it was shared with them.
+- **It only suggests.** Nothing is moved or hidden by itself; anyone who may edit the photo's library can say **Not sensitive**, and it then stays quiet.
+- **On by default, and yours to turn off.** Administrators find **Notice photos of sensitive papers** under **Applications › Gallery › Overview**; it needs search by what a photo shows. **Check photos for sensitive papers** on **Infrastructure › Scheduled jobs** runs each night after new photos are described.
+- **Bank statements and vaccination records are now recognised**, in Documents too. The check knew only one of their words each and wants two; it now knows statement words (statement period, opening and closing balance, выписка по счёту) and vaccination, clinic and hospital words. Documents looks at every paper once more to catch the ones it passed over.
+
 ## 4.109.0 — Documents notices sensitive papers
 
 - **Documents points out papers that belong somewhere safer.** A passport, a bank card, bank details, a tax or social number, a medical paper or a list of passwords kept in a **Standard** library is kept as a plain file that anyone with the disk can read. Once a document's text is read, its card now says what it looks like ("Looks like a bank card"), the Documents page counts such papers with **Show them**, and the Filter has **Looks sensitive**, by kind. Papers already in an encrypted library are left alone.

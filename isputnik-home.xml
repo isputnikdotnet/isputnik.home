@@ -25,8 +25,15 @@ Private self-hosted family media library, now in Beta (4.0.0 and later). Audiobo
 Beta means your data is looked after: the database migrates itself forward on every upgrade, a copy of it is saved before each new version starts, and backups can be scheduled from the Control panel. Features are still moving. On first run, open the web UI on your home network to create the administrator account.
   </Overview>
 
-  <Date>1797076800</Date>
+  <Date>1797163200</Date>
   <Changes>
+### 2026.12.13 — 4.110.0 Gallery notices photos of sensitive papers
+- **Gallery points out photos of papers that belong somewhere safer.** A passport photographed for a form, a bank card snapped to read its number or a medical letter sits among your photos where everyone who sees them can read it. Such a photo now has a small shield on its tile, the lightbox's Details say what it looks like ("This looks like an identity document") with **Send to Documents** and **Not sensitive**, and the Filter has **Looks sensitive**, by kind.
+- **Only likely photos are read.** Search by what a photo shows already tells papers from people, food and landscapes; only photos that look like paper have their text read by isputnik.faces, and the same check as Documents decides what kind of paper it is. Only the kind is noted, never what was read, and nothing leaves the server. It is shown only to people who open the photo's library, never to someone who sees the photo because a person in it was shared with them.
+- **It only suggests.** Nothing is moved or hidden by itself; anyone who may edit the photo's library can say **Not sensitive**, and it then stays quiet.
+- **On by default, and yours to turn off.** Administrators find **Notice photos of sensitive papers** under **Applications › Gallery › Overview**; it needs search by what a photo shows. **Check photos for sensitive papers** on **Infrastructure › Scheduled jobs** runs each night after new photos are described.
+- **Bank statements and vaccination records are now recognised**, in Documents too. The check knew only one of their words each and wants two; it now knows statement words (statement period, opening and closing balance, выписка по счёту) and vaccination, clinic and hospital words. Documents looks at every paper once more to catch the ones it passed over.
+
 ### 2026.12.12 — 4.109.0 Documents notices sensitive papers
 - **Documents points out papers that belong somewhere safer.** A passport, a bank card, bank details, a tax or social number, a medical paper or a list of passwords kept in a **Standard** library is kept as a plain file that anyone with the disk can read. Once a document's text is read, its card now says what it looks like ("Looks like a bank card"), the Documents page counts such papers with **Show them**, and the Filter has **Looks sensitive**, by kind. Papers already in an encrypted library are left alone.
 - **It only suggests.** An open document that looks sensitive offers **Move to an encrypted library** and **Not sensitive**; nothing is moved, hidden or locked by itself. Anyone who may edit a document can say it is not sensitive, and it then stays quiet.
@@ -46,14 +53,6 @@ Beta means your data is looked after: the database migrates itself forward on ev
 
 ### 2026.12.11 — 4.106.1 An on-page console for checking the app on an iPhone or iPad
 - Open any page with **?debug** at the end of its address and a small console appears in the corner, showing the page's messages, its requests to the server and what it keeps in the browser. It is for tracking down a problem on an iPhone or iPad, which have no developer tools of their own. The choice is remembered in that browser, so the app added to the Home Screen keeps it; **?debug=0** turns it off. Nobody else downloads anything for it.
-
-### 2026.12.11 — 4.106.0 A tidier document page, and Documents that say why they are away
-- A document's panel is now a row of tabs: **Details**, **Access**, **Keep**, **File** and, for administrators, **Activity**. Before, security, retention, file information and the extracted text were folded under the details, where on a tablet you had to scroll to find them. Unsaved changes keep **Save** in reach on whichever tab you are on.
-- On a tablet the panel now stays beside the document instead of dropping below it. Phones still show the page first and the details under it.
-- The **OCR** badge on a document is now the **Read again** button for whoever may edit it, and Read again has left the ⋯ menu. After reading again, the page shows the new text by itself when it is ready. Before, it stayed on Waiting until you reloaded it.
-- Opened from outside the home network, **Documents** now says documents open only at home, to whoever has some there. Before, it said "No documents yet".
-- The classic sidebar now has a **Documents** entry wherever there is a document library to open. Before, documents could only be reached by their address in that layout.
-- The **Owners may use face recognition** setting under Gallery › Device Sync › Personal libraries has an icon, like its neighbours.
   </Changes>
 
   <Category>MediaApp:Books MediaServer:Books MediaApp:Other</Category>
