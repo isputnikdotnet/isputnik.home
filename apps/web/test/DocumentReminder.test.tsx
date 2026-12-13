@@ -60,7 +60,9 @@ const renderPage = () => render(
   </SessionContext.Provider>
 );
 
-describe("a paper's email reminder", () => {
+// The page is lazy and heavy: under a full run its first render can take most of
+// SLOW, so each test gets room beyond the default 5s to finish after it.
+describe("a paper's email reminder", { timeout: 20_000 }, () => {
   it("starts on for the person giving a first date, and is saved with the form", async () => {
     renderPage();
     expect(screen.queryByLabelText("Email a reminder before it expires")).toBeNull();

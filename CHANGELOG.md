@@ -3,6 +3,14 @@
 Every release, newest first. Generated from `apps/server/src/changelog.json` (the same
 text the app shows on its About page) by `npm run changelog` — edit that file, not this one.
 
+## 4.114.0 — Alerts, finished
+
+- **A scheduled job that keeps failing.** When a scheduled job fails three runs in a row, an alert says which one and opens **Scheduled jobs**. A run that works clears it.
+- **Papers that look sensitive.** Once a day an information alert counts the papers kept as plain files and the photos that look like a passport, a bank card or a tax number, by kind, and says how many are new since the day before. It opens again only when new ones turn up, so a dismissal holds, and it clears once none are left. Each administrator sees only the libraries they may open, and never which papers: **Show the papers** opens Documents filtered to them.
+- **A container that refuses its pairing.** When Games, Video or Faces answers but no longer accepts this server's secret, so members can't open it, an alert says so and links to its pairing.
+- **A new release.** Once a day the server asks GitHub which version is the latest and says so when it is newer than yours; **See what's new** opens its release notes. Nothing about your server is sent, and it can be turned off.
+- **Alert settings.** A new page, System Settings › **Alerts** (also a button on the Alerts tab): a **daily email summary** of what is open, at the time you choose, to each administrator with anything open (off until you turn it on; critical alerts are emailed as they happen either way), the release check, and **which alerts to raise**: a kind turned off is never raised, and what is open of it clears.
+
 ## 4.113.0 — Alerts for administrators
 
 - **Alerts.** What needs an administrator is now kept in the app, whether or not email is set up: addresses blocked for attacking the server, a locked account, repeated wrong two-factor codes, a new administrator, two-factor sign-in turned off, a device linked from outside the home network, a library folder gone or slow, a failed scan, a failed or week-old backup, a drive nearly full, and a container that stops answering. The server checks its own health every ten minutes.
