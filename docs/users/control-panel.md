@@ -107,8 +107,11 @@ red while any is critical. The Dashboard itself opens with the worst three.
   turned off (critical for an administrator), a device linked from outside the
   home network, a library folder that can't be found or is slow, a failed scan,
   a failed or week-old backup, a drive under 5% or 10 GB free, a container
-  that stops answering, and a scheduled job that failed three runs in a row. The
-  server checks its health every ten minutes.
+  that stops answering or refuses this server's pairing, and a scheduled job that
+  failed three runs in a row. The server checks its health every ten minutes.
+- **A new release:** once a day the server asks GitHub which version is the
+  latest and says so when it is newer than yours; **See what's new** opens its
+  release notes. Nothing about your server is sent.
 - **Once a day,** an information alert counts the papers and photos that look
   sensitive and are kept as plain files, by kind, and says how many are new since
   the day before; it opens again only when new ones turn up. Each administrator
@@ -121,6 +124,13 @@ red while any is critical. The Dashboard itself opens with the worst three.
   month, greyed, under *Cleared or dismissed lately*.
 - **Dismiss** the rest. One administrator's dismiss is everyone's, Activity says
   who, and an alert comes back if its thing happens again.
+- **Alert settings** (the button beside Refresh, or System Settings › Alerts):
+  - **Daily summary**: one email a day, at the time you choose, to each
+    administrator with anything open in their list. It is off until you turn it
+    on, and needs Email set up. Critical alerts are emailed as they happen either way.
+  - **Tell me about new releases**: the daily check above, on by default.
+  - **Alerts to raise**: turn off any kind nobody needs to hear about. A kind
+    turned off is never raised, and what is open of it is cleared.
 
 ### Sign-ins and Sign-in locations
 
@@ -1137,6 +1147,8 @@ live and how much room they take, and backups and recovery.
 - **Notifications** — whether members are emailed when something is shared with
   them or sent to them by a family member: two switches, saved as they move. Off
   until you turn them on, and they need Email set up first.
+- **Alerts** — the daily email summary of open alerts, the check for new
+  releases, and which alerts are raised at all; see [Alerts](#alerts).
 - **Quotes** — the house's quotes for the home page's Quote of the day: each
   imported pack is a row with how many of its quotes are left, opening a page with
   **Delete these quotes**; **Import a pack** ends the list. It has

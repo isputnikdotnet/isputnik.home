@@ -10,7 +10,7 @@ export type AlertState = "open" | "cleared" | "dismissed";
 export type AlertKind =
   | "ipBlocked" | "ipBlockedForGood" | "accountLocked" | "mfaFailures" | "newAdmin" | "mfaDisabled" | "remoteDeviceLinked"
   | "folderMissing" | "folderSlow" | "scanFailed" | "backupFailed" | "noBackup" | "backupOld" | "diskLow" | "appDown"
-  | "jobFailing" | "sensitiveFound";
+  | "jobFailing" | "sensitiveFound" | "appSecretRefused" | "newRelease";
 
 export interface AdminAlert {
   id: string;

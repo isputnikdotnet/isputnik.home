@@ -1,6 +1,7 @@
 import { useTranslation } from "react-i18next";
-import { ChevronRight, ShieldAlert } from "lucide-react";
-import { controlHref, followRoute } from "../../../router";
+import { ChevronRight, Settings, ShieldAlert } from "lucide-react";
+import { Button } from "../../../shared/Button";
+import { controlHref, followRoute, navigate } from "../../../router";
 import { MessageBox } from "../../../shared/MessageBox";
 import { RefreshButton } from "../../../shared/RefreshButton";
 import { ControlSectionHead } from "../ControlSectionHead";
@@ -21,6 +22,10 @@ export function AlertsSection() {
   return (
     <>
       <ControlSectionHead section="alerts" icon={<ShieldAlert size={30} />} description={t("controlDash:alerts.description")}>
+        <Button variant="secondary" onClick={() => navigate(controlHref("alertSettings"))}>
+          <Settings size={16} aria-hidden="true" />
+          {t("controlDash:alerts.settings.open")}
+        </Button>
         <RefreshButton onRefresh={reload} />
       </ControlSectionHead>
       {error && <MessageBox tone="error" title={t("controlDash:alerts.loadFailed")}>{error}</MessageBox>}

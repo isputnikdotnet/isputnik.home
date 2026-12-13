@@ -59,7 +59,14 @@ export function AlertList({ alerts, onDismiss }: { alerts: AdminAlert[]; onDismi
                     {busy === alert.id ? t("controlDash:alerts.dismissing") : t("controlDash:alerts.dismiss")}
                   </Button>
                 )}
-                <a href={said.href} className="primary-button compact-button" onClick={(event) => followRoute(event, said.href)}>
+                <a
+                  href={said.href}
+                  className="primary-button compact-button"
+                  // An address outside the app (a release page) opens in a tab of its own.
+                  {...(/^https?:\/\//.test(said.href)
+                    ? { target: "_blank", rel: "noreferrer" }
+                    : { onClick: (event: React.MouseEvent<HTMLAnchorElement>) => followRoute(event, said.href) })}
+                >
                   {said.action}
                   <ChevronRight size={15} aria-hidden="true" />
                 </a>

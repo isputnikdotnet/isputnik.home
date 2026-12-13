@@ -180,6 +180,7 @@ export const CONTROL_GROUPS: ControlGroupDef[] = [
       { section: "appearance" },
       { section: "email" },
       { section: "notifications" },
+      { section: "alertSettings" },
       { section: "storage", pages: ["storageContents"] },
       // Shared by every application that draws a map; each links here with ?from=.
       { section: "maps" },

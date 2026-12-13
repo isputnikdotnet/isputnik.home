@@ -23,7 +23,7 @@ export type ControlSection =
   | "users" | "groups" | "invites" | "appsAccess" | "photoSharing"
   | "security" | "securityPolicies" | "securityTrusted" | "securityBlocked"
   // System Settings
-  | "appearance" | "email" | "notifications" | "storage" | "storageContents" | "maps" | "backup" | "recycleBin" | "quotes" | "about";
+  | "appearance" | "email" | "notifications" | "alertSettings" | "storage" | "storageContents" | "maps" | "backup" | "recycleBin" | "quotes" | "about";
 
 // The canonical address of every control-panel destination. The nav, the tab
 // rows and the search palette all link through controlHref(), so this table is
@@ -103,6 +103,7 @@ export const CONTROL_PATHS: Record<ControlSection, string> = {
   appearance: "/control/settings",
   email: "/control/settings/email",
   notifications: "/control/settings/notifications",
+  alertSettings: "/control/settings/alerts",
   storage: "/control/settings/storage",
   storageContents: "/control/settings/storage/contents",
   // The one page the map features are set on; an application opens it with ?from=<app>.

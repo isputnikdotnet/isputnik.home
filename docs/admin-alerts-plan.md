@@ -163,6 +163,30 @@ about it.
   alert through its kind's view, and the sensitive one sums only the libraries
   that admin may open, or drops out. One dismissal is still everyone's.
 
+## Built: A3 (2026-12-13)
+
+- **Settings** (`core/alerts.ts`, `alerts.settings` in app_settings; System
+  Settings › **Alerts**, `sections/AlertSettingsSection.tsx`, also a button on
+  the Alerts tab): the daily summary on/off and its time, the release check, and
+  which kinds are raised. A muted kind is refused in `raiseAlert` and what is
+  open of it is cleared when it is muted.
+- **Daily summary** (`modules/diagnostics/alert-digest.ts`): from the health
+  sweep, the first sweep at or after the set time (local), once a day — the day
+  sent is kept in app_settings, so a restart does not send it twice. One email to
+  each active admin with anything open in THEIR list (`listAlertsFor`), worst
+  first, English lines (`digestLine`), a button to the Alerts tab. Off by
+  default (question 3, as proposed).
+- **A new release** (`modules/diagnostics/release-check.ts`): once a day an
+  anonymous GET of GitHub's latest release; newer than `config.version` raises
+  an Info `newRelease` linking to its notes (opened in a new tab); cleared when
+  this server runs it, or when the check is turned off. GitHub not answering
+  changes nothing.
+- **A container refusing its pairing** (`appSecretRefused`, warning): the sweep
+  signs one call to each container that answers as the longest-serving active
+  admin (`probeSecretAs` in `modules/apps/status.ts`); a 401 raises it, a
+  signed call that works clears it, an unknown answer leaves it.
+- **Left:** A4, push to the phone (question 4).
+
 ## Questions for the owner
 
 1. Is the list above right? Anything to add, such as a member's account being
@@ -170,5 +194,5 @@ about it.
 2. Should the sensitive-findings alert go to **every** admin, or only to the
    admin who owns the library? Proposed: every admin who can open it.
 3. Email the daily summary by default when mail works? Proposed: **no**; Critical
-   by email, yes.
+   by email, yes. *(Built that way in A3.)*
 4. Is push to the phone wanted soon, or later?

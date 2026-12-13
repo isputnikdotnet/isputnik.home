@@ -111,6 +111,10 @@ export function useAlertWords(): (alert: AdminAlert) => AlertWords {
           action: papers > 0 ? t("controlDash:alerts.action.documents") : t("controlDash:alerts.action.photos")
         };
       }
+      case "appSecretRefused":
+        return { title: t("controlDash:alerts.kind.appSecretRefused", { app: appName(str(p.app)) }), detail: t("controlDash:alerts.detail.appSecretRefused"), href: appPageHref("appsSetup", str(p.app)), action: action.connection };
+      case "newRelease":
+        return { title: t("controlDash:alerts.kind.newRelease", { version: str(p.version) }), detail: t("controlDash:alerts.detail.newRelease", { running: str(p.running) }), href: str(p.url) || controlHref("about"), action: t("controlDash:alerts.action.release") };
       case "appDown":
         return { title: t("controlDash:alerts.kind.appDown", { app: appName(str(p.app)) }), href: appPageHref("appsSetup", str(p.app)), action: action.connection };
       default:

@@ -9,7 +9,10 @@ import { clearAlert, clearAlertsExcept, clearQuietAlerts, pruneAlerts, raiseAler
 import { getSecurityPolicy } from "../../core/security.js";
 import { appSettingsResolver } from "../apps/index.js";
 import { APPS, appConfigured } from "../apps/registry.js";
-import { probeServer } from "../apps/status.js";
+import { probeSecretAs, probeServer } from "../apps/status.js";
+import { db, type User } from "../../db.js";
+import { maybeCheckForRelease } from "./release-check.js";
+import { maybeSendAlertDigest } from "./alert-digest.js";
 import { groupByDisk, homeHoldings } from "../dashboard/overview.js";
 import { homeOverview } from "./overview.js";
 import { maybeSweepSensitiveAlerts } from "../library/sensitive-alerts.js";
@@ -82,8 +85,11 @@ export async function sweepHealth(settings: Settings, at = new Date()): Promise<
   // A drive in between keeps an open alert (low) but raises none.
   clearAlertsExcept("diskLow", low);
 
-  // ── The containers set up beside it: down for two sweeps in a row.
+  // ── The containers set up beside it: down for two sweeps in a row; up but
+  // refusing this server's signature (asked as an administrator, as Overview does).
   const down: string[] = [];
+  const refused: string[] = [];
+  const signer = sweepSigner();
   await Promise.all(APPS.map(async (definition) => {
     const { upstream, secret } = settings(definition.id);
     if (!appConfigured(definition, upstream, secret).enabled) {
@@ -93,6 +99,14 @@ export async function sweepHealth(settings: Settings, at = new Date()): Promise<
     const probe = await probeServer(definition, upstream);
     if (probe.ok) {
       downStreak.delete(definition.id);
+      const accepted = signer ? await probeSecretAs(definition, upstream, secret, signer, { ip: "127.0.0.1", requestId: "health-sweep" }) : null;
+      if (accepted === false) {
+        refused.push(definition.id);
+        raiseAlert("appSecretRefused", definition.id, { level: "warning", params: { app: definition.id }, count: 0 });
+      } else if (accepted === null) {
+        // Not known this time: an open alert stays open.
+        refused.push(definition.id);
+      }
       return;
     }
     const streak = (downStreak.get(definition.id) ?? 0) + 1;
@@ -102,13 +116,23 @@ export async function sweepHealth(settings: Settings, at = new Date()): Promise<
     if (streak >= DOWN_SWEEPS) raiseAlert("appDown", definition.id, { level: "warning", params: { app: definition.id }, count: 0 });
   }));
   clearAlertsExcept("appDown", down);
+  clearAlertsExcept("appSecretRefused", refused);
 
   // ── Security alerts that end with time.
   clearQuietAlerts("ipBlocked", new Date(at.getTime() - 60 * 60_000));
   clearQuietAlerts("accountLocked", new Date(at.getTime() - getSecurityPolicy().lockoutMinutes * 60_000));
   // ── Once a day: papers and photos that look sensitive (A2).
   maybeSweepSensitiveAlerts(at);
+  await maybeCheckForRelease(at);
   pruneAlerts(at);
+  // ── Last, so it lists what this sweep found (A3).
+  await maybeSendAlertDigest(at);
+}
+
+/** Who the sweep signs as when it asks a container: the longest-serving active
+ *  administrator. None (a fresh install), no question. */
+function sweepSigner(): User | null {
+  return (db.prepare("SELECT * FROM users WHERE role = 'admin' AND is_active = 1 AND deleted_at IS NULL ORDER BY created_at LIMIT 1").get() as User | undefined) ?? null;
 }
 
 /** Starts the sweep: a minute after start, then every SWEEP_EVERY_MS. */

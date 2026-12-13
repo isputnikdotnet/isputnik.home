@@ -3,6 +3,8 @@
 // fine; filed by the security events and by the health sweep; listed and
 // dismissed by admins only.
 import fs from "node:fs";
+import http from "node:http";
+import type { AddressInfo } from "node:net";
 import os from "node:os";
 import path from "node:path";
 import type { FastifyInstance } from "fastify";
@@ -11,6 +13,7 @@ import { db } from "../src/db.js";
 import { alertsPlugin, clearAlert, listAlerts, openAlertCounts, pruneAlerts, raiseAlert } from "../src/core/alerts.js";
 import { alertIpAutoBlocked, alertMfaDisabled, alertNewAdmin } from "../src/core/security-alerts.js";
 import { sweepHealth } from "../src/modules/diagnostics/health-sweep.js";
+import { setReleaseFetcher } from "../src/modules/diagnostics/release-check.js";
 import { noteJobOutcome } from "../src/modules/maintenance/scheduler.js";
 import { sensitiveAlertView, sweepSensitiveAlerts } from "../src/modules/library/sensitive-alerts.js";
 import { bootApp, type BootedApp } from "./helpers/boot.js";
@@ -27,6 +30,8 @@ beforeEach(async () => {
   db.prepare("DELETE FROM activity_logs").run();
   makeUser("admin", "admin");
   makeUser("mum");
+  // The sweep asks GitHub once a day: never from a test.
+  setReleaseFetcher(async () => null);
   dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "admin-alerts-")));
   booted = await bootApp({ plugins: [alertsPlugin] });
   app = booted.app;
@@ -106,6 +111,32 @@ describe("the health sweep", () => {
     expect(listAlerts().find((alert) => alert.kind === "ipBlocked")!.state).toBe("open");
     await sweepHealth(noContainers, new Date(Date.now() + 61 * 60_000));
     expect(listAlerts().find((alert) => alert.kind === "ipBlocked")!.state).toBe("cleared");
+  });
+});
+
+describe("a container refusing the pairing secret (A3)", () => {
+  it("raises a warning while it answers but refuses, and clears once it takes the signature", async () => {
+    let accept = false;
+    const server = http.createServer((request, response) => {
+      if (request.url?.endsWith("/api/health")) return void response.end(JSON.stringify({ ok: true, version: "1.0.0" }));
+      const signed = request.headers["x-isputnik-gateway"] === "right";
+      response.statusCode = signed && accept ? 200 : 401;
+      response.end("{}");
+    });
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    const upstream = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    const gamesOnly = (id: string) => (id === "games"
+      ? { upstream, secret: "right", source: "env" as const, urlSource: "env" as const }
+      : noContainers());
+    try {
+      await sweepHealth(gamesOnly as never);
+      expect(listAlerts().find((alert) => alert.kind === "appSecretRefused")).toMatchObject({ key: "games", level: "warning", state: "open" });
+      accept = true;
+      await sweepHealth(gamesOnly as never);
+      expect(listAlerts().find((alert) => alert.kind === "appSecretRefused")?.state).toBe("cleared");
+    } finally {
+      await new Promise((resolve) => server.close(resolve));
+    }
   });
 });
 

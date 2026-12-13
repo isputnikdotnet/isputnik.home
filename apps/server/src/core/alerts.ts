@@ -3,6 +3,7 @@ import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { db, logActivity } from "../db.js";
 import { parseBody, parseQuery } from "./shared.js";
+import { isMailConfigured } from "./mail.js";
 
 // Admin alerts (docs/admin-alerts-plan.md, A1): one list of what needs an
 // administrator, kept in the app so it is there whether or not mail is set up.
@@ -25,7 +26,10 @@ export const ALERT_KINDS = [
   "folderMissing", "folderSlow", "scanFailed", "backupFailed", "noBackup", "backupOld", "diskLow", "appDown",
   // A2: a scheduled job failing run after run (modules/maintenance/scheduler.ts),
   // and papers or photos that look sensitive (modules/library/sensitive-alerts.ts)
-  "jobFailing", "sensitiveFound"
+  "jobFailing", "sensitiveFound",
+  // A3: a container that answers but refuses this server's signature, and a new
+  // release of the app (modules/diagnostics)
+  "appSecretRefused", "newRelease"
 ] as const;
 export type AlertKind = (typeof ALERT_KINDS)[number];
 
@@ -74,6 +78,49 @@ interface AlertRow {
   first_at: string; last_at: string; count: number; state: AlertState; closed_at: string | null; closed_by: string | null;
 }
 
+// ── Settings (System Settings › Alerts) ──────────────────────────────────────
+
+export interface AlertSettings {
+  /** A daily email to each administrator of what is open, when mail works. */
+  digest: boolean;
+  /** When, local "HH:MM". */
+  digestTime: string;
+  /** Ask GitHub once a day whether a newer release is out. */
+  releaseCheck: boolean;
+  /** Kinds an administrator chose not to hear about: never raised. */
+  muted: AlertKind[];
+}
+
+const SETTINGS_KEY = "alerts.settings";
+/** The summary is off until someone turns it on (owner question 3, as proposed):
+ *  critical alerts already go by email as they happen. */
+export const DEFAULT_ALERT_SETTINGS: AlertSettings = { digest: false, digestTime: "08:00", releaseCheck: true, muted: [] };
+
+export function alertSettings(): AlertSettings {
+  const row = db.prepare("SELECT value FROM app_settings WHERE key = ?").get(SETTINGS_KEY) as { value: string } | undefined;
+  if (!row) return { ...DEFAULT_ALERT_SETTINGS };
+  try {
+    const saved = settingsSchema.partial().parse(JSON.parse(row.value));
+    return { ...DEFAULT_ALERT_SETTINGS, ...saved };
+  } catch {
+    return { ...DEFAULT_ALERT_SETTINGS };
+  }
+}
+
+function saveAlertSettings(next: AlertSettings, userId: string): void {
+  db.prepare(`
+    INSERT INTO app_settings (key, value, updated_by, updated_at) VALUES (?, ?, ?, strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+    ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_by = excluded.updated_by, updated_at = excluded.updated_at
+  `).run(SETTINGS_KEY, JSON.stringify(next), userId);
+}
+
+const settingsSchema = z.object({
+  digest: z.boolean(),
+  digestTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
+  releaseCheck: z.boolean(),
+  muted: z.array(z.enum(ALERT_KINDS)).max(ALERT_KINDS.length)
+});
+
 /** Cleared and dismissed alerts stay in the list this long, greyed. */
 export const CLOSED_KEPT_DAYS = 30;
 /** And nothing is kept longer than this. */
@@ -112,6 +159,7 @@ export interface RaiseOptions {
  */
 export function raiseAlert(kind: AlertKind, key: string, options: RaiseOptions): AdminAlert | null {
   try {
+    if (alertSettings().muted.includes(kind)) return null;
     const at = now();
     const params = options.params ?? {};
     const add = options.count ?? 1;
@@ -240,6 +288,32 @@ export async function alertsPlugin(app: FastifyInstance) {
   // The badge: how many are open, by level. Asked as pages change.
   app.get("/api/admin/alerts/count", { preHandler: app.requireAdmin }, async (request, reply) =>
     reply.header("cache-control", "no-store").send({ open: openAlertCounts({ id: request.user!.id, role: request.user!.role }) }));
+
+  app.get("/api/admin/alerts/settings", { preHandler: app.requireAdmin }, async (_request, reply) =>
+    reply.send({ settings: alertSettings(), mailConfigured: isMailConfigured() }));
+
+  app.put("/api/admin/alerts/settings", { preHandler: app.requireAdmin }, async (request, reply) => {
+    const parsed = parseBody(settingsSchema, request.body);
+    if (parsed.error) return reply.code(400).send({ error: "Those alert settings can't be saved.", details: parsed.error });
+    const user = request.user!;
+    const before = alertSettings();
+    const next = { ...parsed.data, muted: [...new Set(parsed.data.muted)] };
+    saveAlertSettings(next, user.id);
+    // A kind just muted leaves the list now, not at its next sweep.
+    const newlyMuted = next.muted.filter((kind) => !before.muted.includes(kind));
+    if (newlyMuted.length > 0) {
+      db.prepare(`UPDATE admin_alerts SET state = 'cleared', closed_at = ? WHERE state = 'open' AND kind IN (${newlyMuted.map(() => "?").join(", ")})`).run(now(), ...newlyMuted);
+    }
+    logActivity({
+      event: "admin.alert_settings",
+      actorUserId: user.id,
+      targetType: "settings",
+      targetId: SETTINGS_KEY,
+      detail: `Alert settings: daily summary ${next.digest ? `on at ${next.digestTime}` : "off"}, release check ${next.releaseCheck ? "on" : "off"}, ${next.muted.length} kind${next.muted.length === 1 ? "" : "s"} muted.`,
+      ipAddress: request.ip
+    });
+    return reply.send({ settings: alertSettings(), mailConfigured: isMailConfigured() });
+  });
 
   // Dismissed by one admin, dismissed for all; who did it goes to Activity.
   app.post("/api/admin/alerts/dismiss", { preHandler: app.requireAdmin }, async (request, reply) => {

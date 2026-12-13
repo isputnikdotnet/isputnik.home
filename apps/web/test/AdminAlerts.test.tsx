@@ -72,6 +72,18 @@ describe("A2's alerts", () => {
     expect(screen.getByText("1 new since yesterday. They look like an identity document (1), a bank card (1), a tax or social number (1).")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Show the papers/ })).toHaveAttribute("href", "/documents?sensitive");
   });
+
+  it("words a container refusing its pairing and a new release (A3)", async () => {
+    alerts = [
+      { ...base, id: "c1", kind: "appSecretRefused", key: "games", level: "warning", state: "open", params: { app: "games" } },
+      { ...base, id: "c2", kind: "newRelease", key: "latest", level: "info", state: "open", params: { version: "4.200.0", running: "4.113.0", url: "https://example.test/r" } }
+    ];
+    render(<AlertsSection />);
+    expect(await screen.findByText("Games refuses this server's pairing")).toBeInTheDocument();
+    expect(screen.getByText("Version 4.200.0 is available")).toBeInTheDocument();
+    expect(screen.getByText("This server runs 4.113.0.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /See what's new/ })).toHaveAttribute("target", "_blank");
+  });
 });
 
 describe("the badge", () => {

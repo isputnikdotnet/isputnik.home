@@ -954,7 +954,8 @@
       "library": "Open library",
       "member": "Open member",
       "users": "Open users",
-      "diagnostics": "Open diagnostics"
+      "diagnostics": "Open diagnostics",
+      "release": "See what's new"
     },
     "kind": {
       "jobFailing_one": "The scheduled job “{{job}}” failed {{count}} time in a row",
@@ -983,7 +984,9 @@
       "backupOld_other": "The newest backup is {{count}} days old",
       "diskLow": "{{mount}} is nearly full",
       "appDown": "{{app}} is not answering",
-      "unknown": "Something needs a look"
+      "unknown": "Something needs a look",
+      "appSecretRefused": "{{app}} refuses this server's pairing",
+      "newRelease": "Version {{version}} is available"
     },
     "detail": {
       "papers_one": "{{count}} paper",
@@ -1005,7 +1008,57 @@
       "byOwner": "By the account's owner.",
       "device": "Device: {{device}}",
       "folderMissing": "A disk or a share may not be mounted.",
-      "folderSlow": "A sleeping disk, or a share that is struggling."
+      "folderSlow": "A sleeping disk, or a share that is struggling.",
+      "appSecretRefused": "It answers, but not to this server's secret: members can't open it. Pair it again.",
+      "newRelease": "This server runs {{running}}."
+    },
+    "settings": {
+      "open": "Alert settings",
+      "description": "A daily email of what is open, the check for new releases, and the alerts nobody needs to hear about.",
+      "loadFailed": "Unable to load the alert settings",
+      "digestTitle": "Daily summary",
+      "digestLabel": "Email a summary each day",
+      "digestSub": "Each administrator gets one email listing the alerts open in their list. Nothing open, no email.",
+      "digestTime": "Send at",
+      "digestNote": "Critical alerts are emailed as they happen either way.",
+      "noMailTitle": "No summary without email",
+      "noMail": "Email isn't set up, so no summary can be sent. Set it up on Email.",
+      "releaseTitle": "Updates",
+      "releaseLabel": "Tell me about new releases",
+      "releaseSub": "Once a day, asks GitHub which version is the latest. Nothing about this server is sent.",
+      "mutedTitle": "Which alerts",
+      "mutedLabel": "Alerts to raise",
+      "mutedAll": "All of them",
+      "mutedSome_one": "All but {{count}}",
+      "mutedSome_other": "All but {{count}}",
+      "mutedChange": "Change",
+      "mutedNote": "An alert turned off is never raised, and one open now is cleared.",
+      "mutedDialog": "Which alerts to raise",
+      "groupSecurity": "Security",
+      "groupHealth": "Health",
+      "groupOther": "Jobs, findings and updates",
+      "done": "Done"
+    },
+    "name": {
+      "ipBlocked": "Addresses blocked automatically",
+      "ipBlockedForGood": "An address blocked for good",
+      "accountLocked": "A locked account",
+      "mfaFailures": "Repeated wrong two-factor codes",
+      "newAdmin": "A new administrator",
+      "mfaDisabled": "Two-factor sign-in turned off",
+      "remoteDeviceLinked": "A device linked from outside",
+      "folderMissing": "A library folder gone",
+      "folderSlow": "A slow library folder",
+      "scanFailed": "A scan that failed",
+      "backupFailed": "A backup that failed",
+      "noBackup": "No backup yet",
+      "backupOld": "An old backup",
+      "diskLow": "A drive nearly full",
+      "appDown": "A container not answering",
+      "appSecretRefused": "A container refusing its pairing",
+      "jobFailing": "A scheduled job failing",
+      "sensitiveFound": "Papers that look sensitive",
+      "newRelease": "A new release"
     }
   },
   "dashboard": {

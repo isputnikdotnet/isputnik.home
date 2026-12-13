@@ -75,6 +75,7 @@ const VideoStreamingSection = lazy(() => import("./sections/VideoStreamingSectio
 const DuplicateCleanupSection = lazy(() => import("./sections/duplicates/DuplicateCleanupSection").then((m) => ({ default: m.DuplicateCleanupSection })));
 const AppearanceSection = lazy(() => import("./sections/AppearanceSection").then((m) => ({ default: m.AppearanceSection })));
 const MailSection = lazy(() => import("./sections/MailSection").then((m) => ({ default: m.MailSection })));
+const AlertSettingsSection = lazy(() => import("./sections/AlertSettingsSection").then((m) => ({ default: m.AlertSettingsSection })));
 const NotificationsSection = lazy(() => import("./sections/NotificationsSection").then((m) => ({ default: m.NotificationsSection })));
 const DocumentCategoriesSection = lazy(() => import("./sections/DocumentCategoriesSection").then((m) => ({ default: m.DocumentCategoriesSection })));
 const DocumentCorrespondentsSection = lazy(() => import("./sections/DocumentCorrespondentsSection").then((m) => ({ default: m.DocumentCorrespondentsSection })));
@@ -315,6 +316,7 @@ function ControlSectionBody({
     case "storySettings":   return <StorySettingsSection />;
     case "email":           return <MailSection />;
     case "notifications":   return <NotificationsSection />;
+    case "alertSettings":   return <AlertSettingsSection />;
     case "about":           return <AboutSection />;
   }
 }

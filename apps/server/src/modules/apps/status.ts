@@ -4,7 +4,8 @@
 // answer, so the timeouts are short: a container that is down says so in a
 // moment, not a minute.
 import type { FastifyRequest } from "fastify";
-import { forwardedFrom, identityHeaders } from "./gateway.js";
+import type { User } from "../../db.js";
+import { forwardedFrom, identityHeaders, type ForwardedRequest } from "./gateway.js";
 import { pairingInfo, type AddressSource, type SecretSource } from "./pairing.js";
 import { appConfigured, type AppDefinition } from "./registry.js";
 
@@ -63,9 +64,15 @@ export async function probeServer(app: AppDefinition, upstream: string): Promise
  *  looked "on" while every member got "Not signed in". null = not known (the
  *  call itself failed — the health probe says why). */
 export async function probeSecret(app: AppDefinition, upstream: string, secret: string, request: FastifyRequest): Promise<boolean | null> {
+  return probeSecretAs(app, upstream, secret, request.user!, forwardedFrom(request));
+}
+
+/** The same, signed as someone in particular — the health sweep has no request
+ *  and signs as an administrator of this server. */
+export async function probeSecretAs(app: AppDefinition, upstream: string, secret: string, user: User, forwarded: ForwardedRequest): Promise<boolean | null> {
   try {
     const response = await fetch(`${upstream}${app.signedProbePath}`, {
-      headers: identityHeaders(request.user!, secret, forwardedFrom(request)),
+      headers: identityHeaders(user, secret, forwarded),
       signal: AbortSignal.timeout(PROBE_TIMEOUT_MS)
     });
     if (response.status === 401) return false;
