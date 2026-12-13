@@ -27,7 +27,14 @@ Beta means your data is looked after: the database migrates itself forward on ev
 
   <Date>1797163200</Date>
   <Changes>
-### 2026.12.13 — 4.110.0 Gallery notices photos of sensitive papers
+### 2026.12.13 — 4.111.0 Keep documents on your phone for a trip
+- **Documents can now go with you.** A document library opens only at home, so travel papers were out of reach exactly when they were needed. In a document's **⋯** menu, **Keep offline** saves a copy on the phone (or laptop) — the file and a picture of each page — and it opens there with no network, away from home. It stays until a date you choose (the paper's own *Valid until* is offered when it is within a year) or until you remove it.
+- **Found where you look for them.** **Documents › On this device** and **Downloads** list what is kept, with Remove and Remove all; opened with no network or away from home, Documents shows the way to them. **Open in…** hands the file to another app on the phone.
+- **Encrypted libraries too, behind a PIN.** A copy from an encrypted library is sealed on the phone with a PIN you choose: its title is hidden until the PIN is given, the PIN is remembered for 15 minutes, and five wrong PINs in a row delete the sealed copies. It needs the app's HTTPS address.
+- **Copies do not outlive their welcome.** Keeping one needs permission to download it and the home network, and each copy is recorded in **Activity**. Copies go by themselves after their date, when you sign out, and — next time the phone is home — when the document was deleted or you may no longer download it; a document changed since is marked so it can be kept again.
+- **On by default.** Administrators find **Keep documents on devices** under **Applications › Documents › Overview**; turning it off makes no new copies and leaves existing ones to their date. Pictures of PDF pages need **isputnik.faces 0.4.0**; with an older engine a PDF copy keeps only the file.
+
+### 2026.12.12 — 4.110.0 Gallery notices photos of sensitive papers
 - **Gallery points out photos of papers that belong somewhere safer.** A passport photographed for a form, a bank card snapped to read its number or a medical letter sits among your photos where everyone who sees them can read it. Such a photo now has a small shield on its tile, the lightbox's Details say what it looks like ("This looks like an identity document") with **Send to Documents** and **Not sensitive**, and the Filter has **Looks sensitive**, by kind.
 - **Only likely photos are read.** Search by what a photo shows already tells papers from people, food and landscapes; only photos that look like paper have their text read by isputnik.faces, and the same check as Documents decides what kind of paper it is. Only the kind is noted, never what was read, and nothing leaves the server. It is shown only to people who open the photo's library, never to someone who sees the photo because a person in it was shared with them.
 - **It only suggests.** Nothing is moved or hidden by itself; anyone who may edit the photo's library can say **Not sensitive**, and it then stays quiet.
@@ -50,9 +57,6 @@ Beta means your data is looked after: the database migrates itself forward on ev
 - With several photos selected, the window asks what they become: **one document** with a page per photo, in the order you selected them (a contract's pages), or **a document for each photo** (a pile of receipts). One PDF can be given a name; otherwise it takes the first photo's. Pages are turned upright, including any turn made in Gallery, and iPhone HEIC photos work too.
 - The photos then move to Gallery's **Recycle Bin**, so they leave the timeline but can be restored, and phone backup does not send them again. A photo the app may not delete, in an external library or a locked folder, stays in Gallery and To file gets a copy; the message afterwards says how many. Nothing leaves Gallery until every paper is in To file.
 - The button is offered to the people who sort scans, on the home network, once an administrator has set up the scanner's folder. The window says that everyone who sorts scans sees what waits in To file.
-
-### 2026.12.11 — 4.106.1 An on-page console for checking the app on an iPhone or iPad
-- Open any page with **?debug** at the end of its address and a small console appears in the corner, showing the page's messages, its requests to the server and what it keeps in the browser. It is for tracking down a problem on an iPhone or iPad, which have no developer tools of their own. The choice is remembered in that browser, so the app added to the Home Screen keeps it; **?debug=0** turns it off. Nobody else downloads anything for it.
   </Changes>
 
   <Category>MediaApp:Books MediaServer:Books MediaApp:Other</Category>

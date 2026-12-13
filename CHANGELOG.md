@@ -3,6 +3,14 @@
 Every release, newest first. Generated from `apps/server/src/changelog.json` (the same
 text the app shows on its About page) by `npm run changelog` — edit that file, not this one.
 
+## 4.111.0 — Keep documents on your phone for a trip
+
+- **Documents can now go with you.** A document library opens only at home, so travel papers were out of reach exactly when they were needed. In a document's **⋯** menu, **Keep offline** saves a copy on the phone (or laptop) — the file and a picture of each page — and it opens there with no network, away from home. It stays until a date you choose (the paper's own *Valid until* is offered when it is within a year) or until you remove it.
+- **Found where you look for them.** **Documents › On this device** and **Downloads** list what is kept, with Remove and Remove all; opened with no network or away from home, Documents shows the way to them. **Open in…** hands the file to another app on the phone.
+- **Encrypted libraries too, behind a PIN.** A copy from an encrypted library is sealed on the phone with a PIN you choose: its title is hidden until the PIN is given, the PIN is remembered for 15 minutes, and five wrong PINs in a row delete the sealed copies. It needs the app's HTTPS address.
+- **Copies do not outlive their welcome.** Keeping one needs permission to download it and the home network, and each copy is recorded in **Activity**. Copies go by themselves after their date, when you sign out, and — next time the phone is home — when the document was deleted or you may no longer download it; a document changed since is marked so it can be kept again.
+- **On by default.** Administrators find **Keep documents on devices** under **Applications › Documents › Overview**; turning it off makes no new copies and leaves existing ones to their date. Pictures of PDF pages need **isputnik.faces 0.4.0**; with an older engine a PDF copy keeps only the file.
+
 ## 4.110.0 — Gallery notices photos of sensitive papers
 
 - **Gallery points out photos of papers that belong somewhere safer.** A passport photographed for a form, a bank card snapped to read its number or a medical letter sits among your photos where everyone who sees them can read it. Such a photo now has a small shield on its tile, the lightbox's Details say what it looks like ("This looks like an identity document") with **Send to Documents** and **Not sensitive**, and the Filter has **Looks sensitive**, by kind.
