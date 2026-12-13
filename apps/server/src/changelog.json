@@ -1,5 +1,16 @@
 [
   {
+    "version": "4.116.0",
+    "label": "Papers kept twice",
+    "changes": [
+      "**Possible duplicates.** Documents now notices a paper kept more than once and says so at the top of the page: **Show them** opens **Possible duplicates**, where each group's papers are side by side with what differs marked. Copies are found as **the same file** (byte for byte, an encrypted library included), **the same text** (two scans of one paper: the words and the numbers match) or **may be the same paper** (a rougher scan, or a photo of it). A bank's monthly statements are not taken for copies: their figures differ.",
+      "**Keep this one.** The other copies go to the recycle bin, and first whatever they have that the kept one has not moves to it: tags, category, who it is from, the dates, the note, the expiry reminder, a name a person gave it, a \"Not sensitive\" mark. The confirmation lists what moves and asks which date to keep when both differ. **Not duplicates** is remembered until a file changes, and **Keep one of each** cleans up every paper kept as the same file in one go.",
+      "**Everywhere it matters.** A filter for possible duplicates, \"Also kept as …\" on a paper's own page, **Already filed** beside a paper in To file that is already in a library, and a daily admin alert counting papers kept twice. A group shows only to someone who can open every paper in it.",
+      "**Alert: documents locked.** A warning while documents are locked after a restart (or when the server could not read its remembered key), and a notice naming who pressed Lock; it clears the moment someone unlocks, and links to the encryption card.",
+      "**Fix:** on a busy device, a document's details form could reset itself just after opening and lose the first thing typed into it."
+    ]
+  },
+  {
     "version": "4.115.0",
     "label": "Sensitive papers by name",
     "changes": [

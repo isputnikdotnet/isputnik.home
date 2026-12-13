@@ -3,6 +3,14 @@
 Every release, newest first. Generated from `apps/server/src/changelog.json` (the same
 text the app shows on its About page) by `npm run changelog` — edit that file, not this one.
 
+## 4.116.0 — Papers kept twice
+
+- **Possible duplicates.** Documents now notices a paper kept more than once and says so at the top of the page: **Show them** opens **Possible duplicates**, where each group's papers are side by side with what differs marked. Copies are found as **the same file** (byte for byte, an encrypted library included), **the same text** (two scans of one paper: the words and the numbers match) or **may be the same paper** (a rougher scan, or a photo of it). A bank's monthly statements are not taken for copies: their figures differ.
+- **Keep this one.** The other copies go to the recycle bin, and first whatever they have that the kept one has not moves to it: tags, category, who it is from, the dates, the note, the expiry reminder, a name a person gave it, a "Not sensitive" mark. The confirmation lists what moves and asks which date to keep when both differ. **Not duplicates** is remembered until a file changes, and **Keep one of each** cleans up every paper kept as the same file in one go.
+- **Everywhere it matters.** A filter for possible duplicates, "Also kept as …" on a paper's own page, **Already filed** beside a paper in To file that is already in a library, and a daily admin alert counting papers kept twice. A group shows only to someone who can open every paper in it.
+- **Alert: documents locked.** A warning while documents are locked after a restart (or when the server could not read its remembered key), and a notice naming who pressed Lock; it clears the moment someone unlocks, and links to the encryption card.
+- **Fix:** on a busy device, a document's details form could reset itself just after opening and lose the first thing typed into it.
+
 ## 4.115.0 — Sensitive papers by name
 
 - **The paper, by name.** A sensitive paper whose title says what it is is now named: "Looks like a W-2", "a passport", "a birth certificate", "a driver's license", and likewise an ID card, a Social Security card, a 1099, a tax return, a 2-НДФЛ, a СНИЛС and an ИНН certificate. A title needs one more word such papers carry, so a letter that only mentions a birth certificate is not one; passports and ID cards are also named from their machine-readable lines. The paper's kind now comes first, so a birth certificate that mentions a hospital no longer reads as a medical paper.
