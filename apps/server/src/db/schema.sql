@@ -2122,6 +2122,27 @@ CREATE TABLE IF NOT EXISTS gallery_scene_vectors (
   vector  BLOB NOT NULL
 );
 
+-- Photos of sensitive papers (docs/sensitive-info-plan.md, P2): the KIND a photo
+-- looks like — a passport, a bank card… — never what was read on it. Found by
+-- gallery/sensitive/check.ts: the photo's scene vector picks candidates, the text
+-- reader confirms them.
+CREATE TABLE IF NOT EXISTS gallery_sensitive (
+  item_id    TEXT NOT NULL REFERENCES library_items(id) ON DELETE CASCADE,
+  kind       TEXT NOT NULL,
+  confidence TEXT NOT NULL CHECK (confidence IN ('checked', 'likely')),
+  PRIMARY KEY (item_id, kind)
+);
+
+-- Which photos have been looked at, by which version of the check, whether the
+-- text reader read them (candidate), and whether someone said "Not sensitive".
+CREATE TABLE IF NOT EXISTS gallery_sensitive_checked (
+  item_id      TEXT PRIMARY KEY REFERENCES library_items(id) ON DELETE CASCADE,
+  version      INTEGER NOT NULL,
+  candidate    INTEGER NOT NULL DEFAULT 0 CHECK (candidate IN (0, 1)),
+  dismissed_at TEXT,
+  dismissed_by TEXT
+);
+
 -- User corrections: "this person is NOT in this photo". Recorded whenever a person is
 -- removed from a photo, and re-applied after every clustering pass — so a full rescan
 -- (which re-detects every face from scratch) can't silently put the photo back into

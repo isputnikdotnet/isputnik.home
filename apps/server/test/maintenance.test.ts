@@ -33,6 +33,7 @@ describe("scheduled jobs registry", () => {
     expect(jobs.map((j) => j.key).sort()).toEqual([
       "backup_full",
       "backup_minimal",
+      "check_photo_sensitive",
       "cleanup_job_logs",
       "convert_unplayable_videos",
       "prune_activity_log",
@@ -95,9 +96,10 @@ describe("scheduled jobs registry", () => {
   it("lists jobs grouped by category, then by name", async () => {
     const jobs = listScheduledJobs();
     expect(jobs.map((j) => j.category)).toEqual([
-      "audiobooks", "ebooks", "gallery", "gallery", "gallery", "gallery", "gallery", "system", "system", "system", "system", "system", "system"
+      "audiobooks", "ebooks", "gallery", "gallery", "gallery", "gallery", "gallery", "gallery", "system", "system", "system", "system", "system", "system"
     ]);
     expect(jobs.filter((j) => j.category === "gallery").map((j) => j.label)).toEqual([
+      "Check photos for sensitive papers",
       "Convert unplayable videos",
       "Describe new photos for search",
       "Purge missing photos",
@@ -112,6 +114,7 @@ describe("scheduled jobs registry", () => {
     expect(byKey).toEqual({
       backup_full: "system",
       backup_minimal: "system",
+      check_photo_sensitive: "gallery",
       cleanup_job_logs: "system",
       convert_unplayable_videos: "gallery",
       prune_activity_log: "system",
@@ -135,6 +138,7 @@ describe("scheduled jobs registry", () => {
     expect(rows.map((r) => r.key)).toEqual([
       "backup_full",
       "backup_minimal",
+      "check_photo_sensitive",
       "cleanup_job_logs",
       "convert_unplayable_videos",
       "prune_activity_log",

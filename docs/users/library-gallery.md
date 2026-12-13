@@ -239,6 +239,34 @@ one numbered cluster until you zoom in far enough to separate them:
 
 ![The Map view, photos gathered into numbered clusters over a world map](images/34-gallery-map.png)
 
+## Photos of sensitive papers
+
+A passport photographed for a form, a bank card snapped to read its number, a
+medical letter: such photos can be read by everyone who sees your photos. Once
+search by what a photo shows has described a photo, the app looks at whether it
+is a photo of paper. Only the likely ones have their text read, by the same text
+reader Documents uses, and the same check as Documents decides: an identity
+document, a bank card, bank details, a tax or social number, a medical paper, or
+passwords and codes.
+
+- A photo that looks sensitive has a small shield in the corner of its tile.
+- The lightbox's Details say what it looks like, with **Send to Documents**
+  (where an encrypted library keeps it sealed on disk) and **Not sensitive**.
+- **Looks sensitive** in the Filter shows them all, by kind.
+
+It only suggests: nothing is moved or hidden unless someone does it. Anyone who
+may edit the photo's library can say **Not sensitive**; it then stays quiet. Only
+the kind is noted, never what was read, and nothing leaves the server. It is
+shown only to people who open the photo's library, never to someone who sees the
+photo because a person in it was shared with them.
+
+Administrators turn it on or off on Control panel › Applications › Gallery ›
+Overview (**Notice photos of sensitive papers**; on by default). It needs search
+by what a photo shows and the isputnik.faces container. **Check photos for
+sensitive papers** on Infrastructure › Scheduled jobs runs each night after new
+photos are described; a run reads at most a few hundred photos and stops after
+an hour.
+
 ## Uploading
 
 If the library allows uploads, the upload button takes files straight in. They

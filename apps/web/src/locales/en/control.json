@@ -513,7 +513,13 @@
       "requests": "Requests today",
       "failed_one": "{{count}} failed",
       "failed_other": "{{count}} failed",
-      "toolsTitle": "Tools"
+      "toolsTitle": "Tools",
+      "sensitiveTitle": "Notice photos of sensitive papers",
+      "sensitiveSub": "Points out photos of passports, bank cards, account details and the like, and offers to send them to Documents. A photo's description picks the likely ones and only their text is read; only the kind is noted, and nothing leaves the server.",
+      "sensitiveNeedsScene": "Needs search by what a photo shows (Recognition): photos are checked once they are described.",
+      "sensitiveShow": "Show them",
+      "sensitiveOff": "Off",
+      "sensitiveFailed": "Unable to save"
     },
     "loadFailed": "Some application checks could not be loaded",
     "status": {
@@ -692,7 +698,8 @@
       "savedReports": "Saved diagnostics reports",
       "documentEncryption": "Document encryption",
       "documentOcrConnection": "OCR connection",
-      "documentSensitive": "Notice sensitive papers"
+      "documentSensitive": "Notice sensitive papers",
+      "gallerySensitive": "Notice photos of sensitive papers"
     }
   },
   "about": {

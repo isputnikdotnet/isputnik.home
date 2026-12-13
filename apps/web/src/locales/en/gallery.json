@@ -108,7 +108,9 @@
     "facetLocation": "Location",
     "facetPlaces": "Places",
     "chipFrom": "From {{date}}",
-    "chipTo": "To {{date}}"
+    "chipTo": "To {{date}}",
+    "facetSensitive": "Looks sensitive",
+    "sensitiveAny": "Any kind"
   },
   "faces": {
     "show": "Show faces",
@@ -1024,5 +1026,9 @@
   "duplicates": {
     "nav": "Find duplicates",
     "back": "Gallery"
+  },
+  "sensitive": {
+    "send": "Send to Documents",
+    "body": "Photos of papers are readable by anyone who sees your photos. In Documents, an encrypted library keeps them sealed on disk. This is a guess from what the photo shows: nothing is moved unless you move it."
   }
 }

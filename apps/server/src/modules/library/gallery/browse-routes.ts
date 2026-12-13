@@ -2,6 +2,7 @@
 // and the map.
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
+import { SENSITIVE_KINDS } from "../shared/sensitive.js";
 import { parseBody, parseQuery } from "../../../core/shared.js";
 import { resolveGalleryScopeLibraryIds, parseLibraryIds, resolveGalleryBrowseLibraryIds } from "./catalog-scope.js";
 import {
@@ -66,7 +67,8 @@ export function registerGalleryBrowseRoutes(app: FastifyInstance) {
       sizes: z.array(z.enum(["small", "medium", "large", "huge"])).max(4).default([]),
       location: z.array(z.enum(["with_gps", "no_gps"])).max(2).default([]),
       places: z.array(z.string().regex(/^\d{1,12}$/)).max(100).default([]),
-      likes: z.array(z.enum(["mine", "anyone", "none"])).max(3).default([])
+      likes: z.array(z.enum(["mine", "anyone", "none"])).max(3).default([]),
+      sensitive: z.array(z.enum([...SENSITIVE_KINDS, "any"])).max(SENSITIVE_KINDS.length + 1).default([])
       // prefault, not default: zod 4 requires a `.default()` to be the finished
       // OUTPUT object, so `{}` no longer type-checks. `.prefault({})` keeps zod 3's
       // behaviour of feeding the value back through the schema, which lets each

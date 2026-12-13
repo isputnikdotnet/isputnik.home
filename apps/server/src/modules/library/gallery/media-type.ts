@@ -10,6 +10,7 @@ import { enqueueFaceScanBatches } from "./faces/queue.js";
 import { enabledFaceLibraryIds } from "./faces/settings.js";
 import { enqueueSceneScans } from "./scene/queue.js";
 import { sceneSearchEnabled } from "./scene/settings.js";
+import { checkPhotos, describePhotoCheck } from "./sensitive/check.js";
 import { purgeMissingGalleryPhotos, getMissingRetentionDays } from "./cleanup.js";
 import { enqueueTranscodeBatch, unplayableBacklogCount } from "./transcode.js";
 import { repointMovedFolder } from "./folder-move.js";
@@ -113,6 +114,17 @@ export function registerGalleryMediaType(): void {
           const batches = ids.reduce((sum, id) => sum + enqueueFaceScanBatches(id).length, 0);
           return `Queued ${batches} face-scan batch${batches === 1 ? "" : "es"} across ${ids.length} librar${ids.length === 1 ? "y" : "ies"} — new or stale-model photos process in the background.`;
         }
+      },
+      {
+        // docs/sensitive-info-plan.md, P2: after the photos are described (05:30).
+        key: "check_photo_sensitive",
+        label: "Check photos for sensitive papers",
+        description: "Look at photos not yet checked for whether they are photos of papers — a passport, a bank card, bank details, tax or social numbers, a medical paper, passwords — so they can be offered a move to Documents. A photo's description picks the likely ones and only their text is read. Only the kind is recorded, never what was read. Needs search by what a photo shows and the text reader (isputnik.faces); a run stops after an hour.",
+        category: "gallery",
+        defaultEnabled: true,
+        defaultFrequency: "daily",
+        defaultTime: "06:30",
+        run: async () => describePhotoCheck(await checkPhotos())
       },
       {
         key: "scan_new_scenes",

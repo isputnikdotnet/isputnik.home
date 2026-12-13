@@ -159,6 +159,19 @@ switch says why.
 Done when a phone photo of a passport is flagged within a night of arriving,
 and the month's ordinary photos (the demo set) give no flags at all.
 
+**Built 2026-12-13** (not released), with these differences from the list above:
+the candidates come from phrase vectors only — fourteen paper phrases against
+fourteen ordinary ones, margin 0.01 (`gallery/sensitive/check.ts`) — with no
+sample photos shipped, and the margin is provisional until it is measured on a
+real library. Findings live in `gallery_sensitive` and `gallery_sensitive_checked`
+(main database). The tile shows a small shield; the lightbox's Details carry the
+notice with **Send to Documents** (only for people who sort scans, as the
+selection's button) and **Not sensitive**. The filter is *Looks sensitive*. The
+job is **Check photos for sensitive papers**, daily at 06:30, at most 300 photos
+read and one hour a run. The Overview row is **Notice photos of sensitive
+papers**. Not yet tried against a real faces container: the "done when" above is
+still to be checked on the demo set.
+
 ### P3 — Before sharing
 
 When someone creates a share link, adds to a shared album, or sends to someone,

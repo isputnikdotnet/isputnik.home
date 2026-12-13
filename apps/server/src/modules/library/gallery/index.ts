@@ -24,6 +24,7 @@ import { startFaceScanWorker } from "./faces/scanner.js";
 import { facesGatewayPlugin } from "./faces/gateway-plugin.js";
 import { startSceneScanWorker } from "./scene/scanner.js";
 import { gallerySceneRoutesPlugin } from "./scene/routes.js";
+import { gallerySensitiveRoutesPlugin } from "./sensitive/routes.js";
 import { registerGalleryStats } from "./stats.js";
 import { galleryTvRoutesPlugin } from "./tv-picks.js";
 import { personalLibraryRoutesPlugin } from "./personal/routes.js";
@@ -40,6 +41,7 @@ export async function galleryPlugin(app: FastifyInstance) {
   await app.register(galleryPeopleRoutesPlugin);
   await app.register(facesGatewayPlugin);
   await app.register(gallerySceneRoutesPlugin);
+  await app.register(gallerySensitiveRoutesPlugin);
   await app.register(galleryAlbumRoutesPlugin);
   await app.register(gallerySlideshowRoutesPlugin);
   // Photos on the TV: the On TV list, and the fence that keeps a TV to it.

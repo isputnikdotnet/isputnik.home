@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { CheckCircle2, Download, FlipHorizontal2, Heart, Image as ImageIcon, Mic, Play, UserRound, X } from "lucide-react";
+import { CheckCircle2, Download, FlipHorizontal2, Heart, Image as ImageIcon, Mic, Play, ShieldAlert, UserRound, X } from "lucide-react";
 import type { GalleryAsset } from "./types";
 import { faceFocusStyle } from "./types";
 import { Button } from "../../shared/Button";
@@ -90,6 +90,13 @@ export function AssetTile({
       {asset.back && (
         <span className="gallery-back-dot" title={t("gallery:assetTile.hasBackTitle")}>
           <FlipHorizontal2 size={12} aria-hidden="true" />
+        </span>
+      )}
+      {/* Looks like a photo of a sensitive paper: the lightbox says which and offers
+          Documents. Out of the way while choosing, where the tick sits. */}
+      {asset.sensitive && asset.sensitive.length > 0 && !selectionMode && (
+        <span className="gallery-sensitive-dot" title={t("common:documents.sensitive.looksLike", { kind: t(`common:documents.sensitive.kind.${asset.sensitive[0].kind}`, { defaultValue: asset.sensitive[0].kind }) })}>
+          <ShieldAlert size={12} aria-hidden="true" />
         </span>
       )}
       {/* A Live Photo: the grid shows the still; the motion plays in the viewer. */}

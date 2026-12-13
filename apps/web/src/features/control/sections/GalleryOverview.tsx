@@ -1,10 +1,11 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { Activity, CalendarClock, CheckCircle2, Copy, Database, Film, ImageOff, Images, Library, ListChecks, Map as MapIcon, Power, ScanFace, ScanSearch, ScrollText, Smartphone, Stethoscope, Tags, Users } from "lucide-react";
+import { Activity, CalendarClock, CheckCircle2, Copy, Database, Film, ImageOff, Images, Library, ListChecks, Map as MapIcon, Power, ScanFace, ScanSearch, ScrollText, ShieldAlert, Smartphone, Stethoscope, Tags, Users } from "lucide-react";
 import { api } from "../../../api";
 import { controlHref, controlHrefFrom, diagnosticsPartHref } from "../../../router";
 import { mapsHref } from "./maps/MapStatusList";
-import { GroupedList, NavRow, ToggleRow } from "../../../shared/GroupedList";
+import { GroupedList, NavRow, NavToggleRow, ToggleRow } from "../../../shared/GroupedList";
+import { MessageBox } from "../../../shared/MessageBox";
 import { StatTiles, type StatTile } from "../../../shared/StatTiles";
 import { formatNumber } from "../../../shared/dates";
 import { relativeTime } from "../../../shared/relativeTime";
@@ -67,6 +68,25 @@ function useFeatures(): Features {
 export function GalleryOverviewBody({ data, state, visibility, side }: OverviewProps) {
   const { t } = useTranslation(["control"]);
   const { phones, phoneBackup, personal, maps, scene } = useFeatures();
+  // Photos of sensitive papers (docs/sensitive-info-plan.md, P2): its own switch,
+  // which works only once search by what a photo shows describes the photos.
+  const [sensitive, setSensitive] = useState<{ on: boolean; sceneSearch: boolean } | null>(null);
+  const [sensitiveError, setSensitiveError] = useState("");
+  useEffect(() => {
+    let active = true;
+    api<{ on: boolean; sceneSearch: boolean }>("/api/library/gallery/sensitive/settings")
+      .then((answer) => { if (active) setSensitive(answer); })
+      .catch(() => { if (active) setSensitive(null); });
+    return () => { active = false; };
+  }, []);
+  const switchSensitive = async (on: boolean) => {
+    setSensitiveError("");
+    try {
+      setSensitive(await api<{ on: boolean; sceneSearch: boolean }>("/api/library/gallery/sensitive/settings", { method: "PUT", body: JSON.stringify({ on }) }));
+    } catch (err) {
+      setSensitiveError(err instanceof Error ? err.message : t("control:appSetup.overview.sensitiveFailed"));
+    }
+  };
   const gallery = data.status?.galleryStats ?? null;
   const faces = data.status?.faceStats ?? null;
   const libraries = state.libraries ?? [];
@@ -167,7 +187,21 @@ export function GalleryOverviewBody({ data, state, visibility, side }: OverviewP
           <NavRow summary icon={<MapIcon size={17} />} label={t("control:appSetup.overview.offlineMaps")}
             sub={maps ? t(maps.places ? "control:appSetup.overview.placesOn" : "control:appSetup.overview.placesOff") : t("control:appSetup.overview.offlineMapsSub")}
             {...rowState(maps?.offline)} href={mapsHref("offline", "gallery")} />
+          {sensitive && (
+            <NavToggleRow
+              icon={<ShieldAlert size={17} />}
+              iconTone={sensitive.on && sensitive.sceneSearch ? undefined : "muted"}
+              label={t("control:appSetup.overview.sensitiveTitle")}
+              sub={sensitive.sceneSearch ? t("control:appSetup.overview.sensitiveSub") : t("control:appSetup.overview.sensitiveNeedsScene")}
+              value={!sensitive.sceneSearch ? undefined : t(sensitive.on ? "control:appSetup.overview.sensitiveShow" : "control:appSetup.overview.sensitiveOff")}
+              href="/gallery?sensitive"
+              checked={sensitive.on}
+              onToggle={(next) => void switchSensitive(next)}
+              toggleLabel={t("control:appSetup.overview.sensitiveTitle")}
+            />
+          )}
         </GroupedList>
+        {sensitiveError && <MessageBox tone="error" title={t("control:appSetup.overview.sensitiveFailed")}>{sensitiveError}</MessageBox>}
 
         {/* Organize's tools: Gallery has no Organize tab, these are pages under here. */}
         <GroupedList title={t("control:nav.workspace.organize")}>

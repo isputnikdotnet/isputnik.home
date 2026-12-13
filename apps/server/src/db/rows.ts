@@ -921,6 +921,22 @@ export interface GallerySceneVectorRow {
   vector: Buffer;
 }
 
+/** `gallery_sensitive` */
+export interface GallerySensitiveRow {
+  item_id: string;
+  kind: string;
+  confidence: "checked" | "likely";
+}
+
+/** `gallery_sensitive_checked` */
+export interface GallerySensitiveCheckedRow {
+  item_id: string;
+  version: number;
+  candidate: 0 | 1;
+  dismissed_at: string | null;
+  dismissed_by: string | null;
+}
+
 /** `gallery_share_exclusions` */
 export interface GalleryShareExclusionRow {
   item_id: string;
@@ -2004,6 +2020,8 @@ export interface TableRows {
   gallery_recent_places: GalleryRecentPlaceRow;
   gallery_saved_places: GallerySavedPlaceRow;
   gallery_scene_vectors: GallerySceneVectorRow;
+  gallery_sensitive: GallerySensitiveRow;
+  gallery_sensitive_checked: GallerySensitiveCheckedRow;
   gallery_share_exclusions: GalleryShareExclusionRow;
   gallery_slideshow_items: GallerySlideshowItemRow;
   gallery_slideshows: GallerySlideshowRow;

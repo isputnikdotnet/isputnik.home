@@ -1,4 +1,5 @@
 import { personNamedSql } from "./people-names.js";
+import { sensitiveFilterSql } from "./sensitive/store.js";
 
 const inClause = (n: number) => Array(n).fill("?").join(", ");
 
@@ -41,10 +42,12 @@ export interface GalleryTimelineFilters {
   location: string[]; // 'with_gps' | 'no_gps'
   places: string[];   // place ids from the place names database (gallery_places)
   likes: string[]; // LIKE_SQL codes: mine | anyone | none
+  /** Looks like a sensitive paper: kinds, or "any" (sensitive/store.ts). */
+  sensitive?: string[];
 }
 
 export const EMPTY_GALLERY_FILTERS: GalleryTimelineFilters = {
-  people: [], peopleMatch: "any", tags: [], years: [], months: [], taken: [], cameras: [], sizes: [], location: [], places: [], likes: []
+  people: [], peopleMatch: "any", tags: [], years: [], months: [], taken: [], cameras: [], sizes: [], location: [], places: [], likes: [], sensitive: []
 };
 
 // The Likes facet. `item_saves` is already LEFT JOINed for the `saved` column,
@@ -58,9 +61,16 @@ const LIKE_SQL: Record<string, { sql: string; needsUser: boolean }> = {
 };
 const LIKE_ORDER = ["mine", "anyone", "none"];
 
-export function galleryFilterClauses(filters: GalleryTimelineFilters, userId: string): { clauses: string[]; args: unknown[] } {
+/** `libIds`: the libraries the viewer opens, which the sensitive filter keeps to. */
+export function galleryFilterClauses(filters: GalleryTimelineFilters, userId: string, libIds: readonly string[] = []): { clauses: string[]; args: unknown[] } {
   const clauses: string[] = [];
   const args: unknown[] = [];
+  const sensitive = filters.sensitive ?? [];
+  if (sensitive.length > 0) {
+    const condition = sensitiveFilterSql(sensitive.includes("any") ? [] : sensitive, libIds);
+    clauses.push(condition.sql);
+    args.push(...condition.params);
+  }
   if (filters.people.length > 0) {
     if (filters.peopleMatch === "all") {
       // AND, not OR: one EXISTS per person, so a match needs every one of them

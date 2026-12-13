@@ -21,6 +21,7 @@ import { TAKEN_PRECISIONS, formatTakenDate, precisionLabel, takenInputToIso, tak
 import { PLACE_NAMES_CREDIT_URL, formatPlaceLabel } from "./place-label";
 import { Button } from "../../shared/Button";
 import { formatDate, formatDateTime } from "../../shared/dates";
+import { SensitivePhotoNotice } from "./SensitivePhotoNotice";
 
 // The lightbox's side panel: three tabs over one photo.
 //
@@ -446,6 +447,7 @@ export function GalleryLightboxPanel({
             <FileText size={16} aria-hidden="true" />
             <span>{asset.title}</span>
           </div>
+          <SensitivePhotoNotice asset={asset} onChanged={onChanged} />
 
           <div className="lb-facts">
             {(asset.takenAt || canEdit) && (

@@ -6,6 +6,20 @@ import { galleryGridClass, readGalleryView, writeGalleryView, type GalleryViewPr
 import type { GalleryFacets } from "../types";
 import type { TimelineSort } from "./gallery-page-model";
 
+/** Whether the page was opened with ?sensitive (Gallery › Overview's link). */
+function openedOnSensitive(): boolean {
+  return new URLSearchParams(window.location.search).has("sensitive");
+}
+
+/** Takes ?sensitive out of the address once it has seeded the filter. */
+function forgetSensitiveParam(): void {
+  const params = new URLSearchParams(window.location.search);
+  if (!params.has("sensitive")) return;
+  params.delete("sensitive");
+  const rest = params.toString();
+  window.history.replaceState(window.history.state, "", `${window.location.pathname}${rest ? `?${rest}` : ""}`);
+}
+
 // What the gallery is looking at, whichever view is open: the order, how the grid
 // looks, the search box and what it means in this view, the filters (the first of
 // which is which libraries), and the facets that fill the Filter panel.
@@ -56,7 +70,9 @@ export function useGalleryScope({
   // Folders view is open (see seededLibrary below).
   const [filters, setFilters] = useState<GalleryFilters>(() => ({
     ...EMPTY_GALLERY_FILTERS,
-    libraries: initialLibraryId ? [initialLibraryId] : []
+    libraries: initialLibraryId ? [initialLibraryId] : [],
+    // ?sensitive: opened from Gallery › Overview on the photos that look like papers.
+    sensitive: openedOnSensitive() ? ["any"] : []
   }));
   // Whether the People facet means "any of them" (default, OR — like every other
   // facet) or "all of them together" (AND). Kept outside GalleryFilters/EMPTY_GALLERY_FILTERS
@@ -64,6 +80,7 @@ export function useGalleryScope({
   // are generic over that shape — so this rides along as its own bit of state and
   // is merged into the request's `filters.peopleMatch` at fetch time.
   const [peopleMatchAll, setPeopleMatchAll] = useState(false);
+  useEffect(forgetSensitiveParam, []);
   // That "?library=" seed is the page's own doing, not a choice the visitor made:
   // it exists so the folder tree a deep link points at can be shown at all (folder
   // paths repeat across libraries, and Folders' rescan needs a single one). It must

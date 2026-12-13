@@ -19,6 +19,7 @@ import {
   galleryFilterClauses,
   type GalleryTimelineFilters
 } from "./catalog-filters.js";
+import { sensitiveFacet } from "./sensitive/store.js";
 import type { GalleryDetailRow, GalleryPersonRow, ItemMetadataRow, LibraryItemRow, NonNull, Nullable, TagRow } from "../../../db/rows.js";
 
 const inClause = (n: number) => Array(n).fill("?").join(", ");
@@ -54,7 +55,7 @@ export function queryGalleryTimeline(userId: string, libIds: string[], opts: Gal
     args.push(like, like, like, like, like, like);
   }
   if (opts.kinds.length > 0) { where.push(`gallery_details.kind IN (${inClause(opts.kinds.length)})`); args.push(...opts.kinds); }
-  const extra = galleryFilterClauses(opts.filters ?? EMPTY_GALLERY_FILTERS, userId);
+  const extra = galleryFilterClauses(opts.filters ?? EMPTY_GALLERY_FILTERS, userId, libIds);
   where.push(...extra.clauses);
   args.push(...extra.args);
 
@@ -89,7 +90,7 @@ export function galleryAssetIdsPassing(
   const where: string[] = [`${scope.sql}`, "library_items.deleted_at IS NULL", `library_items.id IN (${inClause(itemIds.length)})`];
   const args: unknown[] = [...scope.params, ...itemIds];
   if (opts.kinds.length > 0) { where.push(`gallery_details.kind IN (${inClause(opts.kinds.length)})`); args.push(...opts.kinds); }
-  const extra = galleryFilterClauses(opts.filters ?? EMPTY_GALLERY_FILTERS, userId);
+  const extra = galleryFilterClauses(opts.filters ?? EMPTY_GALLERY_FILTERS, userId, libIds);
   where.push(...extra.clauses);
   args.push(...extra.args);
   const rows = db.prepare(`
@@ -271,7 +272,7 @@ export function searchGalleryFolders(libIds: string[], q: string, limit: number)
 // whether the Map view is offered), and the filter-panel option lists (people,
 // tags, cameras) — all scoped to the libraries the user can see.
 export function galleryFacets(libIds: string[], language = "en") {
-  if (scopeIsEmpty(libIds)) return { kinds: [], years: [], withGps: 0, people: [], tags: [], cameras: [], places: [] };
+  if (scopeIsEmpty(libIds)) return { kinds: [], years: [], withGps: 0, people: [], tags: [], cameras: [], places: [], sensitive: [] };
   const scope = galleryScopeSql(libIds);
   const kinds = (db.prepare(`
     SELECT gallery_details.kind AS v, COUNT(*) AS n
@@ -317,7 +318,9 @@ export function galleryFacets(libIds: string[], language = "en") {
       WHERE ${scope.sql} AND library_items.deleted_at IS NULL
     ) WHERE v IS NOT NULL AND v != '' ORDER BY v COLLATE NOCASE
   `).all(...scope.params) as { v: string }[]).map((r) => r.v);
-  return { kinds, years, withGps, people, tags, cameras, places: placeFacet(libIds, language) };
+  // Photos that look like sensitive papers, by kind, in the libraries the viewer
+  // opens (never one seen only through a shared person).
+  return { kinds, years, withGps, people, tags, cameras, places: placeFacet(libIds, language), sensitive: sensitiveFacet(libIds) };
 }
 
 /** How many places the filter offers, most photographed first. */

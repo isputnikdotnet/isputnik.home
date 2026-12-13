@@ -73,6 +73,11 @@ export interface GalleryAsset {
   /** "Don't share this photo" (sharing by person), for whoever manages its library.
    *  Detail only; null when the viewer may not change it. */
   shareControl?: { excluded: boolean } | null;
+  /** What kind of sensitive paper it looks like, surest first (docs/sensitive-info-plan.md);
+   *  [] for none, when dismissed, or for a viewer who does not open its library. */
+  sensitive?: { kind: string; confidence: "checked" | "likely" }[];
+  /** May say "Not sensitive" (whoever may edit its library); on the detail read only. */
+  canDismissSensitive?: boolean;
   /** Which of the viewer's own phones backed it up, and when. Detail only; null
    *  unless a phone of theirs did. `removed`: that phone was revoked since. */
   backedUpFrom?: { phone: string | null; at: string; removed: boolean } | null;
@@ -467,6 +472,8 @@ export interface GalleryFacets {
   /** Places photos in scope were taken in, most photographed first. Empty
    *  without a place names database. */
   places: GalleryPlaceFacet[];
+  /** Photos that look like sensitive papers, by kind; only kinds with any. */
+  sensitive?: { id: string; count: number }[];
 }
 
 /** A named place, in the reader's language (modules/maps/places/namer.ts). */

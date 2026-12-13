@@ -6,7 +6,9 @@ import { listVoiceNotes } from "./voice-notes.js";
 import { galleryScopeSql, scopeIsEmpty } from "./app-files-access.js";
 import { isShareExcluded, peopleOnlyViewOf } from "./people-access.js";
 import { personNameSql } from "./people-names.js";
-import { currentViewer } from "../../../core/viewer-context.js";
+import { currentViewer, viewerMemo } from "../../../core/viewer-context.js";
+import { canUserAccessLibrary, canUserWriteLibrary } from "../shared/library-access.js";
+import { SENSITIVE_COLUMN_SQL, parseSensitiveColumn, photoCheckOn } from "./sensitive/store.js";
 import { canUserManageLibraryMembers } from "../shared/library-access.js";
 import { galleryLibrariesLeftOutOfScope } from "./system-libraries.js";
 import { isPersonalLibrary } from "./personal/personal-libraries.js";
@@ -31,6 +33,8 @@ export type AssetRow = Pick<LibraryItemRow, "id" | "library_id" | "folder_path" 
     face_focus_y: number | null;
     place_id: number | null;
     place_distance_km: number | null;
+    /** "kind:confidence,…" (sensitive/store.ts); null for none. */
+    sensitive?: string | null;
   };
 
 // Faces are detected on the EXIF-oriented photo (arcface.ts rotates before
@@ -103,6 +107,7 @@ export const ASSET_COLUMNS = `
   gallery_places.place_id,
   gallery_places.distance_km AS place_distance_km,
   (item_saves.id IS NOT NULL) AS saved,
+  ${SENSITIVE_COLUMN_SQL} AS sensitive,
   -- Where the faces are, as the centre of the box enclosing all of them, so a
   -- square tile can aim its crop at heads instead of the middle of the photo.
   -- Whole-photo tags carry no box; rejected faces aren't this photo's subject.
@@ -131,6 +136,15 @@ const tagsFor = db.prepare(`
 
 export type GalleryAssetRow = AssetRow;
 
+/** Whether the viewer opens this library as such: not a photo shared with them
+ *  one at a time, nor through a person in it. Memoised per request. */
+function opensLibrary(libraryId: string): boolean {
+  const viewer = currentViewer();
+  if (!viewer) return false;
+  if (viewer.role === "admin") return true;
+  return viewerMemo(`gallery.sensitive:opens:${viewer.id}:${libraryId}`, () => canUserAccessLibrary({ id: libraryId }, viewer.id, viewer.role));
+}
+
 export function mapAsset(row: AssetRow) {
   const rotation = row.rotation ?? 0;
   // A photo the viewer has ONLY because a person in it was shared with them
@@ -148,6 +162,9 @@ export function mapAsset(row: AssetRow) {
   // stay in the DB so a rescan can recompute them from the file.
   const swap = rotation === 90 || rotation === 270;
   return {
+    // What kind of sensitive paper it looks like (sensitive/store.ts), only for
+    // someone who opens its library; [] for anyone else, and while the check is off.
+    sensitive: shared || !row.sensitive || !opensLibrary(row.library_id) || !photoCheckOn() ? [] : parseSensitiveColumn(row.sensitive),
     id: row.id,
     libraryId: row.library_id,
     libraryName: shared ? null : row.library_name,
@@ -320,6 +337,8 @@ function detailOf(row: AssetRow, language: string, reread: () => AssetRow | unde
     // "Don't share this photo" (people-access.ts): offered to whoever manages its
     // library; null for everyone else and for photos never shared by person.
     shareControl: shareControlFor(row.id, row.library_id),
+    // "Not sensitive": whoever may edit the library (owner, 2026-12-12).
+    canDismissSensitive: canDismissSensitive(row.library_id),
     voiceNotes: listVoiceNotes(row.id),
     backedUpFrom: backedUpFromOf(row.id)
   };
@@ -345,6 +364,11 @@ function backedUpFromOf(itemId: string): { phone: string | null; at: string; rem
   if (!viewer) return null;
   const row = backedUpFromStmt.get(itemId, viewer.id) as { phone: string | null; at: string; revokedAt: string | null } | undefined;
   return row ? { phone: row.phone, at: row.at, removed: row.revokedAt != null } : null;
+}
+
+function canDismissSensitive(libraryId: string): boolean {
+  const viewer = currentViewer();
+  return viewer != null && canUserWriteLibrary({ id: libraryId }, viewer.id, viewer.role);
 }
 
 function shareControlFor(itemId: string, libraryId: string): { excluded: boolean } | null {

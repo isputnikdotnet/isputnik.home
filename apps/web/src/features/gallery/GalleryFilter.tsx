@@ -21,6 +21,8 @@ export interface GalleryFilters {
   location: string[]; // codes: with_gps | no_gps
   places: string[];   // place ids from the facets' `places` (named places, when the server has them)
   likes: string[]; // codes: mine | anyone | none
+  /** Looks like a sensitive paper: kinds, or "any" (docs/sensitive-info-plan.md). */
+  sensitive: string[];
 }
 
 /** A Libraries entry that is not a library: photos uploaded from the family tree
@@ -31,7 +33,7 @@ export const FAMILY_TREE_SCOPE = "family-tree";
 export const ALL_LIBRARIES_SCOPE = "all";
 
 export const EMPTY_GALLERY_FILTERS: GalleryFilters = {
-  libraries: [], kinds: [], people: [], years: [], months: [], taken: [], tags: [], cameras: [], sizes: [], location: [], places: [], likes: []
+  libraries: [], kinds: [], people: [], years: [], months: [], taken: [], tags: [], cameras: [], sizes: [], location: [], places: [], likes: [], sensitive: []
 };
 
 // A place option names its country too: a family archive holds more than one
@@ -104,6 +106,19 @@ function getLikeOptions() {
   ];
 }
 
+const SENSITIVE_KINDS = ["identity", "payment_card", "bank", "tax_social", "medical", "secret"] as const;
+
+// Photos that look like papers: only the kinds the viewer's photos have, plus any
+// already chosen (the box must still be able to untick it), and "any kind".
+function sensitiveOptions(facet: GalleryFacets["sensitive"], chosen: string[]) {
+  const kinds = SENSITIVE_KINDS.filter((kind) => (facet ?? []).some((entry) => entry.id === kind && entry.count > 0) || chosen.includes(kind));
+  if (kinds.length === 0 && !chosen.includes("any")) return [];
+  return [
+    { value: "any", label: i18n.t("gallery:filter.sensitiveAny") },
+    ...kinds.map((kind) => ({ value: kind, label: i18n.t(`common:documents.sensitive.kind.${kind}`) }))
+  ];
+}
+
 function getFacetOrder(): FacetDef<keyof GalleryFilters>[] {
   return [
     // First, because it's the widest cut: which libraries the rest of the panel is
@@ -113,6 +128,8 @@ function getFacetOrder(): FacetDef<keyof GalleryFilters>[] {
     // High up: "show me the good ones" is a coarser cut than any of the descriptive
     // facets below.
     { key: "likes", title: i18n.t("gallery:filter.facetLikes"), searchable: false, fixed: getLikeOptions() },
+    // Filled from the facets; no section at all when no photo looks sensitive.
+    { key: "sensitive", title: i18n.t("gallery:filter.facetSensitive"), searchable: false },
     { key: "people", title: i18n.t("gallery:filter.facetPeople"), searchable: true },
     // A family archive can span many decades (scanned prints reach the 1940s), so
     // the year list gets the type-ahead too.
@@ -130,7 +147,7 @@ function getFacetOrder(): FacetDef<keyof GalleryFilters>[] {
 
 function getCodeLabels(): Record<string, string> {
   return Object.fromEntries(
-    [...getKindOptions(), ...getMonthOptions(), ...getSizeOptions(), ...getLocationOptions(), ...getLikeOptions()]
+    [...getKindOptions(), ...getMonthOptions(), ...getSizeOptions(), ...getLocationOptions(), ...getLikeOptions(), ...sensitiveOptions(SENSITIVE_KINDS.map((id) => ({ id, count: 1 })), [])]
       .map((o) => [o.value, o.label])
   );
 }
@@ -159,6 +176,10 @@ export function GalleryFilterButton({
   const order = (fields ? facetOrder.filter((facet) => fields.includes(facet.key)) : facetOrder)
     .flatMap((facet) => {
       if (facet.key === "places") return [{ ...facet, fixed: placeOptions(facets?.places) }];
+      if (facet.key === "sensitive") {
+        const fixed = sensitiveOptions(facets?.sensitive, value.sensitive);
+        return fixed.length > 0 ? [{ ...facet, fixed }] : [];
+      }
       if (facet.key !== "libraries") return [facet];
       if (!libraries || libraries.length < 2) return [];
       return [{ ...facet, fixed: libraries.map((library) => ({ value: library.id, label: library.name })) }];
