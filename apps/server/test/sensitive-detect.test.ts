@@ -6,6 +6,7 @@ import {
   detectSensitive,
   hasMachineReadableZone,
   isCardNumber,
+  isSsn,
   isIban,
   isPersonalInn,
   isRussianAccount,
@@ -35,6 +36,24 @@ describe("check digits", () => {
     expect(isCardNumber("0000000000000000")).toBe(false);
     // A receipt's EAN-13 barcode: never a card, whatever its check digit.
     expect(isCardNumber("4006381333931")).toBe(false);
+  });
+
+  it("wants an issuer's prefix at its length, not just any first digit (v3)", () => {
+    expect(isCardNumber("5555555555554444")).toBe(true); // Mastercard
+    expect(isCardNumber("2223003122003222")).toBe(true); // Mastercard 2-series
+    expect(isCardNumber("6011111111111117")).toBe(true); // Discover
+    expect(isCardNumber("3530111333300000")).toBe(true); // JCB
+    // Luhn-valid, but no network issues these: an account number, a run of boxes.
+    expect(isCardNumber("5012345678901234".slice(0, 15) + "8")).toBe(false);
+    expect(isCardNumber("2000000000000008")).toBe(false);
+    expect(isCardNumber("3000000000000004")).toBe(false);
+  });
+
+  it("knows an SSN, and an ITIN, outside the ranges never issued", () => {
+    expect(isSsn("123", "45", "6789")).toBe(true);
+    expect(isSsn("666", "45", "6789")).toBe(false);
+    expect(isSsn("900", "70", "1234")).toBe(true); // ITIN
+    expect(isSsn("987", "45", "4321")).toBe(false); // 9xx outside ITIN groups
   });
 
   it("knows IBANs by mod 97", () => {
@@ -107,12 +126,34 @@ describe("detecting", () => {
     expect(kinds("Fairhaven Clinic is closed over the holidays. Happy new year!")).toEqual([]);
   });
 
+  // Reported 2026-12-13: an account number from a website, and a TurboTax 1040
+  // whose PDF text ran the boxes together, both came up as bank cards; the
+  // return's SSN, printed in boxes, did not come up at all.
+  it("does not take an account number or a row of boxes for a card", () => {
+    expect(luhnValid("4532015112830366")).toBe(true);
+    expect(kinds("Your account number: 4532015112830366. Keep it for your records.")).toEqual([]);
+    expect(kinds("Card number: 4532015112830366")).toEqual(["payment_card:checked"]);
+    // Grouped like a card, but a slice of a longer row of numbers.
+    expect(kinds("Line 1a 1z 2025 4111 1111 1111 1111 0 0")).toEqual([]);
+  });
+
+  it("finds an SSN as tax forms print it", () => {
+    expect(kinds("Your social security number 123 45 6789")).toEqual(["tax_social:checked"]);
+    expect(kinds(["Your social security number", "123456789", "Spouse"].join(String.fromCharCode(10)))).toEqual(["tax_social:checked"]);
+    // An en dash, as a PDF's text may carry it.
+    expect(kinds(`SSN 123${String.fromCharCode(0x2013)}45${String.fromCharCode(0x2013)}6789`)).toEqual(["tax_social:checked"]);
+    expect(kinds("ITIN 900-70-1234")).toEqual(["tax_social:checked"]);
+    // Nine digits with no label nearby are just a number.
+    expect(kinds("Order 123456789 shipped")).toEqual([]);
+    expect(kinds("Totals 123 45 6789")).toEqual([]);
+  });
+
   it("leaves ordinary papers alone", () => {
     // A receipt: its barcode, the shop's 10-digit ИНН, a phone number, amounts.
     expect(kinds("Чек № 1532 4607001771234 ИНН 7707083893 тел. +7 916 123-45-67 Итого 2500 1200 3400 4500")).toEqual([]);
     expect(kinds("Invoice 2026-12-01, order 4521-88, total 1 234,56, call 612-555-0199")).toEqual([]);
-    // A phone number broken 3-2-4 is not an SSN when it starts with 9.
-    expect(kinds("987-65-4321")).toEqual([]);
+    // Broken 3-2-4 and starting with 9, outside the ITIN groups: not a tax number.
+    expect(kinds("987-45-4321")).toEqual([]);
     expect(kinds("")).toEqual([]);
   });
 });

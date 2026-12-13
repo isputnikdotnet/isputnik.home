@@ -186,6 +186,16 @@ certificate fit none of the six kinds and stay unflagged until a kind is added f
 them (still open, above). The new version makes Documents' weekly check read every
 document again.
 
+Detector version 3 (owner, 2026-12-13) after two false "bank card" flags: an
+account number copied from a website, and a TurboTax 1040 whose PDF text runs the
+form's boxes together — while the SSN on that return was not found. A card number
+now needs an issuer's prefix at its length (Visa, Mastercard, Amex, Discover, Mir,
+JCB, UnionPay), a grouped one must stand on its own rather than be a slice of a
+longer row of numbers, and an unbroken run counts only within 100 characters after
+card words. An SSN is found with any dash, and spaced (`123 45 6789`) or as nine
+digits only right after its label; ITINs count too. The weekly check reads every
+document again.
+
 ### P3 — Before sharing
 
 When someone creates a share link, adds to a shared album, or sends to someone,

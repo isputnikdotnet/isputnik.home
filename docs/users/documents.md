@@ -283,6 +283,20 @@ or social number (ИНН, СНИЛС, a US social security number), a medical pa
 passwords and codes. Numbers count only when their check digits agree, so a
 receipt full of figures is not taken for a card; words alone make a guess.
 
+What counts as which:
+
+| Looks like | Found by a number that checks out | Or by two of its words |
+|---|---|---|
+| An identity document | A passport's or ID card's machine-readable lines | passport, date of birth, driver license, паспорт, дата рождения… |
+| A bank card | A card number from a real card network, grouped as cards print it, or written in one piece right after words such as "card number" | card number, cardholder, CVV, valid thru, номер карты… |
+| Bank details | An IBAN; a Russian account with its БИК | account number, routing number, bank statement, расчетный счет, БИК… |
+| A tax or social number | A US SSN or ITIN (123-45-6789 anywhere; 123 45 6789 or 123456789 right after "Social security number"); ИНН; СНИЛС | social security, tax id, ИНН, СНИЛС… |
+| A medical paper | — | diagnosis, prescription, patient, vaccination, диагноз… |
+| Passwords and codes | — | password, recovery codes, seed phrase, пароль… |
+
+The check reads the same text the **OCR** badge shows: a PDF's own text, or what
+was read from a scan.
+
 A paper that looks sensitive and sits in a **Standard** library is pointed out:
 
 - its card on the Documents page says what it looks like ("Looks like a bank card");

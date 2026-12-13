@@ -20,7 +20,7 @@ import { normalizeText } from "./tagging.js";
 
 /** Bump when a kind, a pattern or a word list changes: the weekly check reads
  *  again every document an older version looked at. */
-export const SENSITIVE_DETECTOR_VERSION = 2;
+export const SENSITIVE_DETECTOR_VERSION = 3;
 
 export const SENSITIVE_KINDS = ["identity", "payment_card", "bank", "tax_social", "medical", "secret"] as const;
 export type SensitiveKind = (typeof SENSITIVE_KINDS)[number];
@@ -52,19 +52,26 @@ export function luhnValid(number: string): boolean {
   return number.length > 0 && sum % 10 === 0;
 }
 
-/** A card number: Luhn, a length cards have, and a first digit cards start with.
- *  13-digit runs are left out on purpose: that is every receipt's barcode. */
+/** Which issuers' numbers look like what, by prefix and length (v3). A first
+ *  digit of 2–6 let one random 16-digit number in ten through — an account
+ *  number on a website, a run of a tax return's boxes read as one. These are the
+ *  ranges the networks publish. 13-digit runs are left out on purpose: that is
+ *  every receipt's barcode. */
+const ISSUERS: { prefix: RegExp; lengths: number[] }[] = [
+  { prefix: /^4/, lengths: [16, 19] }, // Visa
+  { prefix: /^(5[1-5]|222[1-9]|22[3-9]\d|2[3-6]\d\d|27[01]\d|2720)/, lengths: [16] }, // Mastercard
+  { prefix: /^3[47]/, lengths: [15] }, // American Express
+  { prefix: /^(6011|64[4-9]|65)/, lengths: [16, 19] }, // Discover
+  { prefix: /^220[0-4]/, lengths: [16, 18, 19] }, // Mir
+  { prefix: /^35(2[89]|[3-8]\d)/, lengths: [16, 19] }, // JCB
+  { prefix: /^62/, lengths: [16, 19] } // UnionPay
+];
+
+/** A card number: an issuer's prefix at one of its lengths, and Luhn. */
 export function isCardNumber(number: string): boolean {
   if (!/^\d+$/.test(number)) return false;
   if (/^(\d)\1+$/.test(number)) return false;
-  const length = number.length;
-  if (length === 15) {
-    if (!/^3[47]/.test(number)) return false; // American Express
-  } else if (length !== 16 && length !== 18 && length !== 19) {
-    return false;
-  } else if (!/^[2-6]/.test(number)) {
-    return false;
-  }
+  if (!ISSUERS.some((issuer) => issuer.prefix.test(number) && issuer.lengths.includes(number.length))) return false;
   return luhnValid(number);
 }
 
@@ -119,11 +126,16 @@ export function isSnils(value: string): boolean {
   return check === Number(digits.slice(9));
 }
 
-/** A US Social Security number in its usual 3-2-4 form, outside the ranges
- *  never issued. */
+/** A US Social Security number, outside the ranges never issued — or an ITIN,
+ *  the tax number for people without one (9xx, its group 50–65, 70–88, 90–92
+ *  or 94–99). */
 export function isSsn(area: string, group: string, serial: string): boolean {
-  if (area === "000" || area === "666" || area.startsWith("9")) return false;
-  return group !== "00" && serial !== "0000";
+  if (group === "00" || serial === "0000") return false;
+  if (area.startsWith("9")) {
+    const g = Number(group);
+    return (g >= 50 && g <= 65) || (g >= 70 && g <= 88) || (g >= 90 && g <= 92) || g >= 94;
+  }
+  return area !== "000" && area !== "666";
 }
 
 // ── Passport machine-readable zone (ICAO 9303) ───────────────────────────────
@@ -186,17 +198,33 @@ export function hasMachineReadableZone(text: string): boolean {
  *  3400 4500") is not read as one number. */
 const CARD_GROUPINGS = [[4, 4, 4, 4], [4, 4, 4, 4, 3], [4, 6, 5]];
 
-/** Card numbers as printed: one run of digits, or groups split by single spaces
- *  or dashes, found also with a date or a code printed right after them. */
+/** Words that say a page is about a card: what makes a bare run of digits one. */
+const CARD_CONTEXT = /\b(card|cardholder|visa|mastercard|master card|amex|american express|maestro|cvv2?|cvc|valid thru)\b|(?<!\p{L})(карт[аыуе]?|мир)(?!\p{L})/iu;
+/** How far before a bare run of digits its card words may be. */
+const CARD_CONTEXT_CHARS = 100;
+
+/** Card numbers as printed: groups split by single spaces or dashes in the way
+ *  cards print them (4-4-4-4, 4-4-4-4-3, 4-6-5), standing on their own — not a
+ *  slice of a longer row of numbers — with at most a date or a code after them;
+ *  or one unbroken run, only right after words about a card. A PDF's text runs
+ *  neighbouring boxes together (a tax return's SSN, ZIP and amounts as one
+ *  string of digits), and a website's account numbers are as long as a card's. */
 function hasCardNumber(text: string): boolean {
-  for (const match of text.matchAll(/\d+(?:[ -]\d+)*/g)) {
+  for (const match of text.matchAll(/(?<![\d.,/])\d+(?:[ -]\d+)*(?![\d.,])/g)) {
     const groups = match[0].split(/[ -]/);
-    for (let start = 0; start < groups.length; start += 1) {
-      if (groups[start].length >= 15 && isCardNumber(groups[start])) return true;
-      for (const grouping of CARD_GROUPINGS) {
-        const run = groups.slice(start, start + grouping.length);
-        if (run.length === grouping.length && run.every((group, index) => group.length === grouping[index]) && isCardNumber(run.join(""))) return true;
-      }
+    if (groups.length === 1) {
+      const before = text.slice(Math.max(0, (match.index ?? 0) - CARD_CONTEXT_CHARS), match.index);
+      if (isCardNumber(groups[0]) && CARD_CONTEXT.test(before)) return true;
+      continue;
+    }
+    for (const grouping of CARD_GROUPINGS) {
+      if (groups.length < grouping.length || groups.length > grouping.length + 1) continue;
+      const run = groups.slice(0, grouping.length);
+      const after = groups.slice(grouping.length);
+      if (!run.every((group, index) => group.length === grouping[index])) continue;
+      // What may follow on the same line: a CVV or a 4-digit date.
+      if (after.some((group) => group.length > 4)) continue;
+      if (isCardNumber(run.join(""))) return true;
     }
   }
   return false;
@@ -233,9 +261,21 @@ function hasSnils(text: string): boolean {
   return false;
 }
 
+/** Where a page names a Social Security or taxpayer number. */
+const SSN_LABEL = /\b(ssn|itin|social security(?: number| no\.?)?|taxpayer identification number|identifying number)\b/giu;
+
+/** An SSN as printed: 3-2-4 with a hyphen (or a dash OCR and PDFs turn it into)
+ *  anywhere; with spaces between the parts, or as nine digits in a row, only
+ *  close after a label (a tax form's boxes: "Your social security number
+ *  123 45 6789"). */
 function hasSsn(text: string): boolean {
-  for (const match of text.matchAll(/(?<![\d-])(\d{3})-(\d{2})-(\d{4})(?![\d-])/g)) {
+  for (const match of text.matchAll(/(?<![\d-])(\d{3}) ?[-\u2010-\u2015\u2212] ?(\d{2}) ?[-\u2010-\u2015\u2212] ?(\d{4})(?![\d-])/g)) {
     if (isSsn(match[1], match[2], match[3])) return true;
+  }
+  for (const label of text.matchAll(SSN_LABEL)) {
+    const after = text.slice(label.index + label[0].length, label.index + label[0].length + 80);
+    const spaced = /(?<!\d)(\d{3})\s+(\d{2})\s+(\d{4})(?!\d)/.exec(after) ?? /(?<!\d)(\d{3})(\d{2})(\d{4})(?!\d)/.exec(after);
+    if (spaced && isSsn(spaced[1], spaced[2], spaced[3])) return true;
   }
   return false;
 }
