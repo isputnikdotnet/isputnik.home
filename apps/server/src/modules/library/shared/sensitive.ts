@@ -20,7 +20,7 @@ import { normalizeText } from "./tagging.js";
 
 /** Bump when a kind, a pattern or a word list changes: the weekly check reads
  *  again every document an older version looked at. */
-export const SENSITIVE_DETECTOR_VERSION = 1;
+export const SENSITIVE_DETECTOR_VERSION = 2;
 
 export const SENSITIVE_KINDS = ["identity", "payment_card", "bank", "tax_social", "medical", "secret"] as const;
 export type SensitiveKind = (typeof SENSITIVE_KINDS)[number];
@@ -258,7 +258,9 @@ const WORDS: Record<SensitiveKind, string[]> = {
   ],
   bank: [
     "iban", "swift", "bic", "routing number", "account number", "sort code", "account holder",
-    "расчетный счет", "р с", "корреспондентский счет", "к с", "бик", "лицевой счет", "реквизиты"
+    "bank statement", "statement period", "opening balance", "closing balance", "account statement",
+    "расчетный счет", "р с", "корреспондентский счет", "к с", "бик", "лицевой счет", "реквизиты",
+    "выписка по счету", "выписка по карте", "владелец счета", "остаток на начало", "остаток на конец"
   ],
   tax_social: [
     "social security", "ssn", "taxpayer identification", "tax id", "national insurance",
@@ -266,7 +268,9 @@ const WORDS: Record<SensitiveKind, string[]> = {
   ],
   medical: [
     "diagnosis", "prescription", "patient", "medical record", "lab results", "blood test", "discharge summary", "medical history",
-    "диагноз*", "рецепт*", "пациент*", "анализ*", "выписка из истории болезни", "медицинская карта", "заключение врача", "история болезни"
+    "vaccination*", "immunization*", "immunisation*", "vaccine*", "clinic", "hospital", "sick note", "medical certificate",
+    "диагноз*", "рецепт*", "пациент*", "анализ*", "выписка из истории болезни", "медицинская карта", "заключение врача", "история болезни",
+    "прививк*", "вакцинац*", "поликлиник*", "больниц*", "больничный лист", "медицинская справка"
   ],
   secret: [
     "password", "passcode", "pin", "recovery code*", "backup code*", "seed phrase", "recovery phrase", "secret key", "username",

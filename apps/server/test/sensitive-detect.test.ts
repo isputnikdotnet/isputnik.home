@@ -96,6 +96,17 @@ describe("detecting", () => {
     expect(found).toEqual(["identity:checked", "medical:likely"]);
   });
 
+  // Measured 2026-12-13: the reader got these test papers word for word, and one
+  // word of each kind was all the first word lists knew.
+  it("knows a bank statement and a vaccination record by their words", () => {
+    expect(kinds("Riverbank — statement\nAccount holder: Robin Example\nStatement period: April 2026\n01 Apr Opening balance ... 3,420.18\n30 Apr Closing balance .... 4,983.78")).toEqual(["bank:likely"]);
+    expect(kinds("Vaccination record\nPatient: Sam Example\nTetanus booster .... 14 June 2024\nClinic: Fairhaven Family Practice")).toEqual(["medical:likely"]);
+    expect(kinds("Выписка по счёту\nВладелец счёта: Иван Примеров\nОстаток на начало периода 12 000,00")).toEqual(["bank:likely"]);
+    expect(kinds("Сертификат о профилактических прививках\nПоликлиника № 5")).toEqual(["medical:likely"]);
+    // One word is still not enough: a letter from a clinic is not a medical record.
+    expect(kinds("Fairhaven Clinic is closed over the holidays. Happy new year!")).toEqual([]);
+  });
+
   it("leaves ordinary papers alone", () => {
     // A receipt: its barcode, the shop's 10-digit ИНН, a phone number, amounts.
     expect(kinds("Чек № 1532 4607001771234 ИНН 7707083893 тел. +7 916 123-45-67 Итого 2500 1200 3400 4500")).toEqual([]);

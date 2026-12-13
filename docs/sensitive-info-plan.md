@@ -177,9 +177,14 @@ card and bank letter photographed on a table). Margin **0.02**: every paper scor
 pictures of screens and pages. None of 120 ordinary photos read was flagged, so the
 "done when" holds: the passport is flagged (identity, checked), the demo photos give
 no flags. Four test papers were read correctly but not flagged — the insurance card,
-the work certificate, the vaccination record and the bank statement. Each matches
-one word of its kind where the detector wants two; that is the P1 word list's
-call, shared with Documents.
+the work certificate, the vaccination record and the bank statement — each matching
+one word of its kind where the detector wants two. Detector version 2 (owner,
+2026-12-13) adds statement words to *bank* and vaccination, clinic and hospital
+words to *medical*, in English and Russian, so the statement and the vaccination
+record are now caught; the two-word rule stays. The insurance card and the work
+certificate fit none of the six kinds and stay unflagged until a kind is added for
+them (still open, above). The new version makes Documents' weekly check read every
+document again.
 
 ### P3 — Before sharing
 
