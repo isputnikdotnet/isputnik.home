@@ -45,8 +45,17 @@ export const ORDINARY_PHRASES = [
   "people smiling", "a landscape", "food on a plate", "a pet", "a building", "a child playing",
   "a beach", "a car", "flowers", "a party", "a city street", "a sunset", "a room", "people playing sports"
 ];
-/** Provisional, like scene search's own thresholds: to be revisited against a real library. */
-export const CANDIDATE_MARGIN = 0.01;
+/**
+ * Measured 2026-12-13 against isputnik.faces 0.3.0 on the demo set: 319 ordinary
+ * photos and 11 papers (scans, phone photos, a passport, a bank card, a bank letter).
+ * Every paper scored 0.040 or more (phone photos of papers on a table about 0.10);
+ * ordinary photos ran from -0.12 to 0.10, and those above 0.04 were mostly phone
+ * pictures of screens and pages. At 0.02, 18 of the 319 (6%) are read, and every
+ * paper clears it with room to spare. The reader is the real gate: of 120 ordinary
+ * photos read, down to -0.03, none was flagged. Lower it to catch more, at the cost
+ * of reading time; never raise it past the papers.
+ */
+export const CANDIDATE_MARGIN = 0.02;
 
 /** Photos whose text is read in one run, at most; the rest wait for the next. */
 const READS_PER_RUN = 300;

@@ -161,16 +161,25 @@ and the month's ordinary photos (the demo set) give no flags at all.
 
 **Built 2026-12-13** (not released), with these differences from the list above:
 the candidates come from phrase vectors only — fourteen paper phrases against
-fourteen ordinary ones, margin 0.01 (`gallery/sensitive/check.ts`) — with no
-sample photos shipped, and the margin is provisional until it is measured on a
-real library. Findings live in `gallery_sensitive` and `gallery_sensitive_checked`
+fourteen ordinary ones (`gallery/sensitive/check.ts`) — with no sample photos
+shipped. Findings live in `gallery_sensitive` and `gallery_sensitive_checked`
 (main database). The tile shows a small shield; the lightbox's Details carry the
 notice with **Send to Documents** (only for people who sort scans, as the
 selection's button) and **Not sensitive**. The filter is *Looks sensitive*. The
 job is **Check photos for sensitive papers**, daily at 06:30, at most 300 photos
 read and one hour a run. The Overview row is **Notice photos of sensitive
-papers**. Not yet tried against a real faces container: the "done when" above is
-still to be checked on the demo set.
+papers**.
+
+**Tuned 2026-12-13** against isputnik.faces 0.3.0 on the demo set (319 ordinary
+photos; 11 papers: the DocumentsTest scans and photos plus a made-up passport, bank
+card and bank letter photographed on a table). Margin **0.02**: every paper scored
+0.040 or more, and 18 of the 319 ordinary photos (6%) are read, most of them phone
+pictures of screens and pages. None of 120 ordinary photos read was flagged, so the
+"done when" holds: the passport is flagged (identity, checked), the demo photos give
+no flags. Four test papers were read correctly but not flagged — the insurance card,
+the work certificate, the vaccination record and the bank statement. Each matches
+one word of its kind where the detector wants two; that is the P1 word list's
+call, shared with Documents.
 
 ### P3 — Before sharing
 
