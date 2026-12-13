@@ -183,7 +183,9 @@ export function DocumentsPage() {
   }), [libraryNames, facets, formatLabel, t]);
   const chipLabels = useMemo(() => ({ ...labels.libraries, ...labels.formats, ...labels.years, ...labels.categories, ...labels.status, ...labels.sensitive }), [labels]);
   // Papers that look sensitive and are kept as plain files: what a move would protect.
-  const sensitiveCount = (data?.facets.sensitive ?? []).reduce((sum, facet) => sum + facet.count, 0);
+  // Papers, not findings: one paper of two kinds is one (sensitiveTotal); the
+  // per-kind sum is only a fallback for an older server.
+  const sensitiveCount = data?.facets.sensitiveTotal ?? (data?.facets.sensitive ?? []).reduce((sum, facet) => sum + facet.count, 0);
   // Papers that expire soon or have expired, of what this person may open:
   // worked out by the server when asked, never stored. Shown on the everyday view.
   const due = data?.due;

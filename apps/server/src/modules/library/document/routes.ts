@@ -966,7 +966,7 @@ export async function documentRoutesPlugin(app: FastifyInstance) {
     // Sent to the bin by a rule within 30 days (or due now): worked out, not stored.
     let scheduled: Map<string, string> | null = null;
     const scheduledSoon = () => (scheduled ??= scheduledDisposals(allowed, addPeriod(today(now), 0, 30)));
-    const facets = allowed.length === 0 ? { libraries: [], formats: [], years: [], categories: [], tags: [], correspondents: [], status: [], sensitive: [] } : {
+    const facets = allowed.length === 0 ? { libraries: [], formats: [], years: [], categories: [], tags: [], correspondents: [], status: [], sensitive: [], sensitiveTotal: 0 } : {
       // How many are in each status, archived included: the one facet that counts them.
       status: [...DOCUMENT_STATUSES.map((id) => {
         const condition = statusCondition(id, now);
@@ -986,6 +986,13 @@ export async function documentRoutesPlugin(app: FastifyInstance) {
             .get(...allowed, ...condition.params) as { n: number }).n
         };
       }).filter((facet) => facet.count > 0),
+      // …and how many papers that is: a paper of two kinds counts once (the
+      // kinds above, added up, counted it twice).
+      sensitiveTotal: !sensitiveCheckOn() ? 0 : (() => {
+        const condition = sensitiveCondition([]);
+        return (db.prepare(`SELECT COUNT(*) AS n ${DOCUMENT_FROM} WHERE library_items.deleted_at IS NULL AND library_items.library_id IN (${inAllowed}) AND ${NOT_ARCHIVED} AND document_library_keys.library_id IS NULL AND ${condition.sql}`)
+          .get(...allowed, ...condition.params) as { n: number }).n;
+      })(),
       // Every category there is, in the list's order, with how many of this
       // person's documents are in each; "none" last when any are in none.
       categories: [

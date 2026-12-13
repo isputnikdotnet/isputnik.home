@@ -38,7 +38,7 @@ async function as(who: string, method: "GET" | "POST" | "PUT", url: string, payl
 const catalog = async (who: string, filters: Record<string, unknown> = {}) =>
   (await as(who, "POST", "/api/library/documents/catalog", { filters })).json() as {
     documents: { id: string; title: string; sensitive: { kind: string; confidence: string }[] }[];
-    facets: { sensitive: { id: string; count: number }[] };
+    facets: { sensitive: { id: string; count: number }[]; sensitiveTotal: number };
   };
 
 const read = (relativePath: string, text: string) => {
@@ -103,6 +103,16 @@ describe("a document that looks like a sensitive paper", () => {
 
     expect((await catalog("mum", { sensitive: ["any"] })).documents.map((document) => document.title).sort()).toEqual(["Scan 1", "Scan 2"]);
     expect((await catalog("mum", { sensitive: ["payment_card"] })).documents.map((document) => document.title)).toEqual(["Scan 2"]);
+  });
+
+  it("counts a paper of two kinds once in the notice, and the filter shows it once", async () => {
+    // A card and a passport on one page: two kinds, one paper.
+    checkDocumentSensitive(read("Scan 1.pdf", `${PASSPORT}\n${CARD}`));
+    checkDocumentSensitive(read("Scan 2.pdf", CARD));
+    const all = await catalog("mum");
+    expect(all.facets.sensitive).toEqual([{ id: "identity", count: 1 }, { id: "payment_card", count: 2 }]);
+    expect(all.facets.sensitiveTotal).toBe(2);
+    expect((await catalog("mum", { sensitive: ["any"] })).documents).toHaveLength(2);
   });
 
   it("keeps only the kind, never what matched", () => {

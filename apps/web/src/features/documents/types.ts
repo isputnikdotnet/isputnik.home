@@ -162,6 +162,8 @@ export interface DocumentCatalog {
     status: { id: DocumentStatus; count: number }[];
     /** Papers that look sensitive and are not kept encrypted, by kind; only kinds with any. */
     sensitive?: { id: SensitiveKind; count: number }[];
+    /** How many papers those are: one of two kinds counts once. */
+    sensitiveTotal?: number;
   };
   /** Of what this person may open: how many expire within 60 days, and have expired. */
   due?: { expiring: number; expired: number };
