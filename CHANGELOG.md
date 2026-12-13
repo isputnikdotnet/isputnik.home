@@ -3,6 +3,10 @@
 Every release, newest first. Generated from `apps/server/src/changelog.json` (the same
 text the app shows on its About page) by `npm run changelog` — edit that file, not this one.
 
+## 4.114.1 — Alerts, finished (published)
+
+- The same as 4.114.0, whose image was never published: a test that waits for a page timed out on the build server. Everything listed under 4.114.0 arrives with this version.
+
 ## 4.114.0 — Alerts, finished
 
 - **A scheduled job that keeps failing.** When a scheduled job fails three runs in a row, an alert says which one and opens **Scheduled jobs**. A run that works clears it.

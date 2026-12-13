@@ -27,6 +27,9 @@ Beta means your data is looked after: the database migrates itself forward on ev
 
   <Date>1797163200</Date>
   <Changes>
+### 2026.12.13 — 4.114.1 Alerts, finished (published)
+- The same as 4.114.0, whose image was never published: a test that waits for a page timed out on the build server. Everything listed under 4.114.0 arrives with this version.
+
 ### 2026.12.13 — 4.114.0 Alerts, finished
 - **A scheduled job that keeps failing.** When a scheduled job fails three runs in a row, an alert says which one and opens **Scheduled jobs**. A run that works clears it.
 - **Papers that look sensitive.** Once a day an information alert counts the papers kept as plain files and the photos that look like a passport, a bank card or a tax number, by kind, and says how many are new since the day before. It opens again only when new ones turn up, so a dismissal holds, and it clears once none are left. Each administrator sees only the libraries they may open, and never which papers: **Show the papers** opens Documents filtered to them.
@@ -54,13 +57,6 @@ Beta means your data is looked after: the database migrates itself forward on ev
 - **Encrypted libraries too, behind a PIN.** A copy from an encrypted library is sealed on the phone with a PIN you choose: its title is hidden until the PIN is given, the PIN is remembered for 15 minutes, and five wrong PINs in a row delete the sealed copies. It needs the app's HTTPS address.
 - **Copies do not outlive their welcome.** Keeping one needs permission to download it and the home network, and each copy is recorded in **Activity**. Copies go by themselves after their date, when you sign out, and — next time the phone is home — when the document was deleted or you may no longer download it; a document changed since is marked so it can be kept again.
 - **On by default.** Administrators find **Keep documents on devices** under **Applications › Documents › Overview**; turning it off makes no new copies and leaves existing ones to their date. Pictures of PDF pages need **isputnik.faces 0.4.0**; with an older engine a PDF copy keeps only the file.
-
-### 2026.12.12 — 4.110.0 Gallery notices photos of sensitive papers
-- **Gallery points out photos of papers that belong somewhere safer.** A passport photographed for a form, a bank card snapped to read its number or a medical letter sits among your photos where everyone who sees them can read it. Such a photo now has a small shield on its tile, the lightbox's Details say what it looks like ("This looks like an identity document") with **Send to Documents** and **Not sensitive**, and the Filter has **Looks sensitive**, by kind.
-- **Only likely photos are read.** Search by what a photo shows already tells papers from people, food and landscapes; only photos that look like paper have their text read by isputnik.faces, and the same check as Documents decides what kind of paper it is. Only the kind is noted, never what was read, and nothing leaves the server. It is shown only to people who open the photo's library, never to someone who sees the photo because a person in it was shared with them.
-- **It only suggests.** Nothing is moved or hidden by itself; anyone who may edit the photo's library can say **Not sensitive**, and it then stays quiet.
-- **On by default, and yours to turn off.** Administrators find **Notice photos of sensitive papers** under **Applications › Gallery › Overview**; it needs search by what a photo shows. **Check photos for sensitive papers** on **Infrastructure › Scheduled jobs** runs each night after new photos are described.
-- **Bank statements and vaccination records are now recognised**, in Documents too. The check knew only one of their words each and wants two; it now knows statement words (statement period, opening and closing balance, выписка по счёту) and vaccination, clinic and hospital words. Documents looks at every paper once more to catch the ones it passed over.
   </Changes>
 
   <Category>MediaApp:Books MediaServer:Books MediaApp:Other</Category>

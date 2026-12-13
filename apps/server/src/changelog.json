@@ -1,5 +1,12 @@
 [
   {
+    "version": "4.114.1",
+    "label": "Alerts, finished (published)",
+    "changes": [
+      "The same as 4.114.0, whose image was never published: a test that waits for a page timed out on the build server. Everything listed under 4.114.0 arrives with this version."
+    ]
+  },
+  {
     "version": "4.114.0",
     "label": "Alerts, finished",
     "changes": [

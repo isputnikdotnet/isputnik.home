@@ -103,7 +103,8 @@ about it.
    failures.
 3. **A3, email summary:** the daily digest; Critical already goes by email from
    A1 where it did before.
-4. **A4, push to the phone:** Web Push, for the installed app.
+4. **A4, push to the phone:** Web Push, for the installed app. **Not planned**
+   (owner, 2026-12-13): see below.
 
 ## Built: A1 (2026-12-13)
 
@@ -185,7 +186,22 @@ about it.
   signs one call to each container that answers as the longest-serving active
   admin (`probeSecretAs` in `modules/apps/status.ts`); a 401 raises it, a
   signed call that works clears it, an unknown answer leaves it.
-- **Left:** A4, push to the phone (question 4).
+- **Left:** nothing. A4 is not planned.
+
+## A4, push to the phone: not planned (owner, 2026-12-13)
+
+Not for alerts. Critical alerts already reach a phone by email the moment they
+happen, the rest wait in the Alerts tab behind the badge, and the daily summary
+can email them; push would say the same things a second way. Its cost is real:
+a key pair and a stored sign-up per device, a push handler in the service
+worker, a permission asked on every device, iPhones only in the home-screen app,
+every message through Apple's or Google's push servers, and no way to test it
+without a phone.
+
+It becomes worth it when **members** need notifying too: something shared with
+them, a paper about to expire, a game invite or a move, Photo Sync finishing.
+Then it is plan of its own, app-wide notifications, with alerts as one sender
+among several, not a phase of this plan.
 
 ## Questions for the owner
 
@@ -195,4 +211,4 @@ about it.
    admin who owns the library? Proposed: every admin who can open it.
 3. Email the daily summary by default when mail works? Proposed: **no**; Critical
    by email, yes. *(Built that way in A3.)*
-4. Is push to the phone wanted soon, or later?
+4. Is push to the phone wanted soon, or later? *(Not planned; see A4 above.)*

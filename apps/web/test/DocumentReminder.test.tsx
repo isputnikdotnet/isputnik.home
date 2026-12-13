@@ -18,9 +18,11 @@ const mockApi = vi.mocked(api);
 // second on a busy CI runner (the 4.97.0 image build), so these waits get longer.
 // Each test takes ~100ms alone but well over 5s in a loaded full run (the 4.101.1
 // release), so a test's own budget must outlast its waits, or a wait that would
-// have succeeded is cut off by the default 5s test timeout first.
-const SLOW = { timeout: 5000 };
-vi.setConfig({ testTimeout: 20_000 });
+// have succeeded is cut off by the default 5s test timeout first. The 4.114.0
+// image build took over 5s for the reminder alone, so the waits are 15s.
+const SLOW = { timeout: 15_000 };
+// Up to three such waits in a row in one test.
+vi.setConfig({ testTimeout: 60_000 });
 
 const me = { id: "mum", displayName: "Mum", email: "mum@test.local", role: "member" } as PublicUser;
 let detail: DocumentDetail;
@@ -60,9 +62,7 @@ const renderPage = () => render(
   </SessionContext.Provider>
 );
 
-// The page is lazy and heavy: under a full run its first render can take most of
-// SLOW, so each test gets room beyond the default 5s to finish after it.
-describe("a paper's email reminder", { timeout: 20_000 }, () => {
+describe("a paper's email reminder", () => {
   it("starts on for the person giving a first date, and is saved with the form", async () => {
     renderPage();
     expect(screen.queryByLabelText("Email a reminder before it expires")).toBeNull();
