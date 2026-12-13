@@ -3,6 +3,15 @@
 Every release, newest first. Generated from `apps/server/src/changelog.json` (the same
 text the app shows on its About page) by `npm run changelog` — edit that file, not this one.
 
+## 4.113.0 — Alerts for administrators
+
+- **Alerts.** What needs an administrator is now kept in the app, whether or not email is set up: addresses blocked for attacking the server, a locked account, repeated wrong two-factor codes, a new administrator, two-factor sign-in turned off, a device linked from outside the home network, a library folder gone or slow, a failed scan, a failed or week-old backup, a drive nearly full, and a container that stops answering. The server checks its own health every ten minutes.
+- **One place to see them.** The Control panel Dashboard opens with the worst three and has an **Alerts** tab with the whole list. A count on the Control panel icon says how many are open, red while any is critical; on a phone, the Profile tab wears a dot. A repeat counts on its alert instead of adding another, an alert clears itself when the problem goes, and **Dismiss** handles the rest, for every administrator, with Activity saying who.
+- **The OCR badge opens the text.** On a document's page, clicking **OCR** shows what was read in place of the page, for everyone; click it again for the page. Reading the text again is its own button, **Read the text again**, for people who may edit, above the text and on the File tab.
+- **Fewer false bank cards.** An account number from a website, or a tax return whose numbers run together, no longer looks like a bank card: a card number now needs a real card network's prefix, must stand on its own, and a number written in one piece counts only right after words about a card. Every document is checked again.
+- **Social security numbers as tax forms print them.** `123 45 6789`, long dashes, and nine digits right after *Your social security number* are found now, and ITINs count too. The Documents guide lists what each kind of sensitive paper is recognised by.
+- **Fix:** the notice on Documents counted a paper that looks like two kinds of sensitive paper twice, so it promised more papers than **Show them** showed.
+
 ## 4.112.0 — Keep a whole category on your phone
 
 - **Keep a whole category or tag for a trip.** Filter Documents to one category or one tag and **Keep offline** appears in the toolbar: everything in it is saved on the phone, until a date or until you remove it. It stays up to date: each time the phone is home again, papers added to it at home are saved, edited ones are saved again, and ones taken out of it leave the phone. Away from home nothing is let go by mistake: the phone simply keeps what it has.

@@ -27,7 +27,15 @@ Beta means your data is looked after: the database migrates itself forward on ev
 
   <Date>1797163200</Date>
   <Changes>
-### 2026.12.13 — 4.112.0 Keep a whole category on your phone
+### 2026.12.13 — 4.113.0 Alerts for administrators
+- **Alerts.** What needs an administrator is now kept in the app, whether or not email is set up: addresses blocked for attacking the server, a locked account, repeated wrong two-factor codes, a new administrator, two-factor sign-in turned off, a device linked from outside the home network, a library folder gone or slow, a failed scan, a failed or week-old backup, a drive nearly full, and a container that stops answering. The server checks its own health every ten minutes.
+- **One place to see them.** The Control panel Dashboard opens with the worst three and has an **Alerts** tab with the whole list. A count on the Control panel icon says how many are open, red while any is critical; on a phone, the Profile tab wears a dot. A repeat counts on its alert instead of adding another, an alert clears itself when the problem goes, and **Dismiss** handles the rest, for every administrator, with Activity saying who.
+- **The OCR badge opens the text.** On a document's page, clicking **OCR** shows what was read in place of the page, for everyone; click it again for the page. Reading the text again is its own button, **Read the text again**, for people who may edit, above the text and on the File tab.
+- **Fewer false bank cards.** An account number from a website, or a tax return whose numbers run together, no longer looks like a bank card: a card number now needs a real card network's prefix, must stand on its own, and a number written in one piece counts only right after words about a card. Every document is checked again.
+- **Social security numbers as tax forms print them.** `123 45 6789`, long dashes, and nine digits right after *Your social security number* are found now, and ITINs count too. The Documents guide lists what each kind of sensitive paper is recognised by.
+- **Fix:** the notice on Documents counted a paper that looks like two kinds of sensitive paper twice, so it promised more papers than **Show them** showed.
+
+### 2026.12.12 — 4.112.0 Keep a whole category on your phone
 - **Keep a whole category or tag for a trip.** Filter Documents to one category or one tag and **Keep offline** appears in the toolbar: everything in it is saved on the phone, until a date or until you remove it. It stays up to date: each time the phone is home again, papers added to it at home are saved, edited ones are saved again, and ones taken out of it leave the phone. Away from home nothing is let go by mistake: the phone simply keeps what it has.
 - **Several documents at once.** **Select** documents and choose **Keep offline** to keep them all, each with the same date.
 - **Encrypted libraries wait for the PIN.** A kept category's papers from an encrypted library are saved, sealed, once the PIN is given; until then the list says how many are waiting, and **Unlock** on On this device saves them.
@@ -52,11 +60,6 @@ Beta means your data is looked after: the database migrates itself forward on ev
 - **It only suggests.** An open document that looks sensitive offers **Move to an encrypted library** and **Not sensitive**; nothing is moved, hidden or locked by itself. Anyone who may edit a document can say it is not sensitive, and it then stays quiet.
 - **Numbers count only when they add up.** A card number, an IBAN, a passport's machine-readable lines, an ИНН, a СНИЛС or a Russian account number is taken as certain only when its check digits agree, so a receipt full of figures is not mistaken for a card; words alone make a guess. Only the kind of paper is noted, never the number or words that were found, and nothing leaves the server.
 - **On by default, and yours to turn off.** Administrators find **Notice sensitive papers** under **Applications › Documents › Overview**. New documents are checked as they are read; **Check documents for sensitive papers** on **Infrastructure › Scheduled jobs** looks at the ones already there, weekly.
-
-### 2026.12.12 — 4.108.0 Videos on Scheduled jobs
-- **New films and episodes turn up by themselves.** Until now the video app read a library's folder only when the library was added or someone pressed **Rescan**, so whatever was copied in later stayed out of sight. **Infrastructure › Scheduled jobs** now has **Scan video libraries**, on and nightly to start with, at a quiet hour of its own. Posters and details, and the episodes **Keep ready** should prepare, follow each scan.
-- **The video app's daily tidy runs at a time you choose.** **Tidy the video app** (04:15 to start with) forgets old events, libraries detached for over 30 days and records of files that are gone, and removes kept video past its **Retention**. Before, it ran at whatever hour the container started. It needs Video engine 0.43.0; an older engine keeps tidying on its own, and the job says to update it.
-- **Scheduled jobs can show one application's jobs.** An **Application** menu narrows the list, and every application's Overview now opens Scheduled jobs that way, beside Activity, Tasks and Logs.
   </Changes>
 
   <Category>MediaApp:Books MediaServer:Books MediaApp:Other</Category>
