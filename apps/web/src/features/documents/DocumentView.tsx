@@ -1,4 +1,5 @@
 import { useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import i18n from "../../i18n";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import {
@@ -83,6 +84,9 @@ export function DocumentPage({ id }: { id: string }) {
     return () => { live = false; };
   }, [showText, id, textVersion]);
 
+  // t is not among this effect's inputs: translations arriving late reloaded
+  // the document and threw away whatever had just been typed. The words of the
+  // load error are read when it fails, from i18n itself.
   useEffect(() => {
     let live = true;
     setDoc(null);
@@ -91,9 +95,9 @@ export function DocumentPage({ id }: { id: string }) {
     setText(null);
     api<{ document: DocumentDetail }>(`/api/library/documents/${encodeURIComponent(id)}`)
       .then((answer) => { if (live) setDoc(answer.document); })
-      .catch((err: unknown) => { if (live) setError(err instanceof Error ? err.message : t("documents.loadFailed")); });
+      .catch((err: unknown) => { if (live) setError(err instanceof Error ? err.message : i18n.t("documents.loadFailed")); });
     return () => { live = false; };
-  }, [id, t, reload]);
+  }, [id, reload]);
 
   useEffect(() => {
     setMoved(null);

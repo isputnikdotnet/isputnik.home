@@ -3,6 +3,13 @@
 Every release, newest first. Generated from `apps/server/src/changelog.json` (the same
 text the app shows on its About page) by `npm run changelog` — edit that file, not this one.
 
+## 4.115.0 — Sensitive papers by name
+
+- **The paper, by name.** A sensitive paper whose title says what it is is now named: "Looks like a W-2", "a passport", "a birth certificate", "a driver's license", and likewise an ID card, a Social Security card, a 1099, a tax return, a 2-НДФЛ, a СНИЛС and an ИНН certificate. A title needs one more word such papers carry, so a letter that only mentions a birth certificate is not one; passports and ID cards are also named from their machine-readable lines. The paper's kind now comes first, so a birth certificate that mentions a hospital no longer reads as a medical paper.
+- **Found where they were missed.** A driver's license (its apostrophe made it unreadable to the check), a certificate of birth, a "Wage & Tax Statement", and a W-2 whose social security number is masked are recognised now. Every document is checked again.
+- **Your own phrases.** On Control panel › Applications › Documents › Overview, **Phrases that name a paper** takes the words your own papers carry, each with the paper it means, for example "Payroll summary" for a W-2. A phrase you add is enough by itself, like a category keyword, and every document is checked again when the list changes. The list shows each paper's built-in titles beside yours.
+- **Fix:** on a slow connection, a document's page could reload itself just after opening, when its translations finished arriving, and lose what had just been typed into its details.
+
 ## 4.114.1 — Alerts, finished (published)
 
 - The same as 4.114.0, whose image was never published: a test that waits for a page timed out on the build server. Everything listed under 4.114.0 arrives with this version.

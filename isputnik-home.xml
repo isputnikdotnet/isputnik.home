@@ -27,6 +27,12 @@ Beta means your data is looked after: the database migrates itself forward on ev
 
   <Date>1797163200</Date>
   <Changes>
+### 2026.12.13 — 4.115.0 Sensitive papers by name
+- **The paper, by name.** A sensitive paper whose title says what it is is now named: "Looks like a W-2", "a passport", "a birth certificate", "a driver's license", and likewise an ID card, a Social Security card, a 1099, a tax return, a 2-НДФЛ, a СНИЛС and an ИНН certificate. A title needs one more word such papers carry, so a letter that only mentions a birth certificate is not one; passports and ID cards are also named from their machine-readable lines. The paper's kind now comes first, so a birth certificate that mentions a hospital no longer reads as a medical paper.
+- **Found where they were missed.** A driver's license (its apostrophe made it unreadable to the check), a certificate of birth, a "Wage &amp; Tax Statement", and a W-2 whose social security number is masked are recognised now. Every document is checked again.
+- **Your own phrases.** On Control panel › Applications › Documents › Overview, **Phrases that name a paper** takes the words your own papers carry, each with the paper it means, for example "Payroll summary" for a W-2. A phrase you add is enough by itself, like a category keyword, and every document is checked again when the list changes. The list shows each paper's built-in titles beside yours.
+- **Fix:** on a slow connection, a document's page could reload itself just after opening, when its translations finished arriving, and lose what had just been typed into its details.
+
 ### 2026.12.13 — 4.114.1 Alerts, finished (published)
 - The same as 4.114.0, whose image was never published: a test that waits for a page timed out on the build server. Everything listed under 4.114.0 arrives with this version.
 
@@ -50,13 +56,6 @@ Beta means your data is looked after: the database migrates itself forward on ev
 - **Several documents at once.** **Select** documents and choose **Keep offline** to keep them all, each with the same date.
 - **Encrypted libraries wait for the PIN.** A kept category's papers from an encrypted library are saved, sealed, once the PIN is given; until then the list says how many are waiting, and **Unlock** on On this device saves them.
 - **Home says what is on the phone.** The Documents card reads *2 on this device, until 26 December*, and stays there away from home, where it opens what is kept.
-
-### 2026.12.12 — 4.111.0 Keep documents on your phone for a trip
-- **Documents can now go with you.** A document library opens only at home, so travel papers were out of reach exactly when they were needed. In a document's **⋯** menu, **Keep offline** saves a copy on the phone (or laptop) — the file and a picture of each page — and it opens there with no network, away from home. It stays until a date you choose (the paper's own *Valid until* is offered when it is within a year) or until you remove it.
-- **Found where you look for them.** **Documents › On this device** and **Downloads** list what is kept, with Remove and Remove all; opened with no network or away from home, Documents shows the way to them. **Open in…** hands the file to another app on the phone.
-- **Encrypted libraries too, behind a PIN.** A copy from an encrypted library is sealed on the phone with a PIN you choose: its title is hidden until the PIN is given, the PIN is remembered for 15 minutes, and five wrong PINs in a row delete the sealed copies. It needs the app's HTTPS address.
-- **Copies do not outlive their welcome.** Keeping one needs permission to download it and the home network, and each copy is recorded in **Activity**. Copies go by themselves after their date, when you sign out, and — next time the phone is home — when the document was deleted or you may no longer download it; a document changed since is marked so it can be kept again.
-- **On by default.** Administrators find **Keep documents on devices** under **Applications › Documents › Overview**; turning it off makes no new copies and leaves existing ones to their date. Pictures of PDF pages need **isputnik.faces 0.4.0**; with an older engine a PDF copy keeps only the file.
   </Changes>
 
   <Category>MediaApp:Books MediaServer:Books MediaApp:Other</Category>
