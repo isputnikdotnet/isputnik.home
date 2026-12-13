@@ -20,7 +20,7 @@ import { DeleteDocuments, deleteSummary, type DeleteOutcome } from "./DeleteDocu
 import { MoveDocuments, type MoveOutcome } from "./MoveDocuments";
 import { TagDocuments, tagSummary, type TagOutcome } from "./TagDocuments";
 import { moveSummary } from "./moveSummary";
-import { BIN_HREF, SENSITIVE_KINDS, TO_FILE_HREF, documentHref, type DocumentCatalog, type DocumentFilters, type DocumentItem, type DocumentLibrary, type DocumentSort, type DocumentTray } from "./types";
+import { BIN_HREF, DUPLICATES_HREF, SENSITIVE_KINDS, TO_FILE_HREF, documentHref, type DocumentCatalog, type DocumentFilters, type DocumentItem, type DocumentLibrary, type DocumentSort, type DocumentTray } from "./types";
 import { useSensitiveLabel } from "./sensitiveLabel";
 import { DocumentCategoryIcon } from "../audiobooks/categoryIcons";
 import { KEPT_HREF, KeepManyDialog, KeptSummaryLine, type KeepTarget, type KeptSummary } from "./KeptDocuments";
@@ -28,7 +28,7 @@ import { listStoredCopies } from "../../offline/document-store";
 import "../../styles/documents.css";
 
 const PAGE = 60;
-const EMPTY: DocumentFilters = { status: [], sensitive: [], categories: [], tags: [], correspondents: [], libraries: [], years: [], formats: [] };
+const EMPTY: DocumentFilters = { status: [], sensitive: [], duplicates: [], categories: [], tags: [], correspondents: [], libraries: [], years: [], formats: [] };
 const UNLOCK_HREF = `${controlHref("documentSettings")}#document-encryption`;
 const LIST_STATE = "documents.list";
 /** Set once the experimental notice has been acknowledged in this browser. */
@@ -60,7 +60,7 @@ function readListState(): { search: string; sort: DocumentSort; filters: Documen
       search: typeof kept.search === "string" ? kept.search : "",
       sort: SORTS.includes(kept.sort as DocumentSort) ? kept.sort as DocumentSort : "recent",
       filters: {
-        status: list(kept.filters?.status), sensitive: list(kept.filters?.sensitive), categories: list(kept.filters?.categories), tags: list(kept.filters?.tags), correspondents: list(kept.filters?.correspondents),
+        status: list(kept.filters?.status), sensitive: list(kept.filters?.sensitive), duplicates: list(kept.filters?.duplicates), categories: list(kept.filters?.categories), tags: list(kept.filters?.tags), correspondents: list(kept.filters?.correspondents),
         libraries: list(kept.filters?.libraries),
         years: list(kept.filters?.years), formats: list(kept.filters?.formats)
       }
@@ -166,6 +166,7 @@ export function DocumentsPage() {
   const order: FacetDef<keyof DocumentFilters>[] = useMemo(() => [
     { key: "status", title: t("documents.filter.status"), searchable: false },
     { key: "sensitive", title: t("documents.sensitive.filter"), searchable: false },
+    { key: "duplicates", title: t("documents.duplicates.filter"), searchable: false },
     { key: "categories", title: t("documents.filter.categories"), searchable: false },
     { key: "tags", title: t("documents.filter.tags"), searchable: true },
     { key: "correspondents", title: t("documents.filter.correspondents"), searchable: true },
@@ -177,12 +178,15 @@ export function DocumentsPage() {
   const labels = useMemo(() => ({
     status: Object.fromEntries((["active", "expiring", "expired", "archived", "scheduled"] as const).map((id) => [id, t(`documents.status.${id}`)])),
     sensitive: Object.fromEntries([...SENSITIVE_KINDS.map((id) => [id, t(`documents.sensitive.kind.${id}`)]), ["any", t("documents.sensitive.any")]]),
+    duplicates: { any: t("documents.duplicates.any") },
     categories: Object.fromEntries((facets?.categories ?? []).map((category) => [category.id, category.id === "none" ? t("documents.filter.noCategory") : category.name])),
     libraries: libraryNames,
     years: { none: t("documents.filter.noDate") },
     formats: Object.fromEntries((facets?.formats ?? []).map((format) => [format.id, formatLabel(format.id)]))
   }), [libraryNames, facets, formatLabel, t]);
   const chipLabels = useMemo(() => ({ ...labels.libraries, ...labels.formats, ...labels.years, ...labels.categories, ...labels.status, ...labels.sensitive }), [labels]);
+  // Papers found as kept twice, of what this person can open.
+  const duplicateCount = data?.facets.duplicates?.[0]?.count ?? 0;
   // Papers that look sensitive and are kept as plain files: what a move would protect.
   // Papers, not findings: one paper of two kinds is one (sensitiveTotal); the
   // per-kind sum is only a fallback for an older server.
@@ -265,6 +269,7 @@ export function DocumentsPage() {
                   // box could no longer untick a filter the page is still applying.
                   status: inUseOrChosen(facets?.status, filters.status),
                   sensitive: inUseOrChosen(facets?.sensitive, filters.sensitive),
+                  duplicates: inUseOrChosen(facets?.duplicates, filters.duplicates),
                   categories: inUseOrChosen(facets?.categories, filters.categories),
                   tags: (facets?.tags ?? []).map((tag) => tag.name),
                   correspondents: (facets?.correspondents ?? []).map((correspondent) => correspondent.name),
@@ -381,6 +386,15 @@ export function DocumentsPage() {
             )}
           >
             {t("documents.sensitive.noticeBody")}
+          </MessageBox>
+        )}
+        {duplicateCount > 0 && filters.duplicates.length === 0 && (
+          <MessageBox
+            tone="info"
+            title={t("documents.duplicates.noticeTitle", { count: duplicateCount })}
+            action={<a className="secondary-button compact-button" href={DUPLICATES_HREF} onClick={(event) => followRoute(event, DUPLICATES_HREF)}>{t("documents.duplicates.noticeShow")}</a>}
+          >
+            {t("documents.duplicates.noticeBody")}
           </MessageBox>
         )}
         {notice && <MessageBox tone="success" title={t("documents.upload.doneTitle")}>{notice}</MessageBox>}

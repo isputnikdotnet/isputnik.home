@@ -8,6 +8,7 @@
 // "договор" must find "договора" and "договором". A longer Cyrillic word also
 // loses its ending first, so "аренда" finds "аренды".
 import { db } from "../../../../db.js";
+import { storeFingerprint } from "../duplicates/store.js";
 
 /** Words of a query worth searching for: letters and digits, two or more. */
 function words(query: string): string[] {
@@ -80,6 +81,8 @@ export function storeDocumentPages(itemId: string, pages: { page: number; source
     page.run(itemId, entry.page, entry.source, entry.text.length);
     if (entry.text.trim() !== "") text.run(entry.text, itemId, entry.page);
   }
+  // What it says, as a fingerprint, to find two scans of one paper (duplicates/).
+  storeFingerprint(itemId, [...pages].sort((a, b) => a.page - b.page).map((entry) => entry.text).join("\n"));
 }
 
 /** One document's text, page by page, for whoever may open it. */

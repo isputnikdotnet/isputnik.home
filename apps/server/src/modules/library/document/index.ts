@@ -13,7 +13,7 @@ import { documentTransportRoutesPlugin } from "./text/transport-routes.js";
 import { memberLibraryRoutesPlugin } from "./member-library.js";
 import { seedDocumentCategories } from "./categories.js";
 import { documentEncryptionRoutesPlugin } from "./keys/routes.js";
-import { lockDocuments, onDocumentsUnlock } from "./keys/lock.js";
+import { lockDocuments, onDocumentsLock, onDocumentsUnlock } from "./keys/lock.js";
 import { startDocumentsDatabase } from "./keys/database.js";
 import { writeKeyFiles } from "./sealed/library.js";
 import { applyPendingDocumentTagChanges } from "./tags.js";
@@ -25,6 +25,8 @@ import { sendDisposalNotices, sendExpiryReminders } from "./reminders.js";
 import { forgetPurged, purgeExpiredBin } from "./bin.js";
 import { runRetention } from "./retention.js";
 import { watchDocumentsUnlock } from "./keys/lock-alert.js";
+import { catchUpOnDuplicates, duplicatesChanged, startDuplicateWorker } from "./duplicates/store.js";
+import { documentDuplicateRoutesPlugin } from "./duplicates/routes.js";
 
 // Documents: papers, as a media type under library/ (docs/documents-plan.md).
 export async function documentPlugin(app: FastifyInstance) {
@@ -152,14 +154,23 @@ export async function documentPlugin(app: FastifyInstance) {
   await app.register(documentEncryptionRoutesPlugin);
   await app.register(documentTransportRoutesPlugin);
   await app.register(memberLibraryRoutesPlugin);
+  await app.register(documentDuplicateRoutesPlugin);
 
 
   const stopWatchingUnlock = watchDocumentsUnlock();
+  // Papers kept twice: hashes and fingerprints catch up in the background, and
+  // after an unlock (what was worked out while locked described nothing).
+  const stopDuplicates = startDuplicateWorker();
+  const stopDuplicatesOnLock = onDocumentsLock(duplicatesChanged);
+  const stopDuplicatesOnUnlock = onDocumentsUnlock(() => { duplicatesChanged(); setTimeout(() => { void catchUpOnDuplicates(); }, 5_000).unref?.(); });
   const stopWorker = startDocumentScanWorker();
   const stopTextWorker = startDocumentTextWorker();
   const stopMoveWorker = startLibraryMoveWorker();
   app.addHook("onClose", async () => {
     stopWatchingUnlock();
+    stopDuplicates();
+    stopDuplicatesOnUnlock();
+    stopDuplicatesOnLock();
     stopWorker();
     stopTextWorker();
     stopMoveWorker();

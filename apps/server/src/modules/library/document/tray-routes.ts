@@ -25,8 +25,9 @@ import { checkDocumentSensitive } from "./sensitive.js";
 import { sendDocument, sendDocumentPicture } from "./send.js";
 import { heicToJpeg } from "../shared/heic.js";
 import { MAX_DOCUMENT_BYTES } from "./text/engine-client.js";
-import { DocumentsLockedError, discardIncoming, isEncryptedLibrary, placeIncoming, sealIncomingFile, uniqueCatalogName } from "./sealed/library.js";
+import { DocumentsLockedError, discardIncoming, documentsLocked, isEncryptedLibrary, placeIncoming, sealIncomingFile, uniqueCatalogName } from "./sealed/library.js";
 import { enqueueDocumentTextScans, processDocumentTextQueue } from "./text/scanner.js";
+import { alreadyFiled, hashOfWaitingFile } from "./duplicates/store.js";
 import {
   TRAY_LIST_LIMIT, TrayError, addTrayFiler, listTray, moveFile, publicTrayItem, removeTrayFiler,
   setTrayFolder, trayFilersView, trayFolder, trayItem, trayOpenTo
@@ -89,9 +90,22 @@ export async function documentTrayRoutesPlugin(app: FastifyInstance) {
     if (!trayOpenTo(request)) return { available: false, items: [], libraries: [], more: false };
     const waiting = listTray();
     if (waiting === null) return { available: false, items: [], libraries: [], more: false };
+    // A paper already filed, the same file, in a library this person may open:
+    // said beside it, so it can be discarded instead of filed twice.
+    const user = request.user!;
+    const allowed = [...accessibleLibraryIds(user.id, user.role, "document")];
+    const filed = new Map<string, { id: string; title: string; libraryName: string }[]>();
+    if (!documentsLocked() && allowed.length > 0) {
+      for (const item of waiting) {
+        if (!item.format) continue;
+        const hash = await hashOfWaitingFile(item.absolutePath, `${item.sizeBytes}:${item.arrivedAt}`);
+        const where = hash ? alreadyFiled(hash, allowed) : [];
+        if (where.length > 0) filed.set(item.id, where);
+      }
+    }
     return {
       available: true,
-      items: waiting.map(publicTrayItem),
+      items: waiting.map((item) => ({ ...publicTrayItem(item), alreadyFiled: filed.get(item.id) ?? [] })),
       libraries: targets(request.user!),
       more: waiting.length >= TRAY_LIST_LIMIT
     };

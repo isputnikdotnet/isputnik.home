@@ -280,6 +280,48 @@ CREATE TABLE IF NOT EXISTS ${schema}.document_sensitive_checked (
   dismissed_at TEXT,
   dismissed_by TEXT
 );
+
+-- Papers kept twice (docs/duplicate-documents-plan.md, library/document/duplicates/).
+-- The SHA-256 of a document's file, plain bytes, sealed or not, and what it was
+-- taken from (stamp: size and time of a plain file, the sealed file's id), so a
+-- changed file is hashed again. Says only that two files are equal.
+CREATE TABLE IF NOT EXISTS ${schema}.document_hashes (
+  item_id TEXT PRIMARY KEY,
+  stamp   TEXT NOT NULL,
+  hash    TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ${schema}.idx_document_hashes_hash ON document_hashes(hash);
+
+-- What a document's text looks like, to find two scans of one paper: a MinHash
+-- of its five-word runs (64 numbers, little-endian), how many words it has, and
+-- the numbers and dates in it (JSON, sorted). Made whenever its text is stored.
+CREATE TABLE IF NOT EXISTS ${schema}.document_fingerprints (
+  item_id TEXT PRIMARY KEY,
+  words   INTEGER NOT NULL,
+  minhash BLOB,
+  numbers TEXT NOT NULL DEFAULT '[]'
+);
+
+-- "Not duplicates": a pair someone said is two papers, not asked about again
+-- unless either file changes (the stamps are their hashes, or stamps, then).
+-- item_id is the smaller of the two ids.
+CREATE TABLE IF NOT EXISTS ${schema}.document_duplicate_dismissed (
+  item_id      TEXT NOT NULL,
+  other_id     TEXT NOT NULL,
+  stamp        TEXT NOT NULL,
+  other_stamp  TEXT NOT NULL,
+  dismissed_by TEXT,
+  dismissed_at TEXT NOT NULL,
+  PRIMARY KEY (item_id, other_id)
+);
+
+-- Which pairs the daily duplicates alert has already counted, so it opens
+-- afresh only for NEW ones. Rewritten whole by each sweep.
+CREATE TABLE IF NOT EXISTS ${schema}.document_duplicate_seen (
+  item_id  TEXT NOT NULL,
+  other_id TEXT NOT NULL,
+  PRIMARY KEY (item_id, other_id)
+);
 `;
 }
 
@@ -288,7 +330,8 @@ CREATE TABLE IF NOT EXISTS ${schema}.document_sensitive_checked (
 const PLAIN_TABLES = [
   "document_items", "document_pages", "document_item_category", "document_tags",
   "document_item_correspondent", "document_notes", "document_auto_filled", "document_lifecycle", "document_reminders", "document_reminders_sent", "document_disposal_notices", "document_bin", "document_sealed_files", "document_sealed_covers",
-  "document_sensitive", "document_sensitive_paper", "document_sensitive_checked"
+  "document_sensitive", "document_sensitive_paper", "document_sensitive_checked",
+  "document_hashes", "document_fingerprints", "document_duplicate_dismissed", "document_duplicate_seen"
 ] as const;
 /** Tables that belong to no one document: copied with the rest, but not
  *  forgotten or swept by document id. */

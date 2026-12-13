@@ -111,6 +111,13 @@ export function useAlertWords(): (alert: AdminAlert) => AlertWords {
           action: papers > 0 ? t("controlDash:alerts.action.documents") : t("controlDash:alerts.action.photos")
         };
       }
+      case "duplicatesFound":
+        return {
+          title: t("controlDash:alerts.kind.duplicatesFound", { count: num(p.papers) }),
+          detail: t("controlDash:alerts.detail.duplicatesFound", { count: num(p.groups) }),
+          href: "/documents/duplicates",
+          action: t("controlDash:alerts.action.duplicates")
+        };
       case "appSecretRefused":
         return { title: t("controlDash:alerts.kind.appSecretRefused", { app: appName(str(p.app)) }), detail: t("controlDash:alerts.detail.appSecretRefused"), href: appPageHref("appsSetup", str(p.app)), action: action.connection };
       case "documentsLocked": {

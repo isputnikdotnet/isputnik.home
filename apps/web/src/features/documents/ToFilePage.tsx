@@ -137,6 +137,7 @@ function TrayList() {
                       <strong title={item.fileName}>{item.fileName}</strong>
                       <small>{formatDateTime(item.arrivedAt)}</small>
                       <small>{formatBytes(item.sizeBytes)} · {item.format === null ? t("documents.tray.notWhatItSays") : item.folder || t("documents.tray.topFolder")}</small>
+                      {(item.alreadyFiled ?? []).length > 0 && <small className="document-card-life is-filed">{t("documents.tray.alreadyFiledShort")}</small>}
                     </span>
                   </a>
                 </li>
@@ -313,6 +314,18 @@ function TrayPanel({ item, libraries, onDone }: {
       <div className="document-panel-body">
         {error && <MessageBox tone="error" title={t("documents.tray.fileFailedTitle")}>{error}</MessageBox>}
         {item.format === null && <MessageBox tone="warning" title={t("documents.tray.notWhatItSays")}>{t("documents.tray.notWhatItSaysBody")}</MessageBox>}
+        {(item.alreadyFiled ?? []).length > 0 && (
+          <MessageBox tone="warning" title={t("documents.tray.alreadyFiledTitle")}>
+            <ul className="document-duplicate-copies">
+              {item.alreadyFiled!.map((copy) => (
+                <li key={copy.id}>
+                  <a href={documentHref(copy.id)} onClick={(event) => followRoute(event, documentHref(copy.id))}>{copy.title}</a>{" · "}{copy.libraryName}
+                </li>
+              ))}
+            </ul>
+            {t("documents.tray.alreadyFiledBody")}
+          </MessageBox>
+        )}
         {item.format !== null && libraries.length === 0 && <MessageBox tone="warning" title={t("documents.tray.fileFailedTitle")}>{t("documents.tray.noLibraries")}</MessageBox>}
 
         {fileable && (

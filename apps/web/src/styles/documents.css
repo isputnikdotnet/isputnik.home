@@ -1318,3 +1318,110 @@ button.document-card {
 .document-reminder-people li > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .document-reminder-people li > button { width: 24px; height: 24px; min-height: 24px; padding: 0; border: 0; background: transparent; }
 .document-reminder-empty, .document-reminder-note { margin: 0; color: var(--muted); font-size: 0.86rem; }
+
+/* Possible duplicates (DuplicatesPage): each group a card, its papers side by
+   side in a table, a row per detail; what differs is marked. */
+.document-duplicate-group {
+  margin: 0 0 18px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface-raised);
+  overflow: hidden;
+}
+
+.document-duplicate-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--line);
+}
+
+.document-duplicate-head > .muted {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+
+.document-duplicate-level {
+  font-weight: 650;
+}
+
+.document-duplicate-level.is-maybe {
+  color: var(--gold);
+}
+
+.document-duplicate-scroll {
+  overflow-x: auto;
+}
+
+.document-duplicate-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.92rem;
+}
+
+.document-duplicate-table th,
+.document-duplicate-table td {
+  padding: 8px 12px;
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+
+.document-duplicate-table tbody tr:last-child th,
+.document-duplicate-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.document-duplicate-table tbody th {
+  width: 160px;
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.document-duplicate-table thead th {
+  min-width: 200px;
+}
+
+.document-duplicate-table tr.is-different td {
+  background: color-mix(in srgb, var(--gold) 12%, transparent);
+}
+
+.document-duplicate-paper {
+  display: grid;
+  gap: 6px;
+  color: inherit;
+  text-decoration: none;
+}
+
+.document-duplicate-paper img,
+.document-duplicate-icon {
+  width: 96px;
+  height: 124px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  object-fit: cover;
+  background: var(--surface);
+}
+
+.document-duplicate-icon {
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+}
+
+.document-duplicate-paper:hover strong {
+  text-decoration: underline;
+}
+
+.document-duplicate-carried,
+.document-duplicate-copies {
+  margin: 4px 0 8px;
+  padding-left: 20px;
+}
+
+.document-card-life.is-filed {
+  color: var(--gold);
+}

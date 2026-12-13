@@ -296,6 +296,22 @@ export interface DocumentDisposalNoticeRow {
   sent_at: string;
 }
 
+/** `document_duplicate_dismissed` */
+export interface DocumentDuplicateDismissedRow {
+  item_id: string;
+  other_id: string;
+  stamp: string;
+  other_stamp: string;
+  dismissed_by: string | null;
+  dismissed_at: string;
+}
+
+/** `document_duplicate_seen` */
+export interface DocumentDuplicateSeenRow {
+  item_id: string;
+  other_id: string;
+}
+
 /** `document_files` */
 export interface DocumentFileRow {
   id: string;
@@ -309,6 +325,21 @@ export interface DocumentFileRow {
   discovered_at: string;
   updated_at: string;
   deleted_at: string | null;
+}
+
+/** `document_fingerprints` */
+export interface DocumentFingerprintRow {
+  item_id: string;
+  words: number;
+  minhash: Buffer | null;
+  numbers: string;
+}
+
+/** `document_hashes` */
+export interface DocumentHashRow {
+  item_id: string;
+  stamp: string;
+  hash: string;
 }
 
 /** `document_item_category` */
@@ -1990,7 +2021,11 @@ export interface TableRows {
   document_category_retention: DocumentCategoryRetentionRow;
   document_correspondent_words: DocumentCorrespondentWordRow;
   document_disposal_notices: DocumentDisposalNoticeRow;
+  document_duplicate_dismissed: DocumentDuplicateDismissedRow;
+  document_duplicate_seen: DocumentDuplicateSeenRow;
   document_files: DocumentFileRow;
+  document_fingerprints: DocumentFingerprintRow;
+  document_hashes: DocumentHashRow;
   document_item_category: DocumentItemCategoryRow;
   document_item_correspondent: DocumentItemCorrespondentRow;
   document_items: DocumentItemRow;

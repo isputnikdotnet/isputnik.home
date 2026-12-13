@@ -1,4 +1,4 @@
-import { useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import i18n from "../../i18n";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
@@ -34,7 +34,7 @@ import { KeptOfflineNotice } from "./KeptDocuments";
 import { FromTheText, PanelPane, PanelRow, usePanelChoices } from "./panel";
 import { FROMS, PERIODS, periodKey, periodLabel, periodValue, type PeriodKey, type RetentionFrom, type RetentionMode } from "./retention";
 import {
-  DOCUMENTS_HREF, canPreview, type DocumentDetail, type DocumentLibrary, type DocumentSuggestions, type DocumentText, type FilingField
+  DOCUMENTS_HREF, DUPLICATES_HREF, canPreview, documentHref, type DocumentDetail, type DocumentLibrary, type DocumentSuggestions, type DocumentText, type FilingField
 } from "./types";
 import "../../styles/documents.css";
 import { useSensitiveLabel } from "./sensitiveLabel";
@@ -286,6 +286,7 @@ export function DocumentPage({ id }: { id: string }) {
         <MessageBox tone={moved.failed + moved.forbidden > 0 ? "warning" : "success"} title={t("documents.move.doneTitle")}>{moveSummary(t, moved)}</MessageBox>
       )}
       {doc && <SensitiveNotice doc={doc} onMove={openMove} onChange={setDoc} />}
+      {doc && <CopiesNotice doc={doc} />}
       {doc && <KeptOfflineNotice doc={doc} keeping={keeping} onKeepingDone={() => setKeeping(false)} />}
       {doc && (
         <div className="document-view">
@@ -479,8 +480,15 @@ function DocumentPanel({ doc, formatLabel, showText, onToggleText, readAgain, on
   const offeredCategory = offers?.categoryId && offers.categoryId !== draft.categoryId
     ? categories.find((category) => category.id === offers.categoryId) : undefined;
 
-  // Whatever the server says now is what the form starts from again.
-  useEffect(() => { setDraft(saved); }, [saved]);
+  // Whatever the server says now is what the form starts from again: when it
+  // CHANGES, never on the first draw. The form already starts from it, and on a
+  // busy device this effect could run after the first keystroke and wipe it.
+  const startedFrom = useRef(saved);
+  useEffect(() => {
+    if (startedFrom.current === saved) return;
+    startedFrom.current = saved;
+    setDraft(saved);
+  }, [saved]);
 
   const me = useContext(SessionContext)?.user ?? null;
   const changes = changesOf(saved, draft);
@@ -868,6 +876,30 @@ function DocumentPanel({ doc, formatLabel, showText, onToggleText, readAgain, on
 /** A paper kept as a plain file that looks sensitive (docs/sensitive-info-plan.md):
  *  what it looks like, a move to an encrypted library, and "Not sensitive". It
  *  only suggests; nothing happens unless someone chooses. */
+/** "Also kept as … in …": the same paper elsewhere, of what this person can open. */
+function CopiesNotice({ doc }: { doc: DocumentDetail }) {
+  const { t } = useTranslation();
+  const copies = doc.copies ?? [];
+  if (copies.length === 0) return null;
+  return (
+    <MessageBox
+      tone="info"
+      title={t("documents.duplicates.alsoKeptTitle", { count: copies.length })}
+      action={<a className="secondary-button compact-button" href={DUPLICATES_HREF} onClick={(event) => followRoute(event, DUPLICATES_HREF)}>{t("documents.duplicates.compare")}</a>}
+    >
+      <ul className="document-duplicate-copies">
+        {copies.map((copy) => (
+          <li key={copy.id}>
+            {t(`documents.duplicates.alsoKept.${copy.level}`)}{" "}
+            <a href={documentHref(copy.id)} onClick={(event) => followRoute(event, documentHref(copy.id))}>{copy.title}</a>
+            {" · "}{copy.libraryName}
+          </li>
+        ))}
+      </ul>
+    </MessageBox>
+  );
+}
+
 function SensitiveNotice({ doc, onMove, onChange }: { doc: DocumentDetail; onMove: () => void; onChange: (doc: DocumentDetail) => void }) {
   const { t } = useTranslation();
   const [busy, setBusy] = useState(false);

@@ -53,6 +53,8 @@ export function digestLine(alert: AdminAlert): string {
       return p.reason === "byAdmin" ? `Documents were locked by ${text(p.by)}`
         : p.reason === "rememberedKeyMissing" ? "Documents are locked: the server could not unlock them with its remembered key"
         : "Documents are locked since the server restarted: nobody can open them until an administrator unlocks them";
+    case "duplicatesFound":
+      return `${plural(Number(p.papers ?? 0), "paper", "papers")} may be kept more than once (${plural(Number(p.groups ?? 0), "group", "groups")})`;
     case "newRelease": return `Version ${text(p.version)} is out (this server runs ${text(p.running)})`;
   }
 }

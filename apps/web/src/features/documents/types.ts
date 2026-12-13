@@ -4,12 +4,13 @@ import type { RetentionPlan } from "./retention";
 export const DOCUMENTS_HREF = "/documents";
 export const TO_FILE_HREF = "/documents/to-file";
 export const BIN_HREF = "/documents/bin";
+export const DUPLICATES_HREF = "/documents/duplicates";
 export const trayPaperHref = (id: string): string => `${TO_FILE_HREF}/${encodeURIComponent(id)}`;
 export const documentHref = (id: string): string => `/documents/${encodeURIComponent(id)}`;
 
 export type DocumentSort = "recent" | "date" | "title" | "size" | "expires";
 
-export type DocumentFilters = Record<"status" | "sensitive" | "categories" | "tags" | "correspondents" | "libraries" | "years" | "formats", string[]>;
+export type DocumentFilters = Record<"status" | "sensitive" | "duplicates" | "categories" | "tags" | "correspondents" | "libraries" | "years" | "formats", string[]>;
 
 /** What kind of sensitive paper a document looks like (docs/sensitive-info-plan.md). */
 export type SensitiveKind = "identity" | "payment_card" | "bank" | "tax_social" | "medical" | "secret";
@@ -115,6 +116,45 @@ export interface DocumentDetail extends DocumentItem {
   /** Whether a reminder would go out: "noMail" without a relay, "off" when the
    *  server's switch is off. Null for someone who may not edit it. */
   reminderDelivery?: ReminderDelivery | null;
+  /** The same paper kept elsewhere too, of what this person can open. */
+  copies?: { id: string; title: string; libraryName: string; level: DuplicateLevel }[];
+}
+
+/** How sure a pair of copies is (docs/duplicate-documents-plan.md). */
+export type DuplicateLevel = "file" | "text" | "maybe";
+
+/** A paper in a group of possible duplicates, as the side-by-side view shows it. */
+export interface DuplicateDocument extends DocumentItem {
+  note: string;
+  /** Named by a person, not by its file name. */
+  named: boolean;
+  reminder: { leadDays: number; people: number } | null;
+  protected: boolean;
+  canEdit: boolean;
+  canDelete: boolean;
+}
+
+export interface DuplicateGroup {
+  level: DuplicateLevel;
+  documents: DuplicateDocument[];
+  pairs: { a: string; b: string; level: DuplicateLevel }[];
+}
+
+/** What the copy that goes gives the one kept. */
+export interface DuplicateCarried {
+  tags: string[];
+  category: boolean;
+  correspondent: boolean;
+  date: boolean;
+  expiry: boolean;
+  note: boolean;
+  reminder: boolean;
+  title: boolean;
+  notSensitive: boolean;
+}
+
+export interface DuplicatePreview {
+  others: { id: string; carried: DuplicateCarried; conflicts: { date: [string, string] | null; expiry: [string, string] | null }; protected: boolean }[];
 }
 
 export interface ReminderRecipient { type: "user" | "group"; id: string; name: string }
@@ -167,6 +207,8 @@ export interface DocumentCatalog {
     sensitive?: { id: SensitiveKind; count: number }[];
     /** How many papers those are: one of two kinds counts once. */
     sensitiveTotal?: number;
+    /** Papers found as kept twice: "any", when there are some. */
+    duplicates?: { id: "any"; count: number }[];
   };
   /** Of what this person may open: how many expire within 60 days, and have expired. */
   due?: { expiring: number; expired: number };
@@ -200,6 +242,8 @@ export interface TrayItem {
   fileUrl: string;
   /** A picture made from a kind a browser cannot show (HEIC); null otherwise. */
   previewUrl: string | null;
+  /** The same file, already filed in a library this person may open. */
+  alreadyFiled?: { id: string; title: string; libraryName: string }[];
 }
 
 export interface DocumentTray {

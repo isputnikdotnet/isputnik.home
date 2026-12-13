@@ -1,6 +1,6 @@
 # Duplicate documents: one paper, kept once
 
-*2026-12-13. Status: proposed, nothing built. Questions for the owner at the end.*
+*2026-12-13. Status: DD1, DD2 and DD3 built 2026-12-13 ("build all", owner). The questions at the end were taken as proposed; see Built.*
 
 The owner asked what a duplicate-documents utility would be worth, and then for
 this plan.
@@ -172,3 +172,29 @@ note and the reminder to Dad move to the copy you keep").
 2. Is the admin alert in DD3 wanted, or is the notice in Documents enough?
 3. When both copies have a different date on the paper, ask (proposed), or keep
    the kept copy's without asking?
+
+## Built (2026-12-13)
+
+All three phases, in `modules/library/document/duplicates/`:
+
+- `fingerprint.ts`: pure. Folded words, five-word runs, a 64-number MinHash,
+  numbers as their digits (two or more), and 16 bands of 4 to find candidate pairs
+  without comparing every pair. Bars as proposed: same text at 0.9/0.9, maybe at
+  0.75/0.8, at least 40 words. Not yet tuned on the owner's own papers.
+- `store.ts`: the documents database gains `document_hashes`,
+  `document_fingerprints`, `document_duplicate_dismissed` and
+  `document_duplicate_seen`, all new tables, so no migration and no change to
+  `document_items`. Hashes are taken by a background pass (20 s after start,
+  every 5 minutes, after an unlock, and when the page is opened), plain files
+  streamed, sealed ones read through their key. A fingerprint is made in
+  `storeDocumentPages`, and papers read before this are caught up from their
+  stored text. Pairs are worked out over everything in memory and kept a minute
+  or until something changes; who sees what is decided per request.
+- `routes.ts`: the list, preview, keep, keep-same-files and dismiss. The catalog
+  gains a `duplicates` filter and facet, a paper's detail its `copies`.
+- `alert.ts`: `duplicatesFound`, daily after 07:00, info, counts only, each
+  admin seeing the groups whose every library they can open.
+- Tray: `alreadyFiled` on each waiting paper, by hash.
+
+The questions, answered as proposed: one go only for the same file; the alert is
+built (mutable on the Alerts page); differing dates are asked about.

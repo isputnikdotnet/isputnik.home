@@ -381,6 +381,48 @@ A copy from a Standard library is protected only by the phone's own lock. On an
 iPhone, add the app to the home screen: Safari clears a site's storage after
 about a week without a visit, the home-screen app keeps it.
 
+## Papers kept twice
+
+The same paper often ends up twice: a statement downloaded twice, a letter
+scanned twice, a scan copied into two libraries. Documents notices, and says
+**N papers may be kept more than once** at the top of the page; **Show them**
+opens **Possible duplicates**. The filter has **Possible duplicates** too, and a
+paper's own page says where else it is kept.
+
+Copies are found three ways, the surest first:
+
+| Shown as | What it means |
+|---|---|
+| **The same file** | Byte for byte the same file, wherever it is kept, an encrypted library included. |
+| **The same text** | Two scans of one paper: nearly all the words, and the numbers and dates, match. |
+| **May be the same paper** | Much alike: a rougher scan, or a photo of a paper also kept as a PDF. Look before you keep one. |
+
+Papers of one kind that differ only in their figures, such as a bank's monthly
+statements, are not taken for copies: their numbers differ. Nor are two papers
+someone gave different dates on the paper, or papers with too little text (a
+receipt, a blank page), which are matched only as the same file.
+
+On **Possible duplicates** each group's papers are side by side, with what differs
+marked.
+
+- **Keep this one** sends the other copies to the **recycle bin**, where they can
+  be restored. First, whatever they have and the kept one has not moves to it: tags,
+  the category, who it is from, the dates, the note, the expiry reminder and its
+  people, a name a person gave it, and a **Not sensitive** mark. The confirmation
+  lists what moves; when both have a different date, it asks which to keep. A copy
+  that is protected from deletion cannot go: keep that one instead.
+- **Not duplicates** says they are different papers. They are not suggested again
+  unless one of the files changes. The answer counts for everyone.
+- **Keep one of each** (when some papers are the same file) keeps one copy of each
+  in one go: the one in an encrypted library, else the one someone named, else the
+  oldest. Papers found only by their text are left for you to look at.
+
+You see a group only when you can open every paper in it, and keeping one needs
+the right to edit it and to delete the others. A paper waiting in **To file** that
+is already filed says **Already filed**, with where, so it can be discarded instead.
+Administrators also get a daily alert counting papers kept twice (Control panel ›
+System Settings › Alerts can mute it).
+
 ## Deleting a document
 
 **Delete** on an open document, or Select and Delete for several, moves it to the

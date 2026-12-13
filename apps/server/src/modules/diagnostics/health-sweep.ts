@@ -17,6 +17,7 @@ import { maybeSendAlertDigest } from "./alert-digest.js";
 import { groupByDisk, homeHoldings } from "../dashboard/overview.js";
 import { homeOverview } from "./overview.js";
 import { maybeSweepSensitiveAlerts } from "../library/sensitive-alerts.js";
+import { maybeSweepDuplicateAlerts } from "../library/document/duplicates/alert.js";
 
 export const SWEEP_EVERY_MS = 10 * 60_000;
 const FIRST_SWEEP_MS = 60_000;
@@ -126,6 +127,7 @@ export async function sweepHealth(settings: Settings, at = new Date()): Promise<
   sweepDocumentsLockAlert();
   // ── Once a day: papers and photos that look sensitive (A2).
   maybeSweepSensitiveAlerts(at);
+  maybeSweepDuplicateAlerts(at);
   await maybeCheckForRelease(at);
   pruneAlerts(at);
   // ── Last, so it lists what this sweep found (A3).

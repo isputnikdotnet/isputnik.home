@@ -21,7 +21,7 @@ interface AlertSettings {
 const GROUPS: { key: "groupSecurity" | "groupHealth" | "groupOther"; kinds: AlertKind[] }[] = [
   { key: "groupSecurity", kinds: ["ipBlocked", "ipBlockedForGood", "accountLocked", "mfaFailures", "newAdmin", "mfaDisabled", "remoteDeviceLinked", "documentsLocked"] },
   { key: "groupHealth", kinds: ["folderMissing", "folderSlow", "scanFailed", "backupFailed", "noBackup", "backupOld", "diskLow", "appDown", "appSecretRefused"] },
-  { key: "groupOther", kinds: ["jobFailing", "sensitiveFound", "newRelease"] }
+  { key: "groupOther", kinds: ["jobFailing", "sensitiveFound", "duplicatesFound", "newRelease"] }
 ];
 
 // System Settings › Alerts (docs/admin-alerts-plan.md, A3): the daily email

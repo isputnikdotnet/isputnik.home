@@ -956,7 +956,8 @@
       "users": "Open users",
       "diagnostics": "Open diagnostics",
       "release": "See what's new",
-      "unlock": "Unlock documents"
+      "unlock": "Unlock documents",
+      "duplicates": "Compare them"
     },
     "kind": {
       "jobFailing_one": "The scheduled job “{{job}}” failed {{count}} time in a row",
@@ -989,7 +990,9 @@
       "appSecretRefused": "{{app}} refuses this server's pairing",
       "newRelease": "Version {{version}} is available",
       "documentsLocked": "Documents are locked",
-      "documentsLockedBy": "{{name}} locked documents"
+      "documentsLockedBy": "{{name}} locked documents",
+      "duplicatesFound_one": "{{count}} paper may be kept more than once",
+      "duplicatesFound_other": "{{count}} papers may be kept more than once"
     },
     "detail": {
       "papers_one": "{{count}} paper",
@@ -1016,7 +1019,9 @@
       "newRelease": "This server runs {{running}}.",
       "documentsRestart": "Since the server restarted, nobody can open any document until an administrator unlocks them with the passphrase.",
       "documentsKeyMissing": "The server is set to unlock them by itself, but could not read its remembered key. Unlock them with the passphrase, then check the key file.",
-      "documentsLocked": "Nobody can open any document until an administrator unlocks them."
+      "documentsLocked": "Nobody can open any document until an administrator unlocks them.",
+      "duplicatesFound_one": "In {{count}} group: the same file, or the same paper scanned twice.",
+      "duplicatesFound_other": "In {{count}} groups: the same file, or the same paper scanned twice."
     },
     "settings": {
       "open": "Alert settings",
@@ -1065,7 +1070,8 @@
       "jobFailing": "A scheduled job failing",
       "sensitiveFound": "Papers that look sensitive",
       "newRelease": "A new release",
-      "documentsLocked": "Documents locked"
+      "documentsLocked": "Documents locked",
+      "duplicatesFound": "Papers kept twice"
     }
   },
   "dashboard": {

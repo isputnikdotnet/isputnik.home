@@ -31,7 +31,9 @@ export const ALERT_KINDS = [
   // release of the app (modules/diagnostics)
   "appSecretRefused", "newRelease",
   // Documents locked: nobody can open them (modules/library/document/keys/lock-alert.ts)
-  "documentsLocked"
+  "documentsLocked",
+  // Papers kept twice (modules/library/document/duplicates/alert.ts)
+  "duplicatesFound"
 ] as const;
 export type AlertKind = (typeof ALERT_KINDS)[number];
 

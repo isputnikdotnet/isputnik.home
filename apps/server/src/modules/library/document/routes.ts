@@ -81,6 +81,7 @@ import { OCR_PASS } from "./text/model-id.js";
 import { documentTextTotals, enqueueDocumentTextScans, processDocumentTextQueue } from "./text/scanner.js";
 import { documentPagesText, forgetDocumentText, searchDocumentText, type TextMatch } from "./text/search.js";
 import type { DocumentItemRow, ItemMetadataRow, LibraryItemRow, LibraryRow } from "../../../db/rows.js";
+import { copiesOf, duplicateIdsFor, type DuplicateLevel } from "./duplicates/store.js";
 
 type DocumentLibraryRow = LibraryRow & { book_count: number; file_count: number; total_size_bytes: number };
 
@@ -154,7 +155,7 @@ export const DOCUMENT_FROM = `
   LEFT JOIN document_sealed_covers ON document_sealed_covers.item_id = library_items.id
 `;
 
-function publicDocument(row: DocumentRow, match?: TextMatch, tags: string[] = [], sensitive?: SensitiveView) {
+export function publicDocument(row: DocumentRow, match?: TextMatch, tags: string[] = [], sensitive?: SensitiveView) {
   const fileName = row.relative_path.split("/").pop() ?? row.relative_path;
   const folder = row.relative_path.includes("/") ? row.relative_path.slice(0, row.relative_path.lastIndexOf("/")) : "";
   return {
@@ -259,8 +260,10 @@ const catalogSchema = z.object({
     // Active, expiring soon, expired, archived; none = the everyday view (not archived).
     status: z.array(z.enum(["active", "expiring", "expired", "archived", "scheduled"])).max(5).default([]),
     // Looks like a sensitive paper and is not kept encrypted: these kinds, or any.
-    sensitive: z.array(z.enum([...SENSITIVE_KINDS, "any"])).max(SENSITIVE_KINDS.length + 1).default([])
-  }).default({ libraries: [], formats: [], years: [], categories: [], tags: [], correspondents: [], status: [], sensitive: [] })
+    sensitive: z.array(z.enum([...SENSITIVE_KINDS, "any"])).max(SENSITIVE_KINDS.length + 1).default([]),
+    // Possible duplicates: papers found as kept twice (duplicates/).
+    duplicates: z.array(z.enum(["any"])).max(1).default([])
+  }).default({ libraries: [], formats: [], years: [], categories: [], tags: [], correspondents: [], status: [], sensitive: [], duplicates: [] })
 });
 
 const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
@@ -949,7 +952,10 @@ export async function documentRoutesPlugin(app: FastifyInstance) {
     }
     const user = request.user!;
     const query = parsed.data;
-    const filters = query.filters ?? { libraries: [], formats: [], years: [], categories: [], tags: [], correspondents: [], status: [], sensitive: [] };
+    const filters = query.filters ?? { libraries: [], formats: [], years: [], categories: [], tags: [], correspondents: [], status: [], sensitive: [], duplicates: [] };
+    // Papers found as kept twice, of those this person can see (duplicates/store.ts).
+    let copies: string[] | null = null;
+    const keptTwice = () => (copies ??= duplicateIdsFor(allowed));
     const allowed = [...accessibleLibraryIds(user.id, user.role, "document")];
     // Encrypted libraries wait for the passphrase and are absent from everything
     // below. Said only inside the house, where a document library answers at all.
@@ -967,7 +973,9 @@ export async function documentRoutesPlugin(app: FastifyInstance) {
     // Sent to the bin by a rule within 30 days (or due now): worked out, not stored.
     let scheduled: Map<string, string> | null = null;
     const scheduledSoon = () => (scheduled ??= scheduledDisposals(allowed, addPeriod(today(now), 0, 30)));
-    const facets = allowed.length === 0 ? { libraries: [], formats: [], years: [], categories: [], tags: [], correspondents: [], status: [], sensitive: [], sensitiveTotal: 0 } : {
+    const facets = allowed.length === 0 ? { libraries: [], formats: [], years: [], categories: [], tags: [], correspondents: [], status: [], sensitive: [], sensitiveTotal: 0, duplicates: [] } : {
+      // Papers that may be kept twice: one facet, "any", when there are some.
+      duplicates: keptTwice().length > 0 ? [{ id: "any" as const, count: keptTwice().length }] : [],
       // How many are in each status, archived included: the one facet that counts them.
       status: [...DOCUMENT_STATUSES.map((id) => {
         const condition = statusCondition(id, now);
@@ -1108,6 +1116,11 @@ export async function documentRoutesPlugin(app: FastifyInstance) {
       where.push("document_library_keys.library_id IS NULL", sensitiveCheckOn() ? condition.sql : "0");
       params.push(...condition.params);
     }
+    if ((filters.duplicates ?? []).length > 0) {
+      const ids = keptTwice();
+      where.push(ids.length > 0 ? `library_items.id IN (${ids.map(() => "?").join(", ")})` : "0");
+      params.push(...ids);
+    }
     if (wantedCorrespondents.length > 0) {
       where.push(`document_item_correspondent.key IN (${wantedCorrespondents.map(() => "?").join(", ")})`);
       params.push(...wantedCorrespondents);
@@ -1187,8 +1200,25 @@ export async function documentRoutesPlugin(app: FastifyInstance) {
       reminder: caps.canEdit ? reminderView(row.id) : null,
       reminderDelivery: caps.canEdit ? reminderDelivery() : null,
       // Who opened it is the household's record, kept for administrators.
-      canSeeHistory: user.role === "admin"
+      canSeeHistory: user.role === "admin",
+      // The same paper kept elsewhere too, of what this person can open.
+      copies: copiesNamed(copiesOf(row.id, accessibleLibraryIds(user.id, user.role, "document")))
     };
+  }
+
+  /** Copies by name and library, in the order given. */
+  function copiesNamed(copies: { id: string; level: DuplicateLevel }[]) {
+    if (copies.length === 0) return [];
+    const rows = db.prepare(`
+      SELECT library_items.id AS id, COALESCE(document_items.title, document_items.relative_path) AS title, libraries.name AS libraryName
+      FROM library_items JOIN document_items ON document_items.item_id = library_items.id JOIN libraries ON libraries.id = library_items.library_id
+      WHERE library_items.id IN (${copies.map(() => "?").join(", ")})
+    `).all(...copies.map((copy) => copy.id)) as { id: string; title: string; libraryName: string }[];
+    const byId = new Map(rows.map((row) => [row.id, row]));
+    return copies.flatMap((copy) => {
+      const row = byId.get(copy.id);
+      return row ? [{ id: row.id, title: row.title, libraryName: row.libraryName, level: copy.level }] : [];
+    });
   }
 
   function reminderView(itemId: string) {

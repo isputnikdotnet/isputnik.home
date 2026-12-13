@@ -541,6 +541,7 @@ export type Route =
   | { name: "documents" }
   | { name: "documentsToFile"; id?: string }
   | { name: "documentsBin" }
+  | { name: "documentsDuplicates" }
   | { name: "documentsKept"; id?: string }
   | { name: "document"; id: string }
   | { name: "gallery"; view: GalleryView }
@@ -679,6 +680,10 @@ export function getRoute(): Route {
   // The recycle bin: also a page, not a document's id.
   if (path === "/documents/bin") {
     return { name: "documentsBin" };
+  }
+  // Possible duplicates: a page too.
+  if (path === "/documents/duplicates") {
+    return { name: "documentsDuplicates" };
   }
   // Documents kept on this device, and one of them opened: offline pages.
   if (path === "/documents/on-this-device") {
