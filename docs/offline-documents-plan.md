@@ -1,6 +1,12 @@
 # Documents on the phone, offline — plan
 
-*2026-12-13. Status: proposed, nothing built. Three questions for the owner at the end.*
+*2026-12-13. Status: proposed, nothing built. One decision made (below); two questions still open at the end.*
+
+## Decisions (owner, 2026-12-13)
+
+| Question | Decision |
+|---|---|
+| Encrypted libraries in the first release? | **Yes.** Travel papers may be in either kind of library, so O1 and O2 ship together: a copy from an encrypted library is kept only behind the phone PIN, from the first release. |
 
 Travelling next week: the passport scan, the visa, the insurance policy, the
 boarding passes and the hotel booking should be in the app on the phone, opening
@@ -124,8 +130,10 @@ O2:
 - Copies from Standard libraries can use the same PIN if the person ticks
   *Ask for my PIN for all kept documents*.
 
-Until O2 is built, **Keep on this phone** is not offered for documents in an
-encrypted library (question 3).
+O2 ships with O1 (owner, 2026-12-13): **Keep on this phone** is offered for an
+encrypted library's documents from the start, and the first such save asks the
+person to choose their PIN. A Standard library's document needs no PIN unless
+they tick the box above.
 
 ## Phase O3 — a trip
 
@@ -173,7 +181,4 @@ iPhone.
    piece of work and exposes the server, not just one phone.
 2. **On or off by default?** Proposed: **on** for Standard libraries, since
    downloading the file is already possible.
-3. **Encrypted libraries before O2?** Proposed: **not offered** until the PIN
-   exists. The other choice is to allow it in O1 with a clear warning. If the
-   travel papers for next week sit in an encrypted library, that changes the
-   order: O2 would have to come with O1.
+3. ~~Encrypted libraries before O2?~~ Decided: O1 and O2 ship together (above).
