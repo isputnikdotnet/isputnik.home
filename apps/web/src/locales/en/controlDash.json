@@ -955,7 +955,8 @@
       "member": "Open member",
       "users": "Open users",
       "diagnostics": "Open diagnostics",
-      "release": "See what's new"
+      "release": "See what's new",
+      "unlock": "Unlock documents"
     },
     "kind": {
       "jobFailing_one": "The scheduled job “{{job}}” failed {{count}} time in a row",
@@ -986,7 +987,9 @@
       "appDown": "{{app}} is not answering",
       "unknown": "Something needs a look",
       "appSecretRefused": "{{app}} refuses this server's pairing",
-      "newRelease": "Version {{version}} is available"
+      "newRelease": "Version {{version}} is available",
+      "documentsLocked": "Documents are locked",
+      "documentsLockedBy": "{{name}} locked documents"
     },
     "detail": {
       "papers_one": "{{count}} paper",
@@ -1010,7 +1013,10 @@
       "folderMissing": "A disk or a share may not be mounted.",
       "folderSlow": "A sleeping disk, or a share that is struggling.",
       "appSecretRefused": "It answers, but not to this server's secret: members can't open it. Pair it again.",
-      "newRelease": "This server runs {{running}}."
+      "newRelease": "This server runs {{running}}.",
+      "documentsRestart": "Since the server restarted, nobody can open any document until an administrator unlocks them with the passphrase.",
+      "documentsKeyMissing": "The server is set to unlock them by itself, but could not read its remembered key. Unlock them with the passphrase, then check the key file.",
+      "documentsLocked": "Nobody can open any document until an administrator unlocks them."
     },
     "settings": {
       "open": "Alert settings",
@@ -1058,7 +1064,8 @@
       "appSecretRefused": "A container refusing its pairing",
       "jobFailing": "A scheduled job failing",
       "sensitiveFound": "Papers that look sensitive",
-      "newRelease": "A new release"
+      "newRelease": "A new release",
+      "documentsLocked": "Documents locked"
     }
   },
   "dashboard": {

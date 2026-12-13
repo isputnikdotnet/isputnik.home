@@ -109,6 +109,11 @@ red while any is critical. The Dashboard itself opens with the worst three.
   a failed or week-old backup, a drive under 5% or 10 GB free, a container
   that stops answering or refuses this server's pairing, and a scheduled job that
   failed three runs in a row. The server checks its health every ten minutes.
+- **Documents locked:** while document encryption is set up and nobody has
+  unlocked, no one can open any document. After a restart (or when the server
+  could not read its remembered key) that is a warning; when an administrator
+  pressed **Lock**, it is information naming who. **Unlock documents** opens the
+  encryption card, and the alert clears the moment someone unlocks.
 - **A new release:** once a day the server asks GitHub which version is the
   latest and says so when it is newer than yours; **See what's new** opens its
   release notes. Nothing about your server is sent.

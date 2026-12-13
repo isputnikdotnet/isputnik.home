@@ -113,6 +113,17 @@ export function useAlertWords(): (alert: AdminAlert) => AlertWords {
       }
       case "appSecretRefused":
         return { title: t("controlDash:alerts.kind.appSecretRefused", { app: appName(str(p.app)) }), detail: t("controlDash:alerts.detail.appSecretRefused"), href: appPageHref("appsSetup", str(p.app)), action: action.connection };
+      case "documentsLocked": {
+        // Where the unlock is: the encryption card on Documents' settings.
+        const href = `${controlHref("documentSettings")}#document-encryption`;
+        if (p.reason === "byAdmin") return { title: t("controlDash:alerts.kind.documentsLockedBy", { name: str(p.by) }), detail: t("controlDash:alerts.detail.documentsLocked"), href, action: t("controlDash:alerts.action.unlock") };
+        return {
+          title: t("controlDash:alerts.kind.documentsLocked"),
+          detail: t(p.reason === "rememberedKeyMissing" ? "controlDash:alerts.detail.documentsKeyMissing" : "controlDash:alerts.detail.documentsRestart"),
+          href,
+          action: t("controlDash:alerts.action.unlock")
+        };
+      }
       case "newRelease":
         return { title: t("controlDash:alerts.kind.newRelease", { version: str(p.version) }), detail: t("controlDash:alerts.detail.newRelease", { running: str(p.running) }), href: str(p.url) || controlHref("about"), action: t("controlDash:alerts.action.release") };
       case "appDown":

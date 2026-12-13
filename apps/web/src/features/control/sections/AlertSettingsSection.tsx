@@ -19,7 +19,7 @@ interface AlertSettings {
 
 /** The kinds an administrator may turn off, grouped as the list reads them. */
 const GROUPS: { key: "groupSecurity" | "groupHealth" | "groupOther"; kinds: AlertKind[] }[] = [
-  { key: "groupSecurity", kinds: ["ipBlocked", "ipBlockedForGood", "accountLocked", "mfaFailures", "newAdmin", "mfaDisabled", "remoteDeviceLinked"] },
+  { key: "groupSecurity", kinds: ["ipBlocked", "ipBlockedForGood", "accountLocked", "mfaFailures", "newAdmin", "mfaDisabled", "remoteDeviceLinked", "documentsLocked"] },
   { key: "groupHealth", kinds: ["folderMissing", "folderSlow", "scanFailed", "backupFailed", "noBackup", "backupOld", "diskLow", "appDown", "appSecretRefused"] },
   { key: "groupOther", kinds: ["jobFailing", "sensitiveFound", "newRelease"] }
 ];

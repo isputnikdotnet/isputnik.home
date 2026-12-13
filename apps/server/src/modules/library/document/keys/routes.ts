@@ -12,6 +12,7 @@ import { logActivity } from "../../../../db.js";
 import { isHomeRequest, networkClass } from "../../../../core/security.js";
 import { parseBody } from "../../../../core/shared.js";
 import { passphraseHashingAvailable } from "./envelope.js";
+import { noteDocumentsLockedBy } from "./lock-alert.js";
 import { cleanUpPlainResidue, plainResidueSince } from "./database.js";
 import { listBackupFiles } from "../../../backups/run.js";
 import { keyFilesBehind, writeKeyFiles } from "../sealed/library.js";
@@ -124,7 +125,10 @@ export async function documentEncryptionRoutesPlugin(app: FastifyInstance) {
 
   // Locking protects: it is never refused for where it comes from.
   app.post(`${URL}/lock`, { preHandler: app.requireAdmin }, async (request, reply) => {
-    if (lockDocuments()) log(request, "documents.encryption.locked", "Documents locked");
+    if (lockDocuments()) {
+      log(request, "documents.encryption.locked", "Documents locked");
+      noteDocumentsLockedBy(request.user!.display_name);
+    }
     return reply.send(view(request));
   });
 

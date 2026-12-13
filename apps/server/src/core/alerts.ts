@@ -29,7 +29,9 @@ export const ALERT_KINDS = [
   "jobFailing", "sensitiveFound",
   // A3: a container that answers but refuses this server's signature, and a new
   // release of the app (modules/diagnostics)
-  "appSecretRefused", "newRelease"
+  "appSecretRefused", "newRelease",
+  // Documents locked: nobody can open them (modules/library/document/keys/lock-alert.ts)
+  "documentsLocked"
 ] as const;
 export type AlertKind = (typeof ALERT_KINDS)[number];
 

@@ -24,6 +24,7 @@ import { runDocumentLifecycle } from "./lifecycle.js";
 import { sendDisposalNotices, sendExpiryReminders } from "./reminders.js";
 import { forgetPurged, purgeExpiredBin } from "./bin.js";
 import { runRetention } from "./retention.js";
+import { watchDocumentsUnlock } from "./keys/lock-alert.js";
 
 // Documents: papers, as a media type under library/ (docs/documents-plan.md).
 export async function documentPlugin(app: FastifyInstance) {
@@ -153,10 +154,12 @@ export async function documentPlugin(app: FastifyInstance) {
   await app.register(memberLibraryRoutesPlugin);
 
 
+  const stopWatchingUnlock = watchDocumentsUnlock();
   const stopWorker = startDocumentScanWorker();
   const stopTextWorker = startDocumentTextWorker();
   const stopMoveWorker = startLibraryMoveWorker();
   app.addHook("onClose", async () => {
+    stopWatchingUnlock();
     stopWorker();
     stopTextWorker();
     stopMoveWorker();

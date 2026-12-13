@@ -188,6 +188,17 @@ about it.
   signed call that works clears it, an unknown answer leaves it.
 - **Left:** nothing. A4 is not planned.
 
+## After A3: documents locked (owner, 2026-12-13)
+
+The owner noticed that locked documents raised nothing. `documentsLocked`
+(`modules/library/document/keys/lock-alert.ts`): the health sweep raises a
+**warning** while documents are locked after a restart (reason `restart`) or
+because the remembered key could not be read (`rememberedKeyMissing`), and the
+Lock button raises an **info** naming who (`byAdmin`). An unlock clears it at
+once (`onDocumentsUnlock`). A shutdown also locks; it raises nothing, since only
+the sweep notices a lock it was not told about. It links to the encryption card
+on Documents › Settings, and sits under Security on the Alerts settings page.
+
 ## A4, push to the phone: not planned (owner, 2026-12-13)
 
 Not for alerts. Critical alerts already reach a phone by email the moment they

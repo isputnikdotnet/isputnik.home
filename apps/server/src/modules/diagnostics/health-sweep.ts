@@ -12,6 +12,7 @@ import { APPS, appConfigured } from "../apps/registry.js";
 import { probeSecretAs, probeServer } from "../apps/status.js";
 import { db, type User } from "../../db.js";
 import { maybeCheckForRelease } from "./release-check.js";
+import { sweepDocumentsLockAlert } from "../library/document/keys/lock-alert.js";
 import { maybeSendAlertDigest } from "./alert-digest.js";
 import { groupByDisk, homeHoldings } from "../dashboard/overview.js";
 import { homeOverview } from "./overview.js";
@@ -121,6 +122,8 @@ export async function sweepHealth(settings: Settings, at = new Date()): Promise<
   // ── Security alerts that end with time.
   clearQuietAlerts("ipBlocked", new Date(at.getTime() - 60 * 60_000));
   clearQuietAlerts("accountLocked", new Date(at.getTime() - getSecurityPolicy().lockoutMinutes * 60_000));
+  // ── Documents locked: nobody can open them until someone unlocks.
+  sweepDocumentsLockAlert();
   // ── Once a day: papers and photos that look sensitive (A2).
   maybeSweepSensitiveAlerts(at);
   await maybeCheckForRelease(at);

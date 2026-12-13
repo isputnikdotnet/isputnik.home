@@ -10,6 +10,8 @@ import { db } from "../src/db.js";
 import { newRecoveryKey, randomKey, recoveryWrappingKey, unwrapKey, wrapKey } from "../src/modules/library/document/keys/envelope.js";
 import { documentsKey, forgetForRestart, onDocumentsLock, unlockAtStart } from "../src/modules/library/document/keys/lock.js";
 import { documentEncryptionRoutesPlugin } from "../src/modules/library/document/keys/routes.js";
+import { forgetDocumentsLockAlert, sweepDocumentsLockAlert, watchDocumentsUnlock } from "../src/modules/library/document/keys/lock-alert.js";
+import { listAlerts } from "../src/core/alerts.js";
 import { bootApp, type BootedApp } from "./helpers/boot.js";
 import { makeUser, resetDb } from "./helpers/seed.js";
 
@@ -49,6 +51,33 @@ afterEach(async () => {
   forgetForRestart();
   fs.rmSync(documentsKeyFilePath(), { force: true });
   await app.close();
+});
+
+describe("the admin alert while documents are locked", () => {
+  it("warns after a restart, clears the moment someone unlocks, and names who locked on purpose", async () => {
+    const stop = watchDocumentsUnlock();
+    forgetDocumentsLockAlert();
+    try {
+      await setUp();
+      sweepDocumentsLockAlert();
+      expect(listAlerts()).toEqual([]);
+
+      expect(restart()).toBe("locked");
+      sweepDocumentsLockAlert();
+      expect(listAlerts()[0]).toMatchObject({ kind: "documentsLocked", level: "warning", state: "open", params: { reason: "restart" } });
+
+      expect((await as("admin", "POST", `${URL}/unlock`, { passphrase: PASSPHRASE })).statusCode).toBe(200);
+      expect(listAlerts()[0].state).toBe("cleared");
+
+      expect((await as("admin", "POST", `${URL}/lock`)).statusCode).toBe(200);
+      const name = (db.prepare("SELECT display_name FROM users WHERE id = 'admin'").get() as { display_name: string }).display_name;
+      expect(listAlerts()[0]).toMatchObject({ level: "info", state: "open", params: { reason: "byAdmin", by: name } });
+      sweepDocumentsLockAlert();
+      expect(listAlerts()[0]).toMatchObject({ level: "info", params: { reason: "byAdmin" } });
+    } finally {
+      stop();
+    }
+  });
 });
 
 describe("wrapping a key", () => {

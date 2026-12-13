@@ -49,6 +49,10 @@ export function digestLine(alert: AdminAlert): string {
       ].filter(Boolean);
       return `${parts.join(" and ")} look sensitive and are kept as plain files`;
     }
+    case "documentsLocked":
+      return p.reason === "byAdmin" ? `Documents were locked by ${text(p.by)}`
+        : p.reason === "rememberedKeyMissing" ? "Documents are locked: the server could not unlock them with its remembered key"
+        : "Documents are locked since the server restarted: nobody can open them until an administrator unlocks them";
     case "newRelease": return `Version ${text(p.version)} is out (this server runs ${text(p.running)})`;
   }
 }

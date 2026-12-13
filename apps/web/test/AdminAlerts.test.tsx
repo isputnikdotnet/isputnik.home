@@ -86,6 +86,16 @@ describe("A2's alerts", () => {
   });
 });
 
+describe("documents locked", () => {
+  it("says why and links to the unlock", async () => {
+    alerts = [{ ...base, id: "l1", kind: "documentsLocked", key: "documents", level: "warning", state: "open", params: { reason: "restart" } }];
+    render(<AlertsSection />);
+    expect(await screen.findByText("Documents are locked")).toBeInTheDocument();
+    expect(screen.getByText(/Since the server restarted, nobody can open any document/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Unlock documents/ })).toHaveAttribute("href", "/control/apps/documents/settings#document-encryption");
+  });
+});
+
 describe("the badge", () => {
   it("counts critical and warnings, red while any is critical, and never info alone", () => {
     const { rerender, container } = render(<AlertBadge counts={{ critical: 1, warning: 2, info: 5 }} />);
