@@ -14,8 +14,11 @@ export type DocumentFilters = Record<"status" | "sensitive" | "categories" | "ta
 /** What kind of sensitive paper a document looks like (docs/sensitive-info-plan.md). */
 export type SensitiveKind = "identity" | "payment_card" | "bank" | "tax_social" | "medical" | "secret";
 export const SENSITIVE_KINDS: SensitiveKind[] = ["identity", "payment_card", "bank", "tax_social", "medical", "secret"];
+/** Which paper it is, when its title named it (detector v4). */
+export type SensitivePaper = "passport" | "id_card" | "driver_license" | "birth_certificate" | "ssn_card" | "w2" | "form_1099" | "tax_return" | "income_statement" | "snils" | "inn_certificate";
+export const SENSITIVE_PAPERS: SensitivePaper[] = ["passport", "id_card", "driver_license", "birth_certificate", "ssn_card", "w2", "form_1099", "tax_return", "income_statement", "snils", "inn_certificate"];
 /** checked: a number whose check digits agree; likely: words alone. */
-export interface SensitiveFinding { kind: SensitiveKind; confidence: "checked" | "likely" }
+export interface SensitiveFinding { kind: SensitiveKind; confidence: "checked" | "likely"; paper?: SensitivePaper }
 
 /** Where a document is in its life (docs/documents-plan.md, "Document lifecycle"). */
 export type DocumentStatus = "active" | "expiring" | "expired" | "archived" | "scheduled";

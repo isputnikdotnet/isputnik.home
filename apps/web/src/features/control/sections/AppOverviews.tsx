@@ -20,6 +20,7 @@ import { appPageHref, librariesHref, logsHref, storageHref } from "../links";
 import { sectionTitle } from "../nav";
 import { containerRunning, type ApplicationsData, type ApplicationState, type LibraryType } from "../applications";
 import { useDiagnosticsOverview } from "../diagnostics/overview";
+import { SensitivePhrasesRow } from "./SensitivePhrases";
 
 // Every application's Overview in Gallery's shape (owner, 2026-11-19): cards of what
 // it holds across the top — the ones that list something open it — then whether it
@@ -383,6 +384,7 @@ export function DocumentsOverviewBody({ state, visibility, side }: OverviewProps
             onToggle={(next) => void switchSensitive(next)}
             toggleLabel={t("control:appSetup.documents.sensitiveTitle")}
           />
+          {sensitiveOn && <SensitivePhrasesRow />}
           {offlineOn !== null && (
             <NavToggleRow
               icon={<Smartphone size={17} />}

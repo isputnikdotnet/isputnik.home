@@ -3,6 +3,7 @@
 // the two-word rule for words alone.
 import { describe, expect, it } from "vitest";
 import {
+  detectPaper,
   detectSensitive,
   hasMachineReadableZone,
   isCardNumber,
@@ -88,6 +89,45 @@ describe("the machine-readable zone", () => {
 
   it("refuses a line whose check digits disagree", () => {
     expect(hasMachineReadableZone(PASSPORT_MRZ.replace("7408122", "7408123"))).toBe(false);
+  });
+});
+
+describe("which paper it is (v4)", () => {
+  const paper = (text: string) => detectSensitive(text)[0];
+
+  it("names a W-2, with its SSN or masked, and with an ampersand in its title", () => {
+    expect(paper("Form W-2 Wage and Tax Statement 2025\na Employee\u2019s social security number 123-45-6789\n1 Wages, tips 85000")).toEqual({ kind: "tax_social", confidence: "checked", paper: "w2" });
+    expect(paper("Form W-2 Wage & Tax Statement\nEmployee\u2019s SSN XXX-XX-6789\nEmployer\u2019s name ACME")).toEqual({ kind: "tax_social", confidence: "likely", paper: "w2" });
+  });
+
+  it("names a birth certificate, a passport, a driver\u2019s license and an ID card from their words", () => {
+    expect(paper("STATE OF TEXAS CERTIFICATE OF BIRTH\nCHILD\u2019S NAME JOHN SMITH\nMOTHER\u2019S MAIDEN NAME JANE DOE")?.paper).toBe("birth_certificate");
+    expect(paper("PASSPORT UNITED STATES OF AMERICA\nSurname SMITH Nationality USA")?.paper).toBe("passport");
+    expect(paper("Driver\u2019s License. State of California. DL I1234567 Expires 08/31/2028 Class C")?.paper).toBe("driver_license");
+    expect(paper("TEXAS DRIVER LICENSE USA CLASS C DL 12345678 DOB 01/02/1980")?.paper).toBe("driver_license");
+    expect(paper("ВОДИТЕЛЬСКОЕ УДОСТОВЕРЕНИЕ Категории B, C")?.paper).toBe("driver_license");
+    expect(paper("СВИДЕТЕЛЬСТВО О РОЖДЕНИИ\nМать Иванова Анна")?.paper).toBe("birth_certificate");
+  });
+
+  it("names the paper from its machine-readable lines", () => {
+    expect(detectPaper(PASSPORT_MRZ)?.paper).toBe("passport");
+    expect(detectPaper(ID_CARD_MRZ)?.paper).toBe("id_card");
+  });
+
+  it("puts the paper\u2019s kind first, ahead of a kind found by words alone", () => {
+    const text = "CERTIFICATE OF BIRTH Place of birth Memorial Hospital, patient record, diagnosis none, mother Jane";
+    expect(detectSensitive(text).map((finding) => finding.kind)).toEqual(["identity", "medical"]);
+  });
+
+  it("does not name a paper from a letter that only mentions one", () => {
+    expect(detectSensitive("Please bring your child\u2019s birth certificate to registration on Monday.")).toEqual([]);
+    expect(detectSensitive("Auto policy. Driver license number on file. Premium 500.")).toEqual([]);
+  });
+
+  it("takes the household\u2019s own phrase on its own", () => {
+    expect(detectSensitive("ACME payroll summary 2025")).toEqual([]);
+    expect(detectSensitive("ACME payroll summary 2025", [{ paper: "w2", phrase: "Payroll summary" }]))
+      .toEqual([{ kind: "tax_social", confidence: "likely", paper: "w2" }]);
   });
 });
 

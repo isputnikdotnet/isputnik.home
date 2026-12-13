@@ -287,12 +287,36 @@ What counts as which:
 
 | Looks like | Found by a number that checks out | Or by two of its words |
 |---|---|---|
-| An identity document | A passport's or ID card's machine-readable lines | passport, date of birth, driver license, паспорт, дата рождения… |
+| An identity document | A passport's or ID card's machine-readable lines | passport, date of birth, driver's license, certificate of birth, паспорт, дата рождения… |
 | A bank card | A card number from a real card network, grouped as cards print it, or written in one piece right after words such as "card number" | card number, cardholder, CVV, valid thru, номер карты… |
 | Bank details | An IBAN; a Russian account with its БИК | account number, routing number, bank statement, расчетный счет, БИК… |
-| A tax or social number | A US SSN or ITIN (123-45-6789 anywhere; 123 45 6789 or 123456789 right after "Social security number"); ИНН; СНИЛС | social security, tax id, ИНН, СНИЛС… |
+| A tax or social number | A US SSN or ITIN (123-45-6789 anywhere; 123 45 6789 or 123456789 right after "Social security number"); ИНН; СНИЛС | social security, tax id, wage and tax statement, form 1040, ИНН, СНИЛС, 2-НДФЛ… |
 | A medical paper | — | diagnosis, prescription, patient, vaccination, диагноз… |
 | Passwords and codes | — | password, recovery codes, seed phrase, пароль… |
+
+**Which paper it is.** When a paper's title says what it is, the check names it
+("Looks like a W-2") instead of only the kind, and that comes first:
+
+| Paper | Its title | And one of |
+|---|---|---|
+| Passport | passport, паспорт (or its machine-readable lines) | nationality, date of birth, surname, кем выдан… |
+| ID card | identification card, удостоверение личности (or its machine-readable lines) | date of birth, expires… |
+| Driver's license | driver license, driver's license, водительское удостоверение | DOB, class, expires, категории… |
+| Birth certificate | certificate of birth, birth certificate, свидетельство о рождении | mother, father, place of birth, мать… |
+| Social Security card | "This number has been established for" | social security |
+| W-2 | Wage and Tax Statement (or Wage & Tax Statement), Form W-2 | wages, employer, Medicare… |
+| 1099 form | Form 1099, 1099-MISC, 1099-NEC… | payer, recipient, dividends… |
+| Tax return | Form 1040, individual income tax return, налоговая декларация, 3-НДФЛ | taxable income, filing status, налог… |
+| Income statement | справка о доходах, 2-НДФЛ | налоговый агент, доход… |
+| СНИЛС | СНИЛС, страховое свидетельство | обязательного пенсионного страхования… |
+| ИНН certificate | свидетельство о постановке на учет | ИНН… |
+
+The title alone is not enough, so a letter that only says "bring your birth
+certificate" is not one. **Your own phrases:** on Control panel › Applications ›
+Documents › Overview, **Phrases that name a paper** (shown while the check is on)
+takes the words your own papers carry, each with the paper it means, for example
+"Payroll summary" → W-2. A phrase you add is enough by itself, the way a
+category keyword is, and every document is looked at again when the list changes.
 
 The check reads the same text the **OCR** badge shows: a PDF's own text, or what
 was read from a scan.

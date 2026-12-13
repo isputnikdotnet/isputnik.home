@@ -61,7 +61,8 @@ import {
 } from "./details.js";
 import { autoFilledFields, clearAutoFilled, documentSuggestions, fillAllFromText, type AutoField } from "./filing.js";
 import { checkPendingDocuments, dismissSensitive, sensitiveByIds, sensitiveCheckOn, sensitiveCondition, setSensitiveCheck, type SensitiveView } from "./sensitive.js";
-import { SENSITIVE_KINDS } from "../shared/sensitive.js";
+import { SENSITIVE_KINDS, SENSITIVE_PAPERS, builtInPaperTitles } from "../shared/sensitive.js";
+import { MAX_PHRASE, MAX_PHRASES, paperPhrases, savePaperPhrases } from "../shared/sensitive-phrases.js";
 import { offlineCopiesOn } from "./offline-setting.js";
 import { DOCUMENT_STATUSES, NOT_ARCHIVED, documentsDue, setDocumentArchived, setDocumentExpiry, statusCondition, today } from "./lifecycle.js";
 import {
@@ -1243,6 +1244,24 @@ export async function documentRoutesPlugin(app: FastifyInstance) {
     if (parsed.data.on && !wasOn) setImmediate(() => { try { checkPendingDocuments(); } catch (err) { request.log.warn({ err }, "Checking documents for sensitive papers failed"); } });
     logActivity({ event: "library.document.sensitive_settings", actorUserId: request.user!.id, targetType: "settings", targetId: "documents.sensitive", detail: `Turned ${parsed.data.on ? "on" : "off"} the check for sensitive papers.`, ipAddress: request.ip });
     return reply.send({ on: sensitiveCheckOn() });
+  });
+
+  // The household's own phrases that name a paper, beside the built-in titles.
+  app.get("/api/library/document-sensitive/phrases", { preHandler: app.requireAdmin }, async () => ({ phrases: paperPhrases(), builtIn: builtInPaperTitles() }));
+  app.put("/api/library/document-sensitive/phrases", { preHandler: app.requireAdmin }, async (request, reply) => {
+    const parsed = parseBody(z.object({
+      phrases: z.array(z.object({ paper: z.enum(SENSITIVE_PAPERS), phrase: z.string().trim().min(3).max(MAX_PHRASE) })).max(MAX_PHRASES)
+    }), request.body);
+    if (parsed.error) return reply.code(400).send({ error: "A phrase needs 3 to 80 characters and a paper.", details: parsed.error });
+    const before = JSON.stringify(paperPhrases());
+    const phrases = savePaperPhrases(parsed.data.phrases, request.user!.id);
+    if (JSON.stringify(phrases) !== before) {
+      // Every document is looked at again with the new phrases, now rather than next week.
+      db.prepare("UPDATE document_sensitive_checked SET version = 0").run();
+      if (sensitiveCheckOn()) setImmediate(() => { try { checkPendingDocuments(); } catch (err) { request.log.warn({ err }, "Checking documents for sensitive papers failed"); } });
+      logActivity({ event: "library.document.sensitive_phrases", actorUserId: request.user!.id, targetType: "settings", targetId: "documents.sensitive_phrases", detail: `Set ${phrases.length} phrase${phrases.length === 1 ? "" : "s"} that name a sensitive paper.`, ipAddress: request.ip });
+    }
+    return reply.send({ phrases, builtIn: builtInPaperTitles() });
   });
 
   // What has happened to one document: who opened, downloaded, edited, moved it

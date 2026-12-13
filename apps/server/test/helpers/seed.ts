@@ -4,6 +4,7 @@
 import { db } from "../../src/db.js";
 import { config } from "../../src/config.js";
 import { resetDocumentsDatabaseForTest } from "../../src/db/documents-database.js";
+import { forgetPaperPhrases } from "../../src/modules/library/shared/sensitive-phrases.js";
 
 type ObjectRole = "viewer" | "member" | "contributor" | "manager" | "deny";
 
@@ -63,6 +64,7 @@ export function resetDb(): void {
   // The document tables live in a database of their own (db/documents-database.ts):
   // back to an empty one, unencrypted, with no file left on disk.
   resetDocumentsDatabaseForTest(db);
+  forgetPaperPhrases();
 }
 
 export function makeUser(id: string, role: "admin" | "member" = "member"): string {

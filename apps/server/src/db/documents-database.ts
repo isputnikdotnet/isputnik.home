@@ -264,6 +264,13 @@ CREATE TABLE IF NOT EXISTS ${schema}.document_sensitive (
   PRIMARY KEY (item_id, kind)
 );
 
+-- Which paper a document is, when its title says so (detector v4): a passport,
+-- a W-2. At most one; its kind is among document_sensitive's rows.
+CREATE TABLE IF NOT EXISTS ${schema}.document_sensitive_paper (
+  item_id TEXT PRIMARY KEY,
+  paper   TEXT NOT NULL
+);
+
 -- Which documents the detector has looked at, with which version of it, and
 -- whether someone said "Not sensitive" (dismissed_at; then nothing is shown
 -- until a new version finds a kind it did not find before).
@@ -281,7 +288,7 @@ CREATE TABLE IF NOT EXISTS ${schema}.document_sensitive_checked (
 const PLAIN_TABLES = [
   "document_items", "document_pages", "document_item_category", "document_tags",
   "document_item_correspondent", "document_notes", "document_auto_filled", "document_lifecycle", "document_reminders", "document_reminders_sent", "document_disposal_notices", "document_bin", "document_sealed_files", "document_sealed_covers",
-  "document_sensitive", "document_sensitive_checked"
+  "document_sensitive", "document_sensitive_paper", "document_sensitive_checked"
 ] as const;
 /** Tables that belong to no one document: copied with the rest, but not
  *  forgotten or swept by document id. */

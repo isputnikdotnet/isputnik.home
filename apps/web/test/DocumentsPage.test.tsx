@@ -115,6 +115,16 @@ describe("the Documents page", () => {
     expect(lastQuery).toMatchObject({ q: "", sort: "recent", offset: 0 });
   });
 
+  it("names the paper on a sensitive one when its title named it, else its kind", async () => {
+    catalog.documents = [
+      paper({ sensitive: [{ kind: "tax_social", confidence: "likely", paper: "w2" }] }),
+      paper({ id: "d2", title: "Receipt", sensitive: [{ kind: "identity", confidence: "likely" }] })
+    ];
+    render(<DocumentsPage />);
+    expect(await screen.findByText("Looks like a W-2")).toBeInTheDocument();
+    expect(screen.getByText("Looks like an identity document")).toBeInTheDocument();
+  });
+
   it("puts who a paper is from beside its date on the card", async () => {
     catalog.documents = [paper({ correspondent: "Tax Office", documentDate: "2025-03-28" }), paper({ id: "d2", title: "Receipt" })];
     const { container } = render(<DocumentsPage />);

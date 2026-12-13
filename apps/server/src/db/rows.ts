@@ -423,6 +423,12 @@ export interface DocumentSensitiveCheckedRow {
   dismissed_by: string | null;
 }
 
+/** `document_sensitive_paper` */
+export interface DocumentSensitivePaperRow {
+  item_id: string;
+  paper: string;
+}
+
 /** `document_tags` */
 export interface DocumentTagRow {
   item_id: string;
@@ -1998,6 +2004,7 @@ export interface TableRows {
   document_sealed_files: DocumentSealedFileRow;
   document_sensitive: DocumentSensitiveRow;
   document_sensitive_checked: DocumentSensitiveCheckedRow;
+  document_sensitive_paper: DocumentSensitivePaperRow;
   document_tags: DocumentTagRow;
   document_text: DocumentTextRow;
   document_text_config: DocumentTextConfigRow;

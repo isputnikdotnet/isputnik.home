@@ -21,6 +21,7 @@ import { MoveDocuments, type MoveOutcome } from "./MoveDocuments";
 import { TagDocuments, tagSummary, type TagOutcome } from "./TagDocuments";
 import { moveSummary } from "./moveSummary";
 import { BIN_HREF, SENSITIVE_KINDS, TO_FILE_HREF, documentHref, type DocumentCatalog, type DocumentFilters, type DocumentItem, type DocumentLibrary, type DocumentSort, type DocumentTray } from "./types";
+import { useSensitiveLabel } from "./sensitiveLabel";
 import { DocumentCategoryIcon } from "../audiobooks/categoryIcons";
 import { KEPT_HREF, KeepManyDialog, KeptSummaryLine, type KeepTarget, type KeptSummary } from "./KeptDocuments";
 import { listStoredCopies } from "../../offline/document-store";
@@ -603,12 +604,13 @@ function DocumentCard({ item, formatLabel, selected, onToggle }: {
  *  Nothing on one kept encrypted, which is where such papers belong. */
 function SensitiveBadge({ item }: { item: DocumentItem }) {
   const { t } = useTranslation();
+  const label = useSensitiveLabel();
   const first = item.sensitive?.[0];
   if (item.encrypted || !first) return null;
   return (
     <small className="document-card-life is-sensitive" title={t("documents.sensitive.badgeTitle")}>
       <ShieldAlert size={12} aria-hidden="true" />
-      {t("documents.sensitive.looksLike", { kind: t(`documents.sensitive.kind.${first.kind}`) })}
+      {t("documents.sensitive.looksLike", { kind: label(first) })}
     </small>
   );
 }

@@ -21,6 +21,7 @@ import { renderInTurn } from "../../shared/thumbnail.js";
 import { validateLibrarySource } from "../../shared/library-source.js";
 import { pathIsInside } from "../../shared/storage-roots.js";
 import { SENSITIVE_DETECTOR_VERSION, detectSensitive } from "../../shared/sensitive.js";
+import { paperPhrases } from "../../shared/sensitive-phrases.js";
 import { decodePhotoToJpeg } from "../media.js";
 import { SCENE_DIMENSIONS, SCENE_MODEL } from "../scene/model-id.js";
 import { sceneEngine } from "../scene/engine-client.js";
@@ -231,7 +232,7 @@ export async function checkPhotos(options: { manual?: boolean } = {}): Promise<P
           }
         }
       }
-      const findings = detectSensitive(text);
+      const findings = detectSensitive(text, paperPhrases());
       recordPhotoFindings(photo.id, findings, PHOTO_CHECK_VERSION, true);
       result.checked += 1;
       result.read += 1;

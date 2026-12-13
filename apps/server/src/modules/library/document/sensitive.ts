@@ -12,7 +12,8 @@
 // On unless an administrator turns it off (owner, 2026-12-12): it reads nothing
 // that is not already read, and sends nothing anywhere.
 import { db } from "../../../db.js";
-import { SENSITIVE_DETECTOR_VERSION, SENSITIVE_KINDS, detectSensitive, type SensitiveConfidence, type SensitiveFinding, type SensitiveKind } from "../shared/sensitive.js";
+import { SENSITIVE_DETECTOR_VERSION, SENSITIVE_KINDS, detectSensitive, paperKind, sortFindings, type SensitiveConfidence, type SensitiveFinding, type SensitiveKind, type SensitivePaper } from "../shared/sensitive.js";
+import { paperPhrases } from "../shared/sensitive-phrases.js";
 import { documentPagesText } from "./text/search.js";
 
 const SETTING_KEY = "documents.sensitive";
@@ -37,10 +38,13 @@ export function checkDocumentSensitive(itemId: string): SensitiveFinding[] {
   const facts = db.prepare("SELECT title, relative_path FROM document_items WHERE item_id = ?").get(itemId) as { title: string | null; relative_path: string } | undefined;
   if (!facts) return [];
   const text = [facts.title ?? "", facts.relative_path.split("/").pop() ?? "", ...documentPagesText(itemId).map((page) => page.text)].join("\n");
-  const findings = detectSensitive(text);
+  const findings = detectSensitive(text, paperPhrases());
   db.transaction(() => {
     const before = new Set((db.prepare("SELECT kind FROM document_sensitive WHERE item_id = ?").all(itemId) as { kind: string }[]).map((row) => row.kind));
     db.prepare("DELETE FROM document_sensitive WHERE item_id = ?").run(itemId);
+    db.prepare("DELETE FROM document_sensitive_paper WHERE item_id = ?").run(itemId);
+    const paper = findings.find((finding) => finding.paper)?.paper;
+    if (paper) db.prepare("INSERT INTO document_sensitive_paper (item_id, paper) VALUES (?, ?)").run(itemId, paper);
     const insert = db.prepare("INSERT INTO document_sensitive (item_id, kind, confidence) VALUES (?, ?, ?)");
     for (const finding of findings) insert.run(itemId, finding.kind, finding.confidence);
     // A kind it had not found before brings a dismissed document back.
@@ -77,7 +81,8 @@ export function checkPendingDocuments(): { checked: number; flagged: number } {
 }
 
 export interface SensitiveView {
-  kinds: { kind: SensitiveKind; confidence: SensitiveConfidence }[];
+  /** Surest first; the paper, when its title named it, on its kind's entry. */
+  kinds: { kind: SensitiveKind; confidence: SensitiveConfidence; paper?: SensitivePaper }[];
 }
 
 /** What is shown for each of these documents: its findings unless dismissed,
@@ -88,20 +93,20 @@ export function sensitiveByIds(itemIds: string[]): Map<string, SensitiveView> {
   for (let start = 0; start < itemIds.length; start += 500) {
     const batch = itemIds.slice(start, start + 500);
     const rows = db.prepare(`
-      SELECT document_sensitive.item_id AS id, document_sensitive.kind AS kind, document_sensitive.confidence AS confidence
+      SELECT document_sensitive.item_id AS id, document_sensitive.kind AS kind, document_sensitive.confidence AS confidence,
+        (SELECT paper FROM document_sensitive_paper p WHERE p.item_id = document_sensitive.item_id) AS paper
       FROM document_sensitive
       LEFT JOIN document_sensitive_checked ON document_sensitive_checked.item_id = document_sensitive.item_id
       WHERE document_sensitive.item_id IN (${batch.map(() => "?").join(", ")}) AND document_sensitive_checked.dismissed_at IS NULL
-    `).all(...batch) as { id: string; kind: SensitiveKind; confidence: SensitiveConfidence }[];
+    `).all(...batch) as { id: string; kind: SensitiveKind; confidence: SensitiveConfidence; paper: SensitivePaper | null }[];
     for (const row of rows) {
       const view = out.get(row.id) ?? { kinds: [] };
-      view.kinds.push({ kind: row.kind, confidence: row.confidence });
+      const paper = row.paper && paperKind(row.paper) === row.kind ? row.paper : undefined;
+      view.kinds.push(paper ? { kind: row.kind, confidence: row.confidence, paper } : { kind: row.kind, confidence: row.confidence });
       out.set(row.id, view);
     }
   }
-  for (const view of out.values()) {
-    view.kinds.sort((a, b) => (a.confidence === b.confidence ? SENSITIVE_KINDS.indexOf(a.kind) - SENSITIVE_KINDS.indexOf(b.kind) : a.confidence === "checked" ? -1 : 1));
-  }
+  for (const view of out.values()) sortFindings(view.kinds);
   return out;
 }
 

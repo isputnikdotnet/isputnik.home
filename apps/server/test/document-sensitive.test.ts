@@ -96,7 +96,7 @@ describe("a document that looks like a sensitive paper", () => {
 
     const all = await catalog("mum");
     const byTitle = Object.fromEntries(all.documents.map((document) => [document.title, document.sensitive]));
-    expect(byTitle["Scan 1"]).toEqual([{ kind: "identity", confidence: "checked" }]);
+    expect(byTitle["Scan 1"]).toEqual([{ kind: "identity", confidence: "checked", paper: "passport" }]);
     expect(byTitle["Scan 2"]).toEqual([{ kind: "payment_card", confidence: "checked" }]);
     expect(byTitle.Receipt).toEqual([]);
     expect(all.facets.sensitive).toEqual([{ id: "identity", count: 1 }, { id: "payment_card", count: 1 }]);
@@ -113,6 +113,20 @@ describe("a document that looks like a sensitive paper", () => {
     expect(all.facets.sensitive).toEqual([{ id: "identity", count: 1 }, { id: "payment_card", count: 2 }]);
     expect(all.facets.sensitiveTotal).toBe(2);
     expect((await catalog("mum", { sensitive: ["any"] })).documents).toHaveLength(2);
+  });
+
+  it("looks at every paper again when an administrator adds a phrase, and names the paper", async () => {
+    const id = read("Receipt.pdf", "ACME payroll summary for 2025, net pay 3000");
+    checkDocumentSensitive(id);
+    const headers = (await booted.session("admin")).headers;
+    const saved = await app.inject({ method: "PUT", url: "/api/library/document-sensitive/phrases", headers, payload: { phrases: [{ paper: "w2", phrase: "payroll summary" }] } });
+    expect(saved.statusCode).toBe(200);
+    expect(saved.json().builtIn.w2).toContain("wage and tax statement");
+    expect(db.prepare("SELECT version FROM document_sensitive_checked WHERE item_id = ?").get(id)).toEqual({ version: 0 });
+    checkPendingDocuments();
+    const receipt = (await catalog("mum")).documents.find((document) => document.title === "Receipt");
+    expect(receipt?.sensitive).toEqual([{ kind: "tax_social", confidence: "likely", paper: "w2" }]);
+    expect((await app.inject({ method: "PUT", url: "/api/library/document-sensitive/phrases", headers: (await booted.session("mum")).headers, payload: { phrases: [] } })).statusCode).toBe(403);
   });
 
   it("keeps only the kind, never what matched", () => {

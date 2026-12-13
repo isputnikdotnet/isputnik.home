@@ -196,6 +196,33 @@ card words. An SSN is found with any dash, and spaced (`123 45 6789`) or as nine
 digits only right after its label; ITINs count too. The weekly check reads every
 document again.
 
+### Detector v4 — which paper it is (2026-12-13)
+
+The owner saw a W-2, a birth certificate, a passport and a driver's license
+flagged under the wrong kind, or not at all, while their titles were plain in the
+text. Three causes: a W-2 whose SSN is masked had only one tax word; "driver's
+license" reads "driver s license" once punctuation goes, which no word matched,
+and "certificate of birth" was not a word at all; and the kinds came out in a
+fixed order, so a birth certificate that mentions a hospital could lead with
+"medical".
+
+- **Papers** (`PAPERS` in `shared/sensitive.ts`): passport, ID card, driver's
+  license, birth certificate, Social Security card, W-2, 1099, tax return,
+  2-НДФЛ, СНИЛС, ИНН certificate. Named by a TITLE phrase plus one SUPPORTING
+  word of such a paper (a letter that mentions "birth certificate" is not one),
+  or for passports and ID cards by their machine-readable lines. The paper's
+  kind is added (likely) if the words had not found it, and goes FIRST.
+- Stored in `document_sensitive_paper` (documents database, one per document);
+  the web says "Looks like a W-2". Photos get the better detection, not yet the
+  paper's name (their findings have no place for it).
+- **The household's own phrases** (owner's ask): `documents.sensitive_phrases`
+  in app_settings, edited on Applications › Documents › Overview. Each names a
+  paper by itself, like a category keyword. A change re-checks every document.
+  The built-in rules themselves are not editable: they are tuned and tested, and
+  a wrong edit would quietly flag or miss every paper.
+- "&" is dropped with punctuation, so "Wage & Tax Statement" is matched as
+  "wage tax statement" too.
+
 ### P3 — Before sharing
 
 When someone creates a share link, adds to a shared album, or sends to someone,

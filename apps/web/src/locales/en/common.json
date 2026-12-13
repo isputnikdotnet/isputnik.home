@@ -1643,7 +1643,33 @@
       "move": "Move to an encrypted library",
       "dismiss": "Not sensitive",
       "dismissing": "Saving…",
-      "dismissFailed": "Unable to save"
+      "dismissFailed": "Unable to save",
+      "paper": {
+        "passport": "a passport",
+        "id_card": "an ID card",
+        "driver_license": "a driver’s license",
+        "birth_certificate": "a birth certificate",
+        "ssn_card": "a Social Security card",
+        "w2": "a W-2",
+        "form_1099": "a 1099 form",
+        "tax_return": "a tax return",
+        "income_statement": "an income statement",
+        "snils": "a SNILS card",
+        "inn_certificate": "an INN certificate"
+      },
+      "paperName": {
+        "passport": "Passport",
+        "id_card": "ID card",
+        "driver_license": "Driver’s license",
+        "birth_certificate": "Birth certificate",
+        "ssn_card": "Social Security card",
+        "w2": "W-2",
+        "form_1099": "1099 form",
+        "tax_return": "Tax return",
+        "income_statement": "Income statement",
+        "snils": "SNILS",
+        "inn_certificate": "INN certificate"
+      }
     },
     "pageNumber": "p. {{page}}",
     "pages_one": "{{count}} page",

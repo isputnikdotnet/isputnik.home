@@ -20,15 +20,25 @@ import { normalizeText } from "./tagging.js";
 
 /** Bump when a kind, a pattern or a word list changes: the weekly check reads
  *  again every document an older version looked at. */
-export const SENSITIVE_DETECTOR_VERSION = 3;
+export const SENSITIVE_DETECTOR_VERSION = 4;
 
 export const SENSITIVE_KINDS = ["identity", "payment_card", "bank", "tax_social", "medical", "secret"] as const;
 export type SensitiveKind = (typeof SENSITIVE_KINDS)[number];
 export type SensitiveConfidence = "checked" | "likely";
 
+/** Which paper it is, when its title says so (v4): "Looks like a passport"
+ *  reads better than "an identity document". One per document, on the finding
+ *  of its kind. */
+export const SENSITIVE_PAPERS = [
+  "passport", "id_card", "driver_license", "birth_certificate",
+  "ssn_card", "w2", "form_1099", "tax_return", "income_statement", "snils", "inn_certificate"
+] as const;
+export type SensitivePaper = (typeof SENSITIVE_PAPERS)[number];
+
 export interface SensitiveFinding {
   kind: SensitiveKind;
   confidence: SensitiveConfidence;
+  paper?: SensitivePaper;
 }
 
 // ── Check digits ─────────────────────────────────────────────────────────────
@@ -174,21 +184,27 @@ function mrzLines(text: string): string[] {
  *  whose check digits agree: the dates of birth and expiry, and the document
  *  number where the line has it. */
 export function hasMachineReadableZone(text: string): boolean {
+  return machineReadableZone(text) !== null;
+}
+
+/** Which paper the machine-readable lines belong to: a passport's are two lines
+ *  of 44, an ID card's three of 30 (or two of 36). */
+export function machineReadableZone(text: string): "passport" | "id_card" | null {
   for (const line of mrzLines(text)) {
     // Passports (TD3, 44) and some cards (TD2, 36): the second line holds the
     // document number, birth date and expiry, each with its check digit.
     if ((line.length === 44 || line.length === 36)
       && checks(line, 0, 9, 9) && checks(line, 13, 19, 19) && checks(line, 21, 27, 27)
       && /^\d{6}$/.test(line.slice(13, 19)) && /^\d{6}$/.test(line.slice(21, 27))) {
-      return true;
+      return line.length === 44 ? "passport" : "id_card";
     }
     // ID cards (TD1, 30): the second line holds the birth date and expiry.
     if (line.length === 30 && /^\d{6}/.test(line) && /^\d{6}$/.test(line.slice(8, 14))
       && checks(line, 0, 6, 6) && checks(line, 8, 14, 14)) {
-      return true;
+      return "id_card";
     }
   }
-  return false;
+  return null;
 }
 
 // ── Numbers in running text ──────────────────────────────────────────────────
@@ -288,7 +304,8 @@ function hasSsn(text: string): boolean {
 const WORDS: Record<SensitiveKind, string[]> = {
   identity: [
     "passport", "passport no", "date of birth", "place of birth", "nationality", "identity card", "id card",
-    "driver license", "drivers license", "driving licence", "birth certificate", "personal number", "date of expiry",
+    "driver license", "drivers license", "driver s license", "driver licence", "driving licence", "identification card",
+    "birth certificate", "certificate of birth", "certificate of live birth", "personal number", "date of expiry", "dob",
     "паспорт*", "дата рождения", "место рождения", "гражданство", "удостоверение личности", "водительское удостоверение",
     "свидетельство о рождении", "код подразделения", "кем выдан", "серия и номер"
   ],
@@ -304,7 +321,8 @@ const WORDS: Record<SensitiveKind, string[]> = {
   ],
   tax_social: [
     "social security", "ssn", "taxpayer identification", "tax id", "national insurance",
-    "инн", "снилс", "страховое свидетельство", "налоговый номер"
+    "wage and tax statement", "wage tax statement", "employer identification number", "form w 2", "form 1099", "form 1040", "individual income tax return",
+    "инн", "снилс", "страховое свидетельство", "налоговый номер", "налоговая декларация", "3 ндфл", "2 ндфл", "справка о доходах"
   ],
   medical: [
     "diagnosis", "prescription", "patient", "medical record", "lab results", "blood test", "discharge summary", "medical history",
@@ -340,13 +358,98 @@ function wordCounts(text: string): Map<SensitiveKind, number> {
   return counts;
 }
 
+// ── Which paper ──────────────────────────────────────────────────────────────
+// A paper is named by its title AND one more word that such a paper carries, so
+// a letter that says "bring your birth certificate" is not one. The first paper
+// in this list that matches wins.
+
+const PAPERS: { paper: SensitivePaper; kind: SensitiveKind; titles: string[]; support: string[] }[] = [
+  { paper: "passport", kind: "identity",
+    titles: ["passport", "passeport", "паспорт*", "загранпаспорт*"],
+    support: ["nationality", "date of birth", "place of birth", "date of issue", "date of expiration", "date of expiry", "surname", "given names", "passport no",
+      "гражданство", "дата рождения", "место рождения", "дата выдачи", "кем выдан", "код подразделения", "фамилия"] },
+  { paper: "driver_license", kind: "identity",
+    titles: ["driver license", "drivers license", "driver s license", "driver licence", "driving licence", "водительское удостоверение"],
+    support: ["dob", "date of birth", "exp", "expires", "class", "iss", "issued", "restrictions", "endorsements", "дата рождения", "категори*", "действительно до"] },
+  { paper: "birth_certificate", kind: "identity",
+    titles: ["birth certificate", "certificate of birth", "certificate of live birth", "свидетельство о рождении"],
+    support: ["date of birth", "place of birth", "time of birth", "mother", "mother s", "father", "father s", "registrar", "county of birth",
+      "мать", "отец", "место рождения", "дата рождения", "запись акта"] },
+  { paper: "id_card", kind: "identity",
+    titles: ["identification card", "identity card", "id card", "удостоверение личности"],
+    support: ["dob", "date of birth", "exp", "expires", "nationality", "дата рождения", "гражданство"] },
+  { paper: "ssn_card", kind: "tax_social",
+    titles: ["this number has been established for"],
+    support: ["social security", "signature"] },
+  { paper: "w2", kind: "tax_social",
+    // "&" is dropped with the punctuation: "Wage & Tax Statement" reads "wage tax statement".
+    titles: ["wage and tax statement", "wage tax statement", "form w 2"],
+    support: ["wages", "employer", "federal income tax withheld", "medicare"] },
+  { paper: "form_1099", kind: "tax_social",
+    titles: ["form 1099", "1099 misc", "1099 nec", "1099 int", "1099 div", "1099 r", "1099 b", "1099 k"],
+    support: ["payer", "payer s", "recipient", "recipient s", "nonemployee", "dividends", "interest income", "proceeds", "distributions"] },
+  { paper: "tax_return", kind: "tax_social",
+    titles: ["form 1040", "individual income tax return", "налоговая декларация", "3 ндфл"],
+    support: ["adjusted gross income", "taxable income", "filing status", "refund", "amount you owe", "доход*", "налог*"] },
+  { paper: "income_statement", kind: "tax_social",
+    titles: ["справка о доходах", "2 ндфл"],
+    support: ["налоговый агент", "доход*", "налог*"] },
+  { paper: "snils", kind: "tax_social",
+    titles: ["снилс", "страховое свидетельство"],
+    support: ["обязательного пенсионного страхования", "страховой номер", "пенсионного"] },
+  { paper: "inn_certificate", kind: "tax_social",
+    titles: ["свидетельство о постановке на учет"],
+    support: ["инн", "налоговом органе", "налоговый орган"] }
+];
+
+const phrase = (word: string) => {
+  const stem = word.endsWith("*");
+  return new RegExp(` ${escape(wordText(stem ? word.slice(0, -1) : word))}${stem ? "\\S*" : ""} `, "u");
+};
+/** Which kind of sensitive paper each paper is. */
+export function paperKind(paper: SensitivePaper): SensitiveKind {
+  return PAPERS.find((entry) => entry.paper === paper)!.kind;
+}
+
+/** Built-in titles of each paper, as an administrator sees them beside their own. */
+export function builtInPaperTitles(): Record<SensitivePaper, string[]> {
+  return Object.fromEntries(PAPERS.map((entry) => [entry.paper, entry.titles.map((title) => title.replace(/\*$/, ""))])) as Record<SensitivePaper, string[]>;
+}
+
+/** A phrase an administrator added (System › Documents): on its own it names the
+ *  paper, the way a category keyword files a document. */
+export interface PaperPhrase { paper: SensitivePaper; phrase: string }
+
+const PAPER_PATTERNS = PAPERS.map((entry) => ({ ...entry, titles: entry.titles.map(phrase), support: entry.support.map(phrase) }));
+
+/** Which paper the text is, by its title and one more word of such a paper. */
+export function detectPaper(text: string, phrases: PaperPhrase[] = []): { paper: SensitivePaper; kind: SensitiveKind } | null {
+  const mrz = machineReadableZone(text);
+  if (mrz) return { paper: mrz, kind: "identity" };
+  const haystack = ` ${wordText(text)} `;
+  // The household's own phrases first, and each is enough by itself.
+  for (const { paper, phrase: words } of phrases) {
+    const body = wordText(words);
+    if (body && haystack.includes(` ${body} `)) return { paper, kind: paperKind(paper) };
+  }
+  for (const entry of PAPER_PATTERNS) {
+    const title = entry.titles.find((pattern) => pattern.test(haystack));
+    if (!title) continue;
+    // The title on its own is not enough, and does not count as its own support
+    // ("passport" does not support "passport no").
+    const rest = haystack.replace(new RegExp(title.source, "gu"), " ");
+    if (entry.support.some((pattern) => pattern.test(rest))) return { paper: entry.paper, kind: entry.kind };
+  }
+  return null;
+}
+
 // ── The detector ─────────────────────────────────────────────────────────────
 
 /** Two different words of a kind make it likely. */
 const WORDS_FOR_LIKELY = 2;
 
 /** What kinds of sensitive paper `text` looks like, each once, surest first. */
-export function detectSensitive(text: string): SensitiveFinding[] {
+export function detectSensitive(text: string, phrases: PaperPhrase[] = []): SensitiveFinding[] {
   if (!text.trim()) return [];
   const checked = new Set<SensitiveKind>();
   if (hasMachineReadableZone(text)) checked.add("identity");
@@ -358,5 +461,22 @@ export function detectSensitive(text: string): SensitiveFinding[] {
   for (const [kind, count] of wordCounts(text)) {
     if (!checked.has(kind) && count >= WORDS_FOR_LIKELY) findings.push({ kind, confidence: "likely" });
   }
-  return findings.sort((a, b) => (a.confidence === b.confidence ? SENSITIVE_KINDS.indexOf(a.kind) - SENSITIVE_KINDS.indexOf(b.kind) : a.confidence === "checked" ? -1 : 1));
+  // A paper named by its title is what the document IS: its kind first, even
+  // when another kind was only found by its words.
+  const named = detectPaper(text, phrases);
+  if (named) {
+    const own = findings.find((finding) => finding.kind === named.kind);
+    if (own) own.paper = named.paper;
+    else findings.push({ kind: named.kind, confidence: "likely", paper: named.paper });
+  }
+  return sortFindings(findings);
+}
+
+/** The paper named by its title first, then checked before likely, then by kind. */
+export function sortFindings<T extends { kind: SensitiveKind; confidence: SensitiveConfidence; paper?: SensitivePaper | null }>(findings: T[]): T[] {
+  return findings.sort((a, b) => {
+    if (Boolean(a.paper) !== Boolean(b.paper)) return a.paper ? -1 : 1;
+    if (a.confidence !== b.confidence) return a.confidence === "checked" ? -1 : 1;
+    return SENSITIVE_KINDS.indexOf(a.kind) - SENSITIVE_KINDS.indexOf(b.kind);
+  });
 }

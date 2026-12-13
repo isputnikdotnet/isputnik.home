@@ -36,6 +36,7 @@ import {
   DOCUMENTS_HREF, canPreview, type DocumentDetail, type DocumentLibrary, type DocumentSuggestions, type DocumentText, type FilingField
 } from "./types";
 import "../../styles/documents.css";
+import { useSensitiveLabel } from "./sensitiveLabel";
 
 // One paper on a page of its own: its name, what it is and what can be done with
 // it across the top; what is known about it on the left, edited in place and saved
@@ -867,9 +868,10 @@ function SensitiveNotice({ doc, onMove, onChange }: { doc: DocumentDetail; onMov
   const { t } = useTranslation();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const label = useSensitiveLabel();
   const found = doc.sensitive ?? [];
   if (doc.encrypted || found.length === 0) return null;
-  const kinds = found.map((finding) => t(`documents.sensitive.kind.${finding.kind}`));
+  const kinds = found.map((finding) => label(finding));
   const dismiss = async () => {
     setBusy(true);
     setError("");
