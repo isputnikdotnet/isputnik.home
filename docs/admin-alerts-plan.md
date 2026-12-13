@@ -1,0 +1,116 @@
+# Admin alerts: one place for what needs an administrator
+
+*2026-12-13. Status: proposed, nothing built. Questions for the owner at the end.*
+
+The owner asked for alerts in the app that tell an administrator about sensitive
+documents and photos, attacks on the app, and critical problems with it.
+
+## Why
+
+The app already notices most of these things, but each in its own corner, and
+mostly only when someone is looking:
+
+| What is noticed | Where it is said today | Who hears |
+|---|---|---|
+| Account locked, IP blocked or escalated, a new admin, repeated failed MFA, a device linked, password/email/MFA changed (`core/security-alerts.ts`) | Email, fire-and-forget, throttled | Admins, **only if mail is set up**; nothing kept in the app |
+| Library folder missing or slow, scan failed, no backup / backup old / backup failed, a container not answering or refusing its secret (`modules/diagnostics/overview.ts`) | Diagnostics page | Whoever opens it, worked out when it opens |
+| Failed jobs and tasks | Tasks, Logs | Whoever looks |
+| Storage use | Dashboard › storage history | Whoever looks |
+| Papers and photos that look sensitive (`documents` P1, `gallery` P2) | The Documents and Gallery pages | Whoever browses them |
+
+Nothing tells an administrator "something new needs you", and with no mail
+relay, an attack leaves no trace an admin would come across.
+
+## What it is
+
+One **Needs attention** list for administrators, inside the app.
+
+- **Where:** a badge with the count of open alerts on the Control panel icon in
+  the top bar (and the phone's tab bar for admins), and an **Alerts** card on the
+  Control panel Dashboard opening the list. The list is a Dashboard tab beside
+  Sign-ins and Sign-in locations (`DASHBOARD_AREA`), so the control panel keeps
+  its five groups.
+- **An alert** says what happened, when it began, when last, how many times, and
+  links to the page where it is dealt with (a Blocked IPs row, Diagnostics,
+  a Tasks filter, Documents filtered to *Looks sensitive*).
+- **Three levels:**
+  - **Critical**: act now. Shown in red and, when mail is set up, emailed at once.
+  - **Warning**: something is broken or soon will be.
+  - **Info**: worth knowing, not urgent. In the daily summary only.
+- **Repeats roll up.** One alert per thing, with a count: "40 failed sign-ins
+  from 3 addresses in the last hour", not forty alerts. Each kind has a
+  roll-up key (the IP, the library, the container).
+- **Clears itself** when the problem goes: a container answering again, a backup
+  made, space freed. A cleared alert stays in the list, greyed, for 30 days.
+- **Dismiss** for the rest; a dismissed alert comes back only when its thing
+  happens again.
+- **Every admin sees the same list**, and anyone's dismiss is everyone's. Who
+  dismissed what goes to Activity.
+
+## Which alerts (proposed list)
+
+| Kind | Level | Rolled up by | Clears when |
+|---|---|---|---|
+| **Attack:** failed sign-ins past the lockout threshold, IPs auto-blocked or escalated | Critical | One per hour window | An hour passes quietly |
+| Account locked | Warning | Account | Unlocked |
+| A new admin made; MFA turned off for an admin | Critical | Account | Dismissed |
+| Device linked from outside the home network | Warning | Account | Dismissed |
+| **Backup failed**, or none for longer than the backup policy | Critical | Backup kind | A backup succeeds |
+| **Disk nearly full**: a storage root or app data under 5% or 10 GB free | Critical | Storage root | Space back above 10% |
+| Library folder missing (unmounted share) | Critical | Library | Folder back |
+| Library scan failed; folder slow | Warning | Library | Next scan succeeds |
+| A container (video, games, faces) not answering, or its secret refused | Warning | Container | Answers again |
+| A scheduled job failed three runs in a row | Warning | Job | It succeeds |
+| **Sensitive papers or photos:** new ones found since yesterday, in libraries the admin can open | Info | Day | Dismissed, or all reviewed |
+| A new release of the app is available | Info | Version | Updated |
+
+Sensitive findings are counts by kind, never which document or photo: "2 new
+photos look like identity documents, 1 paper looks like bank details", linking
+to the *Looks sensitive* filter. An admin who cannot open a library is not told
+about it.
+
+## How it is built
+
+- **Server:** a core table, `admin_alerts` (id, kind, level, roll-up key,
+  parameters as JSON, first/last seen, count, state open/cleared/dismissed,
+  dismissed by), in core, since alerts are platform infrastructure. One function,
+  `raiseAlert(kind, key, params)`, and `clearAlert(kind, key)`.
+- **Who raises them:**
+  - each `alert…` in `security-alerts.ts` also raises one (email stays as it is);
+  - a **health sweep** every 10 minutes reuses Diagnostics' own checks (folders,
+    backups, containers) and the storage figures, raising and clearing;
+  - the job runner raises after a third failure in a row;
+  - the sensitive checks (Documents and Gallery) add their day's new findings.
+- **Delivery:**
+  - in the app always;
+  - email only when mail is set up: Critical at once (throttled per kind, as now),
+    the rest as **one daily summary** at a chosen hour, off by default;
+  - later, **push** to the installed phone app (Web Push). Its own phase: it
+    needs keys, a subscription per device, and an iPhone home-screen install.
+- **Settings:** System Settings › Alerts. On/off per kind, email for Critical
+  on/off, daily summary on/off and its hour. Defaults: everything in the app;
+  Critical by email if mail works; no daily summary.
+- **Privacy:** an alert carries ids and counts, never a title, a file name, text
+  read from a page or a number found. Kept 90 days.
+- **Labels in `t()`:** the server stores kind and parameters, the web words them,
+  so alerts read in the admin's own language.
+
+## Phases
+
+1. **A1, the list:** the table, the badge, the Dashboard tab and card, Dismiss,
+   with the security events and the health sweep as producers. Most of the value.
+2. **A2, sensitive and jobs:** the daily sensitive-findings alert and repeated job
+   failures.
+3. **A3, email summary:** the daily digest; Critical already goes by email from
+   A1 where it did before.
+4. **A4, push to the phone:** Web Push, for the installed app.
+
+## Questions for the owner
+
+1. Is the list above right? Anything to add, such as a member's account being
+   used from a new country, or a share link opened by many addresses?
+2. Should the sensitive-findings alert go to **every** admin, or only to the
+   admin who owns the library? Proposed: every admin who can open it.
+3. Email the daily summary by default when mail works? Proposed: **no**; Critical
+   by email, yes.
+4. Is push to the phone wanted soon, or later?

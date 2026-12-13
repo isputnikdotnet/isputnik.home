@@ -1629,3 +1629,22 @@ As planned above, with these details:
 
 Deletion approval; per-person retention; legal-hold workflows; a client-side
 "vault" provider (section 2.3 "The vault, later").
+
+## Queued: the OCR badge opens the text (owner, 2026-12-13)
+
+On a document's page, the **OCR** badge beside the title reads the text again
+when clicked (`DocumentView.tsx`, `readAgain()`), for anyone who may edit. That
+is the wrong way round: someone wanting to see what was read starts a new read
+instead, and loses the text shown while it waits.
+
+- **The badge opens the text.** Clicking it shows the read text in place of the
+  page (what **Show the text** on the File tab does today), for everyone who can
+  open the document, editors or not. Clicking again goes back to the page. The
+  badge still says how reading went (read, waiting, failed).
+- **Reading again is its own button**, **Read the text again**, only for people
+  who may edit: on the text view, and on the File tab's Text pane beside
+  **Show the text**. It asks nothing (reading again changes no one's edits),
+  and says *Reading the text again…* while it waits, as now.
+- A document whose reading **failed** opens the text view with the failure
+  message and **Read the text again** in it, so the way to retry stays one click
+  away.
