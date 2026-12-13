@@ -11,8 +11,10 @@ import { db } from "../src/db.js";
 import { alertsPlugin, clearAlert, listAlerts, openAlertCounts, pruneAlerts, raiseAlert } from "../src/core/alerts.js";
 import { alertIpAutoBlocked, alertMfaDisabled, alertNewAdmin } from "../src/core/security-alerts.js";
 import { sweepHealth } from "../src/modules/diagnostics/health-sweep.js";
+import { noteJobOutcome } from "../src/modules/maintenance/scheduler.js";
+import { sensitiveAlertView, sweepSensitiveAlerts } from "../src/modules/library/sensitive-alerts.js";
 import { bootApp, type BootedApp } from "./helpers/boot.js";
-import { makeLibrary, makeUser, resetDb } from "./helpers/seed.js";
+import { grant, makeLibrary, makeUser, resetDb } from "./helpers/seed.js";
 
 let booted: BootedApp;
 let app: FastifyInstance;
@@ -104,6 +106,84 @@ describe("the health sweep", () => {
     expect(listAlerts().find((alert) => alert.kind === "ipBlocked")!.state).toBe("open");
     await sweepHealth(noContainers, new Date(Date.now() + 61 * 60_000));
     expect(listAlerts().find((alert) => alert.kind === "ipBlocked")!.state).toBe("cleared");
+  });
+});
+
+describe("a scheduled job failing (A2)", () => {
+  const job = { key: "nightly_thing", label: "Nightly thing" } as Parameters<typeof noteJobOutcome>[0];
+  const run = (failed: boolean) => {
+    db.prepare("INSERT INTO activity_logs (id, event, target_type, target_id, detail) VALUES (?, ?, 'scheduled_job', ?, 'run')")
+      .run(Math.random().toString(36).slice(2), failed ? "maintenance.job_failed" : "maintenance.job_ran", job.key);
+    noteJobOutcome(job, failed ? "error" : "success");
+  };
+
+  it("raises a warning on the third failure in a row, and clears on a run that works", () => {
+    run(true);
+    run(true);
+    expect(listAlerts()).toEqual([]);
+    run(true);
+    expect(listAlerts()[0]).toMatchObject({ kind: "jobFailing", key: "nightly_thing", level: "warning", params: { label: "Nightly thing", failed: 3 } });
+    run(false);
+    expect(listAlerts()[0].state).toBe("cleared");
+  });
+
+  it("starts counting again after a success", () => {
+    run(true);
+    run(true);
+    run(false);
+    run(true);
+    run(true);
+    expect(listAlerts()).toEqual([]);
+  });
+});
+
+describe("papers and photos that look sensitive (A2)", () => {
+  const photo = (id: string, library: string, kinds: string[]) => {
+    db.prepare("INSERT INTO library_items (id, library_id, type, folder_path) VALUES (?, ?, 'gallery', ?)").run(id, library, id);
+    for (const kind of kinds) db.prepare("INSERT INTO gallery_sensitive (item_id, kind, confidence) VALUES (?, ?, 'checked')").run(id, kind);
+  };
+
+  beforeEach(() => {
+    // resetDb clears library_items with foreign keys off: these would stay.
+    db.prepare("DELETE FROM gallery_sensitive").run();
+    db.prepare("DELETE FROM gallery_sensitive_checked").run();
+    makeUser("dad");
+    makeLibrary("FAMILY", { createdBy: "admin", type: "gallery" });
+    grant("user", "mum", "FAMILY", "member");
+  });
+
+  it("opens when new ones are found, keeps its figures up to date, and clears when none are left", () => {
+    photo("p1", "FAMILY", ["identity", "tax_social"]);
+    expect(sweepSensitiveAlerts()).toEqual({ flagged: 1, fresh: 1 });
+    const [alert] = listAlerts();
+    expect(alert).toMatchObject({ kind: "sensitiveFound", level: "info", count: 1, state: "open" });
+
+    // Dismissed, and nothing new the next day: it stays dismissed.
+    db.prepare("UPDATE admin_alerts SET state = 'dismissed', closed_at = ?").run(new Date().toISOString());
+    expect(sweepSensitiveAlerts()).toEqual({ flagged: 1, fresh: 0 });
+    expect(listAlerts()[0].state).toBe("dismissed");
+
+    // Something new: open again.
+    photo("p2", "FAMILY", ["payment_card"]);
+    expect(sweepSensitiveAlerts()).toEqual({ flagged: 2, fresh: 1 });
+    expect(listAlerts()[0]).toMatchObject({ state: "open", count: 1 });
+
+    // Marked "Not sensitive", both: cleared.
+    for (const id of ["p1", "p2"]) db.prepare("INSERT INTO gallery_sensitive_checked (item_id, version, dismissed_at) VALUES (?, 3, ?)").run(id, new Date().toISOString());
+    expect(sweepSensitiveAlerts()).toEqual({ flagged: 0, fresh: 0 });
+    expect(listAlerts()[0].state).toBe("cleared");
+  });
+
+  it("reads to each person only from the libraries they may open, a photo of two kinds once", () => {
+    photo("p1", "FAMILY", ["identity", "tax_social"]);
+    sweepSensitiveAlerts();
+    const [alert] = listAlerts();
+    expect(sensitiveAlertView(alert, { id: "mum", role: "member" })?.params).toEqual({
+      documentCount: 0, photoCount: 1, documents: {}, photos: { identity: 1, tax_social: 1 }, fresh: 1
+    });
+    expect(sensitiveAlertView(alert, { id: "dad", role: "member" })).toBeNull();
+    // Stores counts by kind and library, never which photo.
+    expect(JSON.stringify(alert.params)).not.toContain("p1");
   });
 });
 

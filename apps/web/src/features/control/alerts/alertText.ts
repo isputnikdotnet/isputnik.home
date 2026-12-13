@@ -1,7 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { controlHref, libraryManageHref, memberHref } from "../../../router";
 import { formatBytes } from "../../../shared/utils";
-import { appPageHref, backupHref, storageHref, tasksHref } from "../links";
+import { appPageHref, backupHref, scheduledJobsHref, storageHref, tasksHref } from "../links";
 import { useAppName } from "../sections/AppsSection";
 import { signInsHref } from "../sections/dashboard/SignInsView";
 import type { AdminAlert } from "./useAdminAlerts";
@@ -16,11 +16,14 @@ export interface AlertWords {
 
 const str = (value: unknown) => (typeof value === "string" ? value : "");
 const num = (value: unknown) => (typeof value === "number" ? value : 0);
+const counts = (value: unknown): Record<string, number> => (value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, number> : {});
+const KIND_ORDER = ["identity", "payment_card", "bank", "tax_social", "medical", "secret"] as const;
 const list = (value: unknown) => (Array.isArray(value) ? value.filter((entry): entry is string => typeof entry === "string") : []);
 
 /** What an alert says, in the reader's language, and where it leads. */
 export function useAlertWords(): (alert: AdminAlert) => AlertWords {
   const { t } = useTranslation(["controlDash"]);
+  const { t: tc } = useTranslation();
   const appName = useAppName();
   return (alert) => {
     const p = alert.params;
@@ -83,6 +86,31 @@ export function useAlertWords(): (alert: AdminAlert) => AlertWords {
         return { title: t("controlDash:alerts.kind.backupOld", { count: num(p.days) }), href: backupHref(), action: action.backups };
       case "diskLow":
         return { title: t("controlDash:alerts.kind.diskLow", { mount: str(p.mount) }), detail: t("controlDash:dashboard.detailDisk", { free: formatBytes(num(p.freeBytes)), total: formatBytes(num(p.totalBytes)) }), href: storageHref(), action: action.storage };
+      case "jobFailing":
+        return { title: t("controlDash:alerts.kind.jobFailing", { job: str(p.label) || str(p.job), count: num(p.failed) }), href: scheduledJobsHref(), action: t("controlDash:alerts.action.jobs") };
+      case "sensitiveFound": {
+        // Kinds by how many: "a bank card (2), an identity document (1)" — documents and photos together.
+        const documents = counts(p.documents);
+        const photos = counts(p.photos);
+        const kinds = KIND_ORDER
+          .map((kind) => ({ kind, n: (documents[kind] ?? 0) + (photos[kind] ?? 0) }))
+          .filter((entry) => entry.n > 0)
+          .map((entry) => t("controlDash:alerts.detail.sensitiveKind", { kind: tc(`documents.sensitive.kind.${entry.kind}`), count: entry.n }))
+          .join(", ");
+        const papers = num(p.documentCount);
+        const pictures = num(p.photoCount);
+        const title = papers > 0 && pictures > 0
+          ? t("controlDash:alerts.kind.sensitiveBoth", { papers: t("controlDash:alerts.detail.papers", { count: papers }), photos: t("controlDash:alerts.detail.photos", { count: pictures }) })
+          : papers > 0 ? t("controlDash:alerts.kind.sensitivePapers", { count: papers }) : t("controlDash:alerts.kind.sensitivePhotos", { count: pictures });
+        const fresh = num(p.fresh);
+        return {
+          title,
+          detail: fresh > 0 ? t("controlDash:alerts.detail.sensitiveNew", { count: fresh, kinds }) : t("controlDash:alerts.detail.sensitiveKinds", { kinds }),
+          // Documents first: what a move to an encrypted library protects.
+          href: papers > 0 ? "/documents?sensitive" : "/gallery?sensitive",
+          action: papers > 0 ? t("controlDash:alerts.action.documents") : t("controlDash:alerts.action.photos")
+        };
+      }
       case "appDown":
         return { title: t("controlDash:alerts.kind.appDown", { app: appName(str(p.app)) }), href: appPageHref("appsSetup", str(p.app)), action: action.connection };
       default:

@@ -58,6 +58,22 @@ describe("the Alerts tab", () => {
   });
 });
 
+describe("A2's alerts", () => {
+  it("words a failing job and papers that look sensitive, with where to deal with them", async () => {
+    alerts = [
+      { ...base, id: "b1", kind: "jobFailing", key: "nightly", level: "warning", state: "open", params: { job: "nightly", label: "Nightly thing", failed: 3 } },
+      { ...base, id: "b2", kind: "sensitiveFound", key: "outstanding", level: "info", state: "open",
+        params: { documentCount: 2, photoCount: 1, documents: { payment_card: 1, tax_social: 1 }, photos: { identity: 1 }, fresh: 1 } }
+    ];
+    render(<AlertsSection />);
+    expect(await screen.findByText("The scheduled job “Nightly thing” failed 3 times in a row")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Open scheduled jobs/ })).toHaveAttribute("href", "/control/infrastructure/scheduled-jobs");
+    expect(screen.getByText("2 papers and 1 photo look sensitive")).toBeInTheDocument();
+    expect(screen.getByText("1 new since yesterday. They look like an identity document (1), a bank card (1), a tax or social number (1).")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Show the papers/ })).toHaveAttribute("href", "/documents?sensitive");
+  });
+});
+
 describe("the badge", () => {
   it("counts critical and warnings, red while any is critical, and never info alone", () => {
     const { rerender, container } = render(<AlertBadge counts={{ critical: 1, warning: 2, info: 5 }} />);

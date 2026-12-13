@@ -254,6 +254,15 @@ CREATE TABLE IF NOT EXISTS admin_alerts (
 );
 CREATE INDEX IF NOT EXISTS idx_admin_alerts_state ON admin_alerts (state, last_at);
 
+-- Which flagged papers and photos the daily sensitive-findings alert has already
+-- counted (modules/library/sensitive-alerts.ts), so it says how many are NEW. An
+-- item that stops being flagged leaves; flagged again, it is new again.
+CREATE TABLE IF NOT EXISTS sensitive_alert_seen (
+  source   TEXT NOT NULL CHECK (source IN ('document', 'photo')),
+  item_id  TEXT NOT NULL,
+  PRIMARY KEY (source, item_id)
+);
+
 -- Cached AbuseIPDB lookups for IPs local detection has already flagged. Written
 -- only when an admin has configured an API key; refreshed after 24 hours.
 CREATE TABLE IF NOT EXISTS ip_reputation (

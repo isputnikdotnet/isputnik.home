@@ -12,6 +12,7 @@ import { APPS, appConfigured } from "../apps/registry.js";
 import { probeServer } from "../apps/status.js";
 import { groupByDisk, homeHoldings } from "../dashboard/overview.js";
 import { homeOverview } from "./overview.js";
+import { maybeSweepSensitiveAlerts } from "../library/sensitive-alerts.js";
 
 export const SWEEP_EVERY_MS = 10 * 60_000;
 const FIRST_SWEEP_MS = 60_000;
@@ -105,6 +106,8 @@ export async function sweepHealth(settings: Settings, at = new Date()): Promise<
   // ── Security alerts that end with time.
   clearQuietAlerts("ipBlocked", new Date(at.getTime() - 60 * 60_000));
   clearQuietAlerts("accountLocked", new Date(at.getTime() - getSecurityPolicy().lockoutMinutes * 60_000));
+  // ── Once a day: papers and photos that look sensitive (A2).
+  maybeSweepSensitiveAlerts(at);
   pruneAlerts(at);
 }
 

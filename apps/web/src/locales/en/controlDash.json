@@ -948,12 +948,22 @@
       "dismissedBy": "Dismissed by {{name}} {{when}}"
     },
     "action": {
+      "jobs": "Open scheduled jobs",
+      "documents": "Show the papers",
+      "photos": "Show the photos",
       "library": "Open library",
       "member": "Open member",
       "users": "Open users",
       "diagnostics": "Open diagnostics"
     },
     "kind": {
+      "jobFailing_one": "The scheduled job “{{job}}” failed {{count}} time in a row",
+      "jobFailing_other": "The scheduled job “{{job}}” failed {{count}} times in a row",
+      "sensitivePapers_one": "{{count}} paper looks sensitive and is kept as a plain file",
+      "sensitivePapers_other": "{{count}} papers look sensitive and are kept as plain files",
+      "sensitivePhotos_one": "{{count}} photo looks like a sensitive paper",
+      "sensitivePhotos_other": "{{count}} photos look like sensitive papers",
+      "sensitiveBoth": "{{papers}} and {{photos}} look sensitive",
       "ipBlocked_one": "An address was blocked after repeated failures",
       "ipBlocked_other": "{{count}} addresses were blocked after repeated failures",
       "ipBlockedForGood": "{{ip}} is blocked for good",
@@ -976,6 +986,14 @@
       "unknown": "Something needs a look"
     },
     "detail": {
+      "papers_one": "{{count}} paper",
+      "papers_other": "{{count}} papers",
+      "photos_one": "{{count}} photo",
+      "photos_other": "{{count}} photos",
+      "sensitiveKind": "{{kind}} ({{count}})",
+      "sensitiveNew_one": "{{count}} new since yesterday. They look like {{kinds}}.",
+      "sensitiveNew_other": "{{count}} new since yesterday. They look like {{kinds}}.",
+      "sensitiveKinds": "They look like {{kinds}}.",
       "ipBlockedSignIns_one": "{{count}} sign-in attempt among them. Latest: {{ips}}",
       "ipBlockedSignIns_other": "{{count}} sign-in attempts among them. Latest: {{ips}}",
       "ipBlockedScanners": "Scanners probing for software that isn't here. Latest: {{ips}}",

@@ -1469,6 +1469,12 @@ export interface ScheduledJobRow {
   updated_at: string;
 }
 
+/** `sensitive_alert_seen` */
+export interface SensitiveAlertSeenRow {
+  source: "document" | "photo";
+  item_id: string;
+}
+
 /** `series` */
 export interface SeriesRow {
   id: string;
@@ -2078,6 +2084,7 @@ export interface TableRows {
   reading_progress: ReadingProgressRow;
   recommendations: RecommendationRow;
   scheduled_jobs: ScheduledJobRow;
+  sensitive_alert_seen: SensitiveAlertSeenRow;
   series: SeriesRow;
   series_items: SeriesItemRow;
   sessions: SessionRow;

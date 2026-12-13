@@ -22,11 +22,38 @@ export const ALERT_KINDS = [
   // Security (core/security-alerts.ts)
   "ipBlocked", "ipBlockedForGood", "accountLocked", "mfaFailures", "newAdmin", "mfaDisabled", "remoteDeviceLinked",
   // Health (modules/diagnostics/health-sweep.ts)
-  "folderMissing", "folderSlow", "scanFailed", "backupFailed", "noBackup", "backupOld", "diskLow", "appDown"
+  "folderMissing", "folderSlow", "scanFailed", "backupFailed", "noBackup", "backupOld", "diskLow", "appDown",
+  // A2: a scheduled job failing run after run (modules/maintenance/scheduler.ts),
+  // and papers or photos that look sensitive (modules/library/sensitive-alerts.ts)
+  "jobFailing", "sensitiveFound"
 ] as const;
 export type AlertKind = (typeof ALERT_KINDS)[number];
 
-export type AlertParams = Record<string, string | number | boolean | null | string[]>;
+export type AlertValue = string | number | boolean | null | string[] | { [key: string]: AlertValue };
+export type AlertParams = Record<string, AlertValue>;
+
+/** Who is reading the list. */
+export interface AlertViewer { id: string; role: string }
+
+/** How an alert reads to one administrator: itself, a narrower copy (counts
+ *  only from libraries they may open), or null when there is nothing in it for
+ *  them. A module registers one for a kind whose alert spans libraries. */
+export type AlertView = (alert: AdminAlert, viewer: AlertViewer) => AdminAlert | null;
+const views = new Map<AlertKind, AlertView>();
+
+export function registerAlertView(kind: AlertKind, view: AlertView): void {
+  views.set(kind, view);
+}
+
+function viewFor(alert: AdminAlert, viewer: AlertViewer): AdminAlert | null {
+  const view = views.get(alert.kind);
+  if (!view) return alert;
+  try {
+    return view(alert, viewer);
+  } catch {
+    return null;
+  }
+}
 
 export interface AdminAlert {
   id: string;
@@ -119,6 +146,18 @@ export function raiseAlert(kind: AlertKind, key: string, options: RaiseOptions):
   }
 }
 
+/** Brings an OPEN alert's parameters up to date without counting an
+ *  occurrence or reopening a closed one: a daily check whose figures moved
+ *  while nothing new happened. False when no alert is open. */
+export function refreshOpenAlert(kind: AlertKind, key: string, params: AlertParams): boolean {
+  try {
+    return db.prepare("UPDATE admin_alerts SET params = ? WHERE kind = ? AND roll_key = ? AND state = 'open'")
+      .run(JSON.stringify(params), kind, key).changes > 0;
+  } catch {
+    return false;
+  }
+}
+
 /** The thing is fine again: its open alert, if any, is cleared. */
 export function clearAlert(kind: AlertKind, key: string): boolean {
   try {
@@ -160,9 +199,19 @@ export function listAlerts(): AdminAlert[] {
   return rows.map(toAlert);
 }
 
-/** Open alerts by level: what the badge counts. */
-export function openAlertCounts(): Record<AlertLevel, number> {
+/** The list as one administrator sees it (registerAlertView). */
+export function listAlertsFor(viewer: AlertViewer): AdminAlert[] {
+  return listAlerts().map((alert) => viewFor(alert, viewer)).filter((alert): alert is AdminAlert => alert !== null);
+}
+
+/** Open alerts by level: what the badge counts. With a viewer, only what is in
+ *  their list. */
+export function openAlertCounts(viewer?: AlertViewer): Record<AlertLevel, number> {
   const counts: Record<AlertLevel, number> = { critical: 0, warning: 0, info: 0 };
+  if (viewer) {
+    for (const alert of listAlertsFor(viewer)) if (alert.state === "open") counts[alert.level] += 1;
+    return counts;
+  }
   for (const row of db.prepare("SELECT level, COUNT(*) AS n FROM admin_alerts WHERE state = 'open' GROUP BY level").all() as { level: AlertLevel; n: number }[]) {
     counts[row.level] = row.n;
   }
@@ -178,18 +227,19 @@ export async function alertsPlugin(app: FastifyInstance) {
     const parsed = parseQuery(listQuery, request.query);
     if (parsed.error) return reply.code(400).send({ error: "Invalid query", details: parsed.error });
     pruneAlerts();
-    const alerts = listAlerts();
+    const viewer = { id: request.user!.id, role: request.user!.role };
+    const alerts = listAlertsFor(viewer);
     // Who dismissed each: a name, for the list.
     const names = new Map((db.prepare("SELECT id, display_name FROM users").all() as { id: string; display_name: string }[]).map((user) => [user.id, user.display_name]));
     return reply.header("cache-control", "no-store").send({
       alerts: alerts.map((alert) => ({ ...alert, closedByName: alert.closedBy ? names.get(alert.closedBy) ?? null : null })),
-      open: openAlertCounts()
+      open: openAlertCounts(viewer)
     });
   });
 
   // The badge: how many are open, by level. Asked as pages change.
-  app.get("/api/admin/alerts/count", { preHandler: app.requireAdmin }, async (_request, reply) =>
-    reply.header("cache-control", "no-store").send({ open: openAlertCounts() }));
+  app.get("/api/admin/alerts/count", { preHandler: app.requireAdmin }, async (request, reply) =>
+    reply.header("cache-control", "no-store").send({ open: openAlertCounts({ id: request.user!.id, role: request.user!.role }) }));
 
   // Dismissed by one admin, dismissed for all; who did it goes to Activity.
   app.post("/api/admin/alerts/dismiss", { preHandler: app.requireAdmin }, async (request, reply) => {
@@ -209,6 +259,6 @@ export async function alertsPlugin(app: FastifyInstance) {
         ipAddress: request.ip
       });
     }
-    return reply.send({ dismissed, open: openAlertCounts() });
+    return reply.send({ dismissed, open: openAlertCounts({ id: user.id, role: user.role }) });
   });
 }

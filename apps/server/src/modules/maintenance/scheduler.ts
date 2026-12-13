@@ -1,6 +1,7 @@
 // When each scheduled job runs: its stored schedule, the next-run arithmetic, running
 // one and recording the outcome, and the worker that fires whatever has come due.
 import { db, logActivity } from "../../db.js";
+import { clearAlert, raiseAlert } from "../../core/alerts.js";
 import { definitions, type Frequency, type ScheduledJobCategory, type ScheduledJobDef } from "./jobs-catalog.js";
 import type { ScheduledJobRow as DbScheduledJobRow } from "../../db/rows.js";
 
@@ -165,7 +166,42 @@ async function runJob(def: ScheduledJobDef, trigger: "scheduled" | "manual", act
     detail: `${trigger === "scheduled" ? "Scheduled" : "Manual"} "${def.label}": ${message}`,
     ipAddress: null
   });
+  noteJobOutcome(def, status);
   return getState(def.key);
+}
+
+/** Runs in a row that fail before an administrator hears of it (docs/admin-alerts-plan.md, A2):
+ *  one failure is a bad night, three is something broken. */
+export const FAILED_RUNS_FOR_ALERT = 3;
+
+/** How many of this job's most recent runs failed, back to its last success
+ *  (from Activity, which records every run). */
+function failedRunsInARow(key: string): number {
+  const events = (db.prepare(`
+    SELECT event FROM activity_logs
+    WHERE target_type = 'scheduled_job' AND target_id = ? AND event IN ('maintenance.job_ran', 'maintenance.job_failed')
+    ORDER BY rowid DESC LIMIT ?
+  `).all(key, FAILED_RUNS_FOR_ALERT) as { event: string }[]).map((row) => row.event);
+  const streak = events.findIndex((event) => event !== "maintenance.job_failed");
+  return streak === -1 ? events.length : streak;
+}
+
+/** A run that worked clears the job's alert; the third failure in a row raises
+ *  one. Never throws: an alert must not change how a job ran. */
+export function noteJobOutcome(def: ScheduledJobDef, status: "success" | "error"): void {
+  try {
+    if (status === "success") {
+      clearAlert("jobFailing", def.key);
+      return;
+    }
+    const failed = failedRunsInARow(def.key);
+    if (failed >= FAILED_RUNS_FOR_ALERT) {
+      // The job's key and its built-in name; not the error, which may name files.
+      raiseAlert("jobFailing", def.key, { level: "warning", params: { job: def.key, label: def.label, failed } });
+    }
+  } catch {
+    // Nothing to do: the run itself is recorded above.
+  }
 }
 
 // ── Public surface ──────────────────────────────────────────────────

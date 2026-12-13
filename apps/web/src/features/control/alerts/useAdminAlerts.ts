@@ -9,14 +9,15 @@ export type AlertLevel = "critical" | "warning" | "info";
 export type AlertState = "open" | "cleared" | "dismissed";
 export type AlertKind =
   | "ipBlocked" | "ipBlockedForGood" | "accountLocked" | "mfaFailures" | "newAdmin" | "mfaDisabled" | "remoteDeviceLinked"
-  | "folderMissing" | "folderSlow" | "scanFailed" | "backupFailed" | "noBackup" | "backupOld" | "diskLow" | "appDown";
+  | "folderMissing" | "folderSlow" | "scanFailed" | "backupFailed" | "noBackup" | "backupOld" | "diskLow" | "appDown"
+  | "jobFailing" | "sensitiveFound";
 
 export interface AdminAlert {
   id: string;
   kind: AlertKind;
   key: string;
   level: AlertLevel;
-  params: Record<string, string | number | boolean | null | string[] | undefined>;
+  params: Record<string, string | number | boolean | null | string[] | Record<string, number> | undefined>;
   firstAt: string;
   lastAt: string;
   count: number;

@@ -141,6 +141,28 @@ about it.
   admin to sign as; the Dashboard still says it), the settings page, and
   everything in A2–A4.
 
+## Built: A2 (2026-12-13)
+
+- **A job failing.** `modules/maintenance/scheduler.ts` notes each run's
+  outcome: the third failure in a row (counted from Activity's
+  `maintenance.job_failed` / `job_ran` lines, back to the last success) raises a
+  warning per job, `jobFailing`, with the job's key and built-in name, not its
+  error, which may name files; a run that works clears it.
+- **Sensitive papers and photos.** `modules/library/sensitive-alerts.ts`, once a
+  day after 07:00 from the health sweep: every flagged, not dismissed document in
+  a library that is not encrypted (not archived), and every flagged photo, counted
+  per library, by kind and as items (a paper of two kinds once). An Info alert,
+  `sensitiveFound`, opens afresh only when some are NEW since the day before
+  (`sensitive_alert_seen` holds which items were counted; one that stops being
+  flagged leaves, so flagged again it is new again); otherwise its figures are
+  refreshed in place (`refreshOpenAlert`), so a dismissal holds; it clears when
+  none are left. It links to Documents filtered to *Looks sensitive*, or Gallery
+  when there are only photos.
+- **Each admin reads only their libraries** (question 2, answered as proposed):
+  core gained `registerAlertView(kind, view)`; the list and the badge pass every
+  alert through its kind's view, and the sensitive one sums only the libraries
+  that admin may open, or drops out. One dismissal is still everyone's.
+
 ## Questions for the owner
 
 1. Is the list above right? Anything to add, such as a member's account being

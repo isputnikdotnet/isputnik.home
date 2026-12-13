@@ -106,8 +106,14 @@ red while any is critical. The Dashboard itself opens with the worst three.
   locked, repeated wrong two-factor codes, a new administrator, two-factor sign-in
   turned off (critical for an administrator), a device linked from outside the
   home network, a library folder that can't be found or is slow, a failed scan,
-  a failed or week-old backup, a drive under 5% or 10 GB free, and a container
-  that stops answering. The server checks its health every ten minutes.
+  a failed or week-old backup, a drive under 5% or 10 GB free, a container
+  that stops answering, and a scheduled job that failed three runs in a row. The
+  server checks its health every ten minutes.
+- **Once a day,** an information alert counts the papers and photos that look
+  sensitive and are kept as plain files, by kind, and says how many are new since
+  the day before; it opens again only when new ones turn up. Each administrator
+  sees only the libraries they may open, and never which papers: **Show the
+  papers** opens Documents filtered to them.
 - **One alert per thing:** a repeat counts on it ("3 times, since … last …")
   instead of adding another.
 - **They clear themselves** when the problem goes — the folder is back, a backup
