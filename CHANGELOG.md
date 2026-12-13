@@ -3,6 +3,13 @@
 Every release, newest first. Generated from `apps/server/src/changelog.json` (the same
 text the app shows on its About page) by `npm run changelog` — edit that file, not this one.
 
+## 4.112.0 — Keep a whole category on your phone
+
+- **Keep a whole category or tag for a trip.** Filter Documents to one category or one tag and **Keep offline** appears in the toolbar: everything in it is saved on the phone, until a date or until you remove it. It stays up to date: each time the phone is home again, papers added to it at home are saved, edited ones are saved again, and ones taken out of it leave the phone. Away from home nothing is let go by mistake: the phone simply keeps what it has.
+- **Several documents at once.** **Select** documents and choose **Keep offline** to keep them all, each with the same date.
+- **Encrypted libraries wait for the PIN.** A kept category's papers from an encrypted library are saved, sealed, once the PIN is given; until then the list says how many are waiting, and **Unlock** on On this device saves them.
+- **Home says what is on the phone.** The Documents card reads *2 on this device, until 26 December*, and stays there away from home, where it opens what is kept.
+
 ## 4.111.0 — Keep documents on your phone for a trip
 
 - **Documents can now go with you.** A document library opens only at home, so travel papers were out of reach exactly when they were needed. In a document's **⋯** menu, **Keep offline** saves a copy on the phone (or laptop) — the file and a picture of each page — and it opens there with no network, away from home. It stays until a date you choose (the paper's own *Valid until* is offered when it is within a year) or until you remove it.

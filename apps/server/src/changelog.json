@@ -1,5 +1,15 @@
 [
   {
+    "version": "4.112.0",
+    "label": "Keep a whole category on your phone",
+    "changes": [
+      "**Keep a whole category or tag for a trip.** Filter Documents to one category or one tag and **Keep offline** appears in the toolbar: everything in it is saved on the phone, until a date or until you remove it. It stays up to date: each time the phone is home again, papers added to it at home are saved, edited ones are saved again, and ones taken out of it leave the phone. Away from home nothing is let go by mistake: the phone simply keeps what it has.",
+      "**Several documents at once.** **Select** documents and choose **Keep offline** to keep them all, each with the same date.",
+      "**Encrypted libraries wait for the PIN.** A kept category's papers from an encrypted library are saved, sealed, once the PIN is given; until then the list says how many are waiting, and **Unlock** on On this device saves them.",
+      "**Home says what is on the phone.** The Documents card reads *2 on this device, until 26 December*, and stays there away from home, where it opens what is kept."
+    ]
+  },
+  {
     "version": "4.111.0",
     "label": "Keep documents on your phone for a trip",
     "changes": [

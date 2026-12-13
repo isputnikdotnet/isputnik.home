@@ -27,7 +27,13 @@ Beta means your data is looked after: the database migrates itself forward on ev
 
   <Date>1797163200</Date>
   <Changes>
-### 2026.12.13 — 4.111.0 Keep documents on your phone for a trip
+### 2026.12.13 — 4.112.0 Keep a whole category on your phone
+- **Keep a whole category or tag for a trip.** Filter Documents to one category or one tag and **Keep offline** appears in the toolbar: everything in it is saved on the phone, until a date or until you remove it. It stays up to date: each time the phone is home again, papers added to it at home are saved, edited ones are saved again, and ones taken out of it leave the phone. Away from home nothing is let go by mistake: the phone simply keeps what it has.
+- **Several documents at once.** **Select** documents and choose **Keep offline** to keep them all, each with the same date.
+- **Encrypted libraries wait for the PIN.** A kept category's papers from an encrypted library are saved, sealed, once the PIN is given; until then the list says how many are waiting, and **Unlock** on On this device saves them.
+- **Home says what is on the phone.** The Documents card reads *2 on this device, until 26 December*, and stays there away from home, where it opens what is kept.
+
+### 2026.12.12 — 4.111.0 Keep documents on your phone for a trip
 - **Documents can now go with you.** A document library opens only at home, so travel papers were out of reach exactly when they were needed. In a document's **⋯** menu, **Keep offline** saves a copy on the phone (or laptop) — the file and a picture of each page — and it opens there with no network, away from home. It stays until a date you choose (the paper's own *Valid until* is offered when it is within a year) or until you remove it.
 - **Found where you look for them.** **Documents › On this device** and **Downloads** list what is kept, with Remove and Remove all; opened with no network or away from home, Documents shows the way to them. **Open in…** hands the file to another app on the phone.
 - **Encrypted libraries too, behind a PIN.** A copy from an encrypted library is sealed on the phone with a PIN you choose: its title is hidden until the PIN is given, the PIN is remembered for 15 minutes, and five wrong PINs in a row delete the sealed copies. It needs the app's HTTPS address.
@@ -51,12 +57,6 @@ Beta means your data is looked after: the database migrates itself forward on ev
 - **New films and episodes turn up by themselves.** Until now the video app read a library's folder only when the library was added or someone pressed **Rescan**, so whatever was copied in later stayed out of sight. **Infrastructure › Scheduled jobs** now has **Scan video libraries**, on and nightly to start with, at a quiet hour of its own. Posters and details, and the episodes **Keep ready** should prepare, follow each scan.
 - **The video app's daily tidy runs at a time you choose.** **Tidy the video app** (04:15 to start with) forgets old events, libraries detached for over 30 days and records of files that are gone, and removes kept video past its **Retention**. Before, it ran at whatever hour the container started. It needs Video engine 0.43.0; an older engine keeps tidying on its own, and the job says to update it.
 - **Scheduled jobs can show one application's jobs.** An **Application** menu narrows the list, and every application's Overview now opens Scheduled jobs that way, beside Activity, Tasks and Logs.
-
-### 2026.12.12 — 4.107.0 Photos of paper go from Gallery to Documents
-- Receipts, letters and passports photographed with the phone no longer have to stay among your photos. Select them in Gallery and choose **Documents**: they arrive in Documents › **To file**, where you give them a library, a title and a category as you would a scan.
-- With several photos selected, the window asks what they become: **one document** with a page per photo, in the order you selected them (a contract's pages), or **a document for each photo** (a pile of receipts). One PDF can be given a name; otherwise it takes the first photo's. Pages are turned upright, including any turn made in Gallery, and iPhone HEIC photos work too.
-- The photos then move to Gallery's **Recycle Bin**, so they leave the timeline but can be restored, and phone backup does not send them again. A photo the app may not delete, in an external library or a locked folder, stays in Gallery and To file gets a copy; the message afterwards says how many. Nothing leaves Gallery until every paper is in To file.
-- The button is offered to the people who sort scans, on the home network, once an administrator has set up the scanner's folder. The window says that everyone who sorts scans sees what waits in To file.
   </Changes>
 
   <Category>MediaApp:Books MediaServer:Books MediaApp:Other</Category>
