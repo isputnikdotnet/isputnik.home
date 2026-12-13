@@ -310,6 +310,12 @@ there with no network.
 - The copy keeps the file and a picture of each page (up to 30), drawn by the
   isputnik.faces container. Without it, the copy keeps only the file, and
   **Open in…** hands it to another app on the phone.
+- **A whole category or tag, for a trip.** Filter Documents to one category or
+  one tag and choose **Keep offline** in the toolbar: everything in it is saved,
+  and from then on what is added to it at home is saved the next time the phone
+  is home, and what leaves it goes (up to 100 documents). A document you kept on
+  its own keeps its own date. To keep a few documents, **Select** them and
+  choose **Keep offline**.
 - **Documents › On this device** (the phone icon in the toolbar) and
   **Downloads** list what is kept, with **Remove** and **Remove all**. Opened with
   no network or away from home, Documents shows the way to them.
@@ -317,7 +323,9 @@ there with no network.
   you choose the first time: 4 to 12 digits, asked for when you open sealed
   copies and remembered for 15 minutes. Five wrong PINs in a row delete the
   sealed copies. Forgotten PINs cannot be recovered: remove the copies and keep
-  them again at home. Sealing needs the app's HTTPS address.
+  them again at home. Sealing needs the app's HTTPS address. A kept category's
+  documents from an encrypted library wait for the PIN: **Unlock** on On this
+  device saves them.
 - A copy goes by itself the day after its date, when you **sign out**, and,
   next time the phone is home, when the document was deleted or you may no
   longer download it. A document changed at home since says *Changed since

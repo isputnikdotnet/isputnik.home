@@ -11,6 +11,7 @@ import photosArt from "../assets/library/photos.webp";
 import videoArt from "../assets/library/video.webp";
 import { gamesWaiting, useGamesSummary } from "../features/games/useGamesSummary";
 import { VIDEO_API } from "../features/video/types";
+import { listStoredCopies } from "../offline/document-store";
 import { controlHref, followRoute } from "../router";
 import { Button } from "../shared/Button";
 import { SessionContext } from "./SessionContext";
@@ -52,6 +53,17 @@ function loadOwnCounts(): Promise<Counts> {
   return ownCounts;
 }
 
+/** Documents kept on this device: how many, and until when the last one stays
+ *  (null: one of them stays until removed). Read from the device itself, so it
+ *  is there away from home too, where the library is not. */
+interface KeptOnDevice { count: number; until: string | null }
+
+async function loadKept(): Promise<KeptOnDevice> {
+  const copies = await listStoredCopies().catch(() => []);
+  const until = copies.some((copy) => copy.keepUntil === null) ? null : copies.reduce<string | null>((last, copy) => (last === null || copy.keepUntil! > last ? copy.keepUntil : last), null);
+  return { count: copies.length, until };
+}
+
 function loadVideoCount(): Promise<number | undefined> {
   const titles = (kind: "movies" | "shows") => api<{ total: number }>(`${VIDEO_API}/${kind}?pageSize=1`).then((page) => page.total).catch(() => undefined);
   videoCount ??= Promise.all([titles("movies"), titles("shows")])
@@ -64,28 +76,32 @@ function loadVideoCount(): Promise<number | undefined> {
 export function useDocumentsReachable(): boolean {
   const sections = useSections();
   const [known, setKnown] = useState<Counts>({});
+  const [kept, setKept] = useState(0);
   useEffect(() => {
     let live = true;
     void loadOwnCounts().then((own) => { if (live) setKnown(own); });
+    void loadKept().then((found) => { if (live) setKept(found.count); });
     return () => { live = false; };
   }, []);
-  return sections.documents && (known.documents != null || known.documentsLocked === true);
+  return sections.documents && (known.documents != null || known.documentsLocked === true || kept > 0);
 }
 
 // The digital libraries this person has, with their pictures and counts. Sections
 // switched off, and apps not set up here, are simply not among them.
 function useLibraryCards(): LibraryCard[] {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const sections = useSections();
   const videoAvailable = useVideoAvailable();
   const gamesAvailable = useGamesAvailable();
   const waiting = gamesWaiting(useGamesSummary());
   const [known, setKnown] = useState<Counts>({});
+  const [kept, setKept] = useState<KeptOnDevice>({ count: 0, until: null });
   const videoOn = videoAvailable && sections.video;
 
   useEffect(() => {
     let live = true;
     void loadOwnCounts().then((own) => { if (live) setKnown((current) => ({ ...current, ...own })); });
+    void loadKept().then((found) => { if (live) setKept(found); });
     if (videoOn) void loadVideoCount().then((video) => { if (live) setKnown((current) => ({ ...current, video })); });
     return () => { live = false; };
   }, [videoOn]);
@@ -99,16 +115,31 @@ function useLibraryCards(): LibraryCard[] {
     // Only where the server says there is a document library to open from here.
     // Locked, the card stays for whoever has one, and says so: the page it opens
     // explains, where a missing card would only look like missing papers.
-    sections.documents && (known.documents != null || known.documentsLocked === true) && {
+    // Away from home the library is absent, but what is kept on this device is
+    // there: the card stays and opens it (offline documents, O3).
+    sections.documents && (known.documents != null || known.documentsLocked === true || kept.count > 0) && {
       key: "documents", label: t("nav.documents"),
-      sub: known.documents != null ? t("orbit.documentsCount", { count: known.documents }) : t("orbit.documentsLocked"),
+      sub: [
+        known.documents != null ? t("orbit.documentsCount", { count: known.documents }) : known.documentsLocked === true ? t("orbit.documentsLocked") : null,
+        kept.count > 0 ? keptLine(kept) : null
+      ].filter(Boolean).join(" · "),
       // Papers that expire soon or have expired (lifecycle L1), counted by the server.
-      href: "/documents", art: documentsArt, icon: FileText, external: false, badge: known.documentsDue ?? 0
+      href: known.documents == null && known.documentsLocked !== true ? KEPT_DOCUMENTS_HREF : "/documents",
+      art: documentsArt, icon: FileText, external: false, badge: known.documentsDue ?? 0
     },
     gamesAvailable && sections.games && { key: "games", label: t("nav.games"), sub: t("orbit.gamesSub"), href: "/games/", art: gamesArt, icon: Gamepad2, external: true, badge: waiting }
   ];
   return cards.filter((card): card is LibraryCard => Boolean(card));
+
+  function keptLine(found: KeptOnDevice): string {
+    if (found.until === null) return t("orbit.documentsKept", { count: found.count });
+    const [year, month, day] = found.until.split("-").map(Number);
+    return t("orbit.documentsKeptUntil", { count: found.count, date: new Date(year, month - 1, day).toLocaleDateString(i18n.language, { day: "numeric", month: "long" }) });
+  }
 }
+
+/** Where kept documents are listed (features/documents/KeptDocuments.tsx KEPT_HREF). */
+const KEPT_DOCUMENTS_HREF = "/documents/on-this-device";
 
 /** What Media says when it has nothing to open. Since Documents counts as a section
  *  on its own (owner, 2026-12-03), a household that keeps only papers has nothing

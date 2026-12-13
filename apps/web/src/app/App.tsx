@@ -7,7 +7,7 @@ import { flushProgressQueue } from "../offline/progress";
 import { flushQuoteQueue } from "../offline/quotes";
 import { flushBookmarkQueue } from "../offline/bookmarks";
 import { videoDownloads, wakeVideoDownloads } from "../offline/video";
-import { checkCopiesWithHome, deleteAllCopies, purgeExpiredCopies } from "../offline/documents";
+import { deleteAllCopies, lookAfterCopies } from "../offline/documents";
 import { clearPrivateRuntimeCaches } from "../pwa/cache";
 import { AppLoading, Shell } from "./Shell";
 import { SessionContext, type Session } from "./SessionContext";
@@ -248,7 +248,7 @@ export function App() {
     // Kept documents: past their date they go; at home, home says which may stay.
     const flush = (event?: Event) => {
       void flushProgressQueue(); void flushQuoteQueue(); void flushBookmarkQueue(); void wakeVideoDownloads();
-      void purgeExpiredCopies().then(() => checkCopiesWithHome(event?.type === "online")).catch(() => undefined);
+      void lookAfterCopies(event?.type === "online").catch(() => undefined);
     };
     flush();
     // A phone that was locked dropped its downloads' connections with the screen.

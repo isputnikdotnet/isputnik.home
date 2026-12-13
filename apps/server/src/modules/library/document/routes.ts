@@ -1031,7 +1031,7 @@ export async function documentRoutesPlugin(app: FastifyInstance) {
     // A library filter can only narrow what the person may open, never widen it.
     const wanted = (filters.libraries ?? []).length > 0 ? allowed.filter((id) => filters.libraries!.includes(id)) : allowed;
     if (wanted.length === 0) {
-      return reply.send({ documents: [], total: 0, facets, locked, outside });
+      return reply.send({ documents: [], total: 0, facets, locked, outside, keepOffline: offlineCopiesOn() });
     }
     const wantedCategories = filters.categories ?? [];
     const wantedTags = [...new Set((filters.tags ?? []).map(normalizeText).filter(Boolean))];
@@ -1125,7 +1125,9 @@ export async function documentRoutesPlugin(app: FastifyInstance) {
       // How many of this person's deletable documents wait in the recycle bin.
       binned: binCount(allowed.filter((id) => libraryCapabilities({ id }, user.id, user.role).canDelete)),
       locked,
-      outside
+      outside,
+      // Whether a category, tag or selection may be kept on a device (O3).
+      keepOffline: offlineCopiesOn()
     });
   });
 

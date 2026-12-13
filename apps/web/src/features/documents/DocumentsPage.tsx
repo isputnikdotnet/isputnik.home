@@ -22,7 +22,7 @@ import { TagDocuments, tagSummary, type TagOutcome } from "./TagDocuments";
 import { moveSummary } from "./moveSummary";
 import { BIN_HREF, SENSITIVE_KINDS, TO_FILE_HREF, documentHref, type DocumentCatalog, type DocumentFilters, type DocumentItem, type DocumentLibrary, type DocumentSort, type DocumentTray } from "./types";
 import { DocumentCategoryIcon } from "../audiobooks/categoryIcons";
-import { KEPT_HREF } from "./KeptDocuments";
+import { KEPT_HREF, KeepManyDialog, KeptSummaryLine, type KeepTarget, type KeptSummary } from "./KeptDocuments";
 import { listStoredCopies } from "../../offline/document-store";
 import "../../styles/documents.css";
 
@@ -80,7 +80,9 @@ export function DocumentsPage() {
   // Copies kept on this device: a way to them from here, and the way in when
   // away from home, where no document library answers.
   const [keptCount, setKeptCount] = useState(0);
-  useEffect(() => { void listStoredCopies().then((copies) => setKeptCount(copies.length)); }, []);
+  const [keeping, setKeeping] = useState<KeepTarget | null>(null);
+  const [keptSummary, setKeptSummary] = useState<KeptSummary | null>(null);
+  useEffect(() => { void listStoredCopies().then((copies) => setKeptCount(copies.length)); }, [keptSummary]);
   // A document opens on a page of its own, so the list remembers how it was
   // being looked at (this tab only) for when the reader comes back.
   const [kept] = useState(readListState);
@@ -190,6 +192,16 @@ export function DocumentsPage() {
   const documents = data?.documents ?? [];
   const filtered = query !== "" || Object.values(filters).some((list) => list.length > 0);
   const more = data ? data.total - documents.length : 0;
+  // Filtered to one category or one tag and nothing else: that can be kept on
+  // this device, and kept up to date with home (O3).
+  const onlyFilter = Object.entries(filters).filter(([, list]) => list.length > 0);
+  const keepableGroup: KeepTarget | null = !data?.keepOffline || query !== "" || onlyFilter.length !== 1 || onlyFilter[0][1].length !== 1
+    ? null
+    : onlyFilter[0][0] === "categories" && filters.categories[0] !== "none" && labels.categories[filters.categories[0]]
+      ? { group: { category: filters.categories[0] }, name: labels.categories[filters.categories[0]] }
+      : onlyFilter[0][0] === "tags"
+        ? { group: { tag: filters.tags[0] }, name: filters.tags[0] }
+        : null;
 
   return (
     <DashboardShell active="documents">
@@ -214,6 +226,16 @@ export function DocumentsPage() {
                   <Tags size={16} aria-hidden="true" />
                   <span className="toolbar-label">{t("documents.bulkTags.button")}</span>
                 </Button>
+                {data?.keepOffline && (
+                  <Button
+                    variant="toolbar"
+                    disabled={selected.size === 0}
+                    onClick={() => setKeeping({ docs: documents.filter((item) => selected.has(item.id)).map((item) => ({ id: item.id, encrypted: item.encrypted })) })}
+                  >
+                    <Smartphone size={16} aria-hidden="true" />
+                    <span className="toolbar-label">{t("documents.offline.keep")}</span>
+                  </Button>
+                )}
                 <Button variant="toolbar" onClick={() => setMoving(true)} disabled={selected.size === 0}>
                   <FolderInput size={16} aria-hidden="true" />
                   <span className="toolbar-label">{t("documents.move.button")}</span>
@@ -264,6 +286,12 @@ export function DocumentsPage() {
                   { value: "expires", label: t("documents.sort.expires") }
                 ]}
               />
+              {keepableGroup && (
+                <Button variant="toolbar" onClick={() => { setKeptSummary(null); setKeeping(keepableGroup); }}>
+                  <Smartphone size={16} aria-hidden="true" />
+                  <span className="toolbar-label">{t("documents.offline.keep")}</span>
+                </Button>
+              )}
               {keptCount > 0 && (
                 <a className="library-toolbar-button" href={KEPT_HREF} onClick={(event) => followRoute(event, KEPT_HREF)} title={t("documents.offline.onDeviceCount", { count: keptCount })}>
                   <Smartphone size={16} aria-hidden="true" />
@@ -292,7 +320,7 @@ export function DocumentsPage() {
               )}
               {/* Somewhere to move to: a second library this person may add to. */}
               {uploadable.length > 0 && (
-                <Button variant="toolbar" onClick={() => { setNotice(""); setMoved(null); setTagged(null); setDeleted(null); setSelected(new Set()); }}>
+                <Button variant="toolbar" onClick={() => { setNotice(""); setMoved(null); setTagged(null); setDeleted(null); setKeptSummary(null); setSelected(new Set()); }}>
                   <CheckSquare size={16} aria-hidden="true" />
                   <span className="toolbar-label">{t("documents.select")}</span>
                 </Button>
@@ -353,6 +381,15 @@ export function DocumentsPage() {
           </MessageBox>
         )}
         {notice && <MessageBox tone="success" title={t("documents.upload.doneTitle")}>{notice}</MessageBox>}
+        {keptSummary && (
+          <MessageBox
+            tone={keptSummary.failed + keptSummary.waiting > 0 ? "warning" : "success"}
+            title={t("documents.offline.many.doneTitle")}
+            action={<a className="secondary-button compact-button" href={KEPT_HREF} onClick={(event) => followRoute(event, KEPT_HREF)}>{t("documents.offline.openThem")}</a>}
+          >
+            <KeptSummaryLine summary={keptSummary} />
+          </MessageBox>
+        )}
         {moved && (
           <MessageBox tone={moved.failed + moved.forbidden > 0 ? "warning" : "success"} title={t("documents.move.doneTitle")}>{moveSummary(t, moved)}</MessageBox>
         )}
@@ -450,6 +487,13 @@ export function DocumentsPage() {
           ids={documents.filter((item) => selected.has(item.id)).map((item) => item.id)}
           onClose={() => setDeleting(false)}
           onDeleted={(outcome) => { setDeleting(false); setSelected(null); setDeleted(outcome); setRevision((n) => n + 1); }}
+        />
+      )}
+      {keeping && (
+        <KeepManyDialog
+          target={keeping}
+          onClose={() => setKeeping(null)}
+          onDone={(summary) => { setKeeping(null); if ("docs" in keeping) setSelected(null); setKeptSummary(summary); }}
         />
       )}
       {tagging && selected && (

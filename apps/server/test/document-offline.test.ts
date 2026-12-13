@@ -12,6 +12,8 @@ import { db } from "../src/db.js";
 import { documentPlugin } from "../src/modules/library/document/index.js";
 import { enqueueDocumentScan, processDocumentScanQueue } from "../src/modules/library/document/scanner.js";
 import { NoDocumentEngineError, setDocumentEngine, type DocumentEngine } from "../src/modules/library/document/text/engine-client.js";
+import { setDocumentCategory } from "../src/modules/library/document/categories.js";
+import { setDocumentTags } from "../src/modules/library/document/tags.js";
 import { bootApp, type BootedApp } from "./helpers/boot.js";
 import { grant, makeLibrary, makeUser, resetDb } from "./helpers/seed.js";
 
@@ -143,6 +145,35 @@ describe("pictures of the pages", () => {
     const res = await as("mum", "GET", `/api/library/documents/${idOf("Visa.pdf")}/offline/pictures`);
     expect(res.statusCode).toBe(503);
     expect(res.json()).toMatchObject({ code: "documents.no_pictures" });
+  });
+});
+
+describe("a category or tag kept on a phone", () => {
+  beforeEach(() => {
+    db.prepare("DELETE FROM document_categories").run();
+    db.prepare("INSERT INTO document_categories (id, key, name) VALUES ('travel', 'travel', 'Travel')").run();
+    setDocumentCategory(idOf("Visa.pdf"), "travel");
+    setDocumentTags(idOf("Ticket.jpg"), ["Italy 2026"]);
+  });
+
+  it("lists what it holds now, by id and date, for someone who may download", async () => {
+    const category = await as("mum", "POST", "/api/library/documents/offline/group", { category: "travel" });
+    expect(category.statusCode).toBe(200);
+    expect(category.json()).toEqual({ name: "Travel", documents: [{ id: idOf("Visa.pdf"), updatedAt: expect.anything(), encrypted: false }], more: false });
+    const tag = await as("mum", "POST", "/api/library/documents/offline/group", { tag: "italy 2026" });
+    expect(tag.json()).toMatchObject({ name: "Italy 2026", documents: [{ id: idOf("Ticket.jpg") }] });
+    // Someone who may only look at the library keeps nothing.
+    expect((await as("dad", "POST", "/api/library/documents/offline/group", { category: "travel" })).json()).toMatchObject({ documents: [] });
+  });
+
+  it("refuses from outside, so the phone keeps what it has; and when switched off", async () => {
+    const away = await as("mum", "POST", "/api/library/documents/offline/group", { category: "travel" }, OUTSIDE);
+    expect(away.statusCode).toBe(409);
+    expect(away.json()).toMatchObject({ code: "documents.away" });
+    expect((await as("mum", "POST", "/api/library/documents/offline/group", { category: "nope" })).statusCode).toBe(404);
+    expect((await as("mum", "POST", "/api/library/documents/offline/group", { category: "travel", tag: "x" })).statusCode).toBe(400);
+    await as("admin", "PUT", "/api/library/document-offline/settings", { on: false });
+    expect((await as("mum", "POST", "/api/library/documents/offline/group", { category: "travel" })).statusCode).toBe(403);
   });
 });
 

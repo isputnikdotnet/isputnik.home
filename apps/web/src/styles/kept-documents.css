@@ -35,3 +35,7 @@
   margin: 0; padding: 16px; overflow-x: auto; white-space: pre-wrap; overflow-wrap: anywhere;
   border: 1px solid var(--line); border-radius: 10px; background: var(--surface-raised, var(--surface)); color: var(--ink);
 }
+
+/* A kept category or tag: not a document to open, so no hover. */
+.kept-documents-row.is-group .kept-documents-open { cursor: default; }
+.kept-documents-row.is-group .kept-documents-open:hover { background: transparent; }

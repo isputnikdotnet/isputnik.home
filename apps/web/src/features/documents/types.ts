@@ -148,6 +148,8 @@ export interface DocumentCatalog {
   locked?: boolean;
   /** Opened from outside the home network: some of this person's libraries answer only at home. */
   outside?: boolean;
+  /** Documents may be kept on a device (the feature is on). */
+  keepOffline?: boolean;
   facets: {
     libraries: { id: string; name: string; count: number }[];
     formats: { id: string; count: number }[];

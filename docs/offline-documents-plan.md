@@ -1,6 +1,6 @@
 # Documents on the phone, offline — plan
 
-*2026-12-13. Status: O1 and O2 built (not released); O3 and the real-phone check left. Decisions below.*
+*2026-12-13. Status: O1 and O2 released in 4.111.0; O3 built (not released); the real-phone check left. Decisions below.*
 
 ## Decisions (owner, 2026-12-13)
 
@@ -136,6 +136,27 @@ O1 and O2 together, in home and isputnik.faces. Where it differs from the plan:
   precached with the shell). PBKDF2-SHA-256 310 000 rounds, AES-GCM.
 - **Not yet done:** the half-day check on real phones (below). Tested in Node and
   a desktop browser only.
+
+## O3 built 2026-12-13 (not released)
+
+- **Keep offline** in the Documents toolbar when the list is filtered to exactly
+  one category or one tag; also in the selection bar, for the documents ticked
+  (each kept on its own, no following).
+- A kept category or tag is a row on the device (`documentFollows`, offline DB
+  version 7) with its name readable, so the list shows it while sealed copies are
+  locked. Its copies carry `follow`; a document already kept on its own is left
+  alone, with its own date.
+- Brought up to date when the app wakes at home (with the copies check, at most
+  every 5 minutes, or when the network comes back) through
+  `POST /api/library/documents/offline/group`: ids, dates and "encrypted" only,
+  at most 100 (`more` then stops anything being let go). It answers 409 from
+  outside, so a device away never mistakes "nothing here" for "nothing left".
+  A category deleted at home (404) lets go of its copies.
+- Documents from encrypted libraries wait for the PIN (counted on the row);
+  **Unlock** on On this device saves them. In the background they are saved only
+  while the PIN is remembered.
+- Home's Documents card says *3 on this device, until 20 December*, and stays
+  away from home, opening On this device.
 
 ## Phase O2 — copies from encrypted libraries, behind a PIN
 

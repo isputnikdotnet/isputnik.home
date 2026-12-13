@@ -319,7 +319,11 @@
     "documentsLocked": "Locked",
     "mediaEmpty": "Nothing to open here yet.",
     "mediaEmptyAdmin": "Set up an application",
-    "mediaEmptyMember": "An administrator can share a library with you."
+    "mediaEmptyMember": "An administrator can share a library with you.",
+    "documentsKept_one": "{{count}} on this device",
+    "documentsKept_other": "{{count}} on this device",
+    "documentsKeptUntil_one": "{{count}} on this device, until {{date}}",
+    "documentsKeptUntil_other": "{{count}} on this device, until {{date}}"
   },
   "home": {
     "welcome": "Welcome back, {{name}}",
@@ -2170,7 +2174,17 @@
         "removeAllTitle": "Remove every document kept on this device?",
         "removeAllBody": "The copies on this device are deleted, with the PIN. The documents at home are not affected.",
         "removeAllConfirm": "Remove all documents",
-        "removeAria": "Remove {{title}} from this device"
+        "removeAria": "Remove {{title}} from this device",
+        "groups": "Categories and tags kept on this device",
+        "category": "Category",
+        "tag": "Tag",
+        "groupCount_one": "{{count}} document",
+        "groupCount_other": "{{count}} documents",
+        "groupWaiting_one": "{{count}} waits for your PIN",
+        "groupWaiting_other": "{{count}} wait for your PIN",
+        "groupMore": "only the first 100",
+        "stop": "Stop keeping",
+        "stopAria": "Stop keeping {{name}} on this device"
       },
       "viewer": {
         "openIn": "Open in…",
@@ -2200,6 +2214,26 @@
         "wiped": "Too many wrong PINs: the sealed copies were deleted. Keep them again at home, with a new PIN.",
         "failed": "The PIN could not be checked on this device.",
         "problemTitle": "Unable to open"
+      },
+      "many": {
+        "title_one": "Keep {{count}} document on this device?",
+        "title_other": "Keep {{count}} documents on this device?",
+        "body": "Each is saved on this device, so it opens with no network, even away from home. Copies from encrypted libraries are sealed with your PIN. Each copy is recorded in Activity.",
+        "followBody": "Everything in it is saved on this device and opens with no network, even away from home. From then on, what is added to it at home is saved the next time this device is home, and what leaves it goes. Copies from encrypted libraries are sealed with your PIN. Each copy is recorded in Activity.",
+        "goneOn": "The copies are deleted from this device after {{date}}.",
+        "followGoneOn": "It is kept until {{date}}; then its copies are deleted from this device.",
+        "saving": "Saving {{done}} of {{of}}…",
+        "asking": "Saving…",
+        "away": "Documents answer only at home: keep them while this device is on the home network.",
+        "doneTitle": "Kept on this device",
+        "saved_one": "{{count}} document saved on this device.",
+        "saved_other": "{{count}} documents saved on this device.",
+        "followSaved_one": "{{count}} document saved; what is added at home follows.",
+        "followSaved_other": "{{count}} documents saved; what is added at home follows.",
+        "waiting_one": "{{count}} from an encrypted library waits for your PIN: Unlock on On this device.",
+        "waiting_other": "{{count}} from encrypted libraries wait for your PIN: Unlock on On this device.",
+        "failed_one": "{{count}} could not be saved.",
+        "failed_other": "{{count}} could not be saved."
       }
     }
   },

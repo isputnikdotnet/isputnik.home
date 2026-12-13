@@ -39,6 +39,9 @@ export interface StoredDocumentCopy {
   updatedAt: string | null;
   /** Home said it changed after this copy was made. */
   changed: boolean;
+  /** The kept category or tag that brought it (StoredDocumentFollow.key), or
+   *  absent for a document kept on its own. That one also lets it go. */
+  follow?: string | null;
   /** Bytes kept on the phone. */
   bytes: number;
   /** Plain for a copy that is not sealed; null when sealed. */
@@ -64,6 +67,28 @@ export interface StoredDocumentPin {
   /** Wrong PINs in a row; at MAX_PIN_ATTEMPTS the sealed copies are deleted. */
   attempts: number;
 }
+
+/** A category or tag kept on this phone (O3): what is in it at home is kept
+ *  here, brought up to date each time the phone is home, until keepUntil. Its
+ *  name stays readable (it says only "Travel"), so the phone can list it locked. */
+export interface StoredDocumentFollow {
+  /** `category:<id>` or `tag:<name>`. */
+  key: string;
+  group: DocumentGroup;
+  name: string;
+  keepUntil: string | null;
+  savedAt: string;
+  /** When home last said what it holds. */
+  syncedAt: string | null;
+  /** Documents from encrypted libraries waiting for the PIN to be saved. */
+  waiting: number;
+  /** Home holds more than a phone keeps of one category or tag. */
+  more: boolean;
+}
+
+export type DocumentGroup = { category: string } | { tag: string };
+
+export const followKey = (group: DocumentGroup) => ("category" in group ? `category:${group.category}` : `tag:${group.tag.toLocaleLowerCase()}`);
 
 /** A copy as shown, once opened: plain meta, or null while sealed and locked. */
 export interface DocumentCopy extends StoredDocumentCopy {
@@ -196,6 +221,32 @@ export async function markChanged(ids: string[]): Promise<void> {
     if (copy && !copy.changed) await tx.store.put({ ...copy, changed: true });
   }
   await tx.done;
+}
+
+export async function listFollows(): Promise<StoredDocumentFollow[]> {
+  const handle = openOfflineDb();
+  if (!handle) return [];
+  try {
+    return (await (await handle).getAll("documentFollows")).sort((a, b) => a.name.localeCompare(b.name));
+  } catch {
+    return [];
+  }
+}
+
+export async function putFollow(follow: StoredDocumentFollow): Promise<void> {
+  const handle = openOfflineDb();
+  if (!handle) throw new Error("signed out");
+  await (await handle).put("documentFollows", follow);
+}
+
+/** Forgets a kept category or tag, and the copies it brought. */
+export async function deleteFollows(keys: string[]): Promise<void> {
+  const handle = openOfflineDb();
+  if (!handle || keys.length === 0) return;
+  const wanted = new Set(keys);
+  await deleteCopies((await listStoredCopies()).filter((copy) => copy.follow && wanted.has(copy.follow)).map((copy) => copy.id));
+  const database = await handle;
+  for (const key of keys) await database.delete("documentFollows", key);
 }
 
 /** Keeps a copy longer, or for good (null). */

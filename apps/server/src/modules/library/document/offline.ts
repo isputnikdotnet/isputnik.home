@@ -1,4 +1,4 @@
-// Documents kept on a phone (docs/offline-documents-plan.md, O1 + O2).
+// Documents kept on a phone (docs/offline-documents-plan.md, O1 + O2 + O3).
 //
 // A document library answers only on the home network (R2). A copy taken here,
 // by someone who may download the document, is the one way to have it abroad:
@@ -25,6 +25,9 @@ import { DocumentsLockedError, documentsLocked, openSealedDocument } from "./sea
 import { SealedFileError } from "./sealed/format.js";
 import { formatById } from "./formats.js";
 import { sensitiveByIds } from "./sensitive.js";
+import { NOT_ARCHIVED } from "./lifecycle.js";
+import { documentTagName } from "./tags.js";
+import { normalizeText } from "../shared/tagging.js";
 import { OFFLINE_SETTING, offlineCopiesOn, setOfflineCopies } from "./offline-setting.js";
 import { DocumentEngineError, MAX_DOCUMENT_BYTES, NoDocumentEngineError, PICTURE_PAGES_PER_REQUEST, documentEngine } from "./text/engine-client.js";
 
@@ -34,6 +37,8 @@ export const MAX_OFFLINE_PAGES = 30;
 const PICTURE_SIDE = 2000;
 /** Copies a phone may ask about in one go. */
 const MAX_CHECK = 500;
+/** Documents one followed category or tag keeps on a phone (O3). */
+export const MAX_GROUP_DOCUMENTS = 100;
 
 type Row = DocumentRow & { source_path: string };
 
@@ -90,6 +95,10 @@ const keepSchema = z.object({
   keepUntil: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().default(null)
 });
 const picturesQuery = z.object({ from: z.coerce.number().int().min(1).max(MAX_OFFLINE_PAGES).default(1) });
+const groupSchema = z.union([
+  z.object({ category: z.string().trim().min(1).max(64) }).strict(),
+  z.object({ tag: z.string().trim().min(1).max(100) }).strict()
+]);
 const checkSchema = z.object({
   copies: z.array(z.object({ id: z.string().min(1).max(64), updatedAt: z.string().max(40).nullable() })).max(MAX_CHECK)
 });
@@ -212,6 +221,51 @@ export async function documentOfflineRoutesPlugin(app: FastifyInstance) {
       if (err instanceof DocumentEngineError) return reply.code(422).send({ error: err.message });
       throw err;
     }
+  });
+
+  // What a category or tag kept on a phone holds now (O3): the phone saves what
+  // it lacks, one document at a time through the door above, and lets go of what
+  // has left. Asked only at home, where a document library answers: from outside
+  // the answer would be empty and the phone would let go of everything. Lists
+  // ids and dates only, and with encrypted libraries locked too, so a locked
+  // library's documents are not mistaken for gone.
+  app.post("/api/library/documents/offline/group", { preHandler: guarded }, async (request, reply) => {
+    const parsed = parseBody(groupSchema, request.body);
+    if (parsed.error) return reply.code(400).send({ error: "Send a category or a tag.", details: parsed.error });
+    if (!offlineCopiesOn()) return reply.code(403).send({ error: "Keeping documents on phones is turned off.", code: "documents.offline_off" });
+    if (where(request) === "outside") return reply.code(409).send({ error: "Documents answer only on the home network.", code: "documents.away" });
+    const user = request.user!;
+    const allowed = [...ignoringLibraryHiders(() => accessibleLibraryIds(user.id, user.role, "document"))]
+      .filter((libraryId) => ignoringLibraryHiders(() => libraryCapabilities({ id: libraryId }, user.id, user.role).canDownload));
+    let name: string | null;
+    let match: string;
+    let value: string;
+    if ("category" in parsed.data) {
+      value = parsed.data.category;
+      name = (db.prepare("SELECT name FROM document_categories WHERE id = ?").get(value) as { name: string } | undefined)?.name ?? null;
+      match = "EXISTS (SELECT 1 FROM document_item_category WHERE document_item_category.item_id = library_items.id AND document_item_category.category_id = ?)";
+    } else {
+      value = normalizeText(parsed.data.tag);
+      name = documentTagName(value) ?? parsed.data.tag;
+      match = "EXISTS (SELECT 1 FROM document_tags WHERE document_tags.item_id = library_items.id AND document_tags.key = ?)";
+    }
+    if (name === null) return reply.code(404).send({ error: "Category not found" });
+    if (allowed.length === 0) return reply.send({ name, documents: [], more: false });
+    const rows = db.prepare(`
+      SELECT library_items.id, library_items.updated_at, document_library_keys.library_id AS encrypted_library
+      FROM library_items
+      JOIN document_items ON document_items.item_id = library_items.id AND document_items.status = 'available'
+      LEFT JOIN document_library_keys ON document_library_keys.library_id = library_items.library_id
+      WHERE library_items.deleted_at IS NULL AND ${NOT_ARCHIVED}
+        AND library_items.library_id IN (SELECT value FROM json_each(?)) AND ${match}
+      ORDER BY COALESCE(document_items.document_date, library_items.discovered_at) DESC, library_items.id
+      LIMIT ?
+    `).all(JSON.stringify(allowed), value, MAX_GROUP_DOCUMENTS + 1) as { id: string; updated_at: string | null; encrypted_library: string | null }[];
+    return reply.send({
+      name,
+      documents: rows.slice(0, MAX_GROUP_DOCUMENTS).map((row) => ({ id: row.id, updatedAt: row.updated_at, encrypted: row.encrypted_library !== null })),
+      more: rows.length > MAX_GROUP_DOCUMENTS
+    });
   });
 
   // Which of a phone's copies it may still keep. Asked from anywhere and while

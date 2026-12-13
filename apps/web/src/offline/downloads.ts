@@ -2,7 +2,7 @@ import { openDB, type DBSchema, type IDBPDatabase } from "idb";
 import type { PublicUser } from "../api";
 import type { AudiobookBookDetail } from "../features/audiobooks/types";
 import type { StoredVideoDownload, StoredVideoPart } from "./video-store";
-import type { StoredDocumentCopy, StoredDocumentPart, StoredDocumentPin } from "./document-store";
+import type { StoredDocumentCopy, StoredDocumentPart, StoredDocumentPin, StoredDocumentFollow } from "./document-store";
 import i18n from "../i18n";
 import { foliateFileInfo } from "../shared/utils";
 
@@ -154,6 +154,7 @@ interface OfflineDB extends DBSchema {
   documentCopies: { key: string; value: StoredDocumentCopy };
   documentParts: { key: string; value: StoredDocumentPart; indexes: { id: string } };
   documentPin: { key: string; value: StoredDocumentPin };
+  documentFollows: { key: string; value: StoredDocumentFollow };
 }
 
 function dbName(userId: string) {
@@ -168,7 +169,7 @@ function db(): Promise<IDBPDatabase<OfflineDB>> | null {
   if (cached?.userId !== userId) {
     cached = {
       userId,
-      db: openDB<OfflineDB>(dbName(userId), 6, {
+      db: openDB<OfflineDB>(dbName(userId), 7, {
         upgrade(database, oldVersion) {
           if (oldVersion < 1) {
             database.createObjectStore("downloads", { keyPath: "bookId" });
@@ -198,6 +199,9 @@ function db(): Promise<IDBPDatabase<OfflineDB>> | null {
             const parts = database.createObjectStore("documentParts", { keyPath: "key" });
             parts.createIndex("id", "id");
             database.createObjectStore("documentPin", { keyPath: "key" });
+          }
+          if (oldVersion < 7) {
+            database.createObjectStore("documentFollows", { keyPath: "key" });
           }
         }
       })

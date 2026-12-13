@@ -8,7 +8,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 type Row = Record<string, unknown>;
 const stores = new Map<string, Map<string, Row>>();
-const keyPaths: Record<string, string> = { documentCopies: "id", documentParts: "key", documentPin: "key" };
+const keyPaths: Record<string, string> = { documentCopies: "id", documentParts: "key", documentPin: "key", documentFollows: "key" };
 const store = (name: string) => {
   if (!stores.has(name)) stores.set(name, new Map());
   return stores.get(name)!;
@@ -236,5 +236,95 @@ describe("how often home is asked", () => {
     expect(mockApi.mock.calls.length).toBe(before);
     await documents.checkCopiesWithHome(true);
     expect(mockApi.mock.calls.length).toBe(before + 1);
+  });
+});
+
+describe("a category or tag kept on this device", () => {
+  // Home's side, as the server answers it: what the category holds now, and each
+  // document's copy when asked for.
+  let holds: { id: string; updatedAt: string | null; encrypted: boolean }[];
+  let keptAsked: string[];
+  beforeEach(() => {
+    holds = [];
+    keptAsked = [];
+    mockApi.mockReset();
+    mockApi.mockImplementation(async (path: string) => {
+      if (path === "/api/library/documents/offline/group") return { name: "Travel", documents: holds, more: false };
+      const id = decodeURIComponent(path.split("/")[4]);
+      keptAsked.push(id);
+      const doc = holds.find((item) => item.id === id)!;
+      return {
+        copy: { id, title: `Paper ${id}`, fileName: `${id}.txt`, format: "text", mime: "text/plain", image: false, libraryName: "Papers",
+          category: "Travel", expiresOn: null, pageCount: null, sizeBytes: 1, updatedAt: doc.updatedAt, encrypted: doc.encrypted, sensitive: [] },
+        pictures: 0,
+        fileUrl: `/api/library/documents/${id}/file`
+      };
+    });
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("TEXT", { status: 200 })));
+  });
+
+  it("saves what it holds, later what is added, lets go of what left, and leaves a document kept on its own alone", async () => {
+    holds = [{ id: "a", updatedAt: "1", encrypted: false }, { id: "b", updatedAt: "1", encrypted: false }];
+    const first = await documents.followGroup({ category: "travel" }, "Travel", "2026-12-24", null);
+    expect(first).toMatchObject({ saved: 2, removed: 0, waiting: 0, away: false });
+    const copies = await storeApi.listStoredCopies();
+    expect(copies.map((copy) => [copy.id, copy.follow, copy.keepUntil]).sort()).toEqual([["a", "category:travel", "2026-12-24"], ["b", "category:travel", "2026-12-24"]]);
+
+    // At home: c added, b left, a changed; d was kept on its own and is in it too.
+    await storeApi.storeCopy(keepRow("d", false), meta("d"), blob("d"), [], null);
+    holds = [{ id: "a", updatedAt: "2", encrypted: false }, { id: "c", updatedAt: "1", encrypted: false }, { id: "d", updatedAt: "9", encrypted: false }];
+    keptAsked = [];
+    const [follow] = await storeApi.listFollows();
+    const again = await documents.syncFollow(follow, null);
+    expect(again).toMatchObject({ saved: 2, removed: 1 });
+    expect(keptAsked.sort()).toEqual(["a", "c"]);
+    expect((await storeApi.listStoredCopies()).map((copy) => copy.id).sort()).toEqual(["a", "c", "d"]);
+    vi.unstubAllGlobals();
+  });
+
+  it("keeps everything as it is when home cannot be asked", async () => {
+    holds = [{ id: "a", updatedAt: "1", encrypted: false }];
+    await documents.followGroup({ tag: "Italy" }, "Italy", null, null);
+    mockApi.mockRejectedValue(new ApiError("away", 409));
+    const [follow] = await storeApi.listFollows();
+    expect(await documents.syncFollow(follow, null)).toMatchObject({ away: true, removed: 0 });
+    expect(await storeApi.listStoredCopies()).toHaveLength(1);
+    vi.unstubAllGlobals();
+  });
+
+  it("leaves encrypted documents waiting for the PIN, and saves them sealed once it is given", async () => {
+    holds = [{ id: "plain", updatedAt: "1", encrypted: false }, { id: "vault", updatedAt: "1", encrypted: true }];
+    const result = await documents.followGroup({ category: "travel" }, "Travel", null, null);
+    expect(result).toMatchObject({ saved: 1, waiting: 1 });
+    expect(keptAsked).toEqual(["plain"]);
+    expect((await storeApi.listFollows())[0].waiting).toBe(1);
+
+    const key = await pin.choosePin("2468");
+    await documents.syncFollows(key);
+    const sealed = (await storeApi.listStoredCopies()).find((copy) => copy.id === "vault")!;
+    expect(sealed).toMatchObject({ sealed: true, follow: "category:travel", meta: null });
+    expect((await storeApi.listFollows())[0].waiting).toBe(0);
+    vi.unstubAllGlobals();
+  });
+
+  it("goes, with its copies, after its date or when stopped; a selection keeps each on its own", async () => {
+    holds = [{ id: "a", updatedAt: "1", encrypted: false }];
+    await documents.followGroup({ category: "travel" }, "Travel", "2026-12-12", null);
+    expect(await documents.purgeExpiredCopies(new Date(2026, 11, 13))).toBe(0);
+    expect(await storeApi.listFollows()).toEqual([]);
+    expect(await storeApi.listStoredCopies()).toEqual([]);
+
+    await documents.followGroup({ category: "travel" }, "Travel", null, null);
+    await documents.stopFollowing("category:travel");
+    expect(await storeApi.listStoredCopies()).toEqual([]);
+
+    holds = [{ id: "x", updatedAt: "1", encrypted: false }, { id: "y", updatedAt: "1", encrypted: true }];
+    keptAsked = [];
+    const many = await documents.keepMany(holds, "2026-12-24", null);
+    expect(many).toMatchObject({ saved: 1, failed: 0, waiting: [{ id: "y", encrypted: true }] });
+    // The sealed one was not asked for, so Activity records no copy that was not made.
+    expect(keptAsked).toEqual(["x"]);
+    expect((await storeApi.listStoredCopies())[0].follow).toBeNull();
+    vi.unstubAllGlobals();
   });
 });
