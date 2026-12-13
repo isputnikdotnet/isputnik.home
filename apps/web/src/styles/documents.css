@@ -286,6 +286,13 @@
   background: var(--surface-raised);
 }
 
+/* Read the text again, for editors, above what was read. */
+.document-view-text-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 10px;
+}
+
 .document-view-text h3 {
   margin: 18px 0 6px;
   font-size: 0.82rem;
@@ -543,6 +550,12 @@ button.document-card {
 }
 
 .document-badges li.is-action:hover:not(:has(:disabled)) {
+  border-color: var(--mint);
+  background: var(--active);
+}
+
+/* The OCR badge while the text is shown in place of the page. */
+.document-badges li.is-action.is-on {
   border-color: var(--mint);
   background: var(--active);
 }

@@ -569,15 +569,32 @@ describe("a document's correspondent, note, history and text", () => {
       .toEqual(["Opened · 3 times", "Opened", "Filed from To file"]);
   });
 
-  it("reads it again from the OCR badge, not from the ⋯ menu", async () => {
+  it("opens the text from the OCR badge, and the page again on a second click", async () => {
     render(<DocumentPage id="d1" />);
-    expect(await screen.findByRole("button", { name: "OCR: Available. Read the text again" })).toBeEnabled();
+    const badge = await screen.findByRole("button", { name: "OCR: Available. Show the text" });
+    await userEvent.click(badge);
+    expect(mockApi).toHaveBeenCalledWith("/api/library/documents/d1/text");
+    expect(mockApi).not.toHaveBeenCalledWith("/api/library/documents/d1/read-text", { method: "POST" });
+    expect(screen.getByRole("button", { name: "OCR: Available. Show the page" })).toHaveAttribute("aria-pressed", "true");
+    // Reading again is its own button, above the text, for an editor.
+    expect(within(document.querySelector(".document-view-text") as HTMLElement).getByRole("button", { name: "Read the text again" })).toBeEnabled();
+    await userEvent.click(screen.getByRole("button", { name: "OCR: Available. Show the page" }));
+    expect(document.querySelector(".document-view-text")).toBeNull();
     expect(await actions()).not.toContain("Read again");
   });
 
-  it("sends it to be read again and says so", async () => {
+  it("opens the text from the OCR badge for a reader too, with no Read again", async () => {
+    detail = { ...detail, canEdit: false };
     render(<DocumentPage id="d1" />);
-    await userEvent.click(await screen.findByRole("button", { name: /Read the text again/ }));
+    await userEvent.click(await screen.findByRole("button", { name: "OCR: Available. Show the text" }));
+    expect(document.querySelector(".document-view-text")).not.toBeNull();
+    expect(screen.queryByRole("button", { name: "Read the text again" })).toBeNull();
+  });
+
+  it("sends it to be read again from the File tab, beside Show text, and says so", async () => {
+    render(<DocumentPage id="d1" />);
+    await userEvent.click(await screen.findByRole("tab", { name: "File" }));
+    await userEvent.click(within(document.querySelector(".document-panel") as HTMLElement).getByRole("button", { name: "Read the text again" }));
     expect(mockApi).toHaveBeenCalledWith("/api/library/documents/d1/read-text", { method: "POST" });
     expect(await screen.findByText("It will be read again in the background.")).toBeInTheDocument();
     await userEvent.click(await screen.findByRole("tab", { name: "File" }));
@@ -586,8 +603,8 @@ describe("a document's correspondent, note, history and text", () => {
 
   it("shows the new reading when it is done, without a reload", async () => {
     render(<DocumentPage id="d1" />);
-    await userEvent.click(await screen.findByRole("button", { name: /Read the text again/ }));
     await userEvent.click(await screen.findByRole("tab", { name: "File" }));
+    await userEvent.click(within(document.querySelector(".document-panel") as HTMLElement).getByRole("button", { name: "Read the text again" }));
     const panel = document.querySelector(".document-panel") as HTMLElement;
     expect(await within(panel).findByText("Waiting")).toBeInTheDocument();
     // The background read finishes.

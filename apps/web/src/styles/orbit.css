@@ -548,7 +548,7 @@
 }
 
 @media (max-width: 1240px) {
-  .orbit-control-link span {
+  .orbit-control-link span:not(.admin-alert-badge) {
     display: none;
   }
 }
@@ -1209,3 +1209,23 @@
   color: var(--ink);
   background: var(--hover);
 }
+
+/* Admin alerts (docs/admin-alerts-plan.md): the count on the Control panel link,
+   red while any alert is critical; admin.css has the list. Global: the shell wears it. */
+.admin-alert-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--warning);
+  color: var(--surface);
+  font-size: 0.7rem;
+  font-weight: 700;
+  line-height: 1;
+}
+.admin-alert-badge.is-critical { background: var(--danger); }
+.orbit-control-link { position: relative; }
+.nav-dot.is-critical { background: var(--danger); }

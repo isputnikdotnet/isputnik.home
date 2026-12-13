@@ -108,7 +108,7 @@ export interface AreaDef {
 export const DASHBOARD_AREA: AreaDef = {
   key: "dashboard",
   icon: Gauge,
-  tabs: [{ section: "dashboard" }, { section: "signIns" }, { section: "signInLocations" }]
+  tabs: [{ section: "dashboard" }, { section: "alerts" }, { section: "signIns" }, { section: "signInLocations" }]
 };
 
 /** Security & Members' sections (owner, 2026-11-23): listed under the group in the

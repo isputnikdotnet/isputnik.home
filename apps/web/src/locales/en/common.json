@@ -1651,6 +1651,8 @@
     "text": {
       "show": "Show text",
       "showPage": "Show page",
+      "readAgain": "Read the text again",
+      "readingAgain": "Reading again…",
       "loading": "Loading the text…",
       "waiting": "This document has not been read yet. It will be, in the background.",
       "failed": "The text of this document could not be read.",
@@ -1704,7 +1706,8 @@
       "where": "Where this document is",
       "about": "About this document",
       "ocr": "OCR",
-      "ocrReadAgain": "OCR: {{state}}. Read the text again",
+      "ocrShowText": "OCR: {{state}}. Show the text",
+      "ocrShowPage": "OCR: {{state}}. Show the page",
       "more": "More actions"
     },
     "openFailedTitle": "Unable to open this document",

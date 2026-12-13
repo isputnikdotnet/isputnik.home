@@ -36,6 +36,21 @@ export interface ActivityLogRow {
   created_at: string;
 }
 
+/** `admin_alerts` */
+export interface AdminAlertRow {
+  id: string;
+  kind: string;
+  roll_key: string;
+  level: "critical" | "warning" | "info";
+  params: string;
+  first_at: string;
+  last_at: string;
+  count: number;
+  state: "open" | "cleared" | "dismissed";
+  closed_at: string | null;
+  closed_by: string | null;
+}
+
 /** `api_tokens` */
 export interface ApiTokenRow {
   id: string;
@@ -1938,6 +1953,7 @@ export interface WorkRow {
 export interface TableRows {
   access_settings: AccessSettingRow;
   activity_logs: ActivityLogRow;
+  admin_alerts: AdminAlertRow;
   api_tokens: ApiTokenRow;
   app_pairings: AppPairingRow;
   app_settings: AppSettingRow;

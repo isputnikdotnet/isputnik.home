@@ -58,6 +58,7 @@ const LibraryStatsSection = lazy(() => import("./sections/LibraryStatsSection").
 const TasksSection = lazy(() => import("./sections/TasksSection").then((m) => ({ default: m.TasksSection })));
 const SignInsSection = lazy(() => import("./sections/SignInsSection").then((m) => ({ default: m.SignInsSection })));
 const SignInLocationsSection = lazy(() => import("./sections/SignInsSection").then((m) => ({ default: m.SignInLocationsSection })));
+const AlertsSection = lazy(() => import("./sections/AlertsSection").then((m) => ({ default: m.AlertsSection })));
 const BackupSection = lazy(() => import("./sections/BackupSection").then((m) => ({ default: m.BackupSection })));
 const CategoriesSection = lazy(() => import("./sections/CategoriesSection").then((m) => ({ default: m.CategoriesSection })));
 const CategoryEditorPage = lazy(() => import("./sections/CategoriesSection").then((m) => ({ default: m.CategoryEditorPage })));
@@ -285,6 +286,7 @@ function ControlSectionBody({
 
     case "signIns":         return <SignInsSection />;
     case "signInLocations": return <SignInLocationsSection />;
+    case "alerts":          return <AlertsSection />;
     case "security":
     case "securityPolicies":
     case "securityTrusted":

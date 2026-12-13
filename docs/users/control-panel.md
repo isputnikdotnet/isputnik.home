@@ -94,9 +94,31 @@ Five sections, from the top, each leading to the page that acts on it:
 
 ---
 
+### Alerts
+
+The Dashboard's second tab: what needed an administrator lately, kept in the app
+whether or not email is set up. A count on the **Control panel** link (in the top
+bar, the sidebar and, on a phone, the Profile menu) says how many are open; it is
+red while any is critical. The Dashboard itself opens with the worst three.
+
+- **What raises one:** addresses blocked for attacking the server (critical when
+  they tried to sign in, information while only scanners probe), an account
+  locked, repeated wrong two-factor codes, a new administrator, two-factor sign-in
+  turned off (critical for an administrator), a device linked from outside the
+  home network, a library folder that can't be found or is slow, a failed scan,
+  a failed or week-old backup, a drive under 5% or 10 GB free, and a container
+  that stops answering. The server checks its health every ten minutes.
+- **One alert per thing:** a repeat counts on it ("3 times, since … last …")
+  instead of adding another.
+- **They clear themselves** when the problem goes — the folder is back, a backup
+  is made, the space is freed, an hour passes without a new block — and stay a
+  month, greyed, under *Cleared or dismissed lately*.
+- **Dismiss** the rest. One administrator's dismiss is everyone's, Activity says
+  who, and an alert comes back if its thing happens again.
+
 ### Sign-ins and Sign-in locations
 
-Two tabs beside the Dashboard's own, at the top of the page (they were under
+Two more tabs at the top of the Dashboard, after Alerts (they were under
 Security & Members until the Dashboard took them in).
 
 ![Dashboard › Sign-ins: attempts, successes and failures for the chosen window, and the devices still signed in, by person and kind](images/130-sign-ins.png)

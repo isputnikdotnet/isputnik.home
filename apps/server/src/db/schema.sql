@@ -234,6 +234,26 @@ CREATE TABLE IF NOT EXISTS blocked_ips (
 -- The sweep that sheds lapsed automatic blocks (clearLapsedBlocks).
 CREATE INDEX IF NOT EXISTS idx_blocked_ips_expires_at ON blocked_ips (expires_at);
 
+-- Admin alerts (docs/admin-alerts-plan.md): what needs an administrator, one
+-- row per thing (kind + roll_key), its repeats counted on it. Reopened, not
+-- duplicated, when it happens again. Parameters are ids and counts, never a
+-- title, a file name or text read from a page.
+CREATE TABLE IF NOT EXISTS admin_alerts (
+  id          TEXT PRIMARY KEY,
+  kind        TEXT NOT NULL,
+  roll_key    TEXT NOT NULL,
+  level       TEXT NOT NULL CHECK (level IN ('critical', 'warning', 'info')),
+  params      TEXT NOT NULL DEFAULT '{}',
+  first_at    TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+  last_at     TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+  count       INTEGER NOT NULL DEFAULT 1,
+  state       TEXT NOT NULL DEFAULT 'open' CHECK (state IN ('open', 'cleared', 'dismissed')),
+  closed_at   TEXT,
+  closed_by   TEXT REFERENCES users(id) ON DELETE SET NULL,
+  UNIQUE (kind, roll_key)
+);
+CREATE INDEX IF NOT EXISTS idx_admin_alerts_state ON admin_alerts (state, last_at);
+
 -- Cached AbuseIPDB lookups for IPs local detection has already flagged. Written
 -- only when an admin has configured an API key; refreshed after 24 hours.
 CREATE TABLE IF NOT EXISTS ip_reputation (

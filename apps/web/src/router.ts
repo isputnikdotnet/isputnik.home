@@ -5,7 +5,7 @@ import { useState, useEffect, startTransition } from "react";
 export type ControlSection =
   // The panel's landing page, opened from its title — not in a group. Sign-ins and
   // Sign-in locations are its tabs (nav.ts DASHBOARD_AREA).
-  | "dashboard" | "signIns" | "signInLocations"
+  | "dashboard" | "alerts" | "signIns" | "signInLocations"
   // Infrastructure. Services is the overview; appsSetup is a container's Pairing, a page under it
   | "services" | "appsSetup" | "videoStreaming" | "tasks" | "scheduledJobs" | "logs" | "diagnostics" | "activity"
   // Libraries & Scanning
@@ -35,6 +35,8 @@ export const CONTROL_PATHS: Record<ControlSection, string> = {
   // The Dashboard's tabs (2026-11-23; Security & Members' pages before that).
   signIns: "/control/sign-ins",
   signInLocations: "/control/sign-in-locations",
+  // What needs an administrator (docs/admin-alerts-plan.md).
+  alerts: "/control/alerts",
 
   // Infrastructure. Services: a card per service; each container's Pairing (Settings ›
   // Apps until v2) is a page under it, opened on one container with ?app=.

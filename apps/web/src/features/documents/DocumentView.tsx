@@ -1,9 +1,9 @@
-import { useContext, useEffect, useMemo, useState } from "react";
+import { useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import {
   AlertTriangle, Archive, ArchiveRestore, Check, ChevronRight, Clock, Download, ExternalLink, FileText, FolderInput, FolderOpen, History, Info,
-  Lock, ScanText, ShieldCheck, Smartphone, Trash2, Hourglass
+  Lock, RotateCcw, ScanText, ShieldCheck, Smartphone, Trash2, Hourglass
 } from "lucide-react";
 import { api } from "../../api";
 import { DocumentCategoryIcon } from "../audiobooks/categoryIcons";
@@ -190,6 +190,14 @@ export function DocumentPage({ id }: { id: string }) {
     }] : [])
   ];
   const textStateLabel = doc ? t(`documents.panel.textState.${doc.textState}`) : "";
+  // Reading the text again: only for people who may edit, its own button beside
+  // the text (the OCR badge just opens it).
+  const readAgainButton = doc?.canEdit ? (
+    <Button variant="secondary" compact disabled={reading === "busy" || awaitingRead} onClick={() => void readAgain()}>
+      <RotateCcw size={15} aria-hidden="true" />
+      {reading === "busy" ? t("documents.text.readingAgain") : t("documents.text.readAgain")}
+    </Button>
+  ) : null;
 
   return (
     <DashboardShell active="documents">
@@ -213,29 +221,22 @@ export function DocumentPage({ id }: { id: string }) {
             <ul className="document-badges" aria-label={t("documents.page.about")}>
               {doc.encrypted && <li className="is-good"><Lock size={13} aria-hidden="true" />{t("documents.panel.encrypted")}</li>}
               {archived && <li><Archive size={13} aria-hidden="true" />{t("documents.status.archived")}</li>}
-              <li className={[doc.textState === "read" ? "is-good" : doc.textState === "failed" ? "is-bad" : "", doc.canEdit ? "is-action" : ""].filter(Boolean).join(" ") || undefined}>
-                {doc.canEdit ? (
-                  // The badge is the action: it says how reading went, and reads it again.
-                  <Button
-                    variant="bare"
-                    className="document-badge-button"
-                    disabled={reading === "busy" || awaitingRead}
-                    title={t("documents.page.ocrReadAgain", { state: textStateLabel })}
-                    aria-label={t("documents.page.ocrReadAgain", { state: textStateLabel })}
-                    onClick={() => void readAgain()}
-                  >
-                    <ScanText size={13} aria-hidden="true" />
-                    {t("documents.page.ocr")}
-                    {ocrStateIcon(doc.textState)}
-                  </Button>
-                ) : (
-                  <span className="document-badge-label" title={`${t("documents.panel.text")}: ${textStateLabel}`}>
-                    <ScanText size={13} aria-hidden="true" />
-                    {t("documents.page.ocr")}
-                    {ocrStateIcon(doc.textState)}
-                    <span className="sr-only">{textStateLabel}</span>
-                  </span>
-                )}
+              <li className={[doc.textState === "read" ? "is-good" : doc.textState === "failed" ? "is-bad" : "", "is-action", showText ? "is-on" : ""].filter(Boolean).join(" ")}>
+                {/* The badge says how reading went and opens what was read, for
+                    everyone; clicked again, the page is back. Reading it again is
+                    its own button, on the text view and in the File tab. */}
+                <Button
+                  variant="bare"
+                  className="document-badge-button"
+                  aria-pressed={showText}
+                  title={t(showText ? "documents.page.ocrShowPage" : "documents.page.ocrShowText", { state: textStateLabel })}
+                  aria-label={t(showText ? "documents.page.ocrShowPage" : "documents.page.ocrShowText", { state: textStateLabel })}
+                  onClick={() => setShowText((on) => !on)}
+                >
+                  <ScanText size={13} aria-hidden="true" />
+                  {t("documents.page.ocr")}
+                  {ocrStateIcon(doc.textState)}
+                </Button>
               </li>
               <li>{fileSummaryOf(t, doc, formatLabel)}</li>
             </ul>
@@ -290,11 +291,13 @@ export function DocumentPage({ id }: { id: string }) {
             formatLabel={formatLabel}
             showText={showText}
             onToggleText={() => setShowText((on) => !on)}
+            readAgain={readAgainButton}
             onChanged={(next) => { setDoc(next); if (showText) setText(null); }}
           />
           <div className="document-view-page">
             {showText ? (
               <div className="document-view-text">
+                {readAgainButton && <div className="document-view-text-actions">{readAgainButton}</div>}
                 {!text && <p className="muted">{t("documents.text.loading")}</p>}
                 {text && text.state !== "read" && (
                   <p className="muted">{t(text.state === "failed" ? "documents.text.failed" : "documents.text.waiting")}</p>
@@ -431,11 +434,13 @@ function changesOf(saved: Draft, draft: Draft): Record<string, unknown> {
 
 type PanelTab = "details" | "access" | "keep" | "file" | "activity";
 
-function DocumentPanel({ doc, formatLabel, showText, onToggleText, onChanged }: {
+function DocumentPanel({ doc, formatLabel, showText, onToggleText, readAgain, onChanged }: {
   doc: DocumentDetail;
   formatLabel: string;
   showText: boolean;
   onToggleText: () => void;
+  /** Read the text again, for people who may edit; null for the rest. */
+  readAgain: ReactNode;
   onChanged: (doc: DocumentDetail) => void;
 }) {
   const { t } = useTranslation();
@@ -825,6 +830,7 @@ function DocumentPanel({ doc, formatLabel, showText, onToggleText, onChanged }: 
             <Button variant="secondary" compact aria-pressed={showText} onClick={onToggleText}>
               {showText ? t("documents.text.showPage") : t("documents.text.show")}
             </Button>
+            {readAgain}
           </div>
         </PanelPane>
         </>

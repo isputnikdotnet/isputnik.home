@@ -4181,3 +4181,8 @@ tr.control-anchor-flash > td {
   gap: 10px;
   align-items: center;
 }
+
+/* Admin alerts: the list's closed rows, greyed (the badge is in orbit.css). */
+.admin-alerts li.is-closed { opacity: 0.6; }
+.dash-more-link { display: inline-flex; align-items: center; gap: 4px; margin-top: 8px; font-size: var(--text-sm); }
+.dash-quiet { margin: 0; color: var(--muted); }

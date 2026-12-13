@@ -6,6 +6,7 @@ import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { appSettingsResolver, type AppsPluginOptions } from "../apps/index.js";
 import { overview } from "./overview.js";
+import { startHealthSweep } from "./health-sweep.js";
 import { HIDE_ALL, HIDE_KINDS, HIDE_NOTHING, type HideChoice } from "./redact.js";
 import { buildReport, REPORT_PARTS, type SectionKey } from "./report.js";
 import { serverNow } from "./now.js";
@@ -50,6 +51,8 @@ export function hideChoiceOf(query: { private?: string; hide?: string }): HideCh
 
 export async function diagnosticsPlugin(app: FastifyInstance, opts: AppsPluginOptions = {}) {
   const settings = appSettingsResolver(opts.settings);
+  // Admin alerts from the same checks, in the background (docs/admin-alerts-plan.md).
+  startHealthSweep(app, settings);
 
   app.get("/api/admin/diagnostics", { preHandler: app.requireAdmin }, async (request, reply) => {
     const parsed = querySchema.safeParse(request.query ?? {});

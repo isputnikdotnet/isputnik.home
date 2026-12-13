@@ -1,4 +1,4 @@
-import type { MouseEvent } from "react";
+import type { MouseEvent, ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Archive,
@@ -131,7 +131,8 @@ export function Overview({
   lastBackup,
   appErrors,
   appDisks,
-  appBackups
+  appBackups,
+  alertsCard
 }: {
   status: SystemStatus;
   overview: DashboardOverview | null;
@@ -140,6 +141,8 @@ export function Overview({
   appErrors: Record<string, number | null>;
   appDisks: OwnedDisk[];
   appBackups?: AppBackupSummary[];
+  /** The admin alerts' card (docs/admin-alerts-plan.md), first after setup. */
+  alertsCard?: ReactNode;
 }) {
   const { t } = useTranslation(["common", "controlDash"]);
   const appName = useAppName();
@@ -211,6 +214,8 @@ export function Overview({
     <div className="dash">
       {/* What the first run left for later (docs/application-setup-proposal.md); gone when nothing is. */}
       <FinishSetup />
+
+      {alertsCard}
 
       <section className="dash-section" aria-labelledby="dash-attention">
         <DashSectionHead

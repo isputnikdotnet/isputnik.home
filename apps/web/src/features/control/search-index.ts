@@ -101,6 +101,8 @@ const TAB_KEYWORDS: Partial<Record<ControlSection, string>> = {
     "состояние сводка прокси хопы адреса доверие клиент ip режим обзор",
   signIns: "sign-ins sign-in details login logins analytics drill down dive connection ip address country city user person failed attempts blocked scanner probes guessed names sessions devices displays phones tablets computers signed in until expires registered revoke sign out logout tokens linked tv display " +
     "вход входы подробности аналитика адрес ip страна город пользователь человек неудачные попытки заблокирован сканер зондирование предполагаемые имена сессии устройства экраны телефоны планшеты компьютеры истекает зарегистрирован отозвать выйти выход токены привязанный тв дисплей",
+  alerts: "alerts needs attention notifications warnings critical attack blocked locked account new admin two-factor mfa off device linked folder missing scan failed backup failed old disk full space container down dismiss " +
+    "оповещения требует внимания уведомления предупреждения критично атака заблокирован заблокирована учётная запись новый администратор двухфакторная выключена устройство привязано папка не найдена сканирование ошибка резервная копия старая диск заполнен место контейнер не отвечает скрыть",
   signInLocations: "map countries towns cities where sign-ins came from geoip home location locations " +
     "карта страны города откуда входили домашнее расположение местоположения",
   securityPolicies:

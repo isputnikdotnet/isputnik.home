@@ -36,6 +36,8 @@ import { gamesWaiting, useGamesSummary } from "../features/games/useGamesSummary
 import { useSections, type SectionKey, type Sections } from "./sections";
 import { isStandalone } from "../pwa/platform";
 import { useInboxSummary } from "../features/social/useInboxSummary";
+import { AlertBadge } from "../features/control/alerts/AlertBadge";
+import { badgeCount, useAlertCount } from "../features/control/alerts/useAdminAlerts";
 import { FOR_YOU_PATH, controlHref, followRoute } from "../router";
 import { HelpMenuItems, helpMenuLinks } from "./helpMenu";
 import { Button } from "../shared/Button";
@@ -187,6 +189,7 @@ function MobileNav({
   const { logout, isAdminSession: isAdmin } = useSession();
   const [openSheet, setOpenSheet] = useState<"media" | "profile" | null>(null);
   const unseen = useInboxSummary();
+  const alertCounts = useAlertCount(isAdmin);
 
   const downloadsActive = currentPath === "/downloads" || currentPath === "/audiobooks/downloads";
   const mediaActive =
@@ -321,6 +324,7 @@ function MobileNav({
               <a className="mobile-sheet-row" href={CONTROL_HOME} onClick={(event) => { followRoute(event, CONTROL_HOME); close(); }}>
                 <Settings size={19} aria-hidden="true" />
                 <span>{t("nav.controlPanel")}</span>
+                <AlertBadge counts={alertCounts} className="mobile-sheet-badge admin-alert-badge" />
                 <ChevronRight size={16} className="mobile-sheet-chevron" aria-hidden="true" />
               </a>
             )}
@@ -390,7 +394,7 @@ function MobileNav({
         >
           <span className="home-mobile-nav-icon">
             <UserRound size={20} aria-hidden="true" />
-            {unseen > 0 && <span className="nav-dot" />}
+            {(unseen > 0 || badgeCount(alertCounts) > 0) && <span className={`nav-dot${alertCounts && alertCounts.critical > 0 ? " is-critical" : ""}`} />}
           </span>
           <span>{t("nav.profile")}</span>
         </Button>
@@ -432,6 +436,7 @@ export function DashboardShell({
   const mainClasses = `home-main app-dashboard-main scene-page ${isControlPanel ? "control-scene" : "sputnik-scene"}`;
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const unseen = useInboxSummary();
+  const alertCounts = useAlertCount(isAdmin);
   const sections = useSections();
   const videoAvailable = useVideoAvailable();
   const documentsReachable = useDocumentsReachable();
@@ -534,6 +539,7 @@ export function DashboardShell({
           controlHref={isAdmin ? CONTROL_HOME : null}
           displayName={user.displayName}
           unseen={unseen}
+          alertCounts={alertCounts}
           menuLinks={orbitMenuLinks(t)}
           helpLinks={helpMenuLinks(t, isAdmin)}
           active={active}
@@ -613,6 +619,7 @@ export function DashboardShell({
             >
               <Settings size={21} aria-hidden="true" />
               <span>{t("nav.controlPanel")}</span>
+              <AlertBadge counts={alertCounts} className="home-nav-badge admin-alert-badge" />
             </a>
           )}
 

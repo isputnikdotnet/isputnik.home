@@ -21,15 +21,16 @@ describe("control panel nav", () => {
   });
 
   // Who got in and from where sits beside how the server is doing (owner, 2026-11-23).
-  it("gives the Dashboard a row: Dashboard, Sign-ins, Sign-in locations", () => {
-    expect(DASHBOARD_AREA.tabs.map((tab) => tab.section)).toEqual(["dashboard", "signIns", "signInLocations"]);
-    for (const section of ["dashboard", "signIns", "signInLocations"] as const) {
+  it("gives the Dashboard a row: Dashboard, Alerts, Sign-ins, Sign-in locations", () => {
+    expect(DASHBOARD_AREA.tabs.map((tab) => tab.section)).toEqual(["dashboard", "alerts", "signIns", "signInLocations"]);
+    for (const section of ["dashboard", "alerts", "signIns", "signInLocations"] as const) {
       const place = placeOf(section);
       expect(place.group, section).toBeNull();
       expect(place.area?.key, section).toBe("dashboard");
-      expect(tabRowFor(place).map((tab) => tab.section)).toEqual(["dashboard", "signIns", "signInLocations"]);
+      expect(tabRowFor(place).map((tab) => tab.section)).toEqual(["dashboard", "alerts", "signIns", "signInLocations"]);
     }
     expect(CONTROL_PATHS.signIns).toBe("/control/sign-ins");
+    expect(CONTROL_PATHS.alerts).toBe("/control/alerts");
     expect(CONTROL_PATHS.signInLocations).toBe("/control/sign-in-locations");
     expect(sectionEyebrow("signIns")).toBe("Dashboard");
   });

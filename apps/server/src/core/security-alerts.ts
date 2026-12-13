@@ -3,6 +3,7 @@ import { db, logActivity, type MfaMethod, type User } from "../db.js";
 import { isMailConfigured, sendMail } from "./mail.js";
 import { renderEmail, type EmailBlock } from "./email-template.js";
 import { maybeEscalateByReputation } from "./ip-reputation.js";
+import { raiseAlert, type AlertParams } from "./alerts.js";
 import {
   getSecurityPolicy,
   isTrustedIp,
@@ -17,7 +18,10 @@ import {
 import type { UserRow } from "../db/rows.js";
 
 // Best-effort email alerts on suspicious activity — to admins, and for a sign-in
-// from a new network to the account owner too. Every entry point is
+// from a new network to the account owner too. The ones meant for admins also
+// file an in-app alert (core/alerts.ts, docs/admin-alerts-plan.md), before any
+// email throttle, so the list counts every occurrence even when the inbox
+// hears of the first only. Every entry point is
 // fire-and-forget (`void alert…()`): a mail failure or missing SMTP config must
 // never affect the action that triggered it. Repeatable events are throttled so a
 // burst can't flood inboxes.
@@ -43,6 +47,12 @@ function adminEmails(): string[] {
 // account doesn't receive both halves of a two-audience alert.
 function adminEmailsExcept(email: string): string[] {
   return adminEmails().filter((address) => address.toLowerCase() !== email.toLowerCase());
+}
+
+/** The newest few addresses first, no repeats: what an alert names. */
+function recentIps(previous: AlertParams, next: AlertParams): string[] {
+  const list = [...((next.ips as string[] | undefined) ?? []), ...((previous.ips as string[] | undefined) ?? [])];
+  return [...new Set(list)].slice(0, 5);
 }
 
 function stamp(): string {
@@ -88,6 +98,11 @@ async function notifyAdmins(subject: string, parts: AlertPart[]): Promise<void> 
 // nobody can find in the user list, and the alert is the one place an admin would
 // otherwise be told an "account" is under attack that does not exist.
 export function alertAccountLocked(email: string, ip: string | null, hasAccount = true): void {
+  raiseAlert("accountLocked", email.toLowerCase(), {
+    level: "warning",
+    params: { email, hasAccount, ips: ip ? [ip] : [] },
+    merge: (previous, next) => ({ ...next, ips: recentIps(previous, next) })
+  });
   const { lockoutMinutes } = getSecurityPolicy();
   if (throttled(`lock:${email.toLowerCase()}`, lockoutMinutes * 60_000)) return;
   if (!hasAccount) {
@@ -139,6 +154,14 @@ export function flagAbusiveRequest(request: FastifyRequest, kind: "probe" | "tok
 // my passwords?" scare — while a block with real sign-in attempts in it is
 // exactly that scare, and earns the plain warning.
 export function alertIpAutoBlocked(ip: string, outcome: AutoBlockOutcome): void {
+  // One alert for every block until an hour passes quietly. A scanner sweeping
+  // for software that isn't here is background noise (info); real sign-in
+  // attempts among the counted requests are an attack (critical).
+  raiseAlert("ipBlocked", "recent", {
+    level: outcome.counts.signin > 0 ? "critical" : "info",
+    params: { ips: [ip], signIns: outcome.counts.signin },
+    merge: (previous, next) => ({ ips: recentIps(previous, next), signIns: Number(previous.signIns ?? 0) + Number(next.signIns ?? 0) })
+  });
   if (throttled(`autoblock:${ip}`, 30 * 60_000)) return;
   void notifyAdmins("A source IP was automatically blocked", [
     "It crossed the suspicious-request threshold and is blocked for a cooldown period.",
@@ -153,6 +176,7 @@ export function alertIpAutoBlocked(ip: string, outcome: AutoBlockOutcome): void 
 // Raised when the reputation check upgraded a fresh auto-block from a cooldown
 // to permanent. Follows the auto-block alert within moments, so it stays short.
 export function alertIpBlockEscalated(ip: string, score: number): void {
+  raiseAlert("ipBlockedForGood", ip, { level: "info", params: { ip, score } });
   if (throttled(`escalate:${ip}`, 30 * 60_000)) return;
   void notifyAdmins("A blocked IP was made permanent by reputation", [
     `AbuseIPDB reports an abuse confidence of ${score}% for this address, so its automatic block will not expire on its own.`,
@@ -207,6 +231,7 @@ export function reviewSignInLocation(user: User, request: FastifyRequest): void 
 }
 
 export function alertNewAdmin(newAdminEmail: string, createdBy: string): void {
+  raiseAlert("newAdmin", newAdminEmail.toLowerCase(), { level: "critical", params: { email: newAdminEmail, via: createdBy } });
   void notifyAdmins("A new administrator account was created", [
     {
       kind: "facts",
@@ -227,6 +252,11 @@ export function alertNewAdmin(newAdminEmail: string, createdBy: string): void {
 export function alertMfaFailures(user: User, ip: string | null): void {
   const failures = recentMfaFailureCount(user.id);
   if (failures < MFA_FAILURE_ALERT_THRESHOLD) return;
+  raiseAlert("mfaFailures", user.id, {
+    level: "critical",
+    params: { userId: user.id, email: user.email, failures, ips: ip ? [ip] : [] },
+    merge: (previous, next) => ({ ...next, ips: recentIps(previous, next) })
+  });
   if (throttled(`mfafail:${user.id}`, MFA_FAILURE_WINDOW_MINUTES * 60_000)) return;
 
   const facts = context(ip,
@@ -337,6 +367,7 @@ export function alertDeviceLinked(user: User, request: FastifyRequest, label: st
 // above, and this is the other half: they granted an exception, and should see it
 // land rather than having to go looking in the log for whether it was used.
 export function alertRemoteDeviceLinked(user: User, request: FastifyRequest, label: string): void {
+  raiseAlert("remoteDeviceLinked", user.id, { level: "warning", params: { userId: user.id, email: user.email, device: label, ips: request.ip ? [request.ip] : [] } });
   void notifyAdmins("A device was linked from outside the home network", [
     `${user.display_name} used the registration window you opened, and "${label}" is now signed in to their account.`,
     context(request.ip, { label: "Account", value: user.email }, { label: "Device", value: label }),
@@ -377,6 +408,13 @@ export function alertDeviceLinkRejected(ip: string | null, reason: "scope" | "pr
 }
 
 export function alertMfaDisabled(targetEmail: string, byAdmin: boolean): void {
+  // Critical for an administrator's account: the keys to everything, one
+  // password away. Anyone else's is worth knowing.
+  const target = db.prepare("SELECT role FROM users WHERE lower(email) = lower(?)").get(targetEmail) as { role: string } | undefined;
+  raiseAlert("mfaDisabled", targetEmail.toLowerCase(), {
+    level: target?.role === "admin" ? "critical" : "info",
+    params: { email: targetEmail, byAdmin, admin: target?.role === "admin" }
+  });
   void notifyAdmins("Two-factor authentication was turned off", [
     {
       kind: "facts",

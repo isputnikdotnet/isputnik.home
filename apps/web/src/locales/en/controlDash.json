@@ -918,6 +918,78 @@
     "usedBy": "Used by",
     "linkNowPlaying": "Live sessions"
   },
+  "alerts": {
+    "description": "What needed an administrator lately: attacks, locked accounts, a new admin, a library folder gone, backups failing, a disk filling up, a container not answering. Alerts clear themselves when the problem goes; dismiss the rest.",
+    "loadFailed": "Unable to load alerts",
+    "openTitle": "Open",
+    "closedTitle": "Cleared or dismissed lately",
+    "cardTitle": "Alerts",
+    "allLink": "All alerts",
+    "more_one": "{{count}} more open alert",
+    "more_other": "{{count}} more open alerts",
+    "noneTitle": "Nothing needs you",
+    "noneBody": "No open alerts. They appear here, and on the Control panel icon, when something needs an administrator.",
+    "noneShort": "No open alerts.",
+    "dismiss": "Dismiss",
+    "badge_one": "{{count}} open alert",
+    "badge_other": "{{count}} open alerts",
+    "dismissing": "Dismissing…",
+    "level": {
+      "critical": "Critical",
+      "warning": "Warning",
+      "info": "Info"
+    },
+    "meta": {
+      "once": "{{when}}",
+      "repeated_one": "{{count}} time, first {{first}}, last {{last}}",
+      "repeated_other": "{{count}} times, first {{first}}, last {{last}}",
+      "cleared": "Cleared {{when}}",
+      "dismissed": "Dismissed {{when}}",
+      "dismissedBy": "Dismissed by {{name}} {{when}}"
+    },
+    "action": {
+      "library": "Open library",
+      "member": "Open member",
+      "users": "Open users",
+      "diagnostics": "Open diagnostics"
+    },
+    "kind": {
+      "ipBlocked_one": "An address was blocked after repeated failures",
+      "ipBlocked_other": "{{count}} addresses were blocked after repeated failures",
+      "ipBlockedForGood": "{{ip}} is blocked for good",
+      "accountLocked": "The account {{email}} was locked",
+      "accountLockedNoAccount": "Sign-ins as {{email}}, which has no account, were locked",
+      "mfaFailures": "Repeated wrong two-factor codes for {{email}}",
+      "newAdmin": "{{email}} is now an administrator",
+      "mfaDisabledAdmin": "Two-factor sign-in was turned off for the administrator {{email}}",
+      "mfaDisabled": "Two-factor sign-in was turned off for {{email}}",
+      "remoteDeviceLinked": "{{email}} linked a device from outside the home network",
+      "folderMissing": "The folder of {{library}} cannot be found",
+      "folderSlow": "The folder of {{library}} is slow to answer",
+      "scanFailed": "The last scan of {{library}} failed",
+      "backupFailed": "The last backup failed",
+      "noBackup": "There is no backup yet",
+      "backupOld_one": "The newest backup is {{count}} day old",
+      "backupOld_other": "The newest backup is {{count}} days old",
+      "diskLow": "{{mount}} is nearly full",
+      "appDown": "{{app}} is not answering",
+      "unknown": "Something needs a look"
+    },
+    "detail": {
+      "ipBlockedSignIns_one": "{{count}} sign-in attempt among them. Latest: {{ips}}",
+      "ipBlockedSignIns_other": "{{count}} sign-in attempts among them. Latest: {{ips}}",
+      "ipBlockedScanners": "Scanners probing for software that isn't here. Latest: {{ips}}",
+      "ipBlockedForGood": "Its abuse reports score {{score}}.",
+      "from": "From {{ips}}",
+      "mfaFailures_one": "{{count}} wrong code: someone may know the password.",
+      "mfaFailures_other": "{{count}} wrong codes: someone may know the password.",
+      "byAdmin": "By an administrator.",
+      "byOwner": "By the account's owner.",
+      "device": "Device: {{device}}",
+      "folderMissing": "A disk or a share may not be mounted.",
+      "folderSlow": "A sleeping disk, or a share that is struggling."
+    }
+  },
   "dashboard": {
     "attentionTitle": "Needs attention",
     "actionConnection": "Open connection",

@@ -105,6 +105,42 @@ about it.
    A1 where it did before.
 4. **A4, push to the phone:** Web Push, for the installed app.
 
+## Built: A1 (2026-12-13)
+
+- **Server.** `admin_alerts` in schema.sql (one row per kind + roll-up key,
+  `UNIQUE (kind, roll_key)`; a repeat counts on the open row, a thing that comes
+  back after it was cleared or dismissed reopens the same row). `core/alerts.ts`:
+  `raiseAlert` (level only rises while open; never throws), `clearAlert`,
+  `clearAlertsExcept` (a sweep clears what it no longer sees), `clearQuietAlerts`,
+  `pruneAlerts` (closed 30 days, anything 90), and the admin routes
+  `GET /api/admin/alerts`, `GET /api/admin/alerts/count` (the badge),
+  `POST /api/admin/alerts/dismiss` (logged to Activity as
+  `admin.alerts_dismissed`).
+- **Security producers** (`core/security-alerts.ts`), each before its email
+  throttle: IP auto-blocked → one `ipBlocked` alert for all blocks until an hour
+  passes quietly (**critical** once sign-in attempts are among what was counted,
+  **info** while only scanners probe for software that isn't here, which an
+  internet-facing server sees every day); escalated to a permanent block → info;
+  account locked → warning, cleared after the lockout time; repeated wrong MFA
+  codes → critical; new admin → critical; MFA off → critical for an admin, info
+  for anyone else; a device linked from outside → warning.
+- **Health sweep** (`modules/diagnostics/health-sweep.ts`, a minute after start
+  and every 10 minutes, the Diagnostics page's own checks): folder missing
+  (critical), slow or scan failed (warning), backup failed or older than a week
+  (critical), no backup yet (warning), a drive under 5% or 10 GB free (critical,
+  cleared above 10% and 10 GB), a container down two sweeps in a row (warning).
+  A sweep that sees the same thing again doesn't add to its count.
+- **Web.** Dashboard › **Alerts** tab (`sections/AlertsSection.tsx`): open
+  ones worst first with Dismiss and the page that deals with each, then the
+  closed ones greyed; an **Alerts** card at the top of the Dashboard (the worst
+  three); a badge on the Control panel link in the top bar, the sidebar and the
+  phone's Profile sheet (a dot on the Profile tab), counting critical + warning,
+  red while any is critical. The words are the web's (`alerts/alertText.ts`,
+  `controlDash:alerts.*`).
+- **Not in A1:** a container refusing its secret (the probe needs a signed-in
+  admin to sign as; the Dashboard still says it), the settings page, and
+  everything in A2–A4.
+
 ## Questions for the owner
 
 1. Is the list above right? Anything to add, such as a member's account being

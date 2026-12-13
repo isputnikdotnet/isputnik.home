@@ -5,6 +5,8 @@ import type { LucideIcon } from "lucide-react";
 import { followRoute } from "../router";
 import { Button } from "../shared/Button";
 import { HelpMenuItems, type HelpMenuLink } from "./helpMenu";
+import { AlertBadge } from "../features/control/alerts/AlertBadge";
+import type { AlertCounts } from "../features/control/alerts/useAdminAlerts";
 
 export interface OrbitNavItem {
   label: string;
@@ -29,6 +31,7 @@ export function OrbitTopBar({
   controlHref,
   displayName,
   unseen,
+  alertCounts = null,
   menuLinks,
   helpLinks,
   active,
@@ -40,6 +43,8 @@ export function OrbitTopBar({
   controlHref: string | null;
   displayName: string;
   unseen: number;
+  /** Open admin alerts: a badge on the Control panel link (docs/admin-alerts-plan.md). */
+  alertCounts?: AlertCounts | null;
   menuLinks: OrbitMenuLink[];
   /** Help & feedback, beside the name (app/helpMenu.tsx). */
   helpLinks: HelpMenuLink[];
@@ -123,6 +128,7 @@ export function OrbitTopBar({
           >
             <Settings size={19} aria-hidden="true" />
             <span>{t("nav.controlPanel")}</span>
+            <AlertBadge counts={alertCounts} />
           </a>
         )}
 

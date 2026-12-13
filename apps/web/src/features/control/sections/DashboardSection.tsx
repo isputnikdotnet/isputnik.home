@@ -6,6 +6,8 @@ import { ControlSectionHead } from "../ControlSectionHead";
 import { Overview } from "./dashboard/Overview";
 import { useDashboardOverview } from "./dashboard/useDashboardOverview";
 import { useSystemStatus } from "./dashboard/useSystemStatus";
+import { AlertsCard } from "./AlertsSection";
+import { useAdminAlerts } from "../alerts/useAdminAlerts";
 
 // Overview › Dashboard: Home and the containers beside it, what needs a look,
 // and pointers to the pages that deal with it (docs/dashboard-and-backups-plan.md).
@@ -16,6 +18,7 @@ export function DashboardSection() {
   const { t } = useTranslation(["common", "controlDash"]);
   const { status, error, refresh } = useSystemStatus();
   const { overview, apps, lastBackup, appErrors, appDisks, appBackups, reload } = useDashboardOverview();
+  const alerts = useAdminAlerts();
 
   return (
     <>
@@ -24,12 +27,12 @@ export function DashboardSection() {
         icon={<LayoutDashboard size={30} />}
         description={t("controlDash:dash.description")}
       >
-        <RefreshButton onRefresh={() => Promise.all([refresh(), reload()]).then(() => undefined)} />
+        <RefreshButton onRefresh={() => Promise.all([refresh(), reload(), alerts.reload()]).then(() => undefined)} />
       </ControlSectionHead>
 
       {error && <MessageBox tone="error" title={t("controlDash:dash.errorTitle")}>{error}</MessageBox>}
 
-      {status && <Overview status={status} overview={overview} apps={apps} lastBackup={lastBackup} appErrors={appErrors} appDisks={appDisks} appBackups={appBackups} />}
+      {status && <Overview status={status} overview={overview} apps={apps} lastBackup={lastBackup} appErrors={appErrors} appDisks={appDisks} appBackups={appBackups} alertsCard={<AlertsCard alerts={alerts.alerts} onDismiss={(id) => alerts.dismiss([id])} />} />}
     </>
   );
 }

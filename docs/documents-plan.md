@@ -1630,7 +1630,13 @@ As planned above, with these details:
 Deletion approval; per-person retention; legal-hold workflows; a client-side
 "vault" provider (section 2.3 "The vault, later").
 
-## Queued: the OCR badge opens the text (owner, 2026-12-13)
+## Built: the OCR badge opens the text (owner, 2026-12-13)
+
+Built 2026-12-13: the badge is a toggle for everyone (`aria-pressed`, titled
+*OCR: Available. Show the text* / *Show the page*); **Read the text again** is a
+compact button for editors above the text view and beside **Show text** on the
+File tab. A failed read opens the text view with the failure line under that
+button.
 
 On a document's page, the **OCR** badge beside the title reads the text again
 when clicked (`DocumentView.tsx`, `readAgain()`), for anyone who may edit. That

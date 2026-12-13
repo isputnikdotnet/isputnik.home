@@ -105,7 +105,7 @@ Only enable this if you trust the engine and its network path. HTTP carries the
 readable document without encryption; the pairing secret authenticates requests
 but does not hide their contents. Permission applies to the exact address shown.
 A different address needs its own permission. Turning the setting off stops new
-requests; it cannot recall a document already sent. Once configured, **Read again**
+requests; it cannot recall a document already sent. Once configured, **Read the text again**
 on a document retries it, or the next scheduled text-reading job picks it up.
 
 ## Adding and finding documents
@@ -210,8 +210,12 @@ on a document retries it, or the next scheduled text-reading job picks it up.
   plc" for Barclays Bank), separated by commas; a word belongs to one
   correspondent only, and the page says which you typed already belong to another.
   While documents are locked the page says so: the names are kept encrypted.
-- **Read again** sends one document's text to be read again in the background —
-  after a poor scan was replaced, say.
+- **OCR**, the badge beside a document's title, says how reading its text went
+  (read, waiting, failed). Click it to see the text in place of the page; click it
+  again for the page.
+- **Read the text again** (people who may edit) sends one document's text to be
+  read again in the background — after a poor scan was replaced, say. It is above
+  the text when the text is shown, and on the **File** tab beside **Show text**.
 - **History** (administrators) lists who opened, downloaded, edited, moved or
   re-read the document, newest first, says when an open came from outside the
   home network, and ends with how the document came in.
