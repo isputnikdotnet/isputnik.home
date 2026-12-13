@@ -13,7 +13,8 @@ export function Field({
   autoComplete,
   placeholder,
   required = true,
-  disabled = false
+  disabled = false,
+  inputMode
 }: {
   label: string;
   value: string;
@@ -29,6 +30,8 @@ export function Field({
   required?: boolean;
   /** Shown but not editable (a system library's name, say). */
   disabled?: boolean;
+  /** The keyboard a phone shows ("numeric" for a PIN). */
+  inputMode?: React.HTMLAttributes<HTMLInputElement>["inputMode"];
 }) {
   const { t } = useTranslation();
   const id = useMemo(() => label.toLowerCase().replace(/\s+/g, "-"), [label]);
@@ -48,6 +51,7 @@ export function Field({
           min={min}
           max={max}
           autoComplete={autoComplete}
+          inputMode={inputMode}
           placeholder={placeholder}
           onChange={(event) => onChange(event.target.value)}
           required={required}

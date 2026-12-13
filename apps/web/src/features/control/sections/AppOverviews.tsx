@@ -2,13 +2,14 @@ import { useEffect, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Activity, BookOpen, FolderPlus, ChefHat, CheckCircle2, Clapperboard, Clock, Database, FileText, FileType, Film, HousePlus, Link2Off, ScanText, ScrollText, FolderOpen, Gamepad2, Gauge, GitFork, Headphones,
-  Heart, Images, Layers, Library, Link2, MapPin, Mic, MonitorPlay, Network, NotebookPen, Pen, Power, Route, Shapes, ShieldAlert, Sparkles, Tags, Timer, Users, UsersRound
+  Heart, Images, Layers, Library, Link2, MapPin, Mic, MonitorPlay, Network, NotebookPen, Pen, Power, Route, Shapes, ShieldAlert, Smartphone, Sparkles, Tags, Timer, Users, UsersRound
 } from "lucide-react";
 import { api } from "../../../api";
 import { controlHref, controlHrefFrom, diagnosticsPartHref, followRoute, libraryManageHref } from "../../../router";
 import { MapStatusList, mapsHref } from "./maps/MapStatusList";
 import { CommandRow, GroupedList, InfoRow, NavRow, NavToggleRow } from "../../../shared/GroupedList";
 import { MessageBox } from "../../../shared/MessageBox";
+import { activityHref } from "../links";
 import { MemberLibraryDialog, type MemberLibraryMade } from "./MemberLibraryDialog";
 import { ocrConnectionHref, useReadingPaused } from "../../documents/ReadingPrompt";
 import { StatTiles, type StatTile } from "../../../shared/StatTiles";
@@ -318,6 +319,24 @@ export function DocumentsOverviewBody({ state, visibility, side }: OverviewProps
       .catch(() => { if (active) setSensitiveOn(null); });
     return () => { active = false; };
   }, []);
+  // Whether people may keep documents on their devices (docs/offline-documents-plan.md).
+  const [offlineOn, setOfflineOn] = useState<boolean | null>(null);
+  const [offlineError, setOfflineError] = useState("");
+  useEffect(() => {
+    let active = true;
+    api<{ on: boolean }>("/api/library/document-offline/settings")
+      .then((answer) => { if (active) setOfflineOn(answer.on); })
+      .catch(() => { if (active) setOfflineOn(null); });
+    return () => { active = false; };
+  }, []);
+  const switchOffline = async (on: boolean) => {
+    setOfflineError("");
+    try {
+      setOfflineOn((await api<{ on: boolean }>("/api/library/document-offline/settings", { method: "PUT", body: JSON.stringify({ on }) })).on);
+    } catch (err) {
+      setOfflineError(err instanceof Error ? err.message : t("control:appSetup.documents.offlineFailed"));
+    }
+  };
   const switchSensitive = async (on: boolean) => {
     setSensitiveError("");
     try {
@@ -364,9 +383,23 @@ export function DocumentsOverviewBody({ state, visibility, side }: OverviewProps
             onToggle={(next) => void switchSensitive(next)}
             toggleLabel={t("control:appSetup.documents.sensitiveTitle")}
           />
+          {offlineOn !== null && (
+            <NavToggleRow
+              icon={<Smartphone size={17} />}
+              iconTone={offlineOn ? undefined : "muted"}
+              label={t("control:appSetup.documents.offlineTitle")}
+              sub={t("control:appSetup.documents.offlineSub")}
+              value={t(offlineOn ? "control:appSetup.documents.offlineActivity" : "control:appSetup.documents.sensitiveOff")}
+              href={activityHref({ application: "documents" })}
+              checked={offlineOn}
+              onToggle={(next) => void switchOffline(next)}
+              toggleLabel={t("control:appSetup.documents.offlineTitle")}
+            />
+          )}
         </GroupedList>
       )}
       {sensitiveError && <MessageBox tone="error" title={t("control:appSetup.documents.sensitiveFailed")}>{sensitiveError}</MessageBox>}
+      {offlineError && <MessageBox tone="error" title={t("control:appSetup.documents.offlineFailed")}>{offlineError}</MessageBox>}
       <GroupedList title={t("control:nav.workspace.organize")}>
         <NavRow icon={<Shapes size={17} />} label={sectionTitle("documentCategories")} sub={t("control:appSetup.documents.categoriesSub")} href={controlHref("documentCategories")} />
         <NavRow icon={<UsersRound size={17} />} label={sectionTitle("documentCorrespondents")} sub={t("control:appSetup.documents.correspondentsSub")} href={controlHref("documentCorrespondents")} />

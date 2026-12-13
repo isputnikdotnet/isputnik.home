@@ -62,6 +62,7 @@ import {
 import { autoFilledFields, clearAutoFilled, documentSuggestions, fillAllFromText, type AutoField } from "./filing.js";
 import { checkPendingDocuments, dismissSensitive, sensitiveByIds, sensitiveCheckOn, sensitiveCondition, setSensitiveCheck, type SensitiveView } from "./sensitive.js";
 import { SENSITIVE_KINDS } from "../shared/sensitive.js";
+import { offlineCopiesOn } from "./offline-setting.js";
 import { DOCUMENT_STATUSES, NOT_ARCHIVED, documentsDue, setDocumentArchived, setDocumentExpiry, statusCondition, today } from "./lifecycle.js";
 import {
   MAX_REMINDER_RECIPIENTS, REMINDER_LEAD_DAYS, documentReminder, namedRecipients, reminderCandidates, reminderDelivery, setDocumentReminder
@@ -96,7 +97,7 @@ const LIBRARY_LIST_SQL = `
   ORDER BY libraries.name COLLATE NOCASE
 `;
 
-type DocumentRow = Pick<LibraryItemRow, "id" | "library_id" | "discovered_at">
+export type DocumentRow = Pick<LibraryItemRow, "id" | "library_id" | "discovered_at">
   & Pick<DocumentItemRow, "relative_path" | "format" | "size" | "page_count" | "document_date" | "source">
   & {
     title: DocumentItemRow["title"]; cover_storage_key: ItemMetadataRow["cover_storage_key"] | null;
@@ -110,7 +111,7 @@ type DocumentRow = Pick<LibraryItemRow, "id" | "library_id" | "discovered_at">
     sealed_cover: string | null;
   };
 
-const DOCUMENT_COLUMNS = `
+export const DOCUMENT_COLUMNS = `
   library_items.id,
   library_items.library_id,
   library_items.discovered_at,
@@ -137,7 +138,7 @@ const DOCUMENT_COLUMNS = `
   document_sealed_covers.item_id AS sealed_cover
 `;
 
-const DOCUMENT_FROM = `
+export const DOCUMENT_FROM = `
   FROM library_items
   JOIN document_items ON document_items.item_id = library_items.id AND document_items.status = 'available'
   JOIN libraries ON libraries.id = library_items.library_id AND libraries.type = 'document'
@@ -1156,6 +1157,8 @@ export async function documentRoutesPlugin(app: FastifyInstance) {
       ...publicDocument(row, undefined, documentTags(row.id), sensitiveByIds([row.id]).get(row.id)),
       // "Not sensitive": whoever may edit it (owner, 2026-12-12).
       canDismissSensitive: caps.canEdit,
+      // Keep a copy on this device (docs/offline-documents-plan.md): a download.
+      canKeepOffline: caps.canDownload && offlineCopiesOn(),
       note: documentNote(row.id),
       textState: textState(row.id),
       // Details the app filled in from the text and no one has saved since.

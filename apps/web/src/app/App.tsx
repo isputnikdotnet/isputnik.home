@@ -7,6 +7,7 @@ import { flushProgressQueue } from "../offline/progress";
 import { flushQuoteQueue } from "../offline/quotes";
 import { flushBookmarkQueue } from "../offline/bookmarks";
 import { videoDownloads, wakeVideoDownloads } from "../offline/video";
+import { checkCopiesWithHome, deleteAllCopies, purgeExpiredCopies } from "../offline/documents";
 import { clearPrivateRuntimeCaches } from "../pwa/cache";
 import { AppLoading, Shell } from "./Shell";
 import { SessionContext, type Session } from "./SessionContext";
@@ -63,6 +64,7 @@ const VideoMyListPage = lazy(() => import("../features/video/VideoMyList").then(
 const ToFilePage = lazy(() => import("../features/documents/ToFilePage").then((m) => ({ default: m.ToFilePage })));
 const DocumentsBinPage = lazy(() => import("../features/documents/DocumentsBinPage").then((m) => ({ default: m.DocumentsBinPage })));
 const DocumentsPage = lazy(() => import("../features/documents/DocumentsPage").then((m) => ({ default: m.DocumentsPage })));
+const KeptDocumentsPage = lazy(() => import("../features/documents/KeptDocumentsPage").then((m) => ({ default: m.KeptDocumentsPage })));
 const DocumentPage = lazy(() => import("../features/documents/DocumentView").then((m) => ({ default: m.DocumentPage })));
 const VideoBrowseRedirect = lazy(() => import("../features/video/VideoHomePage").then((m) => ({ default: m.VideoBrowseRedirect })));
 const VideoTitlePage = lazy(() => import("../features/video/VideoTitlePage").then((m) => ({ default: m.VideoTitlePage })));
@@ -243,7 +245,11 @@ export function App() {
     // Films kept on this device ride along: where they were watched offline goes
     // to the engine, and a download the connection (or a closed app) interrupted
     // carries on.
-    const flush = () => { void flushProgressQueue(); void flushQuoteQueue(); void flushBookmarkQueue(); void wakeVideoDownloads(); };
+    // Kept documents: past their date they go; at home, home says which may stay.
+    const flush = (event?: Event) => {
+      void flushProgressQueue(); void flushQuoteQueue(); void flushBookmarkQueue(); void wakeVideoDownloads();
+      void purgeExpiredCopies().then(() => checkCopiesWithHome(event?.type === "online")).catch(() => undefined);
+    };
     flush();
     // A phone that was locked dropped its downloads' connections with the screen.
     const shown = () => {
@@ -333,6 +339,9 @@ export function App() {
   const logout = useCallback(async () => {
     await api("/api/auth/logout", { method: "POST", body: "{}" }).catch(() => undefined);
     await clearPrivateRuntimeCaches().catch(() => undefined);
+    // Documents kept on this device go with the account (books and films stay):
+    // a passport must not wait on a shared phone for the next sign-in.
+    await deleteAllCopies().catch(() => undefined);
     clearCachedUser();
     setSession((current) => ({ ...current, user: null }));
     navigate("/login");
@@ -544,6 +553,10 @@ export function App() {
 
     if (route.name === "documentsBin") {
       return <DocumentsBinPage />;
+    }
+
+    if (route.name === "documentsKept") {
+      return <KeptDocumentsPage id={route.id} />;
     }
 
     if (route.name === "document") {

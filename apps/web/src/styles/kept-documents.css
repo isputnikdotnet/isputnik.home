@@ -1,0 +1,37 @@
+/* Documents kept on this device (features/documents/KeptDocuments.tsx,
+   KeptDocumentsPage.tsx): the list in Downloads and On this device, and the
+   viewer of one copy. Colours from tokens, so every theme wears it. */
+
+.kept-documents { display: grid; gap: 10px; margin-bottom: 18px; }
+.kept-documents-tools { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+.kept-documents-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.kept-documents-row {
+  display: flex; align-items: center; gap: 8px; min-width: 0;
+  padding: 6px 8px 6px 4px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-raised, var(--surface));
+}
+.kept-documents-open {
+  display: flex; flex: 1; align-items: center; gap: 12px; min-width: 0;
+  padding: 8px; border: 0; border-radius: 10px; background: transparent; color: var(--ink); text-align: left; cursor: pointer;
+}
+.kept-documents-open:hover { background: var(--active); }
+.kept-documents-open > svg { flex: none; color: var(--muted); }
+.kept-documents-open > span { display: grid; gap: 2px; min-width: 0; }
+.kept-documents-open strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kept-documents-open small { color: var(--muted); }
+.kept-documents-open > .kept-documents-sensitive { color: var(--warning, var(--muted)); }
+
+.kept-document { display: grid; gap: 14px; }
+.kept-document-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.kept-document-head h1 { margin: 0; overflow-wrap: anywhere; }
+.kept-document-head p { margin: 4px 0 0; }
+.kept-document-actions { display: flex; gap: 8px; align-items: center; }
+.kept-document-pages { display: grid; gap: 14px; }
+/* A page as wide as the screen allows; pinch to zoom is the browser's own. */
+.kept-document-pages img {
+  display: block; width: 100%; max-width: 900px; height: auto; margin: 0 auto;
+  border: 1px solid var(--line); border-radius: 8px; background: #fff;
+}
+.kept-document-text {
+  margin: 0; padding: 16px; overflow-x: auto; white-space: pre-wrap; overflow-wrap: anywhere;
+  border: 1px solid var(--line); border-radius: 10px; background: var(--surface-raised, var(--surface)); color: var(--ink);
+}

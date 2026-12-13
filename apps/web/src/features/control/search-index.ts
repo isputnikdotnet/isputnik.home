@@ -164,7 +164,7 @@ const TAB_KEYWORDS: Partial<Record<ControlSection, string>> = {
 // that names it — a literal union so the template-literal t() call below
 // type-checks (docs/i18n-plan.md's namespace-key typing pitfall #4).
 type SettingKey =
-  | "documentOcrConnection" | "documentEncryption" | "documentSensitive" | "gallerySensitive" | "logRetention" | "systemData" | "appStorage" | "thumbnailStorage" | "backupFolder" | "libraryContainers" | "personalLibraries" | "scanSources" | "backSides"
+  | "documentOcrConnection" | "documentEncryption" | "documentSensitive" | "documentOffline" | "gallerySensitive" | "logRetention" | "systemData" | "appStorage" | "thumbnailStorage" | "backupFolder" | "libraryContainers" | "personalLibraries" | "scanSources" | "backSides"
   | "libraryAccessMembers" | "accountLockout" | "ipAutoBlock" | "passwordPolicy"
   | "newSignInAlerts" | "twoFactorSignIn" | "linkingDevices" | "ipReputation"
   | "deletionProtection" | "backupDownload" | "addTrustedNetwork" | "phoneSyncNetworks" | "scheduledBackups" | "containerBackups" | "defaultTheme"
@@ -181,6 +181,7 @@ type SettingKey =
 const SETTING_ENTRIES: { titleKey: SettingKey; section: ControlSection; keywords: string; anchor?: string; page?: DiagnosticsPart; tab?: DiagnosticsTab }[] = [
   { titleKey: "documentOcrConnection", section: "documentSettings", anchor: "document-ocr-connection", keywords: "documents OCR engine connection HTTP HTTPS TLS trusted network text reading распознавание текст документов движок соединение доверенная сеть" },
   { titleKey: "documentEncryption", section: "documentSettings", anchor: "document-encryption", keywords: "document encryption encrypt passphrase password recovery key lock unlock locked documents remember on this server restart secure vault шифрование документов зашифровать парольная фраза пароль ключ восстановления заблокировать разблокировать запомнить на сервере перезапуск" },
+  { titleKey: "documentOffline", section: "documentsSetup", keywords: "offline keep documents on phone device travel trip passport visa no network pin sealed копия офлайн сохранить документы на телефоне устройстве поездка путешествие паспорт виза без сети pin запечатать" },
   { titleKey: "documentSensitive", section: "documentsSetup", keywords: "sensitive papers documents passport identity bank card account iban tax social security medical passwords notice warn detector move to encrypted library not sensitive важные документы паспорт банковская карта реквизиты счёт инн снилс медицинский пароли заметить предупредить перенести в зашифрованную библиотеку не важное" },
   { titleKey: "gallerySensitive", section: "gallerySetup", keywords: "sensitive photos of papers passport identity bank card account medical passwords notice warn send to documents not sensitive photos gallery фото важных документов паспорт банковская карта реквизиты медицинский пароли заметить отправить в документы не важное галерея" },
   { titleKey: "liveSessions", section: "diagnostics", page: "video", tab: "sessions", keywords: "now playing live sessions watching streaming who is watching streams activity plex dashboard transcode direct play bandwidth viewers tv phone resolution codec hdr gpu decode encode subtitles burn in сейчас смотрят сеансы просмотр трансляция кто смотрит прямо сейчас перекодирование зрители телевизор телефон разрешение кодек видеокарта субтитры" },

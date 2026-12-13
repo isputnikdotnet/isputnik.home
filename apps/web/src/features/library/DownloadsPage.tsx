@@ -28,6 +28,8 @@ import { Button } from "../../shared/Button";
 import { useVideoDownloads } from "../../offline/useVideoDownloads";
 import { videoDownloads } from "../../offline/video";
 import { VideoDownloadsList } from "../video/VideoDownloadsList";
+import { KeptDocumentsList } from "../documents/KeptDocuments";
+import { listStoredCopies } from "../../offline/document-store";
 
 interface ViewerState {
   bookId: string;
@@ -50,6 +52,9 @@ export function DownloadsPage() {
   const [removing, setRemoving] = useState<string[]>([]);
   const [removingEbook, setRemovingEbook] = useState<string[]>([]);
   const [viewer, setViewer] = useState<ViewerState | null>(null);
+  // Documents kept on this device: counted here, and kept current by their list.
+  const [kept, setKept] = useState({ count: 0, bytes: 0 });
+  const onKeptCount = useCallback((count: number, bytes: number) => setKept({ count, bytes }), []);
   // Films and episodes (offline/video.ts): they change as they download, so they
   // are followed rather than read once.
   const videoMap = useVideoDownloads();
@@ -58,7 +63,8 @@ export function DownloadsPage() {
   const videoBytes = videos.reduce((sum, video) => sum + video.downloadedBytes, 0);
 
   const refresh = useCallback(async () => {
-    const [list, ebookList, est] = await Promise.all([listDownloads(), listEbookDownloads(), estimateStorage()]);
+    const [list, ebookList, est, copies] = await Promise.all([listDownloads(), listEbookDownloads(), estimateStorage(), listStoredCopies()]);
+    setKept({ count: copies.length, bytes: copies.reduce((sum, copy) => sum + copy.bytes, 0) });
     setDownloads(list);
     setEbookDownloads(ebookList);
     setStorage(est);
@@ -116,14 +122,15 @@ export function DownloadsPage() {
   const totalDownloadedBytes =
     (downloads ?? []).reduce((sum, d) => sum + d.totalBytes, 0) +
     (ebookDownloads ?? []).reduce((sum, d) => sum + d.totalBytes, 0) +
-    videoBytes;
+    videoBytes + kept.bytes;
   const bookCount = (downloads?.length ?? 0) + (ebookDownloads?.length ?? 0);
-  const totalCount = bookCount + videos.length;
+  const totalCount = bookCount + videos.length + kept.count;
   const hasAny = totalCount > 0;
   // "3 books" while that is all there is; "5 items" once films sit beside them.
-  const countLabel = videos.length > 0 ? t("user:downloads.items", { count: totalCount }) : t("user:count.books", { count: totalCount });
+  const countLabel = videos.length + kept.count > 0 ? t("user:downloads.items", { count: totalCount }) : t("user:count.books", { count: totalCount });
   const statsLabel = hasAny ? `${countLabel} · ${formatBytes(totalDownloadedBytes)}` : null;
   const allLoaded = downloads !== null && ebookDownloads !== null && videoLoaded;
+  const documentsSection = <KeptDocumentsList heading={t("common:nav.documents")} onCount={onKeptCount} />;
   const videoSection = videos.length > 0 && (
     <>
       <h2 className="downloads-section-title">{t("common:video.download.section")}</h2>
@@ -175,6 +182,7 @@ export function DownloadsPage() {
           </div>
         ) : isMobile ? (
           <div>
+            {documentsSection}
             {videoSection}
             {downloads === null && <p className="management-empty">{t("user:downloads.loading")}</p>}
             {downloads && downloads.length > 0 && (
@@ -213,6 +221,7 @@ export function DownloadsPage() {
           </div>
         ) : (
           <div>
+          {documentsSection}
           {videoSection}
           {downloads && downloads.length > 0 && <h2 className="downloads-section-title">{t("common:nav.audiobooks")}</h2>}
           <div className="audiobook-grid">

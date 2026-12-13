@@ -1,6 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import { db } from "../../../db.js";
 import { documentRoutesPlugin } from "./routes.js";
+import { documentOfflineRoutesPlugin } from "./offline.js";
 import { documentTrayRoutesPlugin } from "./tray-routes.js";
 import { startDocumentScanWorker } from "./scanner.js";
 import { startLibraryMoveWorker } from "./move-library.js";
@@ -145,6 +146,7 @@ export async function documentPlugin(app: FastifyInstance) {
     }
   });
   await app.register(documentRoutesPlugin);
+  await app.register(documentOfflineRoutesPlugin);
   await app.register(documentTrayRoutesPlugin);
   await app.register(documentEncryptionRoutesPlugin);
   await app.register(documentTransportRoutesPlugin);

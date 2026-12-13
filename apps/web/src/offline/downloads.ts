@@ -2,6 +2,7 @@ import { openDB, type DBSchema, type IDBPDatabase } from "idb";
 import type { PublicUser } from "../api";
 import type { AudiobookBookDetail } from "../features/audiobooks/types";
 import type { StoredVideoDownload, StoredVideoPart } from "./video-store";
+import type { StoredDocumentCopy, StoredDocumentPart, StoredDocumentPin } from "./document-store";
 import i18n from "../i18n";
 import { foliateFileInfo } from "../shared/utils";
 
@@ -148,6 +149,11 @@ interface OfflineDB extends DBSchema {
   // the file itself in pieces — a film is far too big for one record.
   videoDownloads: { key: string; value: StoredVideoDownload };
   videoParts: { key: string; value: StoredVideoPart; indexes: { id: string } };
+  // Documents kept on this phone (offline/documents.ts): one row each, its file
+  // and page pictures as parts, and the PIN that seals an encrypted library's.
+  documentCopies: { key: string; value: StoredDocumentCopy };
+  documentParts: { key: string; value: StoredDocumentPart; indexes: { id: string } };
+  documentPin: { key: string; value: StoredDocumentPin };
 }
 
 function dbName(userId: string) {
@@ -162,7 +168,7 @@ function db(): Promise<IDBPDatabase<OfflineDB>> | null {
   if (cached?.userId !== userId) {
     cached = {
       userId,
-      db: openDB<OfflineDB>(dbName(userId), 5, {
+      db: openDB<OfflineDB>(dbName(userId), 6, {
         upgrade(database, oldVersion) {
           if (oldVersion < 1) {
             database.createObjectStore("downloads", { keyPath: "bookId" });
@@ -186,6 +192,12 @@ function db(): Promise<IDBPDatabase<OfflineDB>> | null {
             database.createObjectStore("videoDownloads", { keyPath: "id" });
             const parts = database.createObjectStore("videoParts", { keyPath: "key" });
             parts.createIndex("id", "id");
+          }
+          if (oldVersion < 6) {
+            database.createObjectStore("documentCopies", { keyPath: "id" });
+            const parts = database.createObjectStore("documentParts", { keyPath: "key" });
+            parts.createIndex("id", "id");
+            database.createObjectStore("documentPin", { keyPath: "key" });
           }
         }
       })

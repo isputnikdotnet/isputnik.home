@@ -83,6 +83,19 @@ export interface DocumentEngine {
   ensure(): Promise<{ pagesPerRequest: number }>;
   /** `type` is the bytes' media type; `from` is 1-based. */
   read(bytes: Buffer, type: string, options: { from: number; count: number; thumbnail?: boolean }): Promise<ReadResult>;
+  /** A PDF's pages drawn as JPEGs, `from` 1-based, a few per call (engine 0.4.0
+   *  and later; an older one refuses as "unavailable"). Optional so a stand-in
+   *  that has no pictures need not pretend. */
+  pictures?(pdf: Buffer, options: { from: number; count: number }): Promise<{ pages: number; pictures: { page: number; jpeg: Buffer }[] }>;
+}
+
+/** Pages the engine draws per request (its MAX_PICTURE_PAGES). */
+export const PICTURE_PAGES_PER_REQUEST = 4;
+
+interface PicturesWire {
+  pages?: number;
+  pictures?: { page?: number; jpeg?: string }[];
+  error?: string;
 }
 
 export interface DocumentEngineOptions {
@@ -201,6 +214,43 @@ export function createDocumentEngine(options: DocumentEngineOptions = {}): Docum
         results,
         thumbnail: typeof payload.thumbnail === "string" && payload.thumbnail ? Buffer.from(payload.thumbnail, "base64") : null
       };
+    },
+
+    async pictures(pdf, { from, count }) {
+      const { upstream, secret } = base();
+      const query = new URLSearchParams({ from: String(from), count: String(Math.min(count, PICTURE_PAGES_PER_REQUEST)) });
+      let response: Response;
+      try {
+        response = await doFetch(`${upstream}${FACES.prefix}/api/document/pictures?${query}`, {
+          method: "POST",
+          redirect: "error",
+          headers: {
+            ...identityHeaders(SYSTEM_ACTOR, secret, { ip: "127.0.0.1", requestId: `home-${Date.now().toString(36)}` }),
+            "content-type": "application/pdf"
+          },
+          body: new Blob([new Uint8Array(pdf)], { type: "application/pdf" }),
+          signal: AbortSignal.timeout(READ_TIMEOUT_MS)
+        });
+      } catch (err) {
+        throw new DocumentEngineError(`The isputnik.faces container did not answer (${err instanceof Error ? err.message : String(err)}).`, "unavailable");
+      }
+      if (response.status === 401) throw new DocumentEngineError("The isputnik.faces container refused this server's secret. Check Infrastructure › Services.", "refused");
+      const payload = (await response.json().catch(() => ({}))) as PicturesWire;
+      if (response.status === 413 || response.status === 415 || response.status === 422) {
+        throw new DocumentEngineError(payload.error ?? `The engine could not open the file (${response.status}).`, "unreadable");
+      }
+      // 404: an engine from before 0.4.0 draws no pages for home.
+      if (response.status === 404 || response.status === 503) {
+        throw new DocumentEngineError(payload.error ?? "The isputnik.faces container cannot draw a document's pages: update it.", "unavailable");
+      }
+      if (!response.ok || !Array.isArray(payload.pictures) || typeof payload.pages !== "number") {
+        throw new DocumentEngineError(payload.error ?? `The engine answered ${response.status}.`, "other");
+      }
+      const pictures: { page: number; jpeg: Buffer }[] = [];
+      for (const entry of payload.pictures) {
+        if (typeof entry.page === "number" && typeof entry.jpeg === "string" && entry.jpeg) pictures.push({ page: entry.page, jpeg: Buffer.from(entry.jpeg, "base64") });
+      }
+      return { pages: payload.pages, pictures };
     }
   };
 }

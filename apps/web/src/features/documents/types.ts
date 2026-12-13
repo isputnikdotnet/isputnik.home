@@ -93,6 +93,8 @@ export interface DocumentDetail extends DocumentItem {
   canDownload: boolean;
   /** May say "Not sensitive" (whoever may edit it). */
   canDismissSensitive?: boolean;
+  /** May keep a copy on this device (a download; the feature on). */
+  canKeepOffline?: boolean;
   /** May take it out of its library, to move it to another. */
   canMove?: boolean;
   /** May delete it, file and all. */

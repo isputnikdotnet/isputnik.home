@@ -1,11 +1,13 @@
 # Documents on the phone, offline — plan
 
-*2026-12-13. Status: proposed, nothing built. One decision made (below); two questions still open at the end.*
+*2026-12-13. Status: O1 and O2 built (not released); O3 and the real-phone check left. Decisions below.*
 
 ## Decisions (owner, 2026-12-13)
 
 | Question | Decision |
 |---|---|
+| A copy on the phone, a way round "home only"? | **Yes** ("Build them", taking the plan's answers): taken at home by someone who may download it, it expires, Activity records it. |
+| On by default? | **On**, for Standard and encrypted libraries alike. |
 | Encrypted libraries in the first release? | **Yes.** Travel papers may be in either kind of library, so O1 and O2 ship together: a copy from an encrypted library is kept only behind the phone PIN, from the first release. |
 
 Travelling next week: the passport scan, the visa, the insurance policy, the
@@ -109,6 +111,31 @@ Warn only, as everywhere else.
 Done when: a passport PDF and a boarding-pass picture saved at home open on an
 iPhone in flight mode, from the home-screen app, a week later; and they are gone
 the day after their *until* date.
+
+## Built 2026-12-13 (not released)
+
+O1 and O2 together, in home and isputnik.faces. Where it differs from the plan:
+
+- Named **Keep offline** (in a document's ⋯ menu) and **On this device**
+  (`/documents/on-this-device`), since a laptop keeps copies as well as a phone.
+- One document at a time. Keeping a selection, or a category or tag (O3), is not
+  built.
+- No *Ask for my PIN for all kept documents* box: only an encrypted library's
+  copies are sealed.
+- Sign-out removes kept documents every time; there is no separate choice on the
+  sign-in screen. Books and films still stay.
+- The Activity line says who, home network or outside, and until when; not the
+  device.
+- Turning the feature off makes no new copies and asks for none back.
+- Page pictures come from a new engine route, `POST /faces/api/document/pictures`
+  (isputnik.faces, unreleased: it needs a release, 0.4.0, before pictures work in
+  production). An older engine answers 404 and copies keep the file only.
+- Code: `document/offline.ts` and `offline-setting.ts` (server);
+  `offline/document-store.ts`, `document-pin.ts`, `documents.ts` and
+  `features/documents/KeptDocuments.tsx`, `KeptDocumentsPage.tsx` (web, the page
+  precached with the shell). PBKDF2-SHA-256 310 000 rounds, AES-GCM.
+- **Not yet done:** the half-day check on real phones (below). Tested in Node and
+  a desktop browser only.
 
 ## Phase O2 — copies from encrypted libraries, behind a PIN
 

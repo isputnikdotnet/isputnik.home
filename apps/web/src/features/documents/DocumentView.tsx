@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import {
   AlertTriangle, Archive, ArchiveRestore, Check, ChevronRight, Clock, Download, ExternalLink, FileText, FolderInput, FolderOpen, History, Info,
-  Lock, ScanText, ShieldCheck, Trash2, Hourglass
+  Lock, ScanText, ShieldCheck, Smartphone, Trash2, Hourglass
 } from "lucide-react";
 import { api } from "../../api";
 import { DocumentCategoryIcon } from "../audiobooks/categoryIcons";
@@ -29,6 +29,7 @@ import { TextFile } from "./TextFile";
 import { DocumentHistoryList } from "./DocumentHistory";
 import { MoveDocuments, type MoveOutcome } from "./MoveDocuments";
 import { moveSummary } from "./moveSummary";
+import { KeptOfflineNotice } from "./KeptDocuments";
 import { FromTheText, PanelPane, PanelRow, usePanelChoices } from "./panel";
 import { FROMS, PERIODS, periodKey, periodLabel, periodValue, type PeriodKey, type RetentionFrom, type RetentionMode } from "./retention";
 import {
@@ -57,6 +58,7 @@ export function DocumentPage({ id }: { id: string }) {
   const [moveTo, setMoveTo] = useState<DocumentLibrary[] | null>(null);
   const [moved, setMoved] = useState<MoveOutcome | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [keeping, setKeeping] = useState(false);
   const [reload, setReload] = useState(0);
   // The actions in the header's menu that run in place.
   const [reading, setReading] = useState<"idle" | "busy" | "queued">("idle");
@@ -172,6 +174,7 @@ export function DocumentPage({ id }: { id: string }) {
     ? t(archived ? "documents.lifecycle.restoring" : "documents.lifecycle.archiving")
     : t(archived ? "documents.lifecycle.restore" : "documents.lifecycle.archive");
   const menu: ActionMenuItem[] = !doc ? [] : [
+    ...(doc.canKeepOffline ? [{ key: "offline", label: t("documents.offline.keep"), icon: <Smartphone size={16} />, onSelect: () => setKeeping(true) }] : []),
     ...(doc.canMove ? [{ key: "move", label: t("documents.panel.moveShort"), icon: <FolderInput size={16} />, onSelect: openMove }] : []),
     ...(doc.canEdit ? [
       {
@@ -277,6 +280,7 @@ export function DocumentPage({ id }: { id: string }) {
         <MessageBox tone={moved.failed + moved.forbidden > 0 ? "warning" : "success"} title={t("documents.move.doneTitle")}>{moveSummary(t, moved)}</MessageBox>
       )}
       {doc && <SensitiveNotice doc={doc} onMove={openMove} onChange={setDoc} />}
+      {doc && <KeptOfflineNotice doc={doc} keeping={keeping} onKeepingDone={() => setKeeping(false)} />}
       {doc && (
         <div className="document-view">
           <DocumentPanel

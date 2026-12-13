@@ -298,6 +298,39 @@ Applications › Documents › Overview (**Notice sensitive papers**; on by defa
 New documents are checked as they are read; **Check documents for sensitive
 papers** on Infrastructure › Scheduled jobs looks at the rest once a week.
 
+## Keeping documents on your phone
+
+Away from home a document library does not answer at all. For a trip, keep the
+papers you need on your phone (or laptop) while you are at home, and they open
+there with no network.
+
+- In a document's **⋯** menu choose **Keep offline**, and say until when: *until
+  a date* (it offers the paper's own *Valid until* if that is within a year, else
+  two weeks) or *until I remove it*. You need to be allowed to download it.
+- The copy keeps the file and a picture of each page (up to 30), drawn by the
+  isputnik.faces container. Without it, the copy keeps only the file, and
+  **Open in…** hands it to another app on the phone.
+- **Documents › On this device** (the phone icon in the toolbar) and
+  **Downloads** list what is kept, with **Remove** and **Remove all**. Opened with
+  no network or away from home, Documents shows the way to them.
+- **From an encrypted library** the copy is sealed on the phone with a **PIN**
+  you choose the first time: 4 to 12 digits, asked for when you open sealed
+  copies and remembered for 15 minutes. Five wrong PINs in a row delete the
+  sealed copies. Forgotten PINs cannot be recovered: remove the copies and keep
+  them again at home. Sealing needs the app's HTTPS address.
+- A copy goes by itself the day after its date, when you **sign out**, and,
+  next time the phone is home, when the document was deleted or you may no
+  longer download it. A document changed at home since says *Changed since
+  saved*: keep it offline again to update it.
+- Every copy is recorded in **Activity** (who, when, until when). Administrators
+  can turn the feature off on Control panel › Applications › Documents ›
+  Overview (**Keep documents on devices**); copies already made stay until their
+  date.
+
+A copy from a Standard library is protected only by the phone's own lock. On an
+iPhone, add the app to the home screen: Safari clears a site's storage after
+about a week without a visit, the home-screen app keeps it.
+
 ## Deleting a document
 
 **Delete** on an open document, or Select and Delete for several, moves it to the

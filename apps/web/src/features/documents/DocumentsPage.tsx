@@ -1,6 +1,6 @@
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Check, CheckCheck, CheckSquare, FileImage, FileText, FolderClosed, FolderInput, Inbox, LockOpen, ShieldAlert, Tags, Trash2, Upload, X } from "lucide-react";
+import { Check, CheckCheck, CheckSquare, FileImage, FileText, FolderClosed, FolderInput, Inbox, LockOpen, ShieldAlert, Smartphone, Tags, Trash2, Upload, X } from "lucide-react";
 import { api } from "../../api";
 import { DashboardShell } from "../../app/DashboardShell";
 import { SessionContext } from "../../app/SessionContext";
@@ -22,6 +22,8 @@ import { TagDocuments, tagSummary, type TagOutcome } from "./TagDocuments";
 import { moveSummary } from "./moveSummary";
 import { BIN_HREF, SENSITIVE_KINDS, TO_FILE_HREF, documentHref, type DocumentCatalog, type DocumentFilters, type DocumentItem, type DocumentLibrary, type DocumentSort, type DocumentTray } from "./types";
 import { DocumentCategoryIcon } from "../audiobooks/categoryIcons";
+import { KEPT_HREF } from "./KeptDocuments";
+import { listStoredCopies } from "../../offline/document-store";
 import "../../styles/documents.css";
 
 const PAGE = 60;
@@ -75,6 +77,10 @@ function readListState(): { search: string; sort: DocumentSort; filters: Documen
 // what comes back.
 export function DocumentsPage() {
   const { t } = useTranslation();
+  // Copies kept on this device: a way to them from here, and the way in when
+  // away from home, where no document library answers.
+  const [keptCount, setKeptCount] = useState(0);
+  useEffect(() => { void listStoredCopies().then((copies) => setKeptCount(copies.length)); }, []);
   // A document opens on a page of its own, so the list remembers how it was
   // being looked at (this tab only) for when the reader comes back.
   const [kept] = useState(readListState);
@@ -258,6 +264,12 @@ export function DocumentsPage() {
                   { value: "expires", label: t("documents.sort.expires") }
                 ]}
               />
+              {keptCount > 0 && (
+                <a className="library-toolbar-button" href={KEPT_HREF} onClick={(event) => followRoute(event, KEPT_HREF)} title={t("documents.offline.onDeviceCount", { count: keptCount })}>
+                  <Smartphone size={16} aria-hidden="true" />
+                  <span className="toolbar-label">{t("documents.offline.onDeviceCount", { count: keptCount })}</span>
+                </a>
+              )}
               {/* Only when something is there: an empty bin is nothing to visit. */}
               {(data?.binned ?? 0) > 0 && (
                 <a className="library-toolbar-button" href={BIN_HREF} onClick={(event) => followRoute(event, BIN_HREF)}>
@@ -376,6 +388,15 @@ export function DocumentsPage() {
         {data?.outside && (
           <MessageBox tone="info" title={t("documents.outsideTitle")}>
             {t("documents.outsideBody")}
+          </MessageBox>
+        )}
+        {(data?.outside || error) && keptCount > 0 && (
+          <MessageBox
+            tone="info"
+            title={t("documents.offline.onDeviceCount", { count: keptCount })}
+            action={<a className="primary-button compact-button" href={KEPT_HREF} onClick={(event) => followRoute(event, KEPT_HREF)}>{t("documents.offline.openThem")}</a>}
+          >
+            {t("documents.offline.awayBody")}
           </MessageBox>
         )}
 

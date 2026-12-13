@@ -90,6 +90,8 @@ const OFFLINE_ROOTS: { what: string; module: RegExp }[] = [
   { what: "player", module: /\/features\/audiobooks\/PlayerPage\.tsx$/ },
   { what: "Recent/Continue lists", module: /\/features\/library\/LibraryFeedPage\.tsx$/ },
   { what: "audiobooks/ebooks catalog", module: /\/features\/audiobooks\/catalog\/CatalogPage\.tsx$/ },
+  // Documents kept on this device (docs/offline-documents-plan.md): the trip's papers.
+  { what: "documents kept on this device", module: /\/features\/documents\/KeptDocumentsPage\.tsx$/ },
   // The reader opens each book format with an import() of its own, so a
   // downloaded EPUB or FB2 needs these to open offline.
   { what: "ebook reader formats", module: /\/vendor\/foliate-js\// },
