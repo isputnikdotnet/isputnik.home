@@ -314,6 +314,15 @@ describe("encrypted libraries", () => {
     expect(screen.getByRole("link", { name: /Passport/ })).toBeInTheDocument();
   });
 
+  it("marks an encrypted paper's card with a lock, and only that one", async () => {
+    catalog.documents = [paper({ encrypted: true }), paper({ id: "d2", title: "Receipt" })];
+    const { container } = render(<DocumentsPage />);
+    expect(await screen.findByRole("link", { name: /Passport.*Encrypted:/ })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Receipt/ })).not.toHaveAccessibleName(/Encrypted/);
+    expect(container.querySelectorAll(".document-card-lock")).toHaveLength(1);
+    expect(container.querySelectorAll(".document-card-place.is-encrypted")).toHaveLength(1);
+  });
+
   it("says of a document that it is kept encrypted", async () => {
     detail = { ...detail, encrypted: true };
     render(<DocumentPage id="d1" />);

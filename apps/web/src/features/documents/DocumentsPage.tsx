@@ -1,6 +1,6 @@
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Check, CheckCheck, CheckSquare, FileImage, FileText, FolderClosed, FolderInput, Inbox, LockOpen, ShieldAlert, Smartphone, Tags, Trash2, Upload, X } from "lucide-react";
+import { Check, CheckCheck, CheckSquare, FileImage, FileText, FolderClosed, FolderInput, Inbox, Lock, LockKeyhole, LockOpen, ShieldAlert, Smartphone, Tags, Trash2, Upload, X } from "lucide-react";
 import { api } from "../../api";
 import { DashboardShell } from "../../app/DashboardShell";
 import { SessionContext } from "../../app/SessionContext";
@@ -577,6 +577,7 @@ function DocumentCard({ item, formatLabel, selected, onToggle }: {
         {selected !== null && <span className="document-card-check" aria-hidden="true">{selected && <Check size={14} />}</span>}
         <span className={`document-card-sheet${item.coverUrl ? " has-cover" : ""}`} aria-hidden="true">
           {item.coverUrl ? <img src={item.coverUrl} alt="" loading="lazy" /> : <Icon size={34} />}
+          {item.encrypted && <span className="document-card-lock"><LockKeyhole size={16} strokeWidth={2.3} /></span>}
           <span className="document-card-format">{formatLabel(item.format)}</span>
         </span>
         <span className="document-card-text">
@@ -598,8 +599,10 @@ function DocumentCard({ item, formatLabel, selected, onToggle }: {
               {item.tags.length > 0 && <span className="document-card-tags">{item.tags.join(" · ")}</span>}
             </small>
           )}
-          <small className="document-card-place">
-            <FolderClosed size={13} aria-hidden="true" />
+          <small className={`document-card-place${item.encrypted ? " is-encrypted" : ""}`} title={item.encrypted ? t("documents.panel.encrypted") : undefined}>
+            {item.encrypted
+              ? <><Lock size={13} aria-hidden="true" /><span className="sr-only">{t("documents.panel.encrypted")}: </span></>
+              : <FolderClosed size={13} aria-hidden="true" />}
             <span>{item.folder ? `${item.libraryName} / ${item.folder}` : item.libraryName}</span>
           </small>
           {item.match && (

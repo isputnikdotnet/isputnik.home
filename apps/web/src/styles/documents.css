@@ -1425,3 +1425,33 @@ button.document-card {
 .document-card-life.is-filed {
   color: var(--gold);
 }
+
+/* An encrypted paper: a lock in the corner of its picture, and in place of
+   the folder on its library line. */
+.document-card-sheet .document-card-lock {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  color: #fff;
+  background:
+    radial-gradient(circle at 30% 25%, rgb(255 255 255 / 0.45), transparent 55%),
+    linear-gradient(140deg, var(--success, var(--accent)), color-mix(in srgb, var(--success, var(--accent)) 50%, var(--accent)));
+  border: 1.5px solid rgb(255 255 255 / 0.5);
+  box-shadow:
+    0 0 0 3px color-mix(in srgb, var(--success, var(--accent)) 30%, transparent),
+    0 0 14px color-mix(in srgb, var(--success, var(--accent)) 55%, transparent),
+    0 2px 6px var(--shadow);
+}
+
+.document-card-sheet .document-card-lock svg {
+  filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.35));
+}
+
+.document-card-place.is-encrypted svg {
+  color: var(--success, var(--accent));
+}
