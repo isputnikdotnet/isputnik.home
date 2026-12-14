@@ -25,8 +25,12 @@ Private self-hosted family media library, now in Beta (4.0.0 and later). Audiobo
 Beta means your data is looked after: the database migrates itself forward on every upgrade, a copy of it is saved before each new version starts, and backups can be scheduled from the Control panel. Features are still moving. On first run, open the web UI on your home network to create the administrator account.
   </Overview>
 
-  <Date>1797163200</Date>
+  <Date>1797249600</Date>
   <Changes>
+### 2026.12.14 — 4.117.0 Ask before sharing sensitive photos
+- **Before sharing.** Sharing a photo that looks like a sensitive paper (a passport, a bank card, a tax number…) now asks first: by link or with people, a selection, a whole album, or adding photos to an album that is already shared. It names the photo and what it looks like, or how many and of what kinds, and who will see them.
+- **It never blocks.** **Share anyway** always works, and Cancel leaves the share window as it was. It asks only when the check is sure (a number whose check digits agree), not for a guess, and never about a photo someone marked **Not sensitive**, one in a library you can't open, or an album nobody else sees.
+
 ### 2026.12.13 — 4.116.0 Papers kept twice
 - **Possible duplicates.** Documents now notices a paper kept more than once and says so at the top of the page: **Show them** opens **Possible duplicates**, where each group's papers are side by side with what differs marked. Copies are found as **the same file** (byte for byte, an encrypted library included), **the same text** (two scans of one paper: the words and the numbers match) or **may be the same paper** (a rougher scan, or a photo of it). A bank's monthly statements are not taken for copies: their figures differ.
 - **Keep this one.** The other copies go to the recycle bin, and first whatever they have that the kept one has not moves to it: tags, category, who it is from, the dates, the note, the expiry reminder, a name a person gave it, a "Not sensitive" mark. The confirmation lists what moves and asks which date to keep when both differ. **Not duplicates** is remembered until a file changes, and **Keep one of each** cleans up every paper kept as the same file in one go.
@@ -49,14 +53,6 @@ Beta means your data is looked after: the database migrates itself forward on ev
 - **A container that refuses its pairing.** When Games, Video or Faces answers but no longer accepts this server's secret, so members can't open it, an alert says so and links to its pairing.
 - **A new release.** Once a day the server asks GitHub which version is the latest and says so when it is newer than yours; **See what's new** opens its release notes. Nothing about your server is sent, and it can be turned off.
 - **Alert settings.** A new page, System Settings › **Alerts** (also a button on the Alerts tab): a **daily email summary** of what is open, at the time you choose, to each administrator with anything open (off until you turn it on; critical alerts are emailed as they happen either way), the release check, and **which alerts to raise**: a kind turned off is never raised, and what is open of it clears.
-
-### 2026.12.13 — 4.113.0 Alerts for administrators
-- **Alerts.** What needs an administrator is now kept in the app, whether or not email is set up: addresses blocked for attacking the server, a locked account, repeated wrong two-factor codes, a new administrator, two-factor sign-in turned off, a device linked from outside the home network, a library folder gone or slow, a failed scan, a failed or week-old backup, a drive nearly full, and a container that stops answering. The server checks its own health every ten minutes.
-- **One place to see them.** The Control panel Dashboard opens with the worst three and has an **Alerts** tab with the whole list. A count on the Control panel icon says how many are open, red while any is critical; on a phone, the Profile tab wears a dot. A repeat counts on its alert instead of adding another, an alert clears itself when the problem goes, and **Dismiss** handles the rest, for every administrator, with Activity saying who.
-- **The OCR badge opens the text.** On a document's page, clicking **OCR** shows what was read in place of the page, for everyone; click it again for the page. Reading the text again is its own button, **Read the text again**, for people who may edit, above the text and on the File tab.
-- **Fewer false bank cards.** An account number from a website, or a tax return whose numbers run together, no longer looks like a bank card: a card number now needs a real card network's prefix, must stand on its own, and a number written in one piece counts only right after words about a card. Every document is checked again.
-- **Social security numbers as tax forms print them.** `123 45 6789`, long dashes, and nine digits right after *Your social security number* are found now, and ITINs count too. The Documents guide lists what each kind of sensitive paper is recognised by.
-- **Fix:** the notice on Documents counted a paper that looks like two kinds of sensitive paper twice, so it promised more papers than **Show them** showed.
   </Changes>
 
   <Category>MediaApp:Books MediaServer:Books MediaApp:Other</Category>

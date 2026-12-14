@@ -3,6 +3,11 @@
 Every release, newest first. Generated from `apps/server/src/changelog.json` (the same
 text the app shows on its About page) by `npm run changelog` — edit that file, not this one.
 
+## 4.117.0 — Ask before sharing sensitive photos
+
+- **Before sharing.** Sharing a photo that looks like a sensitive paper (a passport, a bank card, a tax number…) now asks first: by link or with people, a selection, a whole album, or adding photos to an album that is already shared. It names the photo and what it looks like, or how many and of what kinds, and who will see them.
+- **It never blocks.** **Share anyway** always works, and Cancel leaves the share window as it was. It asks only when the check is sure (a number whose check digits agree), not for a guess, and never about a photo someone marked **Not sensitive**, one in a library you can't open, or an album nobody else sees.
+
 ## 4.116.0 — Papers kept twice
 
 - **Possible duplicates.** Documents now notices a paper kept more than once and says so at the top of the page: **Show them** opens **Possible duplicates**, where each group's papers are side by side with what differs marked. Copies are found as **the same file** (byte for byte, an encrypted library included), **the same text** (two scans of one paper: the words and the numbers match) or **may be the same paper** (a rougher scan, or a photo of it). A bank's monthly statements are not taken for copies: their figures differ.
