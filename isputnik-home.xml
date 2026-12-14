@@ -27,7 +27,10 @@ Beta means your data is looked after: the database migrates itself forward on ev
 
   <Date>1797249600</Date>
   <Changes>
-### 2026.12.14 — 4.120.0 A category for many papers, PDFs on tablets
+### 2026.12.14 — 4.120.1 Games offline
+- **The games show up where offline things are listed.** The games keep themselves on your device the first time you open them after an update, but with no connection nothing in iSputnik said so: a phone's Home listed only books, and the Games card disappeared from Media. Now Games appears on the offline Home and on the Offline page, beside your books, papers and films, and the Media card stays and says the games are ready offline. Games against the computer and alone play with no connection; online matches come back with it. Needs isputnik.games 0.28.3, which also fixes the games opening blank offline.
+
+### 2026.12.13 — 4.120.0 A category for many papers, PDFs on tablets
 - **Put many papers in one category at once.** On Documents, select papers and choose **Category**: the category you pick (or No category) goes on every selected paper you may edit.
 - **Cards read library, category, tags.** Each paper's card shows where it is kept, then its category, then its tags, a line each with its own icon.
 - **PDFs open on Android tablets.** A tablet that showed a blank page now gets the first page and **Open**, as a phone does, and so does any browser without a PDF viewer of its own.
@@ -44,13 +47,6 @@ Beta means your data is looked after: the database migrates itself forward on ev
 ### 2026.12.13 — 4.117.0 Ask before sharing sensitive photos
 - **Before sharing.** Sharing a photo that looks like a sensitive paper (a passport, a bank card, a tax number…) now asks first: by link or with people, a selection, a whole album, or adding photos to an album that is already shared. It names the photo and what it looks like, or how many and of what kinds, and who will see them.
 - **It never blocks.** **Share anyway** always works, and Cancel leaves the share window as it was. It asks only when the check is sure (a number whose check digits agree), not for a guess, and never about a photo someone marked **Not sensitive**, one in a library you can't open, or an album nobody else sees.
-
-### 2026.12.13 — 4.116.0 Papers kept twice
-- **Possible duplicates.** Documents now notices a paper kept more than once and says so at the top of the page: **Show them** opens **Possible duplicates**, where each group's papers are side by side with what differs marked. Copies are found as **the same file** (byte for byte, an encrypted library included), **the same text** (two scans of one paper: the words and the numbers match) or **may be the same paper** (a rougher scan, or a photo of it). A bank's monthly statements are not taken for copies: their figures differ.
-- **Keep this one.** The other copies go to the recycle bin, and first whatever they have that the kept one has not moves to it: tags, category, who it is from, the dates, the note, the expiry reminder, a name a person gave it, a "Not sensitive" mark. The confirmation lists what moves and asks which date to keep when both differ. **Not duplicates** is remembered until a file changes, and **Keep one of each** cleans up every paper kept as the same file in one go.
-- **Everywhere it matters.** A filter for possible duplicates, "Also kept as …" on a paper's own page, **Already filed** beside a paper in To file that is already in a library, and a daily admin alert counting papers kept twice. A group shows only to someone who can open every paper in it.
-- **Alert: documents locked.** A warning while documents are locked after a restart (or when the server could not read its remembered key), and a notice naming who pressed Lock; it clears the moment someone unlocks, and links to the encryption card.
-- **Fix:** on a busy device, a document's details form could reset itself just after opening and lose the first thing typed into it.
   </Changes>
 
   <Category>MediaApp:Books MediaServer:Books MediaApp:Other</Category>

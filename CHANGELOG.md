@@ -3,6 +3,10 @@
 Every release, newest first. Generated from `apps/server/src/changelog.json` (the same
 text the app shows on its About page) by `npm run changelog` — edit that file, not this one.
 
+## 4.120.1 — Games offline
+
+- **The games show up where offline things are listed.** The games keep themselves on your device the first time you open them after an update, but with no connection nothing in iSputnik said so: a phone's Home listed only books, and the Games card disappeared from Media. Now Games appears on the offline Home and on the Offline page, beside your books, papers and films, and the Media card stays and says the games are ready offline. Games against the computer and alone play with no connection; online matches come back with it. Needs isputnik.games 0.28.3, which also fixes the games opening blank offline.
+
 ## 4.120.0 — A category for many papers, PDFs on tablets
 
 - **Put many papers in one category at once.** On Documents, select papers and choose **Category**: the category you pick (or No category) goes on every selected paper you may edit.

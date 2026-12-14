@@ -1,5 +1,12 @@
 [
   {
+    "version": "4.120.1",
+    "label": "Games offline",
+    "changes": [
+      "**The games show up where offline things are listed.** The games keep themselves on your device the first time you open them after an update, but with no connection nothing in iSputnik said so: a phone's Home listed only books, and the Games card disappeared from Media. Now Games appears on the offline Home and on the Offline page, beside your books, papers and films, and the Media card stays and says the games are ready offline. Games against the computer and alone play with no connection; online matches come back with it. Needs isputnik.games 0.28.3, which also fixes the games opening blank offline."
+    ]
+  },
+  {
     "version": "4.120.0",
     "label": "A category for many papers, PDFs on tablets",
     "changes": [
