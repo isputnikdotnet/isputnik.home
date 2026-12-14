@@ -17,7 +17,7 @@ import { db } from "../../../../db.js";
 import { log } from "../../../../core/logger.js";
 import { pathIsInside } from "../../shared/storage-roots.js";
 import { documentsLocked, documentsLockEpoch, openSealedDocument, DocumentsLockedError } from "../sealed/library.js";
-import { fingerprintOf, candidatePairs, minhashFromBlob, minhashToBlob, textLevel, type Fingerprint } from "./fingerprint.js";
+import { fingerprintOf, candidatePairs, numberCandidates, numbersLevel, printFromBlob, printToBlob, textLevel, MIN_SET_WORDS, PRINT_BYTES, type Fingerprint } from "./fingerprint.js";
 import { documentTags, setDocumentTags } from "../tags.js";
 import { documentNote, setDocumentCorrespondent, setDocumentNote, MAX_NOTE } from "../details.js";
 import { setDocumentCategory } from "../categories.js";
@@ -45,7 +45,7 @@ export function storeFingerprint(itemId: string, text: string): void {
   db.prepare(`
     INSERT INTO document_fingerprints (item_id, words, minhash, numbers) VALUES (?, ?, ?, ?)
     ON CONFLICT(item_id) DO UPDATE SET words = excluded.words, minhash = excluded.minhash, numbers = excluded.numbers
-  `).run(itemId, print.words, minhashToBlob(print.minhash), JSON.stringify(print.numbers));
+  `).run(itemId, print.words, printToBlob(print), JSON.stringify(print.numbers));
   duplicatesChanged();
 }
 
@@ -144,7 +144,9 @@ export function fingerprintReadDocuments(): number {
     SELECT DISTINCT document_pages.item_id AS id FROM document_pages
     LEFT JOIN document_fingerprints ON document_fingerprints.item_id = document_pages.item_id
     WHERE document_fingerprints.item_id IS NULL
-  `).all() as { id: string }[]).map((row) => row.id));
+      -- Made before the words' half existed (4.118.0): made again.
+      OR (document_fingerprints.words >= ? AND ifnull(length(document_fingerprints.minhash), 0) != ?)
+  `).all(MIN_SET_WORDS, PRINT_BYTES) as { id: string }[]).map((row) => row.id));
   if (wanted.size === 0) return 0;
   const texts = new Map<string, { page: number; body: string }[]>();
   for (const row of db.prepare("SELECT item_id AS id, page, body FROM document_text").iterate() as Iterable<{ id: string; page: number; body: string }>) {
@@ -226,7 +228,7 @@ function knownDocuments(): Map<string, Known> {
       hash: row.hash,
       date: row.date,
       dateByPerson: row.date !== null && row.autoDate === 0,
-      print: row.words === null ? null : { words: row.words, minhash: minhashFromBlob(row.minhash), numbers }
+      print: row.words === null ? null : { words: row.words, ...printFromBlob(row.minhash), numbers }
     });
   }
   return out;
@@ -283,6 +285,16 @@ export function allPairs(now = Date.now()): { pairs: DuplicatePair[]; known: Map
     if (a.dateByPerson && b.dateByPerson && a.date !== b.date) continue;
     const level = textLevel(a.print!, b.print!);
     if (level) add(a.id, b.id, level);
+  }
+
+  // The same numbers: a photo of a paper and its scan (fingerprint.ts).
+  const counted = [...known.values()].filter((item) => item.print?.wordSet && item.print.numbers.length > 0);
+  for (const [i, j] of numberCandidates(counted.map((item) => item.print!.numbers))) {
+    const a = counted[i];
+    const b = counted[j];
+    if (a.hash && a.hash === b.hash) continue;
+    if (a.dateByPerson && b.dateByPerson && a.date !== b.date) continue;
+    if (numbersLevel(a.print!, b.print!)) add(a.id, b.id, "maybe");
   }
   cache = { generation, at: now, pairs, known };
   return cache;

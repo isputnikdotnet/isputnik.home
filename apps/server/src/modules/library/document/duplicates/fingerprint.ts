@@ -11,6 +11,8 @@
 export const MINHASH_SIZE = 64;
 /** Fewer words than this and a paper is never matched on its text. */
 export const MIN_WORDS = 40;
+/** Fewer words than this and a paper is not matched on its numbers either. */
+export const MIN_SET_WORDS = 8;
 const RUN = 5;
 /** Bands for finding candidates without comparing every pair: 16 bands of 4.
  *  At 0.75 overlap a pair shares a band with a chance of 0.998. */
@@ -25,8 +27,12 @@ export const MAYBE_SAME = { words: 0.75, numbers: 0.8 } as const;
 
 export interface Fingerprint {
   words: number;
-  /** null when there were too few words to make one. */
+  /** Of its five-word runs; null when there were too few words to make one. */
   minhash: Uint32Array | null;
+  /** Of its words one by one, whatever their order: what a photographed
+   *  paper's reading keeps when its misread words break up every run.
+   *  null below MIN_SET_WORDS, or for a fingerprint stored before it existed. */
+  wordSet?: Uint32Array | null;
   /** Numbers and dates in the text, digits only, two or more, sorted. */
   numbers: string[];
 }
@@ -76,10 +82,24 @@ function mix(value: number): number {
 
 const SEEDS = Array.from({ length: MINHASH_SIZE }, (_, index) => mix(0x9e3779b9 ^ Math.imul(index + 1, 0x632be5ab)));
 
+/** MinHash of a set of strings. */
+function minhashOf(values: Iterable<string>): Uint32Array {
+  const minhash = new Uint32Array(MINHASH_SIZE).fill(0xffffffff);
+  for (const value of values) {
+    const hashed = hashString(value);
+    for (let row = 0; row < MINHASH_SIZE; row += 1) {
+      const mixed = mix(hashed ^ SEEDS[row]);
+      if (mixed < minhash[row]) minhash[row] = mixed;
+    }
+  }
+  return minhash;
+}
+
 export function fingerprintOf(text: string): Fingerprint {
   const words = foldWords(text);
   const numbers = numbersOf(text);
-  if (words.length < MIN_WORDS) return { words: words.length, minhash: null, numbers };
+  const wordSet = words.length >= MIN_SET_WORDS ? minhashOf(new Set(words)) : null;
+  if (words.length < MIN_WORDS) return { words: words.length, minhash: null, wordSet, numbers };
   const minhash = new Uint32Array(MINHASH_SIZE).fill(0xffffffff);
   for (let start = 0; start + RUN <= words.length; start += 1) {
     const run = hashString(words.slice(start, start + RUN).join(" "));
@@ -88,7 +108,7 @@ export function fingerprintOf(text: string): Fingerprint {
       if (value < minhash[row]) minhash[row] = value;
     }
   }
-  return { words: words.length, minhash, numbers };
+  return { words: words.length, minhash, wordSet, numbers };
 }
 
 /** Estimated share of word runs two papers have in common. */
@@ -107,6 +127,57 @@ export function numberOverlap(a: string[], b: string[]): number {
   let shared = 0;
   for (const value of b) if (inA.has(value)) shared += 1;
   return shared / (a.length + b.length - shared);
+}
+
+/** The same numbers (owner, 2026-12-14): a photo of a paper and its scan, or
+ *  two photos of it, are read with misspellings that break up every run of
+ *  words, but an ID's number, a check's amounts and dates come out the same.
+ *  Nearly all numbers shared, enough of them to mean something, and most of the
+ *  words, in any order: "maybe". A yearly form or a monthly statement shares
+ *  its words and never its numbers. */
+export const SAME_NUMBERS = { numbers: 0.85, shared: 3, words: 0.5 } as const;
+
+export function sharedNumbers(a: string[], b: string[]): number {
+  const inA = new Set(a);
+  let shared = 0;
+  for (const value of b) if (inA.has(value)) shared += 1;
+  return shared;
+}
+
+/** Whether two papers are alike by their numbers and their words, as above. */
+export function numbersLevel(a: Fingerprint, b: Fingerprint): TextLevel | null {
+  if (!a.wordSet || !b.wordSet) return null;
+  if (sharedNumbers(a.numbers, b.numbers) < SAME_NUMBERS.shared) return null;
+  if (numberOverlap(a.numbers, b.numbers) < SAME_NUMBERS.numbers) return null;
+  return wordOverlap(a.wordSet, b.wordSet) >= SAME_NUMBERS.words ? "maybe" : null;
+}
+
+/** Pairs worth comparing by numbers: those sharing at least `least` numbers,
+ *  not counting a number so common it says nothing (a year on most papers). */
+export function numberCandidates(numbers: string[][], least = SAME_NUMBERS.shared): [number, number][] {
+  const holders = new Map<string, number[]>();
+  numbers.forEach((list, index) => {
+    for (const value of list) {
+      const at = holders.get(value);
+      if (at) at.push(index);
+      else holders.set(value, [index]);
+    }
+  });
+  const common = Math.max(20, Math.ceil(numbers.length / 10));
+  const counts = new Map<number, number>();
+  const width = numbers.length;
+  for (const at of holders.values()) {
+    if (at.length < 2 || at.length > common) continue;
+    for (let i = 0; i < at.length; i += 1) {
+      for (let j = i + 1; j < at.length; j += 1) {
+        const key = at[i] * width + at[j];
+        counts.set(key, (counts.get(key) ?? 0) + 1);
+      }
+    }
+  }
+  const out: [number, number][] = [];
+  for (const [key, count] of counts) if (count >= least) out.push([Math.floor(key / width), key % width]);
+  return out;
 }
 
 /** How alike two papers' texts are: "text", "maybe", or null. */
@@ -148,6 +219,37 @@ export function candidatePairs(minhashes: (Uint32Array | null)[]): [number, numb
     }
   }
   return out;
+}
+
+// Stored: the runs' MinHash, then the words' MinHash after it when there is one
+// (a runs half of all 0xFFFFFFFF stands for "too few words for runs"). A blob of
+// the runs alone was stored before the words' half existed: such papers are
+// fingerprinted again from their text (store.ts).
+const ABSENT = 0xffffffff;
+export const PRINT_BYTES = MINHASH_SIZE * 4 * 2;
+
+export function printToBlob(print: Pick<Fingerprint, "minhash" | "wordSet">): Buffer | null {
+  if (!print.wordSet) return minhashToBlob(print.minhash);
+  const buffer = Buffer.alloc(PRINT_BYTES);
+  for (let row = 0; row < MINHASH_SIZE; row += 1) {
+    buffer.writeUInt32LE(print.minhash ? print.minhash[row] : ABSENT, row * 4);
+    buffer.writeUInt32LE(print.wordSet[row], (MINHASH_SIZE + row) * 4);
+  }
+  return buffer;
+}
+
+export function printFromBlob(blob: Buffer | null): { minhash: Uint32Array | null; wordSet: Uint32Array | null } {
+  if (!blob) return { minhash: null, wordSet: null };
+  if (blob.length !== PRINT_BYTES) return { minhash: minhashFromBlob(blob), wordSet: null };
+  const minhash = new Uint32Array(MINHASH_SIZE);
+  const wordSet = new Uint32Array(MINHASH_SIZE);
+  let absent = true;
+  for (let row = 0; row < MINHASH_SIZE; row += 1) {
+    minhash[row] = blob.readUInt32LE(row * 4);
+    if (minhash[row] !== ABSENT) absent = false;
+    wordSet[row] = blob.readUInt32LE((MINHASH_SIZE + row) * 4);
+  }
+  return { minhash: absent ? null : minhash, wordSet };
 }
 
 export function minhashToBlob(minhash: Uint32Array | null): Buffer | null {

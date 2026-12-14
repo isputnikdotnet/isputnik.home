@@ -198,3 +198,18 @@ All three phases, in `modules/library/document/duplicates/`:
 
 The questions, answered as proposed: one go only for the same file; the alert is
 built (mutable on the Alerts page); differing dates are asked about.
+
+## Tuned on real papers (2026-12-14, 4.118.0)
+
+The owner's 95 papers showed what the text bars miss: two phone photos of one
+driver's license (5-word runs 0.23 alike, single words 0.62, numbers 0.93) and a
+check (22 words, under MIN_WORDS; numbers 1.0). A photo's misreadings break up
+the runs; its numbers survive. Added: a MinHash of the words one by one (stored
+after the runs' in the same blob, fingerprints made again from the stored text),
+and **the same numbers** - at least 3 shared, 0.85 of them, and 0.5 of the words
+in any order - as "maybe". Candidates come from an index of numbers, not counting
+one on more than a tenth of the papers. On the owner's library it flags nothing
+else: the closest other pairs share 0.63 of their numbers.
+
+Tried and dropped: comparing first-page pictures. Yearly tax forms of one
+template are as alike as two copies (dHash distance 2 of 256).

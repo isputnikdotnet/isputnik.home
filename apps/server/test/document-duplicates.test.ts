@@ -14,7 +14,7 @@ import { enqueueDocumentScan, processDocumentScanQueue } from "../src/modules/li
 import { storeDocumentPages } from "../src/modules/library/document/text/search.js";
 import { NoDocumentEngineError, setDocumentEngine } from "../src/modules/library/document/text/engine-client.js";
 import { forgetDuplicateCache, hashPendingDocuments } from "../src/modules/library/document/duplicates/store.js";
-import { fingerprintOf, numbersOf, textLevel } from "../src/modules/library/document/duplicates/fingerprint.js";
+import { fingerprintOf, numbersLevel, numbersOf, printFromBlob, printToBlob, textLevel } from "../src/modules/library/document/duplicates/fingerprint.js";
 import { sweepDuplicateAlerts, duplicateAlertView } from "../src/modules/library/document/duplicates/alert.js";
 import { setDocumentTags, documentTags } from "../src/modules/library/document/tags.js";
 import { documentNote, setDocumentNote } from "../src/modules/library/document/details.js";
@@ -38,6 +38,14 @@ const statement = (month: string, amounts: string[]) => [
 const MARCH = statement("31/03/2025", ["1,204.50", "56.20", "71.00", "2,450.00", "3,527.30"]);
 const APRIL = statement("30/04/2025", ["3,527.30", "48.75", "71.00", "2,450.00", "5,857.55"]);
 /** The March statement read again from a second scan: a few OCR slips. */
+// A license read from two photos: the same numbers, different misreadings.
+const LICENSE = "Minnesota driver license class D DL number K123456789012 date of birth 04/12/1961 issued 03/02/2023 expires 04/12/2031 height 5-06 weight 140 eyes BRN sex F address 1234 Maple Avenue apartment 5 Minneapolis MN 55401 restrictions none endorsements none organ donor veteran no real id compliant signature holder";
+const LICENSE_PHOTO = "Minnesata driver license ciass D DL nurnber K123456789012 date of birth 04/12/1961 lssued 03/02/2023 expires 04/12/2031 helght 5-06 weight 140 eyes BRN sex F adress 1234 Maple Avenue apartmont 5 Minneapolis MN 55401 restrictlons none endorsements none organ donar veteran no real id compliant slgnature holder";
+const CHECK = "Pay to the order of Larissa 1,250.00 dollars memo rent 03/24/2025 check 1047 routing 091000019 account 4455667788";
+const CHECK_PHOTO = "Pay to the order of Larlssa 1,250.00 dollars mamo rent 03/24/2025 check 1047 routlng 091000019 account 4455667788";
+const form = (year: string, wages: string, tax: string) => `Form 1040 U.S. Individual Income Tax Return ${year} filing status married filing jointly wages salaries tips ${wages} taxable interest 120 total income ${wages} standard deduction 27700 taxable income ${tax} total tax 4,210 federal income tax withheld 5,000 refund 790 routing 091000019 account 4455667788 signature date occupation`;
+const FORM_2023 = form("2023", "61,200.00", "33,500.00");
+const FORM_2024 = form("2024", "64,800.00", "37,100.00");
 const MARCH_AGAIN = MARCH.replace("grocery", "groccry").replace("monitoring", "rnonitoring").replace("training", "tralning");
 
 let dir: string;
@@ -114,6 +122,29 @@ describe("the fingerprint of a text", () => {
     expect(textLevel(fingerprintOf(MARCH), fingerprintOf(MARCH))).toBe("text");
   });
 
+  it("matches two photos of one license by their numbers, when misreadings break up the runs of words", () => {
+    // Every few words misread differently, as a phone photo is read twice.
+    expect(textLevel(fingerprintOf(LICENSE), fingerprintOf(LICENSE_PHOTO))).toBeNull();
+    expect(numbersLevel(fingerprintOf(LICENSE), fingerprintOf(LICENSE_PHOTO))).toBe("maybe");
+    // A short check: too few words for runs, its numbers say it.
+    expect(numbersLevel(fingerprintOf(CHECK), fingerprintOf(CHECK_PHOTO))).toBe("maybe");
+    // Next year's form, and next month's statement: the words, never the numbers.
+    expect(numbersLevel(fingerprintOf(FORM_2023), fingerprintOf(FORM_2024))).toBeNull();
+    expect(numbersLevel(fingerprintOf(MARCH), fingerprintOf(APRIL))).toBeNull();
+    // Too few numbers to mean anything.
+    expect(numbersLevel(fingerprintOf("Dear neighbour, the garden party is on 14 June at our house, bring a dish and chairs please"), fingerprintOf("Dear neighbour, the garden party is on 14 June at our house, bring a dish and chairs please"))).toBeNull();
+  });
+
+  it("stores both halves, and reads a fingerprint stored before the words' half", () => {
+    const print = fingerprintOf(CHECK);
+    const back = printFromBlob(printToBlob(print));
+    expect(back.minhash).toBeNull();
+    expect(Array.from(back.wordSet!)).toEqual(Array.from(print.wordSet!));
+    const old = printFromBlob(Buffer.alloc(256, 1));
+    expect(old.wordSet).toBeNull();
+    expect(old.minhash).not.toBeNull();
+  });
+
   it("never matches a short text, and reads numbers as their digits", () => {
     expect(fingerprintOf("Milk 1.20 Bread 2.10 Total 3.30").minhash).toBeNull();
     expect(numbersOf("Total 1,234.56 on 03/14/2025, page 1")).toEqual(["03142025", "123456"]);
@@ -184,6 +215,14 @@ describe("the same paper scanned twice", () => {
     const found = (await groups("mum")).filter((group) => group.level !== "file");
     expect(found).toHaveLength(1);
     expect(titles(found[0])).toEqual(["March", "March scan"]);
+  });
+
+  it("is found by its numbers when it was photographed twice", async () => {
+    storeDocumentPages(idOf("March.pdf"), [{ page: 1, source: "ocr", text: LICENSE }]);
+    storeDocumentPages(idOf("March scan.pdf"), [{ page: 1, source: "ocr", text: LICENSE_PHOTO }]);
+    storeDocumentPages(idOf("April.pdf"), [{ page: 1, source: "ocr", text: FORM_2023 }]);
+    const found = (await groups("mum")).filter((group) => group.level !== "file");
+    expect(found.map((group) => [group.level, titles(group)])).toEqual([["maybe", ["March", "March scan"]]]);
   });
 
   it("is two papers when a person gave them different dates", async () => {

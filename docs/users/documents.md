@@ -395,7 +395,7 @@ Copies are found three ways, the surest first:
 |---|---|
 | **The same file** | Byte for byte the same file, wherever it is kept, an encrypted library included. |
 | **The same text** | Two scans of one paper: nearly all the words, and the numbers and dates, match. |
-| **May be the same paper** | Much alike: a rougher scan, or a photo of a paper also kept as a PDF. Look before you keep one. |
+| **May be the same paper** | Much alike: a rougher scan, or a photo of a paper also kept as a PDF; or two photos of a card or a check whose numbers (the ID number, the amount, the dates) all agree, even when the words were read differently. Look before you keep one. |
 
 Papers of one kind that differ only in their figures, such as a bank's monthly
 statements, are not taken for copies: their numbers differ. Nor are two papers
