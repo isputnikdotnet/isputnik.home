@@ -17,6 +17,7 @@ import { Button } from "../shared/Button";
 import { SessionContext } from "./SessionContext";
 import { useSections } from "./sections";
 import { useGamesAvailable } from "./useGamesAvailable";
+import { useGamesStoredOffline } from "../features/games/gamesOffline";
 import { useVideoAvailable } from "./useVideoAvailable";
 
 type LibraryKey = "audiobooks" | "ebooks" | "photos" | "video" | "documents" | "games";
@@ -93,6 +94,9 @@ function useLibraryCards(): LibraryCard[] {
   const sections = useSections();
   const videoAvailable = useVideoAvailable();
   const gamesAvailable = useGamesAvailable();
+  // Away from home the server cannot say the games are there, but a device that
+  // has them stored plays on: the card stays and says so, as Documents does.
+  const gamesStored = useGamesStoredOffline();
   const waiting = gamesWaiting(useGamesSummary());
   const [known, setKnown] = useState<Counts>({});
   const [kept, setKept] = useState<KeptOnDevice>({ count: 0, until: null });
@@ -127,7 +131,7 @@ function useLibraryCards(): LibraryCard[] {
       href: known.documents == null && known.documentsLocked !== true ? KEPT_DOCUMENTS_HREF : "/documents",
       art: documentsArt, icon: FileText, external: false, badge: known.documentsDue ?? 0
     },
-    gamesAvailable && sections.games && { key: "games", label: t("nav.games"), sub: t("orbit.gamesSub"), href: "/games/", art: gamesArt, icon: Gamepad2, external: true, badge: waiting }
+    (gamesAvailable || gamesStored) && sections.games && { key: "games", label: t("nav.games"), sub: gamesStored ? t("orbit.gamesOffline") : t("orbit.gamesSub"), href: "/games/", art: gamesArt, icon: Gamepad2, external: true, badge: waiting }
   ];
   return cards.filter((card): card is LibraryCard => Boolean(card));
 

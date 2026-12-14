@@ -301,6 +301,7 @@
   "orbit": {
     "yourLibrary": "Your library",
     "gamesSub": "Play with the family",
+    "gamesOffline": "Play with the family · ready offline",
     "titlesCount_one": "{{count}} title",
     "titlesCount_other": "{{count}} titles",
     "photosCount_one": "{{count}} photo",
@@ -373,6 +374,8 @@
     "loadFailed": "Unable to load your home feed",
     "downloadedTitle": "Downloaded",
     "nothingSaved": "Nothing saved offline",
+    "offlineGamesTitle": "Ready to play offline",
+    "offlineGamesBody": "Games against the computer and alone work with no connection. Online matches come back with it.",
     "offlineEmptyBody": "You're offline. Books you save while connected show up here, ready to play or read without a connection.",
     "addedToLikes": "Added to Likes",
     "likeFailed": "Unable to like this",

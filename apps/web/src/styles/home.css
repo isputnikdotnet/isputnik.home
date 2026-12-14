@@ -1699,6 +1699,36 @@
   to { transform: rotate(360deg); }
 }
 
+/* Offline home: the games, stored on the device by their own worker. */
+.home-offline-games {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  color: inherit;
+  text-decoration: none;
+}
+
+.home-offline-games > svg:first-child {
+  flex: none;
+  color: var(--mint);
+}
+
+.home-offline-games-copy {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.home-offline-games-copy small {
+  color: var(--muted);
+}
+
 @media (max-width: 740px) {
   .home-offline-empty {
     margin-top: 8px;

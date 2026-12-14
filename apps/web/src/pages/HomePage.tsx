@@ -28,6 +28,9 @@ import { useSession } from "../app/SessionContext";
 import { useInboxSummary } from "../features/social/useInboxSummary";
 import { usesTopLayout } from "../app/layoutChoice";
 import { OrbitHome } from "../features/home/OrbitHome";
+import { useGamesStoredOffline } from "../features/games/gamesOffline";
+import { OfflineGamesLink } from "../features/games/OfflineGamesLink";
+import { useSections } from "../app/sections";
 
 // The ebook reader and the photo viewer open from Home's cards, but most visits
 // open neither, and Home is the one page loaded with the app itself: imported
@@ -509,6 +512,19 @@ function OfflineRow({ id, title, items, downloadedIds, onRead, onToast }: {
   );
 }
 
+/** Offline home: the games, when they are stored on this device. */
+function OfflineGames() {
+  const { t } = useTranslation();
+  return (
+    <section className="home-section" aria-labelledby="home-offline-games">
+      <div className="home-section-title">
+        <h2 id="home-offline-games">{t("nav.games")}</h2>
+      </div>
+      <OfflineGamesLink />
+    </section>
+  );
+}
+
 interface ViewerState {
   bookId: string;
   docId: string;
@@ -826,13 +842,17 @@ export function HomePage() {
   // When offline on a phone, the home becomes a browser for downloaded books
   // (the server feed is unreachable).
   const offlineMode = isMobile && !online;
+  const sections = useSections();
+  const gamesStored = useGamesStoredOffline();
+  const offlineGames = sections.games && gamesStored;
 
   const rankedCards = cards ?? [];
 
   const offlineLoaded = downloads !== null && ebookDownloads !== null;
   const offlineAudioItems = downloads ? downloads.map(audioRecordToFeedItem) : null;
   const offlineEbookItems = ebookDownloads ? ebookDownloads.map(ebookRecordToFeedItem) : null;
-  const offlineEmpty = offlineLoaded && (offlineAudioItems?.length ?? 0) === 0 && (offlineEbookItems?.length ?? 0) === 0;
+  const offlineBooks = (offlineAudioItems?.length ?? 0) + (offlineEbookItems?.length ?? 0);
+  const offlineEmpty = offlineLoaded && offlineBooks === 0 && !offlineGames;
 
   const renderCard = (card: HomeCard) => {
     switch (card.type) {
@@ -953,6 +973,7 @@ export function HomePage() {
               </div>
             ) : (
               <>
+                {offlineGames && <OfflineGames />}
                 {offlineAudioItems && offlineAudioItems.length > 0 && (
                   <OfflineRow
                     id="home-offline-audio"

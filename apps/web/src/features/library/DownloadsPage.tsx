@@ -29,6 +29,9 @@ import { useVideoDownloads } from "../../offline/useVideoDownloads";
 import { videoDownloads } from "../../offline/video";
 import { VideoDownloadsList } from "../video/VideoDownloadsList";
 import { KeptDocumentsList } from "../documents/KeptDocuments";
+import { useGamesStoredOffline } from "../games/gamesOffline";
+import { OfflineGamesLink } from "../games/OfflineGamesLink";
+import { useSections } from "../../app/sections";
 import { listStoredCopies } from "../../offline/document-store";
 
 interface ViewerState {
@@ -61,6 +64,11 @@ export function DownloadsPage() {
   const [videoLoaded, setVideoLoaded] = useState(false);
   const videos = [...videoMap.values()].sort((a, b) => a.queuedAt - b.queuedAt);
   const videoBytes = videos.reduce((sum, video) => sum + video.downloadedBytes, 0);
+  // The games store themselves whole (their own worker), so they are listed but
+  // not counted among the items, nor removed from here.
+  const sections = useSections();
+  const gamesStored = useGamesStoredOffline();
+  const showGames = sections.games && gamesStored;
 
   const refresh = useCallback(async () => {
     const [list, ebookList, est, copies] = await Promise.all([listDownloads(), listEbookDownloads(), estimateStorage(), listStoredCopies()]);
@@ -125,12 +133,18 @@ export function DownloadsPage() {
     videoBytes + kept.bytes;
   const bookCount = (downloads?.length ?? 0) + (ebookDownloads?.length ?? 0);
   const totalCount = bookCount + videos.length + kept.count;
-  const hasAny = totalCount > 0;
+  const hasAny = totalCount > 0 || showGames;
   // "3 books" while that is all there is; "5 items" once films sit beside them.
   const countLabel = videos.length + kept.count > 0 ? t("user:downloads.items", { count: totalCount }) : t("user:count.books", { count: totalCount });
-  const statsLabel = hasAny ? `${countLabel} · ${formatBytes(totalDownloadedBytes)}` : null;
+  const statsLabel = totalCount > 0 ? `${countLabel} · ${formatBytes(totalDownloadedBytes)}` : null;
   const allLoaded = downloads !== null && ebookDownloads !== null && videoLoaded;
   const documentsSection = <KeptDocumentsList heading={t("common:nav.documents")} onCount={onKeptCount} />;
+  const gamesSection = showGames && (
+    <>
+      <h2 className="downloads-section-title">{t("common:nav.games")}</h2>
+      <OfflineGamesLink />
+    </>
+  );
   const videoSection = videos.length > 0 && (
     <>
       <h2 className="downloads-section-title">{t("common:video.download.section")}</h2>
@@ -183,6 +197,7 @@ export function DownloadsPage() {
         ) : isMobile ? (
           <div>
             {documentsSection}
+            {gamesSection}
             {videoSection}
             {downloads === null && <p className="management-empty">{t("user:downloads.loading")}</p>}
             {downloads && downloads.length > 0 && (
@@ -222,6 +237,7 @@ export function DownloadsPage() {
         ) : (
           <div>
           {documentsSection}
+          {gamesSection}
           {videoSection}
           {downloads && downloads.length > 0 && <h2 className="downloads-section-title">{t("common:nav.audiobooks")}</h2>}
           <div className="audiobook-grid">
