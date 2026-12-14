@@ -1,6 +1,6 @@
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Check, CheckCheck, CheckSquare, FileImage, FileText, FolderClosed, FolderInput, Inbox, Lock, LockKeyhole, LockOpen, ShieldAlert, Smartphone, Tags, Trash2, Upload, X } from "lucide-react";
+import { Check, CheckCheck, CheckSquare, FileImage, FileText, FolderClosed, FolderInput, FolderOpen, Inbox, Lock, LockKeyhole, LockOpen, ShieldAlert, Smartphone, Tag, Tags, Trash2, Upload, X } from "lucide-react";
 import { api } from "../../api";
 import { DashboardShell } from "../../app/DashboardShell";
 import { SessionContext } from "../../app/SessionContext";
@@ -19,6 +19,7 @@ import { DocumentUpload } from "./DocumentUpload";
 import { DeleteDocuments, deleteSummary, type DeleteOutcome } from "./DeleteDocuments";
 import { MoveDocuments, type MoveOutcome } from "./MoveDocuments";
 import { TagDocuments, tagSummary, type TagOutcome } from "./TagDocuments";
+import { CategorizeDocuments, categorySummary, type CategoryOutcome } from "./CategorizeDocuments";
 import { moveSummary } from "./moveSummary";
 import { BIN_HREF, DUPLICATES_HREF, SENSITIVE_KINDS, TO_FILE_HREF, documentHref, type DocumentCatalog, type DocumentFilters, type DocumentItem, type DocumentLibrary, type DocumentSort, type DocumentTray } from "./types";
 import { useSensitiveLabel } from "./sensitiveLabel";
@@ -114,6 +115,8 @@ export function DocumentsPage() {
   const [moved, setMoved] = useState<MoveOutcome | null>(null);
   const [tagging, setTagging] = useState(false);
   const [tagged, setTagged] = useState<TagOutcome | null>(null);
+  const [categorizing, setCategorizing] = useState(false);
+  const [categorized, setCategorized] = useState<CategoryOutcome | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [deleted, setDeleted] = useState<DeleteOutcome | null>(null);
   const toggle = useCallback((id: string) => setSelected((current) => {
@@ -229,6 +232,10 @@ export function DocumentsPage() {
                   <CheckCheck size={16} aria-hidden="true" />
                   <span className="toolbar-label">{t("common.all")}</span>
                 </Button>
+                <Button variant="toolbar" onClick={() => setCategorizing(true)} disabled={selected.size === 0}>
+                  <FolderOpen size={16} aria-hidden="true" />
+                  <span className="toolbar-label">{t("documents.bulkCategory.button")}</span>
+                </Button>
                 <Button variant="toolbar" onClick={() => setTagging(true)} disabled={selected.size === 0}>
                   <Tags size={16} aria-hidden="true" />
                   <span className="toolbar-label">{t("documents.bulkTags.button")}</span>
@@ -328,7 +335,7 @@ export function DocumentsPage() {
               )}
               {/* Somewhere to move to: a second library this person may add to. */}
               {uploadable.length > 0 && (
-                <Button variant="toolbar" onClick={() => { setNotice(""); setMoved(null); setTagged(null); setDeleted(null); setKeptSummary(null); setSelected(new Set()); }}>
+                <Button variant="toolbar" onClick={() => { setNotice(""); setMoved(null); setTagged(null); setCategorized(null); setDeleted(null); setKeptSummary(null); setSelected(new Set()); }}>
                   <CheckSquare size={16} aria-hidden="true" />
                   <span className="toolbar-label">{t("documents.select")}</span>
                 </Button>
@@ -409,6 +416,9 @@ export function DocumentsPage() {
         )}
         {moved && (
           <MessageBox tone={moved.failed + moved.forbidden > 0 ? "warning" : "success"} title={t("documents.move.doneTitle")}>{moveSummary(t, moved)}</MessageBox>
+        )}
+        {categorized && (
+          <MessageBox tone={categorized.failed + categorized.forbidden > 0 ? "warning" : "success"} title={t("documents.bulkCategory.doneTitle")}>{categorySummary(t, categorized)}</MessageBox>
         )}
         {tagged && (
           <MessageBox tone={tagged.failed + tagged.forbidden > 0 ? "warning" : "success"} title={t("documents.bulkTags.doneTitle")}>{tagSummary(t, tagged)}</MessageBox>
@@ -513,6 +523,13 @@ export function DocumentsPage() {
           onDone={(summary) => { setKeeping(null); if ("docs" in keeping) setSelected(null); setKeptSummary(summary); }}
         />
       )}
+      {categorizing && selected && (
+        <CategorizeDocuments
+          ids={documents.filter((item) => selected.has(item.id)).map((item) => item.id)}
+          onClose={() => setCategorizing(false)}
+          onDone={(outcome) => { setCategorizing(false); setSelected(null); setCategorized(outcome); setRevision((n) => n + 1); }}
+        />
+      )}
       {tagging && selected && (
         <TagDocuments
           ids={documents.filter((item) => selected.has(item.id)).map((item) => item.id)}
@@ -593,18 +610,27 @@ function DocumentCard({ item, formatLabel, selected, onToggle }: {
           </small>
           <LifecycleBadge item={item} />
           <SensitiveBadge item={item} />
-          {(item.category || item.tags.length > 0) && (
-            <small className="document-card-labels">
-              {item.category && <span className="document-card-category"><DocumentCategoryIcon icon={item.category.icon} size={12} />{item.category.name}</span>}
-              {item.tags.length > 0 && <span className="document-card-tags">{item.tags.join(" · ")}</span>}
-            </small>
-          )}
           <small className={`document-card-place${item.encrypted ? " is-encrypted" : ""}`} title={item.encrypted ? t("documents.panel.encrypted") : undefined}>
             {item.encrypted
               ? <><Lock size={13} aria-hidden="true" /><span className="sr-only">{t("documents.panel.encrypted")}: </span></>
               : <FolderClosed size={13} aria-hidden="true" />}
             <span>{item.folder ? `${item.libraryName} / ${item.folder}` : item.libraryName}</span>
           </small>
+          {/* Where it is, then what kind of paper, then its tags: a line each, each with its icon. */}
+          {item.category && (
+            <small className="document-card-place document-card-category">
+              <DocumentCategoryIcon icon={item.category.icon} size={13} />
+              <span className="sr-only">{t("documents.field.category")}: </span>
+              <span>{item.category.name}</span>
+            </small>
+          )}
+          {item.tags.length > 0 && (
+            <small className="document-card-place document-card-tags" title={item.tags.join(", ")}>
+              <Tag size={13} aria-hidden="true" />
+              <span className="sr-only">{t("documents.field.tags")}: </span>
+              <span>{item.tags.join(" · ")}</span>
+            </small>
+          )}
           {item.match && (
             <small className="document-card-match">
               <span className="document-card-match-page">{t("documents.pageNumber", { page: item.match.page })}</span>

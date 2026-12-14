@@ -2098,6 +2098,19 @@
       "offers": "Found on the paper: {{field}}",
       "use": "Use {{value}}"
     },
+    "bulkCategory": {
+      "button": "Category",
+      "title_one": "Category of this document",
+      "title_other": "Category of {{count}} documents",
+      "choose": "Choose a category…",
+      "hint": "Replaces the category each of them has now.",
+      "failedTitle": "Unable to change the category",
+      "failed": "The category could not be changed.",
+      "doneTitle": "Category changed",
+      "done_one": "Category changed on {{count}} document.",
+      "done_other": "Category changed on {{count}} documents.",
+      "none": "No document's category changed."
+    },
     "bulkTags": {
       "button": "Tags",
       "title_one": "Tags of this document",

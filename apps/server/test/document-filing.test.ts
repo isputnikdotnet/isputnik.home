@@ -262,3 +262,37 @@ describe("tags", () => {
     expect((await as("dad", "POST", "/api/library/documents/tags", { ids: [statement] })).statusCode).toBe(400);
   });
 });
+
+describe("a category for several documents", () => {
+  const categoryOf = (id: string) => (db.prepare("SELECT category_id FROM document_item_category WHERE item_id = ?").get(id) as { category_id: string } | undefined)?.category_id ?? null;
+
+  it("is put on, or taken off, every document the person may edit", async () => {
+    const statement = idOf("Statement.pdf");
+    const letter = idOf("Letter.pdf");
+    const [taxes, banking] = listDocumentCategories();
+    db.prepare("INSERT INTO document_item_category (item_id, category_id) VALUES (?, ?)").run(letter, banking!.id);
+    db.prepare("INSERT INTO document_auto_filled (item_id, field) VALUES (?, 'category')").run(letter);
+
+    const put = await as("mum", "POST", "/api/library/documents/category", { ids: [statement, letter, idOf("Clinic.pdf")], categoryId: taxes!.id });
+    expect(put.json()).toEqual({ changed: 2, forbidden: 0, failed: 1 });
+    expect([categoryOf(statement), categoryOf(letter)]).toEqual([taxes!.id, taxes!.id]);
+    // Chosen by a person now, not the app's guess.
+    expect(db.prepare("SELECT 1 FROM document_auto_filled WHERE item_id = ? AND field = 'category'").get(letter)).toBeUndefined();
+    expect((db.prepare("SELECT detail FROM activity_logs WHERE event = 'library.document.category_changed'").get() as { detail: string }).detail)
+      .toBe("Put 2 documents in a category.");
+
+    // Already there: nothing to change.
+    expect((await as("mum", "POST", "/api/library/documents/category", { ids: [statement], categoryId: taxes!.id })).json()).toEqual({ changed: 0, forbidden: 0, failed: 0 });
+    expect((await as("mum", "POST", "/api/library/documents/category", { ids: [statement, letter], categoryId: null })).json()).toEqual({ changed: 2, forbidden: 0, failed: 0 });
+    expect([categoryOf(statement), categoryOf(letter)]).toEqual([null, null]);
+  });
+
+  it("is refused where the person may not edit, and for a category that is gone", async () => {
+    const statement = idOf("Statement.pdf");
+    const [taxes] = listDocumentCategories();
+    expect((await as("dad", "POST", "/api/library/documents/category", { ids: [statement], categoryId: taxes!.id })).json()).toEqual({ changed: 0, forbidden: 1, failed: 0 });
+    expect((await as("mum", "POST", "/api/library/documents/category", { ids: [statement], categoryId: "gone" })).statusCode).toBe(400);
+    expect((await as("mum", "POST", "/api/library/documents/category", { ids: [statement] })).statusCode).toBe(400);
+    expect(categoryOf(statement)).toBeNull();
+  });
+});

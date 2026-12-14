@@ -237,10 +237,15 @@ describe("categories and tags on documents", () => {
   it("shows a paper's category and tags on its card", async () => {
     const { container } = render(<DocumentsPage />);
     await screen.findByRole("link", { name: /Tax return 2024/ });
-    expect(container.querySelector(".document-card-category")).toHaveTextContent("Taxes");
-    expect(container.querySelector(".document-card-tags")).toHaveTextContent("2024 · irs");
-    // A paper with neither has no empty row.
-    expect(container.querySelectorAll(".document-card-labels")).toHaveLength(1);
+    expect(container.querySelector(".document-card-category")).toHaveTextContent("Category: Taxes");
+    expect(container.querySelector(".document-card-tags")).toHaveTextContent("Tags: 2024 · irs");
+    // Library first, then category, then tags, a line each.
+    const lines = [...container.querySelector(".document-card-category")!.parentElement!.querySelectorAll(".document-card-place")];
+    expect(lines.map((line) => line.classList.contains("document-card-category") ? "category" : line.classList.contains("document-card-tags") ? "tags" : "library"))
+      .toEqual(["library", "category", "tags"]);
+    // A paper with neither has no empty lines.
+    expect(container.querySelectorAll(".document-card-category")).toHaveLength(1);
+    expect(container.querySelectorAll(".document-card-tags")).toHaveLength(1);
   });
 
   it("files a paper under a category from its details", async () => {

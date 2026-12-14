@@ -335,6 +335,11 @@ const bulkTagsSchema = z.object({
   add: z.array(tagName).max(50).default([]),
   remove: z.array(tagName).max(50).default([])
 });
+const bulkCategorySchema = z.object({
+  ids: z.array(z.string().trim().min(1).max(64)).min(1).max(200),
+  /** null takes the category off. */
+  categoryId: z.string().trim().min(1).max(64).nullable()
+});
 const currentTagsSchema = z.object({ ids: z.array(z.string().trim().min(1).max(64)).min(1).max(1000) });
 
 const moveAllSchema = z.object({ libraryId: z.string().trim().min(1).max(64) });
@@ -1554,6 +1559,46 @@ export async function documentRoutesPlugin(app: FastifyInstance) {
         event: "library.document.tags_changed",
         actorUserId: user.id,
         detail: `Changed the tags of ${changed} document${changed === 1 ? "" : "s"}.`,
+        ipAddress: request.ip
+      });
+    }
+    return reply.send({ changed, forbidden, failed });
+  });
+
+  // Put several documents in one category at once, or take theirs off (null). As
+  // with tags, documents this person may not edit are counted, not touched; a
+  // category chosen by a person is no longer the app's guess. The log says how
+  // many, never which category.
+  app.post("/api/library/documents/category", { preHandler: guarded }, async (request, reply) => {
+    const parsed = parseBody(bulkCategorySchema, request.body);
+    if (parsed.error) return reply.code(400).send({ error: "Choose documents and a category.", details: parsed.error });
+    const { categoryId } = parsed.data;
+    if (categoryId !== null && !listDocumentCategories().some((category) => category.id === categoryId)) {
+      return reply.code(400).send({ error: "That category no longer exists." });
+    }
+    const user = request.user!;
+    let changed = 0;
+    let forbidden = 0;
+    let failed = 0;
+    const current = db.prepare("SELECT category_id FROM document_item_category WHERE item_id = ?");
+    db.transaction(() => {
+      for (const id of [...new Set(parsed.data.ids)]) {
+        const row = readableDocument(request, id);
+        if (!row) { failed += 1; continue; }
+        if (!canUserWriteLibrary({ id: row.library_id }, user.id, user.role)) { forbidden += 1; continue; }
+        const had = (current.get(id) as { category_id: string } | undefined)?.category_id ?? null;
+        clearAutoFilled(id, ["category"]);
+        if (had === categoryId) continue;
+        setDocumentCategory(id, categoryId);
+        changed += 1;
+        db.prepare("UPDATE library_items SET updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = ?").run(id);
+      }
+    })();
+    if (changed > 0) {
+      logActivity({
+        event: "library.document.category_changed",
+        actorUserId: user.id,
+        detail: `${categoryId ? "Put" : "Took the category off"} ${changed} document${changed === 1 ? "" : "s"}${categoryId ? " in a category" : ""}.`,
         ipAddress: request.ip
       });
     }
