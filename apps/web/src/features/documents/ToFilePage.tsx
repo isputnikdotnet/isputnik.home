@@ -18,7 +18,7 @@ import { TagEditor } from "../../shared/tags/TagEditor";
 import { useTagSuggestions } from "../../shared/tags/useTagSuggestions";
 import { formatDateTime } from "../../shared/dates";
 import { formatBytes } from "../../shared/utils";
-import { useIsMobile } from "../../shared/useIsMobile";
+import { usePdfFallback } from "../../shared/usePdfFallback";
 import { PanelRow, PanelSection, usePanelChoices } from "./panel";
 import { DOCUMENTS_HREF, TO_FILE_HREF, canPreview, documentHref, trayPaperHref, type DocumentItem, type DocumentTray, type TrayItem } from "./types";
 import { TextFile } from "./TextFile";
@@ -153,7 +153,7 @@ function TrayList() {
 function TrayPaperPage({ id }: { id: string }) {
   const { t } = useTranslation();
   const { tray, error } = useTray();
-  const phone = useIsMobile();
+  const pdfFallback = usePdfFallback();
   // A notice the last filing left for this page (filing moves on to the next scan).
   const [notice] = useState(takeNotice);
   const item = tray?.items.find((entry) => entry.id === id) ?? null;
@@ -200,9 +200,9 @@ function TrayPaperPage({ id }: { id: string }) {
           <div className="document-view">
             <TrayPanel key={item.id} item={item} libraries={tray.libraries} onDone={moveOn} />
             <div className="document-view-page">
-              {item.format === "pdf" && phone ? (
-                // A phone's browser has no PDF viewer (Android draws a blank
-                // frame), and a paper in the tray has no picture yet: hand it over.
+              {item.format === "pdf" && pdfFallback ? (
+                // This browser cannot reliably embed PDFs, and a paper in the
+                // tray has no picture yet: let the device open the file.
                 <div className="document-view-phone">
                   <FileText size={48} aria-hidden="true" />
                   <div className="document-view-phone-actions">

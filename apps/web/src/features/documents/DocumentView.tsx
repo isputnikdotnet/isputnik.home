@@ -20,7 +20,7 @@ import { formatDate } from "../../shared/dates";
 import { formatBytes } from "../../shared/utils";
 import { SelectField } from "../../shared/SelectField";
 import { SuggestInput } from "../../shared/SuggestInput";
-import { useIsMobile } from "../../shared/useIsMobile";
+import { usePdfFallback } from "../../shared/usePdfFallback";
 import { TagEditor } from "../../shared/tags/TagEditor";
 import { useTagSuggestions } from "../../shared/tags/useTagSuggestions";
 import { SessionContext } from "../../app/SessionContext";
@@ -69,7 +69,7 @@ export function DocumentPage({ id }: { id: string }) {
   const [archiveError, setArchiveError] = useState("");
   // What the document says, fetched only when someone asks to see it.
   const [showText, setShowText] = useState(false);
-  const phone = useIsMobile();
+  const pdfFallback = usePdfFallback();
   const [text, setText] = useState<DocumentText | null>(null);
   // Bumped when what the document says may have changed (it was read again), so
   // an open text panel fetches it anew rather than staying empty.
@@ -318,9 +318,9 @@ export function DocumentPage({ id }: { id: string }) {
                   </section>
                 ))}
               </div>
-            ) : doc.format === "pdf" && phone ? (
-              // A phone's browser has no PDF viewer of its own (Android's draws a
-              // blank frame): the first page, and the file handed to the phone.
+            ) : doc.format === "pdf" && pdfFallback ? (
+              // Browsers without reliable embedded PDFs: show the first page
+              // and let the device open the complete file.
               <div className="document-view-phone">
                 {doc.coverUrl ? <img src={doc.coverUrl} alt={doc.title} /> : <FileText size={48} aria-hidden="true" />}
                 <div className="document-view-phone-actions">
