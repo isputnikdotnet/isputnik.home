@@ -27,7 +27,11 @@ Beta means your data is looked after: the database migrates itself forward on ev
 
   <Date>1797249600</Date>
   <Changes>
-### 2026.12.14 — 4.117.0 Ask before sharing sensitive photos
+### 2026.12.14 — 4.118.0 Lock badge, photos matched by numbers
+- **Encrypted papers stand out.** On Documents, an encrypted paper wears a lock badge in the corner of its picture, and a lock in place of the folder beside its library's name.
+- **Possible duplicates find photographed copies.** Two phone photos of one paper, such as a driver's license or a check, are read with different misspellings, so their words rarely line up. When nearly all their numbers agree (the ID number, the amount, the dates) and most of their words do, they are now shown as **may be the same paper**. Short papers like a check are matched this way too. A yearly form or a monthly statement shares its words but not its numbers, so it is still not taken for a copy. Papers already read are looked at again on their own after the update.
+
+### 2026.12.13 — 4.117.0 Ask before sharing sensitive photos
 - **Before sharing.** Sharing a photo that looks like a sensitive paper (a passport, a bank card, a tax number…) now asks first: by link or with people, a selection, a whole album, or adding photos to an album that is already shared. It names the photo and what it looks like, or how many and of what kinds, and who will see them.
 - **It never blocks.** **Share anyway** always works, and Cancel leaves the share window as it was. It asks only when the check is sure (a number whose check digits agree), not for a guess, and never about a photo someone marked **Not sensitive**, one in a library you can't open, or an album nobody else sees.
 
@@ -46,13 +50,6 @@ Beta means your data is looked after: the database migrates itself forward on ev
 
 ### 2026.12.13 — 4.114.1 Alerts, finished (published)
 - The same as 4.114.0, whose image was never published: a test that waits for a page timed out on the build server. Everything listed under 4.114.0 arrives with this version.
-
-### 2026.12.13 — 4.114.0 Alerts, finished
-- **A scheduled job that keeps failing.** When a scheduled job fails three runs in a row, an alert says which one and opens **Scheduled jobs**. A run that works clears it.
-- **Papers that look sensitive.** Once a day an information alert counts the papers kept as plain files and the photos that look like a passport, a bank card or a tax number, by kind, and says how many are new since the day before. It opens again only when new ones turn up, so a dismissal holds, and it clears once none are left. Each administrator sees only the libraries they may open, and never which papers: **Show the papers** opens Documents filtered to them.
-- **A container that refuses its pairing.** When Games, Video or Faces answers but no longer accepts this server's secret, so members can't open it, an alert says so and links to its pairing.
-- **A new release.** Once a day the server asks GitHub which version is the latest and says so when it is newer than yours; **See what's new** opens its release notes. Nothing about your server is sent, and it can be turned off.
-- **Alert settings.** A new page, System Settings › **Alerts** (also a button on the Alerts tab): a **daily email summary** of what is open, at the time you choose, to each administrator with anything open (off until you turn it on; critical alerts are emailed as they happen either way), the release check, and **which alerts to raise**: a kind turned off is never raised, and what is open of it clears.
   </Changes>
 
   <Category>MediaApp:Books MediaServer:Books MediaApp:Other</Category>

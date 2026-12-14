@@ -1,5 +1,13 @@
 [
   {
+    "version": "4.118.0",
+    "label": "Lock badge, photos matched by numbers",
+    "changes": [
+      "**Encrypted papers stand out.** On Documents, an encrypted paper wears a lock badge in the corner of its picture, and a lock in place of the folder beside its library's name.",
+      "**Possible duplicates find photographed copies.** Two phone photos of one paper, such as a driver's license or a check, are read with different misspellings, so their words rarely line up. When nearly all their numbers agree (the ID number, the amount, the dates) and most of their words do, they are now shown as **may be the same paper**. Short papers like a check are matched this way too. A yearly form or a monthly statement shares its words but not its numbers, so it is still not taken for a copy. Papers already read are looked at again on their own after the update."
+    ]
+  },
+  {
     "version": "4.117.0",
     "label": "Ask before sharing sensitive photos",
     "changes": [
