@@ -1,5 +1,14 @@
 [
   {
+    "version": "4.120.0",
+    "label": "A category for many papers, PDFs on tablets",
+    "changes": [
+      "**Put many papers in one category at once.** On Documents, select papers and choose **Category**: the category you pick (or No category) goes on every selected paper you may edit.",
+      "**Cards read library, category, tags.** Each paper's card shows where it is kept, then its category, then its tags, a line each with its own icon.",
+      "**PDFs open on Android tablets.** A tablet that showed a blank page now gets the first page and **Open**, as a phone does, and so does any browser without a PDF viewer of its own."
+    ]
+  },
+  {
     "version": "4.119.0",
     "label": "Photos go straight into a document library",
     "changes": [

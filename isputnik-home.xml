@@ -27,7 +27,12 @@ Beta means your data is looked after: the database migrates itself forward on ev
 
   <Date>1797249600</Date>
   <Changes>
-### 2026.12.14 — 4.119.0 Photos go straight into a document library
+### 2026.12.14 — 4.120.0 A category for many papers, PDFs on tablets
+- **Put many papers in one category at once.** On Documents, select papers and choose **Category**: the category you pick (or No category) goes on every selected paper you may edit.
+- **Cards read library, category, tags.** Each paper's card shows where it is kept, then its category, then its tags, a line each with its own icon.
+- **PDFs open on Android tablets.** A tablet that showed a blank page now gets the first page and **Open**, as a phone does, and so does any browser without a PDF viewer of its own.
+
+### 2026.12.13 — 4.119.0 Photos go straight into a document library
 - **Gallery files photos of paper into a document library.** Select the photos, choose **Documents** and pick the library: no scanner's folder is needed any more, so the button is there for anyone with a document library they may add to. Several photos become one PDF with a page per photo or a document each; a name and a category are optional. The papers are stored as an upload is (sealed in an encrypted library, read for their text), and the photos move to Gallery's Recycle Bin.
 - **To file is one more choice**, offered where a scanner's folder is set up, for papers you would rather sort later.
 - **A photo that looks like a sensitive paper** offers the same window from its panel, starting on an encrypted library when there is one.
@@ -46,12 +51,6 @@ Beta means your data is looked after: the database migrates itself forward on ev
 - **Everywhere it matters.** A filter for possible duplicates, "Also kept as …" on a paper's own page, **Already filed** beside a paper in To file that is already in a library, and a daily admin alert counting papers kept twice. A group shows only to someone who can open every paper in it.
 - **Alert: documents locked.** A warning while documents are locked after a restart (or when the server could not read its remembered key), and a notice naming who pressed Lock; it clears the moment someone unlocks, and links to the encryption card.
 - **Fix:** on a busy device, a document's details form could reset itself just after opening and lose the first thing typed into it.
-
-### 2026.12.13 — 4.115.0 Sensitive papers by name
-- **The paper, by name.** A sensitive paper whose title says what it is is now named: "Looks like a W-2", "a passport", "a birth certificate", "a driver's license", and likewise an ID card, a Social Security card, a 1099, a tax return, a 2-НДФЛ, a СНИЛС and an ИНН certificate. A title needs one more word such papers carry, so a letter that only mentions a birth certificate is not one; passports and ID cards are also named from their machine-readable lines. The paper's kind now comes first, so a birth certificate that mentions a hospital no longer reads as a medical paper.
-- **Found where they were missed.** A driver's license (its apostrophe made it unreadable to the check), a certificate of birth, a "Wage &amp; Tax Statement", and a W-2 whose social security number is masked are recognised now. Every document is checked again.
-- **Your own phrases.** On Control panel › Applications › Documents › Overview, **Phrases that name a paper** takes the words your own papers carry, each with the paper it means, for example "Payroll summary" for a W-2. A phrase you add is enough by itself, like a category keyword, and every document is checked again when the list changes. The list shows each paper's built-in titles beside yours.
-- **Fix:** on a slow connection, a document's page could reload itself just after opening, when its translations finished arriving, and lose what had just been typed into its details.
   </Changes>
 
   <Category>MediaApp:Books MediaServer:Books MediaApp:Other</Category>

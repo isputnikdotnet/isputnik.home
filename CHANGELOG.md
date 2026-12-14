@@ -3,6 +3,12 @@
 Every release, newest first. Generated from `apps/server/src/changelog.json` (the same
 text the app shows on its About page) by `npm run changelog` — edit that file, not this one.
 
+## 4.120.0 — A category for many papers, PDFs on tablets
+
+- **Put many papers in one category at once.** On Documents, select papers and choose **Category**: the category you pick (or No category) goes on every selected paper you may edit.
+- **Cards read library, category, tags.** Each paper's card shows where it is kept, then its category, then its tags, a line each with its own icon.
+- **PDFs open on Android tablets.** A tablet that showed a blank page now gets the first page and **Open**, as a phone does, and so does any browser without a PDF viewer of its own.
+
 ## 4.119.0 — Photos go straight into a document library
 
 - **Gallery files photos of paper into a document library.** Select the photos, choose **Documents** and pick the library: no scanner's folder is needed any more, so the button is there for anyone with a document library they may add to. Several photos become one PDF with a page per photo or a document each; a name and a category are optional. The papers are stored as an upload is (sealed in an encrypted library, read for their text), and the photos move to Gallery's Recycle Bin.
