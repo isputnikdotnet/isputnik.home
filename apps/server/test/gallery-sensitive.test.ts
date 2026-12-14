@@ -205,3 +205,52 @@ describe("photos of sensitive papers", () => {
     expect(await facet("mum")).toEqual([{ id: "payment_card", count: 1 }]);
   });
 });
+
+describe("before sharing (P3)", () => {
+  const ask = async (who: string, body: Record<string, unknown>) =>
+    (await as(who, "POST", "/api/library/gallery/sensitive/before-share", body)).json() as { count: number; kinds: { kind: string; count: number }[]; shared: boolean };
+
+  it("counts the chosen photos, and an album's, that look like a sensitive paper by a checked finding", async () => {
+    const card = await photo("FAMILY", "card", "paper");
+    const beach = await photo("FAMILY", "beach", "ordinary");
+    readerText = CARD;
+    await checkPhotos();
+
+    expect(await ask("mum", { itemIds: [card, beach] })).toEqual({ count: 1, kinds: [{ kind: "payment_card", count: 1 }], shared: true });
+    expect((await ask("mum", { itemIds: [beach] })).count).toBe(0);
+
+    db.prepare("INSERT INTO gallery_albums (id, name, created_by) VALUES ('A1', 'Holiday', 'mum')").run();
+    db.prepare("INSERT INTO gallery_album_items (album_id, item_id, position) VALUES ('A1', ?, 1), ('A1', ?, 2)").run(card, beach);
+    expect((await ask("mum", { albumId: "A1" })).count).toBe(1);
+
+    // A likely finding does not ask; nor does a photo someone said is not sensitive.
+    db.prepare("UPDATE gallery_sensitive SET confidence = 'likely' WHERE item_id = ?").run(card);
+    expect((await ask("mum", { itemIds: [card] })).count).toBe(0);
+    db.prepare("UPDATE gallery_sensitive SET confidence = 'checked' WHERE item_id = ?").run(card);
+    await as("mum", "POST", `/api/library/gallery/assets/${card}/not-sensitive`, {});
+    expect((await ask("mum", { itemIds: [card] })).count).toBe(0);
+  });
+
+  it("counts only photos the asker can open, and nothing while the check is off", async () => {
+    const card = await photo("PRIVATE", "card", "paper");
+    readerText = CARD;
+    await checkPhotos();
+    expect((await ask("mum", { itemIds: [card] })).count).toBe(1);
+    expect((await ask("dad", { itemIds: [card] })).count).toBe(0);
+    setPhotoCheck(false, "admin");
+    expect((await ask("mum", { itemIds: [card] })).count).toBe(0);
+  });
+
+  it("asks about adding to an album only when the album is shared", async () => {
+    const card = await photo("FAMILY", "card", "paper");
+    readerText = CARD;
+    await checkPhotos();
+    db.prepare("INSERT INTO gallery_albums (id, name, created_by) VALUES ('A2', 'Private', 'mum')").run();
+    expect(await ask("mum", { itemIds: [card], intoAlbumId: "A2" })).toEqual({ count: 0, kinds: [], shared: false });
+    db.prepare("INSERT INTO shares (id, module, resource_id, user_id, created_by) VALUES ('S1', 'gallery_album', 'A2', 'dad', 'mum')").run();
+    expect(await ask("mum", { itemIds: [card], intoAlbumId: "A2" })).toEqual({ count: 1, kinds: [{ kind: "payment_card", count: 1 }], shared: true });
+    db.prepare("UPDATE shares SET revoked_at = '2024-01-01T00:00:00Z'").run();
+    db.prepare("INSERT INTO share_links (id, module, resource_id, token_hash, expires_at, created_by) VALUES ('L1', 'gallery_album', 'A2', 'h', '2999-01-01T00:00:00Z', 'mum')").run();
+    expect((await ask("mum", { itemIds: [card], intoAlbumId: "A2" })).shared).toBe(true);
+  });
+});

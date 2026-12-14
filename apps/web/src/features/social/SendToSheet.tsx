@@ -8,6 +8,7 @@ import { Button } from "../../shared/Button";
 import { MessageBox } from "../../shared/MessageBox";
 import { profileHref } from "../../router";
 import { formatDate } from "../../shared/dates";
+import { useShareWarning } from "../share/useShareWarning";
 
 // One dialog for every way of getting a thing to somewhere. Before this there
 // were three, in three different menus, all meaning "send": mail it to my
@@ -159,6 +160,10 @@ export function SendToSheet({
 
   const linkApi = LINK_API[subject.entityType] ?? ITEM_LINK_API;
   const isStory = subject.entityType === "story";
+  // Photos that look like a sensitive paper are named before they go (P3).
+  const { confirmShare, shareWarning } = useShareWarning();
+  const photoSubject = subject.entityType === "gallery" ? { itemIds: [subject.entityId] }
+    : subject.entityType === "gallery_album" ? { albumId: subject.entityId } : null;
   const manageLinks = Boolean(destinations?.manageLinks);
   const manageUserShares = Boolean(destinations?.manageUserShares);
 
@@ -213,6 +218,7 @@ export function SendToSheet({
 
   const send = async () => {
     if (picked.length === 0) return;
+    if (photoSubject && !(await confirmShare({ ...photoSubject, audience: "people", name: destinations?.subject.title }))) return;
     setBusy(true);
     setError("");
     try {
@@ -251,6 +257,7 @@ export function SendToSheet({
   };
 
   const createLink = async () => {
+    if (photoSubject && !(await confirmShare({ ...photoSubject, audience: "link", name: destinations?.subject.title }))) return;
     setCreating(true);
     setError("");
     setNewLink(null);
@@ -334,6 +341,7 @@ export function SendToSheet({
         <div className="modal-actions">
           <Button variant="primary" onClick={onClose}>{t("common:common.done")}</Button>
         </div>
+        {shareWarning}
       </Modal>
     );
   }
@@ -384,6 +392,7 @@ export function SendToSheet({
             {busy ? t("user:actions.sending") : askNotes ? t("user:sendTo.askNotesSend") : needsGrant ? t("user:sendTo.giveAccessSend") : t("user:actions.send")}
           </Button>
         </div>
+        {shareWarning}
       </Modal>
     );
   }
@@ -676,6 +685,7 @@ export function SendToSheet({
           </Button>
         )}
       </div>
+      {shareWarning}
     </Modal>
   );
 }

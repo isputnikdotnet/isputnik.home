@@ -1,6 +1,6 @@
 # Sensitive information plan
 
-*2026-12-12. Status: proposed, nothing built. Owner's decisions below; one question still open at the end.*
+*2026-12-12. Status: P1–P3 built (P3 on 2026-12-13, see Built at the end). Owner's decisions below; one question still open.*
 
 ## Decisions (owner, 2026-12-12)
 
@@ -273,3 +273,17 @@ can be switched one by one, and the keyword lists extended. Search terms go in
    the six above are built.
 
 Answered 2026-12-12: on by default, warn only, any editor can dismiss (see Decisions).
+
+## Built: P3 (2026-12-13)
+
+- `POST /api/library/gallery/sensitive/before-share` `{itemIds?, albumId?, intoAlbumId?}`
+  → `{count, kinds[{kind,count}], shared}`: checked findings only, not dismissed,
+  only photos the asker can open in Gallery; nothing while the check is off; with
+  `intoAlbumId`, nothing unless that album has a live link or a person share.
+- One hook, `features/share/useShareWarning.tsx` (`confirmShare` + `shareWarning`),
+  asked by: the selection's Share (link and people), the send sheet for one photo
+  or an album (link and people), Add to album, and the album's Add photos picker
+  (`PhotoPicker.beforeAdd`). A failed question shares without asking.
+- The dialog has no "see them" link: Gallery has no address for its filter. Not
+  done: stories that hold sensitive photos, and documents (they are shared only
+  inside the family, by access, not by link).

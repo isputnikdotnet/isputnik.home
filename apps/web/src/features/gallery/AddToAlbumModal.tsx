@@ -7,6 +7,7 @@ import { Modal } from "../../shared/Modal";
 import type { GalleryAlbum } from "./types";
 import { Button } from "../../shared/Button";
 import { formatDate } from "../../shared/dates";
+import { useShareWarning } from "../share/useShareWarning";
 
 // Album date shown on each card — the last time the album changed (a new photo
 // added, a rename). Short, locale-aware: "Oct 14, 2024".
@@ -30,6 +31,7 @@ export function AddToAlbumModal({
   onAdded: (albumName: string, added: number) => void;
 }) {
   const { t } = useTranslation(["common", "galleryModals"]);
+  const { confirmShare, shareWarning } = useShareWarning();
   const [albums, setAlbums] = useState<GalleryAlbum[] | null>(null);
   const [error, setError] = useState("");
   const [pendingId, setPendingId] = useState<string | null>(null);
@@ -50,6 +52,8 @@ export function AddToAlbumModal({
   }, [albums, search]);
 
   const addTo = async (albumId: string, albumName: string) => {
+    // Into a shared album, photos that look like a sensitive paper are named first (P3).
+    if (!(await confirmShare({ itemIds, intoAlbumId: albumId, audience: "album" }))) return;
     setPendingId(albumId);
     setError("");
     try {
@@ -156,6 +160,7 @@ export function AddToAlbumModal({
           <p className="management-empty">{t("galleryModals:addToAlbum.noMatches", { search: search.trim() })}</p>
         )}
       </div>
+      {shareWarning}
     </Modal>
   );
 }

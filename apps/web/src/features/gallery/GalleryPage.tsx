@@ -59,6 +59,7 @@ import { CreateAlbumModal, CreateSlideshowModal } from "./page/CreateSetModals";
 import { CoverPickerModal } from "./page/CoverPickerModal";
 import { SendToDocumentsModal } from "./SendToDocumentsModal";
 import { BulkDeleteDialog, DeleteAlbumDialog, DeleteMovieDialog, DeletePersonDialog, DeleteSlideshowDialog } from "./page/GalleryConfirmDialogs";
+import { useShareWarning } from "../share/useShareWarning";
 
 // Leaflet (~140 KB) is only needed for the Map view, so it loads on demand — keeping
 // it off the initial bundle for the common Timeline/Folder browsing.
@@ -96,6 +97,7 @@ export function GalleryPage({
 }) {
   const { user } = useSession();
   const { t } = useTranslation(["common", "gallery"]);
+  const { confirmShare, shareWarning } = useShareWarning();
   const VIEW_TITLES = getViewTitles();
   const SORT_OPTIONS = getSortOptions();
   const [libraries, setLibraries] = useState<GalleryLibrary[]>([]);
@@ -1374,11 +1376,13 @@ export function GalleryPage({
         />
       )}
 
+      {shareWarning}
       {albumBrowseOpen && selectedAlbum && (
         <PhotoPicker
           title={t("gallery:page.dialogs.addPhotosToTitle", { name: selectedAlbum.name })}
           endpoint={`/api/library/gallery/albums/${selectedAlbum.id}/items`}
           existingIds={albumAssets.map((asset) => asset.id)}
+          beforeAdd={(itemIds) => confirmShare({ itemIds, intoAlbumId: selectedAlbum.id, audience: "album" })}
           onClose={() => setAlbumBrowseOpen(false)}
           onAdded={(added) => {
             if (added > 0) {

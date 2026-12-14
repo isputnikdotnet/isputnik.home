@@ -53,7 +53,8 @@ export function PhotoPicker({
   onPick,
   onAttach,
   onClose,
-  onAdded
+  onAdded,
+  beforeAdd
 }: {
   title: string;
   /** POST endpoint accepting { itemIds: string[] } and returning { added, skipped }. Unused with `pick`. */
@@ -78,6 +79,9 @@ export function PhotoPicker({
   onAttach?: (itemIds: string[], assets: GalleryAsset[]) => Promise<void>;
   onClose: () => void;
   onAdded?: (added: number) => void;
+  /** Asked before chosen photos are added; false leaves them unadded (P3:
+   *  photos that look sensitive, going into a shared album). */
+  beforeAdd?: (itemIds: string[]) => Promise<boolean>;
 }) {
   const { t } = useTranslation(["common", "gallery"]);
   const SEARCH_PLACEHOLDER: Record<Exclude<PickerTab, "upload">, string> = {
@@ -328,6 +332,7 @@ export function PhotoPicker({
   const addSelected = async () => {
     const ids = [...selected.keys()].filter((id) => !added.has(id));
     if (ids.length === 0 || (!endpoint && !onAttach)) return;
+    if (beforeAdd && !(await beforeAdd(ids))) return;
     setAdding(true);
     setError("");
     try {

@@ -7,6 +7,7 @@ import { Modal } from "../../shared/Modal";
 import { SelectField } from "../../shared/SelectField";
 import { Button } from "../../shared/Button";
 import { formatDate } from "../../shared/dates";
+import { useShareWarning } from "./useShareWarning";
 
 // Share a multi-photo selection (gallery "share these") two ways:
 // - Guest link: an anonymous, no-account snapshot of the selection.
@@ -46,6 +47,7 @@ const USER_EXPIRY_OPTIONS = [0, 7, 30, 365];
 
 export function ShareSetModal({ itemIds, onClose }: { itemIds: string[]; onClose: () => void }) {
   const { t } = useTranslation(["common", "user"]);
+  const { confirmShare, shareWarning } = useShareWarning();
   const [tab, setTab] = useState<Tab>("link");
   const [error, setError] = useState("");
 
@@ -83,6 +85,7 @@ export function ShareSetModal({ itemIds, onClose }: { itemIds: string[]; onClose
   }, [tab]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const createLink = async () => {
+    if (!(await confirmShare({ itemIds, audience: "link" }))) return;
     setCreating(true);
     setError("");
     setNewUrl(null);
@@ -127,6 +130,7 @@ export function ShareSetModal({ itemIds, onClose }: { itemIds: string[]; onClose
 
   const grantUser = async () => {
     if (!selectedUser) return;
+    if (!(await confirmShare({ itemIds, audience: "people" }))) return;
     setGranting(true);
     setError("");
     setPeopleNote("");
@@ -298,6 +302,7 @@ export function ShareSetModal({ itemIds, onClose }: { itemIds: string[]; onClose
           </div>
         )}
       </div>
+      {shareWarning}
     </Modal>
   );
 }

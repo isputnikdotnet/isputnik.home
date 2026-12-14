@@ -253,6 +253,11 @@ passwords and codes.
 - The lightbox's Details say what it looks like, with **Send to Documents**
   (where an encrypted library keeps it sealed on disk) and **Not sensitive**.
 - **Looks sensitive** in the Filter shows them all, by kind.
+- **Before sharing.** Sharing such a photo by link or with people, sharing an album that
+  holds one, or adding one to an album that is shared asks first: it names the photo
+  and what it looks like, or how many of them and of what kinds. **Share anyway**
+  always works; nothing is ever refused. It asks only when the check is sure (a
+  card or ID number whose check digits agree), not for a guess.
 
 It only suggests: nothing is moved or hidden unless someone does it. Anyone who
 may edit the photo's library can say **Not sensitive**; it then stays quiet. Only

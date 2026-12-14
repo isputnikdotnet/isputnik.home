@@ -2367,5 +2367,25 @@
   },
   "setupPrompt": {
     "notNow": "Not now"
+  },
+  "share": {
+    "sensitive": {
+      "title": "Share photos that look sensitive?",
+      "titleOne": "Share “{{name}}”?",
+      "bodyOne": "It looks like {{kind}}.",
+      "bodyMany_one": "{{count}} of these photos looks like a sensitive paper: {{kinds}}.",
+      "bodyMany_other": "{{count}} of these photos look like sensitive papers: {{kinds}}.",
+      "kind": "{{kind}} ({{count}})",
+      "audience": {
+        "link_one": "Anyone with the link can see it.",
+        "link_other": "Anyone with the link can see them.",
+        "people_one": "Whoever you share it with can see it.",
+        "people_other": "Whoever you share them with can see them.",
+        "album_one": "The album is shared, so everyone it is shared with can see it.",
+        "album_other": "The album is shared, so everyone it is shared with can see them."
+      },
+      "hint": "Share it only if you mean to. If a photo is not a paper like that, open it and choose “{{dismiss}}”, and it will not be asked about again.",
+      "confirm": "Share anyway"
+    }
   }
 }
