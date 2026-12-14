@@ -1,5 +1,14 @@
 [
   {
+    "version": "4.119.0",
+    "label": "Photos go straight into a document library",
+    "changes": [
+      "**Gallery files photos of paper into a document library.** Select the photos, choose **Documents** and pick the library: no scanner's folder is needed any more, so the button is there for anyone with a document library they may add to. Several photos become one PDF with a page per photo or a document each; a name and a category are optional. The papers are stored as an upload is (sealed in an encrypted library, read for their text), and the photos move to Gallery's Recycle Bin.",
+      "**To file is one more choice**, offered where a scanner's folder is set up, for papers you would rather sort later.",
+      "**A photo that looks like a sensitive paper** offers the same window from its panel, starting on an encrypted library when there is one."
+    ]
+  },
+  {
     "version": "4.118.0",
     "label": "Lock badge, photos matched by numbers",
     "changes": [

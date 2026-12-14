@@ -27,7 +27,12 @@ Beta means your data is looked after: the database migrates itself forward on ev
 
   <Date>1797249600</Date>
   <Changes>
-### 2026.12.14 — 4.118.0 Lock badge, photos matched by numbers
+### 2026.12.14 — 4.119.0 Photos go straight into a document library
+- **Gallery files photos of paper into a document library.** Select the photos, choose **Documents** and pick the library: no scanner's folder is needed any more, so the button is there for anyone with a document library they may add to. Several photos become one PDF with a page per photo or a document each; a name and a category are optional. The papers are stored as an upload is (sealed in an encrypted library, read for their text), and the photos move to Gallery's Recycle Bin.
+- **To file is one more choice**, offered where a scanner's folder is set up, for papers you would rather sort later.
+- **A photo that looks like a sensitive paper** offers the same window from its panel, starting on an encrypted library when there is one.
+
+### 2026.12.13 — 4.118.0 Lock badge, photos matched by numbers
 - **Encrypted papers stand out.** On Documents, an encrypted paper wears a lock badge in the corner of its picture, and a lock in place of the folder beside its library's name.
 - **Possible duplicates find photographed copies.** Two phone photos of one paper, such as a driver's license or a check, are read with different misspellings, so their words rarely line up. When nearly all their numbers agree (the ID number, the amount, the dates) and most of their words do, they are now shown as **may be the same paper**. Short papers like a check are matched this way too. A yearly form or a monthly statement shares its words but not its numbers, so it is still not taken for a copy. Papers already read are looked at again on their own after the update.
 
@@ -47,9 +52,6 @@ Beta means your data is looked after: the database migrates itself forward on ev
 - **Found where they were missed.** A driver's license (its apostrophe made it unreadable to the check), a certificate of birth, a "Wage &amp; Tax Statement", and a W-2 whose social security number is masked are recognised now. Every document is checked again.
 - **Your own phrases.** On Control panel › Applications › Documents › Overview, **Phrases that name a paper** takes the words your own papers carry, each with the paper it means, for example "Payroll summary" for a W-2. A phrase you add is enough by itself, like a category keyword, and every document is checked again when the list changes. The list shows each paper's built-in titles beside yours.
 - **Fix:** on a slow connection, a document's page could reload itself just after opening, when its translations finished arriving, and lose what had just been typed into its details.
-
-### 2026.12.13 — 4.114.1 Alerts, finished (published)
-- The same as 4.114.0, whose image was never published: a test that waits for a page timed out on the build server. Everything listed under 4.114.0 arrives with this version.
   </Changes>
 
   <Category>MediaApp:Books MediaServer:Books MediaApp:Other</Category>

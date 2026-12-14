@@ -3,6 +3,12 @@
 Every release, newest first. Generated from `apps/server/src/changelog.json` (the same
 text the app shows on its About page) by `npm run changelog` — edit that file, not this one.
 
+## 4.119.0 — Photos go straight into a document library
+
+- **Gallery files photos of paper into a document library.** Select the photos, choose **Documents** and pick the library: no scanner's folder is needed any more, so the button is there for anyone with a document library they may add to. Several photos become one PDF with a page per photo or a document each; a name and a category are optional. The papers are stored as an upload is (sealed in an encrypted library, read for their text), and the photos move to Gallery's Recycle Bin.
+- **To file is one more choice**, offered where a scanner's folder is set up, for papers you would rather sort later.
+- **A photo that looks like a sensitive paper** offers the same window from its panel, starting on an encrypted library when there is one.
+
 ## 4.118.0 — Lock badge, photos matched by numbers
 
 - **Encrypted papers stand out.** On Documents, an encrypted paper wears a lock badge in the corner of its picture, and a lock in place of the folder beside its library's name.
