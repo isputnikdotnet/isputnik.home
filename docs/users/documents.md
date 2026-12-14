@@ -131,10 +131,13 @@ on a document retries it, or the next scheduled text-reading job picks it up.
   tray; **Who sorts new scans** on the same page adds other people. They see
   every scan that is waiting, and can file only into libraries they may add to.
 - **From Gallery**: photos of paper already in your photos — select them in
-  Gallery and choose **Documents** in the toolbar. They arrive in **To file**, as
-  one PDF with a page per photo or as a paper each (you choose), and the photos
-  move to Gallery's Recycle Bin. Photos the app may not delete stay in Gallery
-  and To file gets a copy. Offered to the people who sort scans.
+  Gallery and choose **Documents** in the toolbar. Pick the library (or **To
+  file**, where there is a scanner's folder), and for several photos one PDF with
+  a page per photo or a document each; a name and a category are optional. They
+  are filed as an upload is — sealed in an encrypted library, read for their
+  text — and the photos move to Gallery's Recycle Bin. Photos the app may not
+  delete stay in Gallery and Documents gets a copy. A photo that looks like a
+  sensitive paper offers the same from its panel, suggesting an encrypted library.
 - **Phone photos** in HEIC (the iPhone camera's usual format) are shown as a
   picture and read like any other page, in the To file tray and in every
   library, encrypted ones included. The picture is made in memory each time;

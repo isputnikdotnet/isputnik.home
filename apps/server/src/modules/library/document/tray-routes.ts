@@ -4,18 +4,12 @@
 // on the home network. To anyone else the tray answers as if there were none —
 // an empty list, a 404 — so nothing says that papers are waiting.
 import fs from "node:fs";
-import path from "node:path";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { db, logActivity } from "../../../db.js";
-import { can, parsePolicy } from "../../../core/permissions.js";
 import { parseBody } from "../../../core/shared.js";
 import { accessibleLibraryIds } from "../shared/library-access.js";
-import { validateLibrarySource } from "../shared/library-source.js";
-import { normaliseRelativePath } from "../shared/storage-roots.js";
 import { formatById, verifiedFormat } from "./formats.js";
-import { uniqueDocumentFileName } from "./routes.js";
-import { ingestDocumentFile } from "./scanner.js";
 import { setDocumentCategory } from "./categories.js";
 import { setDocumentTags } from "./tags.js";
 import { MAX_CORRESPONDENT, MAX_NOTE, setDocumentCorrespondent, setDocumentNote } from "./details.js";
@@ -25,15 +19,15 @@ import { checkDocumentSensitive } from "./sensitive.js";
 import { sendDocument, sendDocumentPicture } from "./send.js";
 import { heicToJpeg } from "../shared/heic.js";
 import { MAX_DOCUMENT_BYTES } from "./text/engine-client.js";
-import { DocumentsLockedError, discardIncoming, documentsLocked, isEncryptedLibrary, placeIncoming, sealIncomingFile, uniqueCatalogName } from "./sealed/library.js";
+import { DocumentsLockedError, documentsLocked } from "./sealed/library.js";
 import { enqueueDocumentTextScans, processDocumentTextQueue } from "./text/scanner.js";
 import { alreadyFiled, hashOfWaitingFile } from "./duplicates/store.js";
 import {
-  TRAY_LIST_LIMIT, TrayError, addTrayFiler, listTray, moveFile, publicTrayItem, removeTrayFiler,
+  TRAY_LIST_LIMIT, TrayError, addTrayFiler, listTray, publicTrayItem, removeTrayFiler,
   setTrayFolder, trayFilersView, trayFolder, trayItem, trayOpenTo
 } from "./tray.js";
-import { MAX_PHOTOS_PER_SEND, sendPhotosToTray, sendingAvailable } from "./from-gallery.js";
-import type { LibraryRow } from "../../../db/rows.js";
+import { FileIntoError, documentTargetsFor, storePaper } from "./file-into.js";
+import { MAX_PHOTOS_PER_SEND, SendError, sendPhotosToDocuments, sendPlacesFor } from "./from-gallery.js";
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const isRealDate = (value: string) => {
@@ -66,7 +60,11 @@ const fromGallerySchema = z.object({
   itemIds: z.array(z.string().trim().min(1).max(64)).min(1).max(MAX_PHOTOS_PER_SEND),
   /** One PDF with a page per photo; otherwise a paper per photo. */
   together: z.boolean(),
-  title: z.string().trim().min(1).max(150).optional()
+  title: z.string().trim().min(1).max(150).optional(),
+  categoryId: z.string().trim().min(1).max(64).optional(),
+  /** Where to: a document library, or the To file tray. Exactly one. */
+  libraryId: z.string().trim().min(1).max(64).optional(),
+  toTray: z.boolean().optional()
 });
 
 const filerSchema = z.object({
@@ -76,14 +74,8 @@ const filerSchema = z.object({
 
 export async function documentTrayRoutesPlugin(app: FastifyInstance) {
   /** The document libraries this person may file into, from here. */
-  const targets = (user: { id: string; role: string }) => {
-    const allowed = accessibleLibraryIds(user.id, user.role, "document");
-    const rows = db.prepare("SELECT id, name, policy_json FROM libraries WHERE type = 'document' ORDER BY name COLLATE NOCASE")
-      .all() as Pick<LibraryRow, "id" | "name" | "policy_json">[];
-    return rows
-      .filter((row) => allowed.has(row.id) && can(user, { objectType: "library", objectId: row.id, policy: parsePolicy(row.policy_json) }, "upload"))
-      .map((row) => ({ id: row.id, name: row.name }));
-  };
+  const targets = (user: { id: string; role: string }) =>
+    documentTargetsFor(user).map(({ id, name }) => ({ id, name }));
 
   // What is waiting. Always 200: "not for you" and "nothing set up" look the same.
   app.get("/api/library/document-tray", { preHandler: app.authenticate, config: { previewSafe: true } }, async (request) => {
@@ -153,8 +145,6 @@ export async function documentTrayRoutesPlugin(app: FastifyInstance) {
     }
     const library = targets(user).find((entry) => entry.id === parsed.data.libraryId);
     if (!library) return reply.code(403).send({ error: "You can't add documents to that library." });
-    const row = db.prepare("SELECT source_path FROM libraries WHERE id = ?").get(library.id) as Pick<LibraryRow, "source_path">;
-
     // Content again, at the moment of filing: the file may have been replaced
     // since the list was drawn.
     const format = verifiedFormat(item.absolutePath, item.extension);
@@ -162,49 +152,15 @@ export async function documentTrayRoutesPlugin(app: FastifyInstance) {
       return reply.code(415).send({ error: `"${item.fileName}" is not what its name says and cannot be filed. Discard it.`, code: "document.content_mismatch" });
     }
 
-    let root: string;
-    try {
-      root = validateLibrarySource(row.source_path);
-    } catch (err) {
-      return reply.code(400).send({ error: err instanceof Error ? err.message : "The library's folder is unavailable." });
-    }
+    // Moved in from the scanner's folder; an encrypted library seals it and the
+    // plain file there goes (file-into.ts).
     let id: string;
-    if (isEncryptedLibrary(library.id)) {
-      // Sealed straight from the scanner's folder; the plain file there is then
-      // removed. It was plain where the scanner left it, never in this library.
-      let incoming;
-      try {
-        incoming = sealIncomingFile(library.id, root, item.absolutePath, item.fileName, format.id);
-      } catch (err) {
-        if (err instanceof DocumentsLockedError) return reply.code(err.statusCode).send({ error: err.message, code: err.code });
-        return reply.code(500).send({ error: "Could not store the file in the library." });
-      }
-      try {
-        const name = uniqueCatalogName(library.id, item.fileName);
-        id = ingestDocumentFile(library.id, { relativePath: name, fileName: name, size: incoming.size, mtimeMs: Date.now() }, format, "drop");
-        placeIncoming(root, id, incoming);
-      } catch (err) {
-        discardIncoming(incoming);
-        return reply.code(500).send({ error: err instanceof Error ? err.message : "Could not store the file in the library." });
-      }
-      fs.rmSync(item.absolutePath, { force: true });
-    } else {
-    const finalName = uniqueDocumentFileName(root, item.fileName);
-    if (!finalName) return reply.code(400).send({ error: "That file's name cannot be used." });
-    const finalPath = path.join(root, finalName);
     try {
-      moveFile(item.absolutePath, finalPath);
+      id = storePaper(library.id, { fileName: item.fileName, format, path: item.absolutePath }, { move: true, source: "drop" });
     } catch (err) {
-      return reply.code(500).send({ error: err instanceof Error ? err.message : "Could not move the file into the library." });
-    }
-
-    const stat = fs.statSync(finalPath);
-    id = ingestDocumentFile(library.id, {
-      relativePath: normaliseRelativePath(path.relative(root, finalPath)),
-      fileName: finalName,
-      size: stat.size,
-      mtimeMs: Math.floor(stat.mtimeMs)
-    }, format, "drop");
+      if (err instanceof DocumentsLockedError) return reply.code(err.statusCode).send({ error: err.message, code: err.code });
+      if (err instanceof FileIntoError) return reply.code(err.statusCode).send({ error: err.message });
+      throw err;
     }
     if (parsed.data.title) {
       // A name a person gave: the next scan leaves it alone.
@@ -265,36 +221,47 @@ export async function documentTrayRoutesPlugin(app: FastifyInstance) {
 
   // ── From Gallery (from-gallery.ts) ─────────────────────────────────────────
 
-  // Whether Gallery offers "Send to Documents" to this person. Asked once by the
-  // Gallery page; cheaper than the list, which walks the folder.
-  app.get("/api/library/document-tray/from-gallery", { preHandler: app.authenticate, config: { previewSafe: true } }, async (request) => ({
-    available: trayOpenTo(request) && sendingAvailable()
-  }));
+  // Where Gallery may send this person's photos of paper: their document libraries,
+  // and the To file tray when it is theirs and set up. Asked once by the Gallery
+  // page, which offers "Documents" only when there is somewhere to send to. Not to
+  // a linked display, as documents never are.
+  app.get("/api/library/document-tray/from-gallery", { preHandler: app.authenticate, config: { previewSafe: true } }, async (request) => {
+    if (request.sessionKind === "device" || documentsLocked()) return { available: false, libraries: [], tray: false };
+    const places = sendPlacesFor({ id: request.user!.id, role: request.user!.role }, trayOpenTo(request));
+    return { available: places.libraries.length > 0 || places.tray, ...places };
+  });
 
-  // Photos of paper into the tray: one PDF, or a paper each; then out of Gallery
-  // through its Recycle Bin. destructive: the photos are deleted there.
+  // Photos of paper into a library (or the tray): one PDF, or a paper each; then out
+  // of Gallery through its Recycle Bin. destructive: the photos are deleted there.
   app.post("/api/library/document-tray/from-gallery", { preHandler: app.authenticate, config: { destructive: true } }, async (request, reply) => {
-    if (!trayOpenTo(request)) return reply.code(404).send({ error: "Not found" });
+    if (request.sessionKind === "device") return reply.code(404).send({ error: "Not found" });
     const parsed = parseBody(fromGallerySchema, request.body);
     if (parsed.error) return reply.code(400).send({ error: "Invalid request", details: parsed.error });
+    const { itemIds, together, title, categoryId, libraryId, toTray } = parsed.data;
+    if ((libraryId ? 1 : 0) + (toTray ? 1 : 0) !== 1) return reply.code(400).send({ error: "Choose a library, or To file." });
     const user = request.user!;
     try {
-      const result = await sendPhotosToTray({ id: user.id, role: user.role }, parsed.data.itemIds, {
-        together: parsed.data.together,
-        title: parsed.data.title
-      });
+      const result = await sendPhotosToDocuments({ id: user.id, role: user.role }, itemIds, {
+        together,
+        destination: libraryId ? { libraryId } : { tray: true },
+        title,
+        categoryId
+      }, trayOpenTo(request));
+      const papers = result.libraryId ? result.documentIds.length : result.files.length;
       logActivity({
-        event: "library.document.tray_from_gallery",
+        event: result.libraryId ? "library.document.from_gallery" : "library.document.tray_from_gallery",
         actorUserId: user.id,
-        targetType: "document_tray",
-        targetId: null,
-        detail: `Sent ${parsed.data.itemIds.length} photo${parsed.data.itemIds.length === 1 ? "" : "s"} from Gallery to the To file tray as ${result.files.length} paper${result.files.length === 1 ? "" : "s"}; ${result.moved} moved to Gallery's Recycle Bin, ${result.kept} kept in Gallery.`,
+        targetType: result.libraryId ? "library" : "document_tray",
+        targetId: result.libraryId,
+        // How many, never which (R6).
+        detail: `Sent ${itemIds.length} photo${itemIds.length === 1 ? "" : "s"} from Gallery to ${result.libraryId ? "a document library" : "the To file tray"} as ${papers} paper${papers === 1 ? "" : "s"}; ${result.moved} moved to Gallery's Recycle Bin, ${result.kept} kept in Gallery.`,
         ipAddress: request.ip
       });
       return reply.code(201).send(result);
     } catch (err) {
-      if (err instanceof TrayError) return reply.code(err.statusCode).send({ error: err.message });
-      request.log.warn({ err }, "Sending photos to the To file tray failed");
+      if (err instanceof SendError || err instanceof FileIntoError) return reply.code(err.statusCode).send({ error: err.message });
+      if (err instanceof DocumentsLockedError) return reply.code(err.statusCode).send({ error: err.message, code: err.code });
+      request.log.warn({ err }, "Sending photos to Documents failed");
       return reply.code(500).send({ error: "The photos could not be sent." });
     }
   });

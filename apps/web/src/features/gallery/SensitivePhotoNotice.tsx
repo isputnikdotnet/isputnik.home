@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { api } from "../../api";
 import { Button } from "../../shared/Button";
 import { MessageBox } from "../../shared/MessageBox";
-import { SendToDocumentsModal } from "./SendToDocumentsModal";
+import { SendToDocumentsModal, type SendPlaces } from "./SendToDocumentsModal";
 import type { GalleryAsset } from "./types";
 import type { GalleryAssetChange } from "./GalleryLightbox";
 
@@ -15,10 +15,11 @@ import type { GalleryAssetChange } from "./GalleryLightbox";
 export function SensitivePhotoNotice({ asset, onChanged }: { asset: GalleryAsset; onChanged: (change: GalleryAssetChange) => void }) {
   const { t } = useTranslation(["common", "gallery"]);
   const found = asset.sensitive ?? [];
-  // Who may say "Not sensitive", and whether this person files papers: both asked
+  // Who may say "Not sensitive", and where this person may send it: both asked
   // only for a photo that looks sensitive.
   const [canDismiss, setCanDismiss] = useState(false);
-  const [canSend, setCanSend] = useState(false);
+  const [places, setPlaces] = useState<SendPlaces | null>(null);
+  const canSend = places !== null;
   const [sending, setSending] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -33,8 +34,8 @@ export function SensitivePhotoNotice({ asset, onChanged }: { asset: GalleryAsset
     api<{ asset: GalleryAsset }>(`/api/library/gallery/assets/${encodeURIComponent(asset.id)}`)
       .then((answer) => { if (live) setCanDismiss(answer.asset.canDismissSensitive === true); })
       .catch(() => { /* not offered */ });
-    api<{ available: boolean }>("/api/library/document-tray/from-gallery")
-      .then((answer) => { if (live) setCanSend(answer.available); })
+    api<SendPlaces>("/api/library/document-tray/from-gallery")
+      .then((answer) => { if (live) setPlaces(answer.available ? answer : null); })
       .catch(() => { /* not offered */ });
     return () => { live = false; };
   }, [asset.id, flagged]);
@@ -72,14 +73,16 @@ export function SensitivePhotoNotice({ asset, onChanged }: { asset: GalleryAsset
         {t("gallery:sensitive.body")}
       </MessageBox>
       {error && <MessageBox tone="error" title={t("common:documents.sensitive.dismissFailed")}>{error}</MessageBox>}
-      {sending && (
+      {sending && places && (
         <SendToDocumentsModal
           photoIds={[asset.id]}
           leftOut={0}
+          places={places}
+          preferEncrypted
           onClose={() => setSending(false)}
           onSent={(result) => {
             setSending(false);
-            // Gone to Gallery's Recycle Bin, or kept here with a copy in the tray.
+            // Gone to Gallery's Recycle Bin, or kept here with a copy in Documents.
             onChanged(result.moved > 0 ? { kind: "deleted", id: asset.id } : { kind: "asset", id: asset.id });
           }}
         />

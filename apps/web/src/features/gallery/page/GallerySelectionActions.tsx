@@ -46,7 +46,7 @@ export function GallerySelectionActions({
   onDate: () => void;
   onPlace: () => void;
   onAskSomeone: () => void;
-  /** Offered only to people who file papers, while the scanner's folder is set up. */
+  /** Offered when there is somewhere to send photos of paper: a document library the person may add to, or To file. */
   onSendToDocuments?: () => void;
   onDelete: () => void;
   onDone: () => void;

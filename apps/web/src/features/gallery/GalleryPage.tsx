@@ -57,7 +57,7 @@ import { GallerySelectionActions } from "./page/GallerySelectionActions";
 import { SuggestionPreviewModal } from "./page/SuggestionPreviewModal";
 import { CreateAlbumModal, CreateSlideshowModal } from "./page/CreateSetModals";
 import { CoverPickerModal } from "./page/CoverPickerModal";
-import { SendToDocumentsModal } from "./SendToDocumentsModal";
+import { SendToDocumentsModal, type SendPlaces } from "./SendToDocumentsModal";
 import { BulkDeleteDialog, DeleteAlbumDialog, DeleteMovieDialog, DeletePersonDialog, DeleteSlideshowDialog } from "./page/GalleryConfirmDialogs";
 import { useShareWarning } from "../share/useShareWarning";
 
@@ -311,13 +311,14 @@ export function GalleryPage({
   const [bulkTagsOpen, setBulkTagsOpen] = useState(false);
   const [bulkPeopleOpen, setBulkPeopleOpen] = useState(false);
   const [toDocumentsOpen, setToDocumentsOpen] = useState(false);
-  // Whether this person files papers and the scanner's folder is set up: only
-  // then does the selection offer "Send to Documents". Asked once.
-  const [canSendToDocuments, setCanSendToDocuments] = useState(false);
+  // Where this person may send photos of paper: their document libraries, and To
+  // file where it is theirs. The selection offers "Documents" only when there is
+  // somewhere. Asked once.
+  const [sendPlaces, setSendPlaces] = useState<SendPlaces | null>(null);
   useEffect(() => {
     let live = true;
-    api<{ available: boolean }>("/api/library/document-tray/from-gallery")
-      .then((answer) => { if (live) setCanSendToDocuments(answer.available); })
+    api<SendPlaces>("/api/library/document-tray/from-gallery")
+      .then((answer) => { if (live) setSendPlaces(answer.available ? answer : null); })
       .catch(() => { /* not offered */ });
     return () => { live = false; };
   }, []);
@@ -1054,7 +1055,7 @@ export function GalleryPage({
                     onDate={openBulk(() => setBulkDateOpen(true))}
                     onPlace={openBulk(() => setBulkLocationOpen(true))}
                     onAskSomeone={openBulk(() => setAskSomeone({ kind: "items", itemIds: [...selectedIds] }))}
-                    onSendToDocuments={canSendToDocuments ? openBulk(() => setToDocumentsOpen(true)) : undefined}
+                    onSendToDocuments={sendPlaces ? openBulk(() => setToDocumentsOpen(true)) : undefined}
                     onDelete={openBulk(() => setBulkDeleteOpen(true))}
                     onDone={exitSelection}
                   />
@@ -1492,7 +1493,7 @@ export function GalleryPage({
         />
       )}
 
-      {toDocumentsOpen && (() => {
+      {toDocumentsOpen && sendPlaces && (() => {
         // Videos and sound stay behind; an id not on screen is sent as it is and
         // the server answers for it.
         const kinds = new Map(displayedAssets.map((asset) => [asset.id, asset.kind]));
@@ -1502,11 +1503,14 @@ export function GalleryPage({
           <SendToDocumentsModal
             photoIds={photoIds}
             leftOut={ids.length - photoIds.length}
+            places={sendPlaces}
             onClose={() => setToDocumentsOpen(false)}
-            onSent={(result) => {
+            onSent={(result, placeName) => {
               setToDocumentsOpen(false);
               exitSelection();
-              const parts = [t("gallery:bulk.toDocumentsNotice", { count: result.files.length })];
+              const parts = [result.libraryId
+                ? t("gallery:bulk.toDocumentsFiled", { count: result.documentIds.length, library: placeName })
+                : t("gallery:bulk.toDocumentsNotice", { count: result.files.length })];
               if (result.moved > 0) parts.push(t("gallery:bulk.toDocumentsMoved", { count: result.moved }));
               if (result.kept > 0) parts.push(t("gallery:bulk.toDocumentsKept", { count: result.kept }));
               setNotice(`${parts.join(" · ")}.`);
