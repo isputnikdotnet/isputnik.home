@@ -25,8 +25,11 @@ Private self-hosted family media library, now in Beta (4.0.0 and later). Audiobo
 Beta means your data is looked after: the database migrates itself forward on every upgrade, a copy of it is saved before each new version starts, and backups can be scheduled from the Control panel. Features are still moving. On first run, open the web UI on your home network to create the administrator account.
   </Overview>
 
-  <Date>1797249600</Date>
+  <Date>1797336000</Date>
   <Changes>
+### 2026.12.15 — 4.120.2 Linking a TV or display by typing the address
+- **Fix: the address on a device's sign-in screen now works when typed.** A TV, monitor or kiosk signing in with a code said to open an address on your phone and enter the code there, but that address was the sign-in screen itself, so typing it only showed a second code and there was nowhere to enter the first. The screen now shows the address with the code already in it: open it on your phone, check the code matches, and approve. Scanning the QR code works as before.
+
 ### 2026.12.14 — 4.120.1 Games offline
 - **The games show up where offline things are listed.** The games keep themselves on your device the first time you open them after an update, but with no connection nothing in iSputnik said so: a phone's Home listed only books, and the Games card disappeared from Media. Now Games appears on the offline Home and on the Offline page, beside your books, papers and films, and the Media card stays and says the games are ready offline. Games against the computer and alone play with no connection; online matches come back with it. Needs isputnik.games 0.28.3, which also fixes the games opening blank offline.
 
@@ -43,10 +46,6 @@ Beta means your data is looked after: the database migrates itself forward on ev
 ### 2026.12.13 — 4.118.0 Lock badge, photos matched by numbers
 - **Encrypted papers stand out.** On Documents, an encrypted paper wears a lock badge in the corner of its picture, and a lock in place of the folder beside its library's name.
 - **Possible duplicates find photographed copies.** Two phone photos of one paper, such as a driver's license or a check, are read with different misspellings, so their words rarely line up. When nearly all their numbers agree (the ID number, the amount, the dates) and most of their words do, they are now shown as **may be the same paper**. Short papers like a check are matched this way too. A yearly form or a monthly statement shares its words but not its numbers, so it is still not taken for a copy. Papers already read are looked at again on their own after the update.
-
-### 2026.12.13 — 4.117.0 Ask before sharing sensitive photos
-- **Before sharing.** Sharing a photo that looks like a sensitive paper (a passport, a bank card, a tax number…) now asks first: by link or with people, a selection, a whole album, or adding photos to an album that is already shared. It names the photo and what it looks like, or how many and of what kinds, and who will see them.
-- **It never blocks.** **Share anyway** always works, and Cancel leaves the share window as it was. It asks only when the check is sure (a number whose check digits agree), not for a guess, and never about a photo someone marked **Not sensitive**, one in a library you can't open, or an album nobody else sees.
   </Changes>
 
   <Category>MediaApp:Books MediaServer:Books MediaApp:Other</Category>

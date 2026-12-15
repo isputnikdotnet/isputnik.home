@@ -1,5 +1,12 @@
 [
   {
+    "version": "4.120.2",
+    "label": "Linking a TV or display by typing the address",
+    "changes": [
+      "**Fix: the address on a device's sign-in screen now works when typed.** A TV, monitor or kiosk signing in with a code said to open an address on your phone and enter the code there, but that address was the sign-in screen itself, so typing it only showed a second code and there was nowhere to enter the first. The screen now shows the address with the code already in it: open it on your phone, check the code matches, and approve. Scanning the QR code works as before."
+    ]
+  },
+  {
     "version": "4.120.1",
     "label": "Games offline",
     "changes": [
