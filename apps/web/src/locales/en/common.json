@@ -704,7 +704,7 @@
     "preparingCode": "Preparing a code…",
     "scanLead": "Scan this with your phone",
     "scanNote": "Your phone needs to be on the same network as this server.",
-    "orEnter": "or open this address and enter the code",
+    "orEnter": "or open this address on your phone, and check that it shows this code",
     "deviceCodeAria": "Device code {{code}}",
     "expiresIn": "Expires in {{countdown}}"
   },

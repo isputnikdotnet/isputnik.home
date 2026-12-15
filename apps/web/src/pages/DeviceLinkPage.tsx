@@ -191,8 +191,11 @@ export function DeviceLinkPage({ onSignedIn }: { onSignedIn: () => Promise<void>
               than left to be discovered as "the QR doesn't work". */}
           <p className="device-link-note">{t("deviceLink.scanNote")}</p>
 
+          {/* The address WITH the code (what the TV app shows too). The bare
+              verificationUrl is /link — this very panel — so someone who typed it
+              on a phone was handed a second code instead of a place to enter one. */}
           <p className="device-link-or">{t("deviceLink.orEnter")}</p>
-          <p className="device-link-url">{request.verificationUrl}</p>
+          <p className="device-link-url">{request.verificationUrlComplete}</p>
           <p className="device-link-code" aria-label={t("deviceLink.deviceCodeAria", { code: request.userCode.split("").join(" ") })}>
             {request.userCodeDisplay}
           </p>
