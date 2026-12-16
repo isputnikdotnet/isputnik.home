@@ -1,5 +1,13 @@
 [
   {
+    "version": "4.121.0",
+    "label": "Game invitations on Home",
+    "changes": [
+      "**An invitation to a game now shows at the top of Home.** It used to wait only on For you, where it was easy to miss. Home now says who invites you to which game, with Accept, which opens the match, and Decline. Two show at a time; a link leads to For you for the rest. On a phone the name stays whole and the buttons sit under it.",
+      "**Take back a move in online chess** comes with isputnik.games 0.29.0: ask to undo your last move, and the other player allows or declines it."
+    ]
+  },
+  {
     "version": "4.120.3",
     "label": "Top bar clear of the iPad status bar",
     "changes": [

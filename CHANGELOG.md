@@ -3,6 +3,11 @@
 Every release, newest first. Generated from `apps/server/src/changelog.json` (the same
 text the app shows on its About page) by `npm run changelog` — edit that file, not this one.
 
+## 4.121.0 — Game invitations on Home
+
+- **An invitation to a game now shows at the top of Home.** It used to wait only on For you, where it was easy to miss. Home now says who invites you to which game, with Accept, which opens the match, and Decline. Two show at a time; a link leads to For you for the rest. On a phone the name stays whole and the buttons sit under it.
+- **Take back a move in online chess** comes with isputnik.games 0.29.0: ask to undo your last move, and the other player allows or declines it.
+
 ## 4.120.3 — Top bar clear of the iPad status bar
 
 - **Fix: on an iPad home-screen app the top bar no longer sits under the status bar.** The home-screen app draws the page beneath the clock and battery, and the top bar started at the very top of the screen, so its links were half hidden behind them. The bar now grows by the status bar's height and its links sit just below it; the sidebar of the control panel and story editor does the same. In a browser tab nothing changes.
