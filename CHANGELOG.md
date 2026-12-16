@@ -3,6 +3,10 @@
 Every release, newest first. Generated from `apps/server/src/changelog.json` (the same
 text the app shows on its About page) by `npm run changelog` — edit that file, not this one.
 
+## 4.120.3 — Top bar clear of the iPad status bar
+
+- **Fix: on an iPad home-screen app the top bar no longer sits under the status bar.** The home-screen app draws the page beneath the clock and battery, and the top bar started at the very top of the screen, so its links were half hidden behind them. The bar now grows by the status bar's height and its links sit just below it; the sidebar of the control panel and story editor does the same. In a browser tab nothing changes.
+
 ## 4.120.2 — Linking a TV or display by typing the address
 
 - **Fix: the address on a device's sign-in screen now works when typed.** A TV, monitor or kiosk signing in with a code said to open an address on your phone and enter the code there, but that address was the sign-in screen itself, so typing it only showed a second code and there was nowhere to enter the first. The screen now shows the address with the code already in it: open it on your phone, check the code matches, and approve. Scanning the QR code works as before.

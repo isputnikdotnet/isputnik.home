@@ -39,7 +39,7 @@
   flex-direction: column;
   height: 100vh;
   min-height: 0;
-  padding: 28px 18px 24px;
+  padding: calc(28px + env(safe-area-inset-top, 0px)) 18px 24px;
   border-right: 1px solid var(--home-line);
   /* The sidebar itself never scrolls; only the nav region (below) does, so the
      user menu at the top and the logout + footer at the bottom stay pinned even

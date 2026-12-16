@@ -1,5 +1,12 @@
 [
   {
+    "version": "4.120.3",
+    "label": "Top bar clear of the iPad status bar",
+    "changes": [
+      "**Fix: on an iPad home-screen app the top bar no longer sits under the status bar.** The home-screen app draws the page beneath the clock and battery, and the top bar started at the very top of the screen, so its links were half hidden behind them. The bar now grows by the status bar's height and its links sit just below it; the sidebar of the control panel and story editor does the same. In a browser tab nothing changes."
+    ]
+  },
+  {
     "version": "4.120.2",
     "label": "Linking a TV or display by typing the address",
     "changes": [

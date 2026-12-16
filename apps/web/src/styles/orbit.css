@@ -75,7 +75,10 @@
 /* ── The shell ─────────────────────────────────────────────────────────────── */
 
 .orbit-shell {
-  --orbit-bar: 64px;
+  /* The home-screen app on iPad draws under the status bar (black-translucent):
+     the bar grows by that inset, and everything that sits below it follows. */
+  --orbit-safe-top: env(safe-area-inset-top, 0px);
+  --orbit-bar: calc(64px + var(--orbit-safe-top));
   --orbit-gutter: clamp(20px, 3vw, 40px);
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto auto minmax(0, 1fr);
@@ -91,7 +94,8 @@
   gap: clamp(14px, 2vw, 30px);
   min-width: 0;
   height: var(--orbit-bar);
-  padding: 0 var(--orbit-gutter);
+  padding: var(--orbit-safe-top) max(var(--orbit-gutter), env(safe-area-inset-right, 0px)) 0
+    max(var(--orbit-gutter), env(safe-area-inset-left, 0px));
   border-bottom: 1px solid var(--line);
   background: color-mix(in srgb, var(--canvas) 86%, transparent);
   backdrop-filter: blur(16px);
