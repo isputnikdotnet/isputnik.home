@@ -332,7 +332,13 @@
     "declineTitle": "Отклонить это приглашение",
     "play": "Играть",
     "playTitle": "Открыть «{{name}}» и сделать ход",
-    "answerFailed": "Не удалось ответить на приглашение"
+    "answerFailed": "Не удалось ответить на приглашение",
+    "inviteTitle": "{{name}} приглашает вас сыграть: {{game}}",
+    "inviteSent": "Отправлено {{date}}",
+    "moreInvites_one": "…и ещё {{count}} приглашение",
+    "moreInvites_few": "…и ещё {{count}} приглашения",
+    "moreInvites_many": "…и ещё {{count}} приглашений",
+    "moreInvites_other": "…и ещё {{count}} приглашения"
   },
   "forYou": {
     "intro_zero": "Вас ничего не ждёт.",

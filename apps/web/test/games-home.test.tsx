@@ -319,3 +319,37 @@ describe("Overview → Logs, a container as the source", () => {
     expect(mockApi).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("game invitations on Home", () => {
+  const invitation = (id: string, name: string, game = "chess") =>
+    ({ id, game, from: { id: name.toLowerCase(), name }, createdAt: "2026-12-15T10:00:00.000Z" });
+  const summaryWith = (invitations: ReturnType<typeof invitation>[]) =>
+    ({ invitations, yourMove: [], counts: { invitations: invitations.length, yourMove: 0 } });
+
+  it("draws an invitation as a box to accept or decline, and sends the answer", async () => {
+    const { GameInviteNote } = await import("../src/features/games/GameInviteNote");
+    mockApi.mockImplementation(async (path: string) => (path === "/games/api/summary" ? summaryWith([invitation("i1", "Dad")]) : {}));
+    renderSignedIn(<GameInviteNote />, { user: member() });
+    expect(await screen.findByText("Dad invites you to play Chess")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: /Decline/ }));
+    expect(mockApi).toHaveBeenCalledWith("/games/api/matches/i1/decline", { method: "POST" });
+    await waitFor(() => expect(screen.queryByText("Dad invites you to play Chess")).toBeNull());
+  });
+
+  it("shows two and links to For you for the rest", async () => {
+    const { GameInviteNote } = await import("../src/features/games/GameInviteNote");
+    mockApi.mockResolvedValue(summaryWith([invitation("i1", "Dad"), invitation("i2", "Kid", "dots"), invitation("i3", "Gran")]));
+    renderSignedIn(<GameInviteNote />, { user: member() });
+    expect(await screen.findByText("Kid invites you to play Dots")).toBeInTheDocument();
+    expect(screen.queryByText(/Gran invites you/)).toBeNull();
+    expect(screen.getByRole("link", { name: /and 1 more invitation/ })).toHaveAttribute("href", "/for-you");
+  });
+
+  it("draws nothing with no invitation", async () => {
+    const { GameInviteNote } = await import("../src/features/games/GameInviteNote");
+    mockApi.mockResolvedValue(summaryWith([]));
+    const { container } = renderSignedIn(<GameInviteNote />, { user: member() });
+    await waitFor(() => expect(mockApi).toHaveBeenCalled());
+    expect(container.querySelector(".home-game-invite")).toBeNull();
+  });
+});

@@ -304,7 +304,11 @@
     "declineTitle": "Decline this invitation",
     "play": "Play",
     "playTitle": "Open {{name}} and make your move",
-    "answerFailed": "Unable to answer the invitation"
+    "answerFailed": "Unable to answer the invitation",
+    "inviteTitle": "{{name}} invites you to play {{game}}",
+    "inviteSent": "Sent {{date}}",
+    "moreInvites_one": "…and {{count}} more invitation",
+    "moreInvites_other": "…and {{count}} more invitations"
   },
   "forYou": {
     "intro_zero": "Nothing is waiting on you.",

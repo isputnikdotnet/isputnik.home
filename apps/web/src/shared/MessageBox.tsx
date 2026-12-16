@@ -6,6 +6,7 @@ export function MessageBox({
   title,
   className,
   action,
+  icon,
   children
 }: {
   tone: "info" | "warning" | "error" | "success";
@@ -14,6 +15,8 @@ export function MessageBox({
   /** Optional call to action (a Button or link) shown under the message —
       for notices whose fix is one click away, like "set up storage". */
   action?: React.ReactNode;
+  /** Replaces the tone's own icon, for a notice about one kind of thing (a game invitation). */
+  icon?: React.ReactNode;
   children: React.ReactNode;
 }) {
   const Icon = {
@@ -27,7 +30,7 @@ export function MessageBox({
 
   return (
     <div className={classes} role={tone === "error" ? "alert" : "status"}>
-      <Icon size={18} aria-hidden="true" />
+      {icon ?? <Icon size={18} aria-hidden="true" />}
       <div>
         <strong>{title}</strong>
         <div className="message-box-body">{children}</div>

@@ -372,6 +372,22 @@
   gap: 28px;
 }
 
+/* A game invitation on Home (features/games/GameInviteNote.tsx). */
+.home-game-invite-when {
+  margin: 2px 0 0;
+}
+
+.home-game-invite-more {
+  margin: 0;
+  font-size: 0.9rem;
+}
+
+.home-game-invite-more a {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
 /* "Updated to X — what changed" (features/home/WhatsNewNote.tsx). */
 .home-whats-new-list {
   margin: 4px 0 0;
@@ -386,7 +402,8 @@
   font-weight: 600;
 }
 
-.home-whats-new .message-box-action {
+.home-whats-new .message-box-action,
+.home-game-invite .message-box-action {
   display: flex;
   flex-wrap: wrap;
   gap: 12px;
@@ -1845,8 +1862,23 @@
     white-space: nowrap;
   }
 
-  .home-whats-new.is-compact .message-box-body {
+  .home-whats-new.is-compact .message-box-body,
+  .home-game-invite.is-compact .message-box-body {
     display: none;
+  }
+
+  /* A game invitation: who and which game on one line, the answers under it. */
+  .home-game-invite.is-compact {
+    padding-top: 10px;
+    padding-bottom: 10px;
+  }
+
+  .home-game-invite.is-compact > div > strong {
+    font-size: 0.9rem;
+  }
+
+  .home-game-invite.is-compact .message-box-action {
+    margin-top: 8px;
   }
 
   .home-whats-new.is-compact .message-box-action {

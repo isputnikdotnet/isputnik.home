@@ -30,6 +30,7 @@ import { usesTopLayout } from "../app/layoutChoice";
 import { OrbitHome } from "../features/home/OrbitHome";
 import { useGamesStoredOffline } from "../features/games/gamesOffline";
 import { OfflineGamesLink } from "../features/games/OfflineGamesLink";
+import { GameInviteNote } from "../features/games/GameInviteNote";
 import { useSections } from "../app/sections";
 
 // The ebook reader and the photo viewer open from Home's cards, but most visits
@@ -901,6 +902,7 @@ export function HomePage() {
           notice={
             <>
               {error && <MessageBox tone="error" title={t("home.loadTitle")}>{error}</MessageBox>}
+              <GameInviteNote />
               <WhatsNewNote />
             </>
           }
@@ -959,6 +961,7 @@ export function HomePage() {
         )}
 
         {error && !offlineMode && <MessageBox tone="error" title={t("home.loadTitle")}>{error}</MessageBox>}
+        {!offlineMode && <GameInviteNote />}
         {!offlineMode && <WhatsNewNote />}
 
         {offlineMode ? (
