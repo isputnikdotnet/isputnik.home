@@ -25,9 +25,14 @@ Private self-hosted family media library, now in Beta (4.0.0 and later). Audiobo
 Beta means your data is looked after: the database migrates itself forward on every upgrade, a copy of it is saved before each new version starts, and backups can be scheduled from the Control panel. Features are still moving. On first run, open the web UI on your home network to create the administrator account.
   </Overview>
 
-  <Date>1797422400</Date>
+  <Date>1797508800</Date>
   <Changes>
-### 2026.12.16 — 4.121.0 Game invitations on Home
+### 2026.12.17 — 4.121.1 Security update
+- **Security update.** A library the server uses to compare version numbers (semver) is updated to fix a flaw that let a crafted version range tie the server up (CVE-2026-137201). Nothing changes in how the app looks or works.
+- **Build tools updated.** Vite, which builds the web app, moves to 8.3.8 to fix a flaw in its development server (CVE-2026-140097). The development server is not part of the installed app, so servers were never exposed to it.
+- **My stats in Games** comes with isputnik.games 0.39.0: a My stats button on the Games page opens your games played, won and lost, streaks, ratings, the days you played and every finished game, ready to step through.
+
+### 2026.12.15 — 4.121.0 Game invitations on Home
 - **An invitation to a game now shows at the top of Home.** It used to wait only on For you, where it was easy to miss. Home now says who invites you to which game, with Accept, which opens the match, and Decline. Two show at a time; a link leads to For you for the rest. On a phone the name stays whole and the buttons sit under it.
 - **Take back a move in online chess** comes with isputnik.games 0.29.0: ask to undo your last move, and the other player allows or declines it.
 
@@ -39,11 +44,6 @@ Beta means your data is looked after: the database migrates itself forward on ev
 
 ### 2026.12.14 — 4.120.1 Games offline
 - **The games show up where offline things are listed.** The games keep themselves on your device the first time you open them after an update, but with no connection nothing in iSputnik said so: a phone's Home listed only books, and the Games card disappeared from Media. Now Games appears on the offline Home and on the Offline page, beside your books, papers and films, and the Media card stays and says the games are ready offline. Games against the computer and alone play with no connection; online matches come back with it. Needs isputnik.games 0.28.3, which also fixes the games opening blank offline.
-
-### 2026.12.13 — 4.120.0 A category for many papers, PDFs on tablets
-- **Put many papers in one category at once.** On Documents, select papers and choose **Category**: the category you pick (or No category) goes on every selected paper you may edit.
-- **Cards read library, category, tags.** Each paper's card shows where it is kept, then its category, then its tags, a line each with its own icon.
-- **PDFs open on Android tablets.** A tablet that showed a blank page now gets the first page and **Open**, as a phone does, and so does any browser without a PDF viewer of its own.
   </Changes>
 
   <Category>MediaApp:Books MediaServer:Books MediaApp:Other</Category>

@@ -3,6 +3,12 @@
 Every release, newest first. Generated from `apps/server/src/changelog.json` (the same
 text the app shows on its About page) by `npm run changelog` — edit that file, not this one.
 
+## 4.121.1 — Security update
+
+- **Security update.** A library the server uses to compare version numbers (semver) is updated to fix a flaw that let a crafted version range tie the server up (CVE-2026-137201). Nothing changes in how the app looks or works.
+- **Build tools updated.** Vite, which builds the web app, moves to 8.3.8 to fix a flaw in its development server (CVE-2026-140097). The development server is not part of the installed app, so servers were never exposed to it.
+- **My stats in Games** comes with isputnik.games 0.39.0: a My stats button on the Games page opens your games played, won and lost, streaks, ratings, the days you played and every finished game, ready to step through.
+
 ## 4.121.0 — Game invitations on Home
 
 - **An invitation to a game now shows at the top of Home.** It used to wait only on For you, where it was easy to miss. Home now says who invites you to which game, with Accept, which opens the match, and Decline. Two show at a time; a link leads to For you for the rest. On a phone the name stays whole and the buttons sit under it.
