@@ -3,6 +3,12 @@
 Every release, newest first. Generated from `apps/server/src/changelog.json` (the same
 text the app shows on its About page) by `npm run changelog` — edit that file, not this one.
 
+## 4.122.0 — Big videos upload from outside the house
+
+- **Videos from a phone now upload from anywhere.** When the server is reached through a Cloudflare tunnel, a single upload could not be bigger than 100 MB, so a phone's videos failed while its photos went through — on the home network everything worked, which made it hard to see why. A batch bigger than 64 MB now goes up in pieces of 32 MB each, with the progress bar counting across the whole batch, and is added to the library once every piece has arrived. Small batches go up in one piece, as before.
+- **A dropped connection no longer loses the upload.** A piece that fails on the way is sent again, and a piece the server already has is skipped, so a weak phone signal costs a few seconds rather than the whole video. Uploads nobody finishes are cleared away after a day.
+- **The same for guests.** Someone sending photos and videos through an Inbox's drop link gets the same piece-by-piece upload, still within everything the link allows: the file types, the largest file, and how much the link may still receive, all checked before anything is sent.
+
 ## 4.121.1 — Security update
 
 - **Security update.** A library the server uses to compare version numbers (semver) is updated to fix a flaw that let a crafted version range tie the server up (CVE-2026-137201). Nothing changes in how the app looks or works.

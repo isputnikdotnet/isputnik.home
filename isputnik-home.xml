@@ -25,8 +25,13 @@ Private self-hosted family media library, now in Beta (4.0.0 and later). Audiobo
 Beta means your data is looked after: the database migrates itself forward on every upgrade, a copy of it is saved before each new version starts, and backups can be scheduled from the Control panel. Features are still moving. On first run, open the web UI on your home network to create the administrator account.
   </Overview>
 
-  <Date>1797508800</Date>
+  <Date>1798372800</Date>
   <Changes>
+### 2026.12.27 — 4.122.0 Big videos upload from outside the house
+- **Videos from a phone now upload from anywhere.** When the server is reached through a Cloudflare tunnel, a single upload could not be bigger than 100 MB, so a phone's videos failed while its photos went through — on the home network everything worked, which made it hard to see why. A batch bigger than 64 MB now goes up in pieces of 32 MB each, with the progress bar counting across the whole batch, and is added to the library once every piece has arrived. Small batches go up in one piece, as before.
+- **A dropped connection no longer loses the upload.** A piece that fails on the way is sent again, and a piece the server already has is skipped, so a weak phone signal costs a few seconds rather than the whole video. Uploads nobody finishes are cleared away after a day.
+- **The same for guests.** Someone sending photos and videos through an Inbox's drop link gets the same piece-by-piece upload, still within everything the link allows: the file types, the largest file, and how much the link may still receive, all checked before anything is sent.
+
 ### 2026.12.17 — 4.121.1 Security update
 - **Security update.** A library the server uses to compare version numbers (semver) is updated to fix a flaw that let a crafted version range tie the server up (CVE-2026-137201). Nothing changes in how the app looks or works.
 - **Build tools updated.** Vite, which builds the web app, moves to 8.3.8 to fix a flaw in its development server (CVE-2026-140097). The development server is not part of the installed app, so servers were never exposed to it.
@@ -41,9 +46,6 @@ Beta means your data is looked after: the database migrates itself forward on ev
 
 ### 2026.12.15 — 4.120.2 Linking a TV or display by typing the address
 - **Fix: the address on a device's sign-in screen now works when typed.** A TV, monitor or kiosk signing in with a code said to open an address on your phone and enter the code there, but that address was the sign-in screen itself, so typing it only showed a second code and there was nowhere to enter the first. The screen now shows the address with the code already in it: open it on your phone, check the code matches, and approve. Scanning the QR code works as before.
-
-### 2026.12.14 — 4.120.1 Games offline
-- **The games show up where offline things are listed.** The games keep themselves on your device the first time you open them after an update, but with no connection nothing in iSputnik said so: a phone's Home listed only books, and the Games card disappeared from Media. Now Games appears on the offline Home and on the Offline page, beside your books, papers and films, and the Media card stays and says the games are ready offline. Games against the computer and alone play with no connection; online matches come back with it. Needs isputnik.games 0.28.3, which also fixes the games opening blank offline.
   </Changes>
 
   <Category>MediaApp:Books MediaServer:Books MediaApp:Other</Category>
