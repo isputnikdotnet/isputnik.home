@@ -17,6 +17,14 @@ import { csrfToken } from "../api";
 // (repeated entries under the same field name) — one progress bar for the batch,
 // and the server treats the batch atomically (see core/uploads.ts).
 //
+// With `piecesEndpoint`, a batch over PIECES_ABOVE goes in pieces instead: each file
+// is opened there (POST, name and size), sent as raw PUTs of the size the server
+// names, then the batch is filed by POSTing the files' ids to `endpoint` as JSON.
+// A proxy in front of the app may cap one request (a Cloudflare tunnel stops at
+// 100 MB) — a phone's videos pass that easily. A piece that fails on the network is
+// tried again; one the server already holds is answered with where the file ends,
+// and the upload carries on from there (modules/uploads/pieces.ts on the server).
+//
 // With `folders`, the user can also pick or drop a whole folder. Folder sources
 // are filtered, not validated: files outside `accept` (covers, nfo, …) are
 // skipped silently, like a library scan. Subfolders flatten into the filename
@@ -55,6 +63,9 @@ export interface FileUploadProps {
   folders?: boolean;
   /** Upper bound on files per upload, or null for no limit (mirror the server policy). */
   maxFiles?: number | null;
+  /** Where files are opened to come in pieces, for a batch too big for one request
+   *  through a proxy; without it a batch is always one multipart request. */
+  piecesEndpoint?: string;
   /** Multipart field name; defaults to "file". */
   fieldName?: string;
   /** Helper text under the dropzone; defaults to the accepted-types list. */
@@ -64,20 +75,45 @@ export interface FileUploadProps {
   onBusyChange?: (busy: boolean) => void;
 }
 
+/** A batch bigger than this goes in pieces (when the endpoint takes them): well
+ *  under the 100 MB a Cloudflare tunnel lets through in one request. */
+const PIECES_ABOVE = 64 * 1024 * 1024;
+/** Tries for one piece before giving up, waiting 1, 2, 4… seconds between. */
+const PIECE_TRIES = 5;
+
+interface XhrAnswer {
+  status: number;
+  text: string;
+}
+
+/** The upload was cancelled: no error to show. */
+class Cancelled extends Error {}
+
 function extensionOf(name: string): string {
   const dot = name.lastIndexOf(".");
   return dot >= 0 ? name.slice(dot + 1).toLowerCase() : "";
 }
 
-function errorFromXhr(xhr: XMLHttpRequest): string {
+function errorFromXhr(xhr: XhrAnswer | XMLHttpRequest): string {
+  const text = "text" in xhr ? xhr.text : xhr.responseText;
   try {
-    const payload = JSON.parse(xhr.responseText) as { error?: string };
+    const payload = JSON.parse(text) as { error?: string };
     if (payload.error) return payload.error;
   } catch {
     /* non-JSON error body */
   }
   return i18n.t("upload.failedStatus", { status: xhr.status || "—" });
 }
+
+function parsed<T>(answer: XhrAnswer): T {
+  try {
+    return JSON.parse(answer.text) as T;
+  } catch {
+    return {} as T;
+  }
+}
+
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 // readEntries delivers results in batches (Chrome: 100 at a time) — drain until
 // it comes back empty.
@@ -131,6 +167,7 @@ export function FileUpload({
   multiple = false,
   folders = false,
   maxFiles = null,
+  piecesEndpoint,
   fieldName = "file",
   hint,
   onUploaded,
@@ -140,6 +177,8 @@ export function FileUpload({
   const inputRef = useRef<HTMLInputElement>(null);
   const folderInputRef = useRef<HTMLInputElement>(null);
   const xhrRef = useRef<XMLHttpRequest | null>(null);
+  /** Set by Cancel while a batch goes in pieces, between its requests. */
+  const cancelledRef = useRef(false);
   const [dragging, setDragging] = useState(false);
   const [error, setError] = useState("");
   const [uploading, setUploading] = useState(false);
@@ -155,10 +194,91 @@ export function FileUpload({
     onBusyChange?.(value);
   };
 
+  // One request with the CSRF header, as a promise; status 0 is a network failure.
+  const send = (method: string, url: string, body: Document | XMLHttpRequestBodyInit | null, contentType: string | null, onProgress?: (loaded: number) => void) =>
+    new Promise<XhrAnswer>((resolve, reject) => {
+      if (cancelledRef.current) return reject(new Cancelled());
+      const xhr = new XMLHttpRequest();
+      xhrRef.current = xhr;
+      xhr.open(method, url);
+      xhr.withCredentials = true;
+      const token = csrfToken();
+      if (token) xhr.setRequestHeader("X-CSRF-Token", token);
+      if (contentType) xhr.setRequestHeader("Content-Type", contentType);
+      if (onProgress) xhr.upload.onprogress = (event) => onProgress(event.loaded);
+      xhr.onload = () => resolve({ status: xhr.status, text: xhr.responseText });
+      xhr.onerror = () => resolve({ status: 0, text: "" });
+      xhr.onabort = () => reject(new Cancelled());
+      xhr.send(body);
+    });
+
+  // A batch too big for one request: each file in pieces, then the batch filed.
+  const uploadInPieces = async (items: UploadItem[], url: string, opener: string) => {
+    const total = items.reduce((sum, item) => sum + item.file.size, 0);
+    let done = 0;
+    const ids: string[] = [];
+    for (const item of items) {
+      const opened = await send("POST", opener, JSON.stringify({ name: item.name, size: item.file.size }), "application/json");
+      if (opened.status !== 201) throw new Error(opened.status ? errorFromXhr(opened) : t("upload.networkError"));
+      const { id, pieceBytes } = parsed<{ id: string; pieceBytes: number }>(opened);
+      let offset = 0;
+      let tries = 0;
+      while (offset < item.file.size) {
+        const end = Math.min(offset + pieceBytes, item.file.size);
+        const at = offset;
+        const answer = await send(
+          "PUT",
+          `${opener}/${encodeURIComponent(id)}?offset=${at}`,
+          item.file.slice(at, end),
+          "application/octet-stream",
+          (loaded) => setProgress(Math.min(99, Math.round(((done + at + loaded) / total) * 100)))
+        );
+        const held = parsed<{ received?: number }>(answer).received;
+        if (answer.status === 200 || (answer.status === 409 && typeof held === "number")) {
+          // Taken; or the server holds more (or less) than we thought — go on from there.
+          offset = held ?? end;
+          tries = 0;
+        } else if (answer.status === 0 && ++tries < PIECE_TRIES) {
+          await wait(1000 * 2 ** (tries - 1));
+        } else {
+          throw new Error(answer.status ? errorFromXhr(answer) : t("upload.networkError"));
+        }
+      }
+      done += item.file.size;
+      ids.push(id);
+    }
+    setProgress(100);
+    return send("POST", url, JSON.stringify({ pieces: ids }), "application/json");
+  };
+
   const upload = (items: UploadItem[], folderName: string | null) => {
     const url = typeof endpoint === "function"
       ? endpoint({ fileNames: items.map((item) => item.name), folderName })
       : endpoint;
+    setError("");
+    setActiveName(items.length === 1
+      ? items[0].name
+      : t("upload.batchSummary", { count: items.length, size: formatBytes(items.reduce((total, item) => total + item.file.size, 0)) }));
+    setProgress(0);
+    cancelledRef.current = false;
+
+    if (piecesEndpoint && items.reduce((sum, item) => sum + item.file.size, 0) > PIECES_ABOVE) {
+      setBusy(true);
+      void uploadInPieces(items, url, piecesEndpoint)
+        .then((answer) => {
+          if (answer.status >= 200 && answer.status < 300) onUploaded(parsed<unknown>(answer));
+          else setError(answer.status ? errorFromXhr(answer) : t("upload.networkError"));
+        })
+        .catch((err: unknown) => {
+          if (!(err instanceof Cancelled)) setError(err instanceof Error ? err.message : t("upload.networkError"));
+        })
+        .finally(() => {
+          xhrRef.current = null;
+          setBusy(false);
+        });
+      return;
+    }
+
     const form = new FormData();
     for (const item of items) {
       form.append(fieldName, item.file, item.name);
@@ -198,11 +318,6 @@ export function FileUpload({
       setBusy(false);
     };
 
-    setError("");
-    setActiveName(items.length === 1
-      ? items[0].name
-      : t("upload.batchSummary", { count: items.length, size: formatBytes(items.reduce((total, item) => total + item.file.size, 0)) }));
-    setProgress(0);
     setBusy(true);
     xhr.send(form);
   };
@@ -314,7 +429,7 @@ export function FileUpload({
             <div className="file-upload-fill" style={{ width: `${progress}%` }} />
           </div>
           <div className="file-upload-actions">
-            <Button variant="text" onClick={() => xhrRef.current?.abort()}>{t("upload.cancel")}</Button>
+            <Button variant="text" onClick={() => { cancelledRef.current = true; xhrRef.current?.abort(); }}>{t("upload.cancel")}</Button>
           </div>
         </div>
       ) : (

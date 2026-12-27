@@ -53,6 +53,7 @@ export function GalleryUploadModal({
       {library && (
         <FileUpload
           endpoint={`/api/library/gallery-libraries/${library.id}/assets/upload`}
+          piecesEndpoint={`/api/library/gallery-libraries/${library.id}/assets/upload/pieces`}
           accept={library.uploadExtensions}
           maxBytes={library.maxUploadMB != null ? library.maxUploadMB * 1024 * 1024 : null}
           multiple

@@ -139,6 +139,7 @@ export function DropPage({ token }: { token: string }) {
             )}
             <FileUpload
               endpoint={`/api/drop/${token}/upload`}
+              piecesEndpoint={`/api/drop/${token}/pieces`}
               accept={view.accept}
               maxBytes={view.maxFileBytes}
               multiple

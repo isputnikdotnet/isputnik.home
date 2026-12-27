@@ -48,7 +48,7 @@ export class UploadError extends Error {
   }
 }
 
-function formatLimit(bytes: number): string {
+export function formatLimit(bytes: number): string {
   const mb = bytes / (1024 * 1024);
   return mb >= 1 ? `${Math.round(mb)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`;
 }
@@ -56,7 +56,7 @@ function formatLimit(bytes: number): string {
 // Strip any path components and filesystem-hostile characters so a client can't
 // influence where the file lands. Unicode (Cyrillic titles, accents) is preserved —
 // audiobook track names become chapter titles, so mangling them matters.
-function sanitizeFilename(name: string): string {
+export function sanitizeFilename(name: string): string {
   const base = path.basename(name || "")
     // eslint-disable-next-line no-control-regex -- stripping control characters from the name is the point
     .replace(/[\\/:*?"<>|\u0000-\u001f]+/g, "_")

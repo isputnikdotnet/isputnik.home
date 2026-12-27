@@ -30,7 +30,9 @@ import { validateLibrarySource } from "../shared/library-source.js";
 import { normaliseRelativePath } from "../shared/storage-roots.js";
 import { normalizeLibrarySettings, uploadAcceptExtensions } from "../shared/library-settings.js";
 import { resolveUploadMaxBytes } from "../shared/library-crud.js";
-import { receiveUploadBatch, UploadError } from "../../uploads/index.js";
+import { receiveUploadBatch, UploadError, type ReceivedUpload } from "../../uploads/index.js";
+import { appendPiece, dropPieces, PIECE_BYTES, PieceOffsetError, startPieces, takePieces } from "../../uploads/pieces.js";
+import type { Readable } from "node:stream";
 import { pairUploadedBackSides, placeBackSideBeside, uniqueGalleryFileName } from "./files.js";
 import { backRuleOf } from "./back-sides.js";
 import { scanSingleGalleryFile } from "./scanner.js";
@@ -255,36 +257,90 @@ export type DropOutcome =
 
 const today = (): string => new Date().toISOString().slice(0, 10);
 
-/** Take one batch through a drop link into its Inbox. Every guard runs again here,
- *  whatever the page said. */
-export async function receiveDrop(token: string, request: FastifyRequest): Promise<DropOutcome> {
+/** Who a drop link's pieces belong to (modules/uploads/pieces.ts): the link, not
+ *  the guest, who has no account. */
+const dropOwner = (linkId: string) => `drop:${linkId}`;
+
+/** A live, open link's Inbox root, or the refusal to send. */
+function openDrop(token: string, request: FastifyRequest): { live: LiveLink; root: string } | { ok: false; status: number; error: string } {
   const live = liveLink(token, request);
   if (!live) return { ok: false, status: 404, error: "This link isn't valid any more." };
-  const { link, library, view } = live;
-  if (!view.open) return { ok: false, status: 410, error: "This link has received everything it may." };
-
-  let root: string;
+  if (!live.view.open) return { ok: false, status: 410, error: "This link has received everything it may." };
   try {
-    root = validateLibrarySource(library.source_path);
+    return { live, root: validateLibrarySource(live.library.source_path) };
   } catch (err) {
     return { ok: false, status: 400, error: err instanceof Error ? err.message : "The Inbox's folder is unavailable." };
   }
+}
 
-  const stagingDir = path.join(root, `.upload-drop-${nanoid(10)}`);
-  const maxFiles = Math.min(MAX_DROP_FILES_PER_BATCH, view.remainingFiles ?? MAX_DROP_FILES_PER_BATCH);
-  let received;
+/** Opens a file a guest sends in pieces: the link's per-file cap and what it may
+ *  still receive bound it from the start. */
+export function startDropPieces(token: string, request: FastifyRequest, input: { name: string; size: number }):
+  { ok: true; id: string; pieceBytes: number } | { ok: false; status: number; error: string } {
+  const opened = openDrop(token, request);
+  if (!("live" in opened)) return opened;
+  const { live, root } = opened;
+  if (live.view.remainingBytes != null && input.size > live.view.remainingBytes) {
+    return { ok: false, status: 413, error: `This file is more than this link may still receive (${Math.round(live.view.remainingBytes / 1048576)} MB left).` };
+  }
   try {
-    received = await receiveUploadBatch(request, { accept: view.accept, maxBytes: view.maxFileBytes }, stagingDir, maxFiles);
+    const { id } = startPieces(root, dropOwner(live.link.id), input, { accept: live.view.accept, maxBytes: live.view.maxFileBytes });
+    return { ok: true, id, pieceBytes: PIECE_BYTES };
   } catch (err) {
-    fs.rmSync(stagingDir, { recursive: true, force: true });
     return { ok: false, status: err instanceof UploadError ? err.statusCode : 400, error: err instanceof Error ? err.message : "Upload failed" };
+  }
+}
+
+/** One piece of a guest's file. */
+export async function receiveDropPiece(token: string, request: FastifyRequest, pieceId: string, offset: number, body: Readable):
+  Promise<{ ok: true; received: number } | { ok: false; status: number; error: string; received?: number }> {
+  const opened = openDrop(token, request);
+  if (!("live" in opened)) return opened;
+  try {
+    return { ok: true, received: await appendPiece(opened.root, dropOwner(opened.live.link.id), pieceId, offset, body) };
+  } catch (err) {
+    if (err instanceof PieceOffsetError) return { ok: false, status: 409, error: err.message, received: err.received };
+    return { ok: false, status: err instanceof UploadError ? err.statusCode : 400, error: err instanceof Error ? err.message : "Upload failed" };
+  }
+}
+
+/** Take one batch through a drop link into its Inbox: a multipart request, or
+ *  (`pieceIds`) files already sent in pieces. Every guard runs again here,
+ *  whatever the page said. */
+export async function receiveDrop(token: string, request: FastifyRequest, pieceIds?: string[]): Promise<DropOutcome> {
+  const opened = openDrop(token, request);
+  if (!("live" in opened)) return opened;
+  const { live: { link, library, view }, root } = opened;
+
+  const maxFiles = Math.min(MAX_DROP_FILES_PER_BATCH, view.remainingFiles ?? MAX_DROP_FILES_PER_BATCH);
+  let received: ReceivedUpload[];
+  let cleanup: () => void;
+  if (pieceIds) {
+    // Files already sent in pieces (receiveDropPiece): the link's checks ran as they
+    // came; the batch's run again below, as for a multipart batch.
+    if (pieceIds.length > maxFiles) return { ok: false, status: 413, error: `Too many files — at most ${maxFiles} per upload.` };
+    try {
+      received = takePieces(root, dropOwner(link.id), pieceIds);
+    } catch (err) {
+      return { ok: false, status: err instanceof UploadError ? err.statusCode : 400, error: err instanceof Error ? err.message : "Upload failed" };
+    }
+    cleanup = () => dropPieces(root, pieceIds);
+  } else {
+    const stagingDir = path.join(root, `.upload-drop-${nanoid(10)}`);
+    cleanup = () => fs.rmSync(stagingDir, { recursive: true, force: true });
+    try {
+      received = await receiveUploadBatch(request, { accept: view.accept, maxBytes: view.maxFileBytes }, stagingDir, maxFiles);
+    } catch (err) {
+      cleanup();
+      return { ok: false, status: err instanceof UploadError ? err.statusCode : 400, error: err instanceof Error ? err.message : "Upload failed" };
+    }
   }
 
   // The per-file cap already bounded each file; the batch as a whole must also
   // fit what the link may still receive.
   const batchBytes = received.reduce((sum, file) => sum + file.sizeBytes, 0);
   if (view.remainingBytes != null && batchBytes > view.remainingBytes) {
-    fs.rmSync(stagingDir, { recursive: true, force: true });
+    cleanup();
     return {
       ok: false,
       status: 413,
@@ -319,7 +375,7 @@ export async function receiveDrop(token: string, request: FastifyRequest): Promi
   } catch (err) {
     return { ok: false, status: 500, error: err instanceof Error ? err.message : "Could not store the files." };
   } finally {
-    fs.rmSync(stagingDir, { recursive: true, force: true });
+    cleanup();
   }
   if (landed.length === 0) return { ok: false, status: 400, error: "No photos or videos were added from the upload." };
 
