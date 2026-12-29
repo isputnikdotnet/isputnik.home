@@ -53,15 +53,26 @@ export function formatLimit(bytes: number): string {
   return mb >= 1 ? `${Math.round(mb)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`;
 }
 
+// Whitespace and dots off both ends. Walked rather than matched: a regex anchored
+// at the end (/[\s.]+$/) retries from every character of a long run of spaces, so a
+// crafted name of a few tens of KB would hold the whole server for seconds.
+function trimSpacesAndDots(name: string): string {
+  const trimmable = (at: number) => /[\s.]/.test(name.charAt(at));
+  let start = 0;
+  let end = name.length;
+  while (start < end && trimmable(start)) start++;
+  while (end > start && trimmable(end - 1)) end--;
+  return name.slice(start, end);
+}
+
 // Strip any path components and filesystem-hostile characters so a client can't
 // influence where the file lands. Unicode (Cyrillic titles, accents) is preserved —
 // audiobook track names become chapter titles, so mangling them matters.
 export function sanitizeFilename(name: string): string {
   const base = path.basename(name || "")
     // eslint-disable-next-line no-control-regex -- stripping control characters from the name is the point
-    .replace(/[\\/:*?"<>|\u0000-\u001f]+/g, "_")
-    .replace(/^[\s.]+|[\s.]+$/g, "");
-  return base || "upload";
+    .replace(/[\\/:*?"<>|\u0000-\u001f]+/g, "_");
+  return trimSpacesAndDots(base) || "upload";
 }
 
 // Streams one multipart file part into a temp file under destDir, enforcing the

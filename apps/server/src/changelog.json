@@ -1,5 +1,13 @@
 [
   {
+    "version": "4.122.1",
+    "label": "Security update",
+    "changes": [
+      "**A strange file name can no longer hold up the server.** An upload whose name was mostly spaces, tens of thousands of them, kept the server busy for seconds while the name was tidied, and everyone else waited. Only someone signed in, or a guest with a drop link, could have sent one. Such a name now takes no noticeable time, and ordinary names come out exactly as before.",
+      "**Test tools updated.** A library the app's own tests use to read web pages (parse5) moves to 8.1.1 to fix a flaw that could tie it up. It is not part of the installed app, so servers were never exposed to it."
+    ]
+  },
+  {
     "version": "4.122.0",
     "label": "Big videos upload from outside the house",
     "changes": [

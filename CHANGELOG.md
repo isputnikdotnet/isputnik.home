@@ -3,6 +3,11 @@
 Every release, newest first. Generated from `apps/server/src/changelog.json` (the same
 text the app shows on its About page) by `npm run changelog` — edit that file, not this one.
 
+## 4.122.1 — Security update
+
+- **A strange file name can no longer hold up the server.** An upload whose name was mostly spaces, tens of thousands of them, kept the server busy for seconds while the name was tidied, and everyone else waited. Only someone signed in, or a guest with a drop link, could have sent one. Such a name now takes no noticeable time, and ordinary names come out exactly as before.
+- **Test tools updated.** A library the app's own tests use to read web pages (parse5) moves to 8.1.1 to fix a flaw that could tie it up. It is not part of the installed app, so servers were never exposed to it.
+
 ## 4.122.0 — Big videos upload from outside the house
 
 - **Videos from a phone now upload from anywhere.** When the server is reached through a Cloudflare tunnel, a single upload could not be bigger than 100 MB, so a phone's videos failed while its photos went through — on the home network everything worked, which made it hard to see why. A batch bigger than 64 MB now goes up in pieces of 32 MB each, with the progress bar counting across the whole batch, and is added to the library once every piece has arrived. Small batches go up in one piece, as before.

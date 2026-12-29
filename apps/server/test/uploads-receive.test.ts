@@ -192,6 +192,23 @@ describe("what a filename may do", () => {
     const russian = await send("/single", [{ filename: "Глава 01.jpg", data: "x" }]);
     expect(russian.json().filename).toBe("Глава 01.jpg");
   });
+
+  it("takes spaces and dots off both ends only", async () => {
+    policy = { accept: ["jpg"], maxBytes: 1000 };
+    const res = await send("/single", [{ filename: " .. my. photo .jpg. . ", data: "x" }]);
+    expect(res.json().filename).toBe("my. photo .jpg");
+  });
+
+  it("isn't held up by a name that is mostly spaces", async () => {
+    // The parser lets a part's headers run to 80 KB, and the cleanup is synchronous:
+    // when it took quadratic time, this one name stopped the server for seconds.
+    const started = performance.now();
+    const res = await send("/single", [{ filename: `a${" ".repeat(75_000)}b.jpg`, data: "x" }]);
+    const elapsed = performance.now() - started;
+
+    expect(res.statusCode).toBe(200);
+    expect(elapsed).toBeLessThan(1000);
+  });
 });
 
 describe("a batch", () => {

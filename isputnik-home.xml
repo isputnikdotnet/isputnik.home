@@ -25,8 +25,12 @@ Private self-hosted family media library, now in Beta (4.0.0 and later). Audiobo
 Beta means your data is looked after: the database migrates itself forward on every upgrade, a copy of it is saved before each new version starts, and backups can be scheduled from the Control panel. Features are still moving. On first run, open the web UI on your home network to create the administrator account.
   </Overview>
 
-  <Date>1798372800</Date>
+  <Date>1798545600</Date>
   <Changes>
+### 2026.12.29 — 4.122.1 Security update
+- **A strange file name can no longer hold up the server.** An upload whose name was mostly spaces, tens of thousands of them, kept the server busy for seconds while the name was tidied, and everyone else waited. Only someone signed in, or a guest with a drop link, could have sent one. Such a name now takes no noticeable time, and ordinary names come out exactly as before.
+- **Test tools updated.** A library the app's own tests use to read web pages (parse5) moves to 8.1.1 to fix a flaw that could tie it up. It is not part of the installed app, so servers were never exposed to it.
+
 ### 2026.12.27 — 4.122.0 Big videos upload from outside the house
 - **Videos from a phone now upload from anywhere.** When the server is reached through a Cloudflare tunnel, a single upload could not be bigger than 100 MB, so a phone's videos failed while its photos went through — on the home network everything worked, which made it hard to see why. A batch bigger than 64 MB now goes up in pieces of 32 MB each, with the progress bar counting across the whole batch, and is added to the library once every piece has arrived. Small batches go up in one piece, as before.
 - **A dropped connection no longer loses the upload.** A piece that fails on the way is sent again, and a piece the server already has is skipped, so a weak phone signal costs a few seconds rather than the whole video. Uploads nobody finishes are cleared away after a day.
@@ -43,9 +47,6 @@ Beta means your data is looked after: the database migrates itself forward on ev
 
 ### 2026.12.15 — 4.120.3 Top bar clear of the iPad status bar
 - **Fix: on an iPad home-screen app the top bar no longer sits under the status bar.** The home-screen app draws the page beneath the clock and battery, and the top bar started at the very top of the screen, so its links were half hidden behind them. The bar now grows by the status bar's height and its links sit just below it; the sidebar of the control panel and story editor does the same. In a browser tab nothing changes.
-
-### 2026.12.15 — 4.120.2 Linking a TV or display by typing the address
-- **Fix: the address on a device's sign-in screen now works when typed.** A TV, monitor or kiosk signing in with a code said to open an address on your phone and enter the code there, but that address was the sign-in screen itself, so typing it only showed a second code and there was nowhere to enter the first. The screen now shows the address with the code already in it: open it on your phone, check the code matches, and approve. Scanning the QR code works as before.
   </Changes>
 
   <Category>MediaApp:Books MediaServer:Books MediaApp:Other</Category>
