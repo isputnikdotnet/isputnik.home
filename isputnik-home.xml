@@ -25,8 +25,12 @@ Private self-hosted family media library, now in Beta (4.0.0 and later). Audiobo
 Beta means your data is looked after: the database migrates itself forward on every upgrade, a copy of it is saved before each new version starts, and backups can be scheduled from the Control panel. Features are still moving. On first run, open the web UI on your home network to create the administrator account.
   </Overview>
 
-  <Date>1798545600</Date>
+  <Date>1798804800</Date>
   <Changes>
+### 2027.01.01 — 4.122.2 Security update
+- **Libraries with known security flaws updated.** Three small libraries that match file names (glob, minimatch and nonrecursive-glob-match) move to fixed versions. Their flaws could use up memory or hold up a server that accepts search patterns from strangers. This app only ever gives them its own fixed patterns, so nothing here was open to attack.
+- **The library behind live connections updated too.** ws, which comes with the part that passes requests to the games, video and faces add-ons, moves to 8.23.4, which fixes four ways to overload it. The app does not turn live connections on, so that code was never running.
+
 ### 2026.12.29 — 4.122.1 Security update
 - **A strange file name can no longer hold up the server.** An upload whose name was mostly spaces, tens of thousands of them, kept the server busy for seconds while the name was tidied, and everyone else waited. Only someone signed in, or a guest with a drop link, could have sent one. Such a name now takes no noticeable time, and ordinary names come out exactly as before.
 - **Test tools updated.** A library the app's own tests use to read web pages (parse5) moves to 8.1.1 to fix a flaw that could tie it up. It is not part of the installed app, so servers were never exposed to it.
@@ -44,9 +48,6 @@ Beta means your data is looked after: the database migrates itself forward on ev
 ### 2026.12.15 — 4.121.0 Game invitations on Home
 - **An invitation to a game now shows at the top of Home.** It used to wait only on For you, where it was easy to miss. Home now says who invites you to which game, with Accept, which opens the match, and Decline. Two show at a time; a link leads to For you for the rest. On a phone the name stays whole and the buttons sit under it.
 - **Take back a move in online chess** comes with isputnik.games 0.29.0: ask to undo your last move, and the other player allows or declines it.
-
-### 2026.12.15 — 4.120.3 Top bar clear of the iPad status bar
-- **Fix: on an iPad home-screen app the top bar no longer sits under the status bar.** The home-screen app draws the page beneath the clock and battery, and the top bar started at the very top of the screen, so its links were half hidden behind them. The bar now grows by the status bar's height and its links sit just below it; the sidebar of the control panel and story editor does the same. In a browser tab nothing changes.
   </Changes>
 
   <Category>MediaApp:Books MediaServer:Books MediaApp:Other</Category>

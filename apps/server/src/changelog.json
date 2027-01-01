@@ -1,5 +1,13 @@
 [
   {
+    "version": "4.122.2",
+    "label": "Security update",
+    "changes": [
+      "**Libraries with known security flaws updated.** Three small libraries that match file names (glob, minimatch and nonrecursive-glob-match) move to fixed versions. Their flaws could use up memory or hold up a server that accepts search patterns from strangers. This app only ever gives them its own fixed patterns, so nothing here was open to attack.",
+      "**The library behind live connections updated too.** ws, which comes with the part that passes requests to the games, video and faces add-ons, moves to 8.23.4, which fixes four ways to overload it. The app does not turn live connections on, so that code was never running."
+    ]
+  },
+  {
     "version": "4.122.1",
     "label": "Security update",
     "changes": [

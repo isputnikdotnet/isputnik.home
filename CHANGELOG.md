@@ -3,6 +3,11 @@
 Every release, newest first. Generated from `apps/server/src/changelog.json` (the same
 text the app shows on its About page) by `npm run changelog` — edit that file, not this one.
 
+## 4.122.2 — Security update
+
+- **Libraries with known security flaws updated.** Three small libraries that match file names (glob, minimatch and nonrecursive-glob-match) move to fixed versions. Their flaws could use up memory or hold up a server that accepts search patterns from strangers. This app only ever gives them its own fixed patterns, so nothing here was open to attack.
+- **The library behind live connections updated too.** ws, which comes with the part that passes requests to the games, video and faces add-ons, moves to 8.23.4, which fixes four ways to overload it. The app does not turn live connections on, so that code was never running.
+
 ## 4.122.1 — Security update
 
 - **A strange file name can no longer hold up the server.** An upload whose name was mostly spaces, tens of thousands of them, kept the server busy for seconds while the name was tidied, and everyone else waited. Only someone signed in, or a guest with a drop link, could have sent one. Such a name now takes no noticeable time, and ordinary names come out exactly as before.

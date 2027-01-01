@@ -1,7 +1,7 @@
 {
   "name": "isputnik-home",
   "private": true,
-  "version": "4.122.1",
+  "version": "4.122.2",
   "stage": "beta",
   "description": "Private self-hosted family media library.",
   "license": "AGPL-3.0-only",
@@ -43,13 +43,16 @@
     "typescript-eslint": "^8.73.0"
   },
   "overrides": {
+    "@fastify/static": {
+      "glob": "^15.0.21"
+    },
     "vite": "^8.0.16",
     "shell-quote": "^1.8.4",
     "archiver": {
       "readdir-glob": "^4.0.0"
     },
     "workbox-build": {
-      "glob": "^14.0.6"
+      "glob": "^15.0.21"
     }
   }
 }
